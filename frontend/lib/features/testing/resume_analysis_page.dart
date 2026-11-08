@@ -475,7 +475,7 @@ class _StepDot extends StatelessWidget {
   }
 }
 
-/// "AI requests left today: 27 of 30" under the AI tips box.
+// daily usage under the ai tips box
 class _UsageLine extends ConsumerWidget {
   const _UsageLine();
 
@@ -490,6 +490,8 @@ class _UsageLine extends ConsumerWidget {
             child: Text(
               u['monthly_limited'] == true
                   ? 'AI tips are paused for this month. Your score still works.'
+                  : u['daily_limit'] == null || u['left_today'] == null
+                  ? 'No daily limit in testing mode'
                   : 'AI requests left today: ${u['left_today']} of ${u['daily_limit']}',
               key: const Key('usage-line'),
               style: TextStyle(

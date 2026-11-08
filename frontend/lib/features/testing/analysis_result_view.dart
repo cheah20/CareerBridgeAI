@@ -5,6 +5,7 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import 'assessment_view.dart';
+import 'coach_section.dart';
 
 /// Shows one analysis (a logbook entry from the testing API).
 class AnalysisResultView extends StatelessWidget {
@@ -22,7 +23,16 @@ class AnalysisResultView extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>>? onEntryChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _result(context),
+      const SizedBox(height: Gaps.block),
+      CoachSection(key: ValueKey(entry['id']), entry: entry),
+    ],
+  );
+
+  Widget _result(BuildContext context) {
     if (entry['format'] == 2) {
       return AssessmentView(
         entry: entry,
@@ -212,9 +222,21 @@ class AnalysisResultView extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.warning_amber_rounded, size: 15, color: t.warning),
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 15,
+                              color: t.warning,
+                            ),
                             const SizedBox(width: 4),
-                            Expanded(child: Text(w, style: TextStyle(fontSize: 12.5, color: t.warning))),
+                            Expanded(
+                              child: Text(
+                                w,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: t.warning,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),

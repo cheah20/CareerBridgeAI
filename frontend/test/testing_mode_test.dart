@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/testing/analysis_result_view.dart';
@@ -6,6 +8,8 @@ import 'package:careerbridge_ai/features/testing/testing_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'fakes.dart';
 import 'helpers.dart';
@@ -13,6 +17,54 @@ import 'helpers.dart';
 const wide = Size(1440, 1000);
 
 void main() {
+  test('coach requests use the existing routes and JSON fields', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+    final api = HttpTestingApi('http://localhost:8000', client: client);
+    await api.startCoach('entry-1', 'Junior Data Analyst within 3 months');
+    await api.replyCoach('run-1', 'Projects please.');
+    await api.reviseCoach('run-1', 'Smaller steps please.');
+    await api.confirmCoach('run-1');
+    expect(requests.map((r) => r.method), everyElement('POST'));
+    expect(requests.map((r) => r.url.path), [
+      '/testing/agents/coach',
+      '/testing/agents/runs/run-1/reply',
+      '/testing/agents/runs/run-1/revise',
+      '/testing/agents/runs/run-1/confirm',
+    ]);
+    expect(jsonDecode(requests[0].body), {
+      'entry_id': 'entry-1',
+      'goal': 'Junior Data Analyst within 3 months',
+    });
+    expect(jsonDecode(requests[1].body), {'text': 'Projects please.'});
+    expect(jsonDecode(requests[2].body), {'text': 'Smaller steps please.'});
+  });
+
+  test('coach errors keep the readable server message', () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({'detail': 'This run is waiting for a plan confirmation.'}),
+        409,
+      ),
+    );
+    addTearDown(client.close);
+    final api = HttpTestingApi('http://localhost:8000', client: client);
+    await expectLater(
+      api.replyCoach('run-1', 'Hello'),
+      throwsA(
+        isA<TestingFailure>().having(
+          (e) => e.message,
+          'message',
+          'This run is waiting for a plan confirmation.',
+        ),
+      ),
+    );
+  });
+
   testWidgets('Testing mode opens the resume analysis page without login', (
     tester,
   ) async {
@@ -23,7 +75,10 @@ void main() {
     await tester.tap(find.byKey(const Key('testing-mode')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Resume analysis'), findsWidgets); // page title and menu item
+    expect(
+      find.text('Resume analysis'),
+      findsWidgets,
+    ); // page title and menu item
     expect(find.text('Choose resume (PDF, DOCX, JPG, PNG)'), findsOneWidget);
     expect(
       find.text('Test logbook (dev)'),
@@ -38,11 +93,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(extensions: const [GlassTokens.night]),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: AnalysisResultView(entry: sampleEntry()),
+      ProviderScope(
+        overrides: [testingApiProvider.overrideWithValue(FakeTestingApi())],
+        child: MaterialApp(
+          theme: ThemeData(extensions: const [GlassTokens.paper]),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AnalysisResultView(entry: sampleEntry()),
+            ),
           ),
         ),
       ),
@@ -219,6 +277,104 @@ void main() {
     expect(asked, isTrue);
   });
 
+  Future<void> startCoach(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Start'));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('starting the coach shows its steps and reply', (tester) async {
+    final api = await pumpResult(tester);
+    expect(
+      find.widgetWithText(TextField, 'Junior Data Analyst within 3 months'),
+      findsOneWidget,
+    );
+    await startCoach(tester);
+    expect(api.coachCalls.single['id'], sampleEntryV2()['id']);
+    expect(
+      api.coachCalls.single['text'],
+      'Junior Data Analyst within 3 months',
+    );
+    expect(find.text('assess_fit'), findsOneWidget);
+    expect(find.text('SQL is covered.'), findsOneWidget);
+    expect(
+      find.text('Why: Check which skill to practise next.'),
+      findsOneWidget,
+    );
+    expect(find.text('ok'), findsOneWidget);
+    expect(find.text('Try a small Tableau project.'), findsOneWidget);
+  });
+
+  testWidgets('a plan can be reviewed and saved', (tester) async {
+    final api = await pumpResult(tester);
+    api.coachRun = sampleCoachRun(waiting: 'plan');
+    await startCoach(tester);
+    expect(find.text('Build a Tableau project (2 weeks)'), findsOneWidget);
+    expect(find.text('Ask for changes'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save this plan'));
+    await tester.tap(find.text('Save this plan'));
+    await tester.pumpAndSettle();
+    expect(api.coachCalls.last['action'], 'confirm');
+    expect(api.coachCalls.last['id'], 'coach-1');
+    expect(find.text('Your plan is saved.'), findsOneWidget);
+    expect(find.text('Mission deadline: 2027-02-06'), findsOneWidget);
+    expect(find.text('Save this plan'), findsNothing);
+  });
+
+  testWidgets('answers and requested changes go to the coach', (tester) async {
+    final api = await pumpResult(tester);
+    await startCoach(tester);
+    await tester.enterText(
+      find.byKey(const Key('coach-answer')),
+      'I prefer projects.',
+    );
+    api.coachRun = sampleCoachRun(waiting: 'plan');
+    await tester.ensureVisible(find.text('Send'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(api.coachCalls.last['action'], 'reply');
+    expect(api.coachCalls.last['text'], 'I prefer projects.');
+    await tester.ensureVisible(find.text('Ask for changes'));
+    await tester.tap(find.text('Ask for changes'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('coach-changes')),
+      'Use smaller steps.',
+    );
+    await tester.ensureVisible(find.text('Send changes'));
+    await tester.tap(find.text('Send changes'));
+    await tester.pumpAndSettle();
+    expect(api.coachCalls.last['action'], 'revise');
+    expect(api.coachCalls.last['text'], 'Use smaller steps.');
+  });
+
+  testWidgets('a coach API error is readable and can be retried', (
+    tester,
+  ) async {
+    final api = await pumpResult(tester);
+    api.coachError = 'The coach is unavailable. Please try again later.';
+    await startCoach(tester);
+    expect(find.text(api.coachError!), findsOneWidget);
+    api.coachError = null;
+    await startCoach(tester);
+    expect(find.text('Try a small Tableau project.'), findsOneWidget);
+  });
+
+  testWidgets('a failed save keeps the plan ready to try again', (
+    tester,
+  ) async {
+    final api = await pumpResult(tester);
+    api.coachRun = sampleCoachRun(waiting: 'plan');
+    await startCoach(tester);
+    api.coachError = 'Please try saving again.';
+    await tester.ensureVisible(find.text('Save this plan'));
+    await tester.tap(find.text('Save this plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please try saving again.'), findsOneWidget);
+    expect(find.text('Save this plan'), findsOneWidget);
+    expect(find.text('Your plan is saved.'), findsNothing);
+  });
+
   Future<void> pumpStatus(
     WidgetTester tester,
     Map<String, dynamic> task, {
@@ -257,12 +413,14 @@ void main() {
     expect(retried, isTrue);
   });
 
-  testWidgets('the analysis page shows AI requests left today', (tester) async {
+  testWidgets('the analysis page shows no daily limit in testing mode', (
+    tester,
+  ) async {
     final container = await pumpApp(tester, wide);
     container.read(routerProvider).go('/');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('testing-mode')));
     await tester.pumpAndSettle();
-    expect(find.text('AI requests left today: 27 of 30'), findsOneWidget);
+    expect(find.text('No daily limit in testing mode'), findsOneWidget);
   });
 }

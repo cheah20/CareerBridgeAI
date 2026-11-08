@@ -94,6 +94,45 @@ class FakeTestingApi implements TestingApi {
     : entries = entries ?? [sampleEntry()];
 
   final List<Map<String, dynamic>> entries;
+  Map<String, dynamic> coachRun = sampleCoachRun();
+  String? coachError;
+  final coachCalls = <Map<String, String>>[];
+
+  Future<Map<String, dynamic>> _coach(
+    String action,
+    String id,
+    String text,
+  ) async {
+    coachCalls.add({'action': action, 'id': id, 'text': text});
+    if (coachError != null) throw TestingFailure(coachError!);
+    return coachRun;
+  }
+
+  @override
+  Future<Map<String, dynamic>> startCoach(String entryId, String goal) =>
+      _coach('start', entryId, goal);
+
+  @override
+  Future<Map<String, dynamic>> replyCoach(String id, String text) =>
+      _coach('reply', id, text);
+
+  @override
+  Future<Map<String, dynamic>> reviseCoach(String id, String text) =>
+      _coach('revise', id, text);
+
+  @override
+  Future<Map<String, dynamic>> confirmCoach(String id) async {
+    await _coach('confirm', id, '');
+    return {
+      'run': {
+        ...coachRun,
+        'waiting_for': null,
+        'draft': null,
+        'reply': 'You can follow your plan now.',
+      },
+      'mission': {'deadline': '2027-02-06'},
+    };
+  }
 
   @override
   Future<Catalog> catalog() async => const Catalog(
@@ -147,8 +186,8 @@ class FakeTestingApi implements TestingApi {
   @override
   Future<Map<String, dynamic>> usage() async => {
     'used_today': 3,
-    'daily_limit': 30,
-    'left_today': 27,
+    'daily_limit': null,
+    'left_today': null,
     'monthly_alert': false,
     'monthly_limited': false,
   };
@@ -392,4 +431,25 @@ Map<String, dynamic> sampleEntryV2() => {
     'score_ms': 5,
     'directions_ms': 20,
   },
+};
+
+Map<String, dynamic> sampleCoachRun({String waiting = 'reply'}) => {
+  'id': 'coach-1',
+  'waiting_for': waiting,
+  'steps': [
+    {
+      'tool': 'assess_fit',
+      'result_summary': 'SQL is covered.',
+      'why_next': 'Check which skill to practise next.',
+      'status': 'ok',
+    },
+  ],
+  'reply': 'Try a small Tableau project.',
+  'draft': waiting == 'plan'
+      ? {
+          'steps': [
+            {'task': 'Build a Tableau project', 'weeks': 2},
+          ],
+        }
+      : null,
 };
