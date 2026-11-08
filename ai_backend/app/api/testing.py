@@ -20,7 +20,7 @@ from app.matching.fit import LEVEL_LABELS, score_fit
 from app.matching.roles import load_roles
 from app.ml.predict import NoDeployedModel, suggest_careers
 from app.services import logbook
-from app.services.resume_markdown import to_markdown, without_personal_details
+from app.services.resume_markdown import candidate_names, to_markdown, without_personal_details
 from app.services.resume_text import MAX_FILE_BYTES, UnsupportedFile, extract_text
 
 MIN_DIRECTION = 0.05
@@ -280,7 +280,8 @@ def advice(entry_id: str) -> dict:
     t0 = time.perf_counter()
     try:
         entry["advice"] = _observe("coach_tips", lambda: coach(role, entry["level_label"], entry["assessment"], from_dict(entry["profile"]).to_dict(),
-                                thinking=True, user_id=TESTER_ID).data, lambda _: "Coaching tips ready", entry["id"])
+                                thinking=True, user_id=TESTER_ID,
+                                known_names=candidate_names(entry.get("markdown", ""))).data, lambda _: "Coaching tips ready", entry["id"])
         entry["advice_error"] = None
         entry["advice_stale"] = False
     except LLMUnavailable as exc:

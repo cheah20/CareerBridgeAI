@@ -7,6 +7,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.llm.profile_extract import from_dict
+from app.llm.redact import clean_profile
+from app.services.resume_markdown import candidate_names
 from app.matching.assess import assess
 from app.matching.fit import LEVEL_LABELS
 from app.matching.roles import UnknownRole, find_role, load_roles
@@ -82,7 +84,8 @@ def _entry(ctx: dict) -> dict:
         raise ToolError("The resume could not be found.")
     if not entry.get("profile"):
         raise ToolError("This resume was read without AI, so its skills are not available. Ask the user to analyse it again.")
-    return entry
+    names = candidate_names(entry.get("markdown", ""))
+    return dict(entry, profile=clean_profile(entry["profile"], names))
 
 
 def _role(role_id: str) -> dict:
