@@ -65,6 +65,87 @@ def revoke(rule_id):
         return row
 
 
+AGENTS = {"career_coach": "Career Coach", "recruitment": "Recruitment helper", "assessment": "Assessment helper"}
+# our own fixed error texts, matched by their start so no user text is kept
+FAILURES = {"You have used today's AI requests": "daily_limit", "The monthly AI budget": "monthly_limit",
+            "AI explanations are not configured": "not_set_up", "The AI service": "ai_down"}
+
+
+def why_failed(run):
+    if "length limit" in (run.get("reply") or ""):
+        return "too_long"
+    failed = [s for s in run.get("steps", []) if s.get("status") == "failed"]
+    if failed and failed[-1].get("tool") == "language_model":
+        text = failed[-1].get("result_summary") or ""
+        return next((code for start, code in FAILURES.items() if text.startswith(start)), "ai_down")
+    return "other"
+
+
+def _day(value):
+    try:
+        return f"{timestamp(value).day} {timestamp(value):%b}"
+    except (TypeError, ValueError):
+        return None
+
+
+# short and long wording for an admin who is not a developer
+def plain(finding):
+    duty, count = finding["duty"], finding.get("count", 1)
+    agent, reason, at = finding.get("agent"), finding.get("reason"), finding.get("at")
+    # records saved before these fields existed
+    if finding.get("source_type") == "run" and not (agent and at and (reason or duty != "failed")):
+        try:
+            run = store.get_run(finding["target_id"])
+        except (ValueError, OSError):
+            run = None
+        # a later version may have failed for another reason, so only trust the same version
+        if not isinstance(run, dict) or run.get("version") != finding.get("version"):
+            run = {}
+        agent, at = agent or run.get("agent"), at or run.get("updated_at")
+        reason = reason or (why_failed(run) if run else "other")
+    name, day = AGENTS.get(agent, "An agent"), _day(at)
+    times = "once" if count == 1 else f"{count} times"
+    if duty == "failed":
+        summary, why, next_step = {
+            "daily_limit": ("Daily AI limit used up", "the AI requests for that day were used up",
+                            "Nothing to fix. It works again the next day."),
+            "monthly_limit": ("Monthly AI limit reached", "the AI requests for this month were used up",
+                              "Nothing to fix. AI help comes back next month."),
+            "not_set_up": ("AI is not set up", "the server has no AI key", "Add the AI key on the server."),
+            "ai_down": ("AI step could not finish", "the AI step could not finish",
+                        "Try again later. If it keeps happening, check the AI service."),
+            "too_long": ("Conversation got too long", "the conversation reached its length limit",
+                         "Ask the person to start a new conversation."),
+        }.get(reason, ("Stopped with an error", "one of its steps stopped with an error",
+                       "Open the run to see which step stopped."))
+        return {"title": f"{name} stopped" + (f" · {day}" if day else ""), "summary": summary,
+                "detail": f"{f'On {day}, the' if day else 'The'} {name} stopped because {why}. "
+                          "The person's saved results were kept.",
+                "next": next_step}
+    return {
+        "stuck": {"title": f"{name} seems stuck", "summary": "No progress for 10+ minutes",
+                  "detail": f"The {name} has not moved for more than 10 minutes. Nothing was restarted.",
+                  "next": "Open the run and look at the last step."},
+        "approval": {"title": "Recruiter approval waiting", "summary": "Waiting more than 1 day",
+                     "detail": "A recruitment step has waited for the recruiter's approval for more than a day.",
+                     "next": "Remind the recruiter, or check the job is still open."},
+        "candidate": {"title": "Candidate reply overdue", "summary": "Past the reply date",
+                      "detail": "A candidate has not answered a request and the reply date has passed.",
+                      "next": "The recruiter can give more time or close the request."},
+        "role_guard": {"title": "Blocked actions", "summary": f"Blocked {times}",
+                       "detail": f"The {name} tried something its role is not allowed to do and was stopped {times}. "
+                                 "The safety rule worked.",
+                       "next": "Nothing to do unless this keeps growing."},
+        "request_errors": {"title": "Server errors", "summary": f"{count} errors in 10 minutes",
+                           "detail": f"The server could not answer {count} requests in the last 10 minutes.",
+                           "next": "Check the server log."},
+        "data_size": {"title": "Test data is large", "summary": f"{count} files in {finding['target_id']}",
+                      "detail": f"The {finding['target_id']} test folder has {count} files and is past the size limit.",
+                      "next": "Clear old test data."},
+    }.get(duty, {"title": "Something to check", "summary": finding.get("fact", ""),
+                 "detail": finding.get("fact", ""), "next": "Open the details."})
+
+
 def run(now: datetime) -> dict | None:
     """one patrol pass; returns the saved record, or None when nothing was found"""
     started = time.perf_counter()
@@ -83,9 +164,9 @@ def _scan(now, started):
     checked = {"runs": 0, "requests": 0, "malformed": 0}
     findings = []
 
-    def add(duty, target, version, fact, count=1, source_type="run"):
+    def add(duty, target, version, fact, count=1, source_type="run", **extra):
         findings.append({"duty": duty, "target_id": target, "version": version,
-                         "fact": fact, "count": count, "source_type": source_type})
+                         "fact": fact, "count": count, "source_type": source_type, **extra})
 
     for path in store.RUNS_DIR.glob("*.json"):
         checked["runs"] += 1
@@ -98,19 +179,20 @@ def _scan(now, started):
                 raise ValueError()
             updated = timestamp(row["updated_at"])
             status = row["status"]
+            about = {"agent": row.get("agent"), "at": updated.isoformat()}
             if status == "running" and now - updated > GRACE:
-                add("stuck", path.stem, version, "Suspected stuck: no recent update.")
+                add("stuck", path.stem, version, "Suspected stuck: no recent update.", **about)
             if status == "failed" and (not previous.get("last_pass") or updated > timestamp(previous["last_pass"])):
-                add("failed", path.stem, version, "Run failed.")
+                add("failed", path.stem, version, "Run failed.", reason=why_failed(row), **about)
             if row.get("agent") == "recruitment":
                 if status == "paused_for_approval" and now - updated > APPROVAL_AGE:
-                    add("approval", path.stem, version, "Recruiter approval is overdue.")
+                    add("approval", path.stem, version, "Recruiter approval is overdue.", **about)
                 due = row.get("context", {}).get("evidence_request", {}).get("due")
                 if row.get("checkpoint", {}).get("waiting_for") == "candidate" and due and timestamp(due) < now:
-                    add("candidate", path.stem, version, "Candidate wait is past its deadline.")
+                    add("candidate", path.stem, version, "Candidate wait is past its deadline.", **about)
             hits = sum(s.get("tool") == "role_guard" and s.get("status") == "blocked" for s in row.get("steps", []))
             if hits:
-                add("role_guard", path.stem, version, "Role guard blocked requests.", hits)
+                add("role_guard", path.stem, version, "Role guard blocked requests.", hits, **about)
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             checked["malformed"] += 1
     requests = activity.recent()

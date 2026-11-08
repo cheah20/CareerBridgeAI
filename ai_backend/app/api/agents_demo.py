@@ -1,5 +1,6 @@
 """Testing mode demo page for the agents and the brain view."""
 
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from sys import maxsize
@@ -101,10 +102,14 @@ def trail(after: datetime | None = None) -> list[dict]:
     for record in patrol_store.records():
         receipt = record["receipt"]
         for n, finding in enumerate(record["findings"], 1):
+            words = patrol.plain(finding)
             rows.append({"id": f"{record['id']}:{n}", "n": n, "flow_id": record["id"], "flow_kind": "admin_patrol",
-                         "interface_id": "admin", "tool": finding["duty"], "status": "waiting",
-                         "result_summary": f"{finding['fact']} ({finding['count']})", "created_at": receipt["finished_at"],
-                         "request_id": None, "ms": None, "target_id": finding["target_id"], "receipt": receipt})
+                         "interface_id": "admin", "tool": words["title"], "plain": words,
+                         "status": "ok" if record.get("reviewed_at") else "waiting",
+                         "reviewed_at": record.get("reviewed_at"),
+                         "result_summary": words["summary"], "created_at": receipt["finished_at"],
+                         "request_id": None, "ms": None, "target_id": finding["target_id"], "receipt": receipt,
+                         "source_type": finding.get("source_type")})
     rows.sort(key=lambda row: datetime.fromisoformat(row["created_at"]))
     return [row for row in rows if after is None or datetime.fromisoformat(row["created_at"]) > after][:500]
 
@@ -148,3 +153,23 @@ def patrol_revoke_rule(rule_id: str) -> dict:
         return patrol.revoke(rule_id)
     except KeyError as exc:
         raise HTTPException(404, "Rule not found.") from exc
+
+
+@router.post("/patrol/records/{record_id}/review")
+def patrol_review(record_id: str) -> dict:
+    if not re.fullmatch(r"[0-9a-f]{32}", record_id):
+        raise HTTPException(404, "Record not found.")
+    with patrol_store.locked():
+        name = f"records/{record_id}.json"
+        record = patrol_store.read(name, None)
+        if record is None:
+            raise HTTPException(404, "Record not found.")
+        if not record.get("reviewed_at"):
+            record["reviewed_at"] = datetime.now(UTC).isoformat()
+            record["reviewed_by"] = "simulated_admin"
+            record.setdefault("review_events", []).append({
+                "record_id": record_id, "event": "reviewed",
+                "who": record["reviewed_by"], "at": record["reviewed_at"],
+            })
+            patrol_store.write(name, record)
+        return record

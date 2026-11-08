@@ -1446,3 +1446,138 @@ def test_patrol_checks_a_few_hundred_runs(patrol_local):
     status = storage.read("status.json", {})
     assert status["checked"]["runs"] == 300
     assert status["duration_ms"] < 1000
+
+
+def test_review_marks_every_finding_done_and_keeps_the_first_time(local):
+    from app.agents import patrol, patrol_store
+    from app.api.agents_demo import patrol_review, trail
+
+    now = datetime.now(UTC)
+    run = store.new_run("career_coach", "fictional", "tester", {})
+    run.update(status="failed", updated_at=(now - timedelta(hours=1)).isoformat())
+    run["steps"] = [{"n": 1, "tool": "role_guard", "status": "blocked",
+                     "result_summary": "blocked", "created_at": now.isoformat()}]
+    store._write(store._path(store.RUNS_DIR, run["id"]), run)
+    record = patrol.run(now)
+    before = [row for row in trail() if row["flow_id"] == record["id"]]
+    assert len(before) == 2
+    assert all(row["status"] == "waiting" and row["reviewed_at"] is None for row in before)
+    reviewed = patrol_review(record["id"])
+    assert datetime.fromisoformat(reviewed["reviewed_at"]).tzinfo is not None
+    assert reviewed["reviewed_by"] == "simulated_admin"
+    assert patrol_review(record["id"]) == reviewed
+    saved = patrol_store.read(f"records/{record['id']}.json", {})
+    assert saved == reviewed
+    assert saved["review_events"] == [{"record_id": record["id"], "event": "reviewed",
+                                       "who": "simulated_admin", "at": reviewed["reviewed_at"]}]
+    after = [row for row in trail() if row["flow_id"] == record["id"]]
+    assert len(after) == len(before)
+    assert all(row["status"] == "ok" and row["reviewed_at"] == reviewed["reviewed_at"] for row in after)
+    assert patrol.run(now + timedelta(seconds=30)) is None
+    patrol.run(now + timedelta(days=8))
+    assert patrol_store.read(f"records/{record['id']}.json", None) is None
+
+
+@pytest.mark.parametrize("record_id", ["a" * 32, "../rules", "../../outside", "/tmp/outside", "bad", "A" * 32])
+def test_review_rejects_missing_and_path_like_ids(local, record_id):
+    from fastapi import HTTPException
+    from app.agents import patrol_store
+    from app.api.agents_demo import patrol_review
+
+    patrol_store.write("rules.json", {"rules": [], "events": []})
+    with pytest.raises(HTTPException) as caught:
+        patrol_review(record_id)
+    assert caught.value.status_code == 404
+    assert patrol_store.read("rules.json", {}) == {"rules": [], "events": []}
+    assert patrol_store.records() == []
+
+
+def _failed_run(summary, tool="language_model", reply=None):
+    run = store.new_run("career_coach", "fictional", "tester", {})
+    run.update(status="failed", updated_at="2026-11-06T05:50:54+00:00", reply=reply)
+    run["steps"] = [{"n": 1, "tool": tool, "status": "failed", "result_summary": summary,
+                     "created_at": "2026-11-06T05:50:54+00:00"}]
+    return run
+
+
+@pytest.mark.parametrize(("summary", "tool", "reply", "reason"), [
+    ("You have used today's AI requests. They reset tomorrow.", "language_model", None, "daily_limit"),
+    ("The AI service is not responding right now.", "language_model", None, "ai_down"),
+    ("AI explanations are not configured on this server.", "language_model", None, "not_set_up"),
+    ("anything", "language_model", None, "ai_down"),
+    ("bad input", "submit_plan", None, "other"),
+    ("", "language_model", "This conversation reached its length limit. A person can look at this run.", "too_long"),
+])
+def test_a_failed_run_gets_a_plain_reason(summary, tool, reply, reason):
+    from app.agents import patrol
+
+    assert patrol.why_failed(_failed_run(summary, tool, reply)) == reason
+
+
+def test_plain_words_for_a_daily_limit_failure():
+    from app.agents import patrol
+
+    words = patrol.plain({"duty": "failed", "target_id": "x", "version": 1, "count": 1, "source_type": "run",
+                          "agent": "career_coach", "reason": "daily_limit", "at": "2026-11-06T05:50:54+00:00"})
+    assert words["title"] == "Career Coach stopped · 6 Nov"
+    assert words["summary"] == "Daily AI limit used up"
+    assert words["detail"].startswith("On 6 Nov, the Career Coach stopped because")
+    assert "Nothing to fix" in words["next"]
+
+
+def test_every_duty_has_plain_words():
+    from app.agents import patrol
+
+    for duty in patrol.DUTIES:
+        words = patrol.plain({"duty": duty, "target_id": "runs", "version": 0, "count": 2, "source_type": "directory"})
+        assert all(words[key] for key in ("title", "summary", "detail", "next"))
+        # no code names like role_guard on screen
+        assert "_" not in words["title"] + words["summary"]
+
+
+def test_an_old_record_reads_the_run_for_its_reason(local):
+    from app.agents import patrol, patrol_store
+    from app.api.agents_demo import trail
+
+    run = _failed_run("You have used today's AI requests. They reset tomorrow.")
+    store._write(store._path(store.RUNS_DIR, run["id"]), run)
+    # saved before findings carried agent, time and reason
+    finding = {"duty": "failed", "target_id": run["id"], "version": run["version"], "fact": "Run failed.", "count": 1,
+               "source_type": "run"}
+    receipt = {"finished_at": "2026-11-08T10:40:24+00:00"}
+    patrol_store.write("records/" + "b" * 32 + ".json", {"id": "b" * 32, "findings": [finding], "receipt": receipt})
+    row = next(r for r in trail() if r["flow_kind"] == "admin_patrol")
+    assert row["tool"] == "Career Coach stopped · 6 Nov"
+    assert row["result_summary"] == "Daily AI limit used up"
+    assert row["status"] == "waiting" and row["plain"]["next"]
+
+
+def test_a_new_failed_finding_keeps_no_error_text(local):
+    from app.agents import patrol
+
+    run = _failed_run("You have used today's AI requests. They reset tomorrow.")
+    store._write(store._path(store.RUNS_DIR, run["id"]), run)
+    finding = next(f for f in patrol.run(datetime.now(UTC))["findings"] if f["duty"] == "failed")
+    assert finding["reason"] == "daily_limit" and finding["agent"] == "career_coach"
+    assert "AI requests" not in json.dumps(finding)
+
+
+def test_an_old_finding_ignores_a_later_version_of_the_run(local):
+    from app.agents import patrol
+
+    run = _failed_run("You have used today's AI requests. They reset tomorrow.")
+    run["version"] = 2
+    store._write(store._path(store.RUNS_DIR, run["id"]), run)
+    words = patrol.plain({"duty": "failed", "target_id": run["id"], "version": 1, "count": 1, "source_type": "run"})
+    assert words["summary"] == "Stopped with an error" and "6 Nov" not in words["title"]
+
+
+@pytest.mark.parametrize("text", ["{not json", "[1, 2]"])
+def test_a_broken_run_file_gives_general_words(local, text):
+    from app.agents import patrol
+
+    run_id = "c" * 32
+    store.RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    (store.RUNS_DIR / f"{run_id}.json").write_text(text, encoding="utf-8")
+    words = patrol.plain({"duty": "failed", "target_id": run_id, "version": 1, "count": 1, "source_type": "run"})
+    assert words["title"] == "An agent stopped"
