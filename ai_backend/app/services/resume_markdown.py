@@ -39,9 +39,15 @@ _JOB_WORDS = re.compile(r"\b(engineer|manager|developer|executive|analyst|office
 _SMALL_WORDS = {"of", "and", "&", "the", "in", "for", "to", "/"}
 
 
+# referee headings, matched as the whole line so "Reference Data Management" stays a skill
+_REFEREE_HEADING = re.compile(r"(references?|referees?)(\s*(&|and)\s*(references?|referees?))?", re.IGNORECASE)
+
+
 def is_heading(line: str) -> bool:
     """A section title such as "WORK EXPERIENCE" or "Key Skills" (not a sentence that mentions experience)."""
     s = line.strip().rstrip(":").strip()
+    if _REFEREE_HEADING.fullmatch(s):
+        return True
     if not s or len(s) > 40 or _BULLET.match(line) or any(ch.isdigit() for ch in s) or s[-1] in ".,;":
         return False
     words = s.split()
@@ -99,7 +105,7 @@ def _is_phone(match: str) -> bool:
     return 8 <= len(digits) <= 15 and not _YEAR_RANGE.match(match.strip())
 
 
-_PERSONAL_SECTIONS = ("reference", "referee", "personal details", "personal information", "personal particulars",
+_PERSONAL_SECTIONS = ("personal details", "personal information", "personal particulars",
                       "personal data", "contact")
 # Where someone lives, written as "City, State" or "City, Country" in the resume header.
 _LOCATION = re.compile(r"^[A-Z][A-Za-z.' ]{1,25},\s*[A-Z][A-Za-z.' ]{1,25}$")
@@ -107,7 +113,8 @@ _LOCATION = re.compile(r"^[A-Z][A-Za-z.' ]{1,25},\s*[A-Z][A-Za-z.' ]{1,25}$")
 
 def _is_personal_section(heading: str) -> bool:
     h = heading.strip().lower()
-    return h in ("details", "info", "my details") or any(w in h for w in _PERSONAL_SECTIONS)
+    return (h in ("details", "info", "my details") or bool(_REFEREE_HEADING.fullmatch(h))
+            or any(w in h for w in _PERSONAL_SECTIONS))
 
 
 @lru_cache(maxsize=1)
