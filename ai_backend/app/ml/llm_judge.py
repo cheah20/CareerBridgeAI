@@ -34,7 +34,7 @@ def review_one(cv: dict, candidates: list[str], field_list: list[str]) -> dict:
         [{"role": "system", "content": SYSTEM_PROMPT},
          {"role": "user", "content": json.dumps({"cv": cv["text"], "candidates": names, "fields": field_list},
                                                 ensure_ascii=False)}],
-        purpose="llm_judge", max_tokens=2500, temperature=0.0, essential=False)
+        purpose="llm_judge", max_tokens=2500, temperature=0.0)
     data = reply.data
     scores = {shown[n]: int(s) for n, s in data.get("scores", {}).items() if n in shown}
     best = data.get("best_category", "none")

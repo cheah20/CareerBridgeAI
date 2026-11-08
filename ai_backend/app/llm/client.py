@@ -77,7 +77,7 @@ def requests_today(user_id: str, now: datetime | None = None) -> int:
 def user_status(user_id: str, settings: Settings | None = None) -> dict:
     s = settings or get_settings()
     used = requests_today(user_id)
-    limit = None if s.testing_mode else s.llm_daily_requests_per_user
+    limit = None if s.testing_mode or s.llm_daily_requests_per_user <= 0 else s.llm_daily_requests_per_user
     return {"used_today": used, "daily_limit": limit,
             "left_today": None if limit is None else max(limit - used, 0)}
 
@@ -92,14 +92,16 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def _guard(s: Settings, purpose: str, user_id: str | None, essential: bool) -> None:
+def _guard(s: Settings, purpose: str, user_id: str | None) -> None:
     """Stop the request when the user's daily limit or the monthly budget is used up."""
-    if not s.testing_mode and user_id is not None and requests_today(user_id) >= s.llm_daily_requests_per_user:
+    daily = s.llm_daily_requests_per_user
+    if not s.testing_mode and daily > 0 and user_id is not None and requests_today(user_id) >= daily:
         _log({"timestamp": _now(), "purpose": purpose, "model": s.deepseek_model,
               "user": user_id, "status": "blocked_daily", "cost_usd": 0.0})
         raise DailyLimitReached("You have used today's AI requests. They reset tomorrow, and your score still works without them.")
     status = budget_status(s)
-    if status["limited"] and not essential:
+    # a hard cap: no request type may go past it
+    if status["limited"]:
         _log({"timestamp": _now(), "purpose": purpose, "model": s.deepseek_model,
               "user": user_id, "status": "blocked_budget", "cost_usd": 0.0})
         raise BudgetExceeded("The monthly AI budget has been reached. AI explanations will return next month.")
@@ -118,7 +120,6 @@ def chat_json(
     messages: list[dict],
     *,
     purpose: str,
-    essential: bool = False,
     max_tokens: int = 2500,
     temperature: float = 0.3,
     thinking: bool = True,
@@ -149,7 +150,7 @@ def chat_json(
               "user": user_id, "status": "cache_hit", "cost_usd": 0.0})
         return LLMReply(json.loads(cache_file.read_text(encoding="utf-8")), cached=True, cost_usd=0.0)
 
-    _guard(s, purpose, user_id, essential)
+    _guard(s, purpose, user_id)
 
     entry = {"timestamp": datetime.now(UTC).isoformat(timespec="seconds"), "purpose": purpose, "model": s.deepseek_model,
              "user": user_id}
@@ -220,7 +221,7 @@ def chat_tools(
     s = settings or get_settings()
     if not s.deepseek_api_key:
         raise LLMUnavailable("AI explanations are not configured on this server.")
-    _guard(s, purpose, user_id, essential=False)
+    _guard(s, purpose, user_id)
     payload = {"model": s.deepseek_model, "messages": messages, "tools": tools, "tool_choice": "auto",
                "max_tokens": max_tokens + (REASONING_HEADROOM if thinking else 0), "temperature": temperature}
     if not thinking:
