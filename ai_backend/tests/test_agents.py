@@ -48,6 +48,9 @@ def local(tmp_path, monkeypatch):
     monkeypatch.setattr(events, "EVENTS_DIR", tmp_path / "agents")
     monkeypatch.setattr(store, "RUNS_DIR", tmp_path / "runs")
     monkeypatch.setattr(store, "MISSIONS_DIR", tmp_path / "missions")
+    # never read the real patrol records or the real logbook folder
+    monkeypatch.setattr("app.agents.patrol_store.PATROL_DIR", tmp_path / "patrol")
+    monkeypatch.setattr("app.services.logbook.LOGBOOK_DIR", tmp_path / "logbook")
     monkeypatch.setattr("app.services.logbook.get_entry", lambda entry_id, folder=None: ENTRY if entry_id == ENTRY["id"] else None)
 
 
@@ -1321,3 +1324,125 @@ def test_cleaned_text_keeps_the_same_skill_coverage_and_experience():
         assert after.years_estimate == before.years_estimate == 1.0
         assert after.matched == before.matched
         assert after.score == before.score
+
+
+@pytest.fixture
+def patrol_local(tmp_path, monkeypatch):
+    from app.agents import patrol, patrol_store
+    from app.services import logbook
+
+    monkeypatch.setattr(patrol_store, "PATROL_DIR", tmp_path / "patrol")
+    monkeypatch.setattr(logbook, "LOGBOOK_DIR", tmp_path / "logbook")
+    return patrol, patrol_store
+
+
+def test_patrol_quiet_pass_and_waits_are_not_stuck(patrol_local):
+    patrol, storage = patrol_local
+    now = datetime.now(UTC)
+    for status, age in (("paused_for_approval", 20), ("paused_for_user", 20), ("running", 1)):
+        row = store.new_run("career_coach", "Aina Example private resume", "tester", {})
+        row.update(status=status, updated_at=(now - timedelta(minutes=age)).isoformat())
+        store._write(store._path(store.RUNS_DIR, row["id"]), row)
+    assert patrol.run(now) is None
+    assert storage.records() == []
+    assert storage.read("status.json", {})["checked"]["runs"] == 3
+
+
+def test_patrol_finds_duties_without_private_text_and_dedupes(patrol_local):
+    patrol, storage = patrol_local
+    now = datetime.now(UTC)
+    for status in ("running", "failed", "paused_for_approval", "paused_for_user"):
+        row = store.new_run("recruitment", "Aina Example private resume", "tester", {
+            "evidence_request": {"due": (now - timedelta(days=1)).isoformat(), "question": "private reply"}})
+        row.update(status=status, updated_at=(now - timedelta(days=2)).isoformat())
+        row["checkpoint"]["waiting_for"] = "candidate" if status == "paused_for_user" else "approval"
+        row["steps"] = [{"tool": "role_guard", "status": "blocked", "result_summary": "private reply"}]
+        store._write(store._path(store.RUNS_DIR, row["id"]), row)
+    (store.RUNS_DIR / "bad.json").write_text("{")
+    record = patrol.run(now)
+    assert {f["duty"] for f in record["findings"]} == {"stuck", "failed", "approval", "candidate", "role_guard"}
+    assert "Aina" not in json.dumps(record) and "private reply" not in json.dumps(record)
+    assert patrol.run(now + timedelta(seconds=30)) is None
+    assert record["receipt"]["model_used"] is False
+    patrol.run(now + timedelta(days=8))
+    assert not (storage.PATROL_DIR / "records" / f"{record['id']}.json").exists()
+
+
+def test_patrol_counts_only_server_errors_and_data_size(patrol_local, monkeypatch):
+    patrol, storage = patrol_local
+    now = datetime.now(UTC)
+    monkeypatch.setattr(patrol, "SIZE_COUNT", 0)
+    store._write(store.MISSIONS_DIR / ("a" * 32 + ".json"), {})
+    monkeypatch.setattr(activity, "recent", lambda: [{"status": "refused", "created_at": now.isoformat()}] * 5)
+    assert {f["duty"] for f in patrol.run(now)["findings"]} == {"data_size"}
+    monkeypatch.setattr(activity, "recent", lambda: [{"status": "failed", "created_at": now.isoformat()}] * 3)
+    assert {f["duty"] for f in patrol.run(now)["findings"]} == {"request_errors"}
+
+
+@pytest.mark.parametrize("state", ["off", "expired", "revoked", "enabled"])
+def test_patrol_dispatches_only_current_enabled_rules(patrol_local, state):
+    patrol, storage = patrol_local
+    now = datetime.now(UTC)
+    row = store.new_run("career_coach", "private", "tester", {})
+    row.update(updated_at=(now - timedelta(hours=1)).isoformat())
+    store._write(store._path(store.RUNS_DIR, row["id"]), row)
+    rule = patrol.edit_rule("stale_runs", "stuck")
+    assert not rule["enabled"] and rule["version"] == 1
+    if state != "off":
+        rule = patrol.edit_rule("stale_runs", "stuck", True, ["create_incident"],
+                                (now + timedelta(minutes=5)).isoformat(), 1)
+        assert rule["version"] == 2
+    if state == "revoked":
+        assert patrol.revoke("stale_runs")["version"] == 3
+    if state == "expired":
+        now += timedelta(minutes=6)
+    record = patrol.run(now)
+    assert bool(record["incidents"]) == (state == "enabled")
+    assert store.get_run(row["id"]) == row
+    with pytest.raises(ValueError):
+        patrol.edit_rule("unsafe", "stuck", allowed_action_ids=["restart"])
+
+
+def test_parallel_patrols_save_one_record(patrol_local):
+    from concurrent.futures import ThreadPoolExecutor
+
+    patrol, storage = patrol_local
+    now = datetime.now(UTC)
+    row = store.new_run("career_coach", "private", "tester", {})
+    row["updated_at"] = (now - timedelta(hours=1)).isoformat()
+    store._write(store._path(store.RUNS_DIR, row["id"]), row)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(patrol.run, [now] * 4))
+    assert sum(result is not None for result in results) == 1
+    assert len(storage.records()) == 1
+
+
+def test_patrol_api_keeps_the_local_guard(patrol_local):
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    from app.api.agents_demo import PatrolRule, patrol_edit_rule, patrol_rules, patrol_revoke_rule, patrol_status, router
+    from app.api.testing import local_only
+
+    assert patrol_status()["records"] == []
+    assert patrol_edit_rule(PatrolRule(id="stale", scope="stuck"))["enabled"] is False
+    assert patrol_rules()["rules"][0]["version"] == 1
+    assert patrol_revoke_rule("stale")["version"] == 2
+    with pytest.raises(HTTPException):
+        patrol_edit_rule(PatrolRule(id="bad", scope="stuck", allowed_action_ids=["contact"]))
+    with pytest.raises(HTTPException):
+        local_only(Request({"type": "http", "client": ("192.0.2.1", 5000)}))
+    for route in router.routes:
+        if route.path.startswith("/testing/agents/patrol"):
+            assert any(dependency.call is local_only for dependency in route.dependant.dependencies)
+
+
+def test_patrol_checks_a_few_hundred_runs(patrol_local):
+    patrol, storage = patrol_local
+    now = datetime.now(UTC)
+    for _ in range(300):
+        row = store.new_run("career_coach", "fictional", "tester", {})
+        store._write(store._path(store.RUNS_DIR, row["id"]), row)
+    assert patrol.run(now) is None
+    status = storage.read("status.json", {})
+    assert status["checked"]["runs"] == 300
+    assert status["duration_ms"] < 1000

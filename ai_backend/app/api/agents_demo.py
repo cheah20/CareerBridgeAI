@@ -4,10 +4,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from sys import maxsize
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 from fastapi.responses import FileResponse
 
-from app.agents import activity, store
+from app.agents import activity, patrol, patrol_store, store
 from app.agents.recruit_tools import RECRUIT_TOOLS
 from app.agents.tools import COACH_TOOLS
 from app.api.testing import local_only
@@ -96,5 +97,54 @@ def trail(after: datetime | None = None) -> list[dict]:
             continue
         rows.append({**row, "flow_id": row.get("flow_id"),
                      "flow_kind": "analysis" if row.get("flow_id") else "request"})
+    # each saved patrol pass becomes one admin lane, one bead per finding
+    for record in patrol_store.records():
+        receipt = record["receipt"]
+        for n, finding in enumerate(record["findings"], 1):
+            rows.append({"id": f"{record['id']}:{n}", "n": n, "flow_id": record["id"], "flow_kind": "admin_patrol",
+                         "interface_id": "admin", "tool": finding["duty"], "status": "waiting",
+                         "result_summary": f"{finding['fact']} ({finding['count']})", "created_at": receipt["finished_at"],
+                         "request_id": None, "ms": None, "target_id": finding["target_id"], "receipt": receipt})
     rows.sort(key=lambda row: datetime.fromisoformat(row["created_at"]))
     return [row for row in rows if after is None or datetime.fromisoformat(row["created_at"]) > after][:500]
+
+
+class PatrolRule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    scope: str
+    enabled: bool = False
+    allowed_action_ids: list[str] = Field(default_factory=list)
+    expires_at: datetime | None = None
+    expected_version: int = Field(default=0, ge=0)
+
+
+@router.get("/patrol")
+def patrol_status() -> dict:
+    with patrol_store.locked():
+        return {"status": patrol_store.read("status.json", {}), "records": patrol_store.records()[:50]}
+
+
+@router.get("/patrol/rules")
+def patrol_rules() -> dict:
+    with patrol_store.locked():
+        return patrol.rules()
+
+
+@router.put("/patrol/rules")
+def patrol_edit_rule(body: PatrolRule) -> dict:
+    try:
+        values = body.model_dump()
+        values["rule_id"] = values.pop("id")
+        values["expires_at"] = body.expires_at.isoformat() if body.expires_at else None
+        return patrol.edit_rule(**values)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/patrol/rules/{rule_id}/revoke")
+def patrol_revoke_rule(rule_id: str) -> dict:
+    try:
+        return patrol.revoke(rule_id)
+    except KeyError as exc:
+        raise HTTPException(404, "Rule not found.") from exc
