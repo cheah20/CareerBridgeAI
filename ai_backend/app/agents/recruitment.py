@@ -135,3 +135,54 @@ def expire(run: dict, now: datetime | None = None, **kw) -> dict:
     return orchestrator.resume(run, {"candidate"}, "The candidate did not answer in time. Now build the report.",
                                RECRUIT_TOOLS, SYSTEM, **kw)
 
+
+def prepare(run: dict, event: dict, **kw) -> dict:
+    started = event["prep"].get("started_at", store.now())
+    try:
+        run = orchestrator.advance(run, RECRUIT_TOOLS, SYSTEM, **kw)
+    except orchestrator.LLMUnavailable:
+        run["status"] = "failed"
+    fallback = False
+    if run["status"] == "failed":
+        if event["prep"]["tries"] < 3:
+            run.update(status="preparing", finished_at=None, reply="The evidence report is being prepared.")
+            store.save_run(run)
+            return run
+        fallback = True
+        _rules_report(run)
+    run["receipt"] = {
+        "kind": "automatic", "actor": "Recruitment helper", "trigger": "new application",
+        "started_at": started, "finished_at": store.now(),
+        "checked": {"skills": len(run["context"].get("report", run["context"].get("evidence", {})).get("skills", []))},
+        "sources": [{"type": "application", "id": event["id"], "version": event.get("version", 1)}],
+        "policy": None, "model_used": not fallback and any(t.get("ok") for t in run.get("turns", [])),
+        "next_decision": "Recruiter review"}
+    store.save_run(run)
+    return run
+
+
+def _rules_report(run: dict) -> None:
+    run["checkpoint"].update(waiting_for=None, draft=None)
+    run["context"].pop("evidence", None)
+    for name in ("read_application", "read_resume", "extract_job_skills", "check_evidence", "build_report"):
+        tool = next(t for t in RECRUIT_TOOLS if t.name == name)
+        values = {"why": "Prepare the evidence report."}
+        if name == "check_evidence":
+            values["skills"] = run["context"]["requirements"]["required"]
+            # the skills typed in the application when the text gave none
+            values["skills"] = (values["skills"] or run["context"]["requirements"]["nice_to_have"]
+                                or run["context"]["job"]["skills"])
+        if name == "build_report":
+            rows = run["context"]["evidence"]["skills"]
+            values["summary"] = "; ".join(f"{r['skill']}: {r['evidence_level']}" for r in rows) + "."
+        args = tool.args.model_validate(values)
+        if tool.check:
+            tool.check(run["context"], args)
+        result, summary, status, tries, ms = orchestrator._run_tool(run, tool, args)
+        orchestrator._step(run, name, orchestrator._inputs(values), summary, status, args.why, tries, ms)
+        if status == "failed":
+            raise ValueError(summary)
+        if tool.keep:
+            run["context"][tool.keep] = result
+        store.save_run(run)
+    run.update(status="done", finished_at=store.now(), reply="The evidence report is ready for recruiter review.")

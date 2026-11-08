@@ -53,6 +53,9 @@ class Element {
 
 const html = fs.readFileSync(path.join(__dirname, 'demo.html'), 'utf8');
 const inbox = {last_pass:null, last_error:null, heartbeat_on:false, open:0, groups:[]};
+const ready = [
+  {run_id:'r-old', job_title:'Data <b>Analyst</b>', applied_at:'2026-11-08T09:00:00Z', state:'ready', receipt:{model_used:false}},
+  {run_id:'r-new', job_title:'Junior Analyst', applied_at:'2026-11-08T10:00:00Z', state:'preparing', receipt:null}];
 const elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(match => [match[1], new Element()]));
 const runs = [
   {id:'run-1', agent:'career_coach', goal:'Sample analyst plan', status:'paused_for_user',
@@ -87,7 +90,7 @@ const context = vm.createContext({
   window:{matchMedia:() => ({get matches() { return reducedMotion; }})},
   setInterval(fn, ms) { assert.equal(ms, 1500); intervals.set(++timerId, fn); return timerId; },
   clearInterval(id) { intervals.delete(id); },
-  setTimeout(fn, ms) { assert.ok([400, 700].includes(ms)); timeouts.set(++timerId, fn); return timerId; },
+  setTimeout(fn, ms) { assert.ok([400, 700, 3000].includes(ms)); timeouts.set(++timerId, fn); return timerId; },
   clearTimeout(id) { timeouts.delete(id); },
   document:{
     hidden:false,
@@ -101,6 +104,7 @@ const context = vm.createContext({
     let data;
     if (url.includes('/trail')) data = trail.filter(item => !url.includes('?after=') || item.created_at > decodeURIComponent(url.split('?after=')[1]));
     else if (url.endsWith('/patrol/inbox')) data = inbox;
+    else if (url.endsWith('/recruitment/ready')) data = ready;
     else if (url.endsWith('/system')) data = system;
     else if (url.includes('/trace/')) data = system.recent_steps.filter(step => step.request_id === url.split('/').pop());
     else if (url === '/testing/logbook') data = [{id:'sample', file_name:'sample-resume.pdf'}];
@@ -352,6 +356,21 @@ async function check() {
   assert.equal(run('row.cards[1].scrolled.behavior'), 'instant');
   assert.equal(run('trailFollow'), false);
   console.log('PASS inbox: checks off, no check yet, all clear and failed check');
+  await run('loadReady()');
+  const list = elements.get('ready-list'), shownRows = list.children.map(node => node.innerHTML);
+  assert.equal(shownRows.length, 2);
+  assert.match(shownRows[0], /Applied 2026-11-08 09:00 · Ready for review/);
+  assert.match(shownRows[0], /Prepared automatically/);
+  assert.ok(!shownRows[0].includes('<b>Analyst</b>'));
+  assert.match(shownRows[1], /Being prepared/);
+  assert.match(list.innerHTML, /Nothing is ranked or hidden/);
+  const readyTimers = () => [...timeouts.values()].filter(fn => String(fn).includes('loadReady')).length;
+  await elements.get('tabs').children.find(node => node.textContent === 'Recruitment').onclick();
+  await Promise.all([run('loadReady()'), run('loadReady()')]);
+  assert.equal(readyTimers(), 1, 'overlapping loads keep one timer');
+  await elements.get('tabs').children.find(node => node.textContent === 'Events').onclick();
+  assert.equal(readyTimers(), 0, 'leaving the tab stops the list');
+  console.log('PASS ready list: arrival order, plain states, marker and escaping');
   console.log('PASS lifecycle: hidden page stops polling, one timer, replay cancels, run requests read only');
 }
 check().catch(error => { console.error(error); process.exitCode = 1; });

@@ -155,9 +155,11 @@ section[hidden] { display:none !important; }
 <label>Sample resume<select id="recruit-resume" required>
 </select>
 </label>
-<button>Start</button>
+<button>Start</button> <button type="button" id="apply-sample">Send as an application</button>
+<p class="muted">Start runs it now for the recruiter. Send as an application acts like a job seeker applying; the report is then prepared in the background.</p>
 </form>
-<div id="recruit-run" class="panel">Start an evidence report.</div>
+<div><section id="ready-list" class="panel" aria-label="Ready for review" aria-live="polite"></section>
+<div id="recruit-run" class="panel">Start an evidence report.</div></div>
 </div>
 </section>
 <section id="Events" hidden>
@@ -283,10 +285,13 @@ for (const name of ['Brain','Coach','Recruitment','Events']) {
     for (const tab of ['Brain','Coach','Recruitment','Events']) $(tab).hidden = tab !== name;
     for (const item of $('tabs').children) item.setAttribute('aria-selected', String(item.textContent === name));
     stopReplay();
+    clearTimeout(readyTimer);
+    readyRequest++;
     inspection++;
     pollBrain();
     if (name === 'Brain') await loadBrain();
     if (name === 'Events') await loadNotifications();
+    if (name === 'Recruitment') await loadReady();
   }, $('tabs'));
 }
 $('tabs').firstElementChild.setAttribute('aria-selected', 'true');
@@ -471,7 +476,7 @@ function reportHtml(report) {
 }
 function showRun(run, target) {
   const host = $(target), waiting = run.waiting_for ?? run.checkpoint?.waiting_for;
-  host.innerHTML = state(run) + `<p>${escape(run.reply)}</p>` + steps(run);
+  host.innerHTML = receiptHtml(run.receipt) + state(run) + `<p>${escape(run.reply)}</p>` + steps(run);
   if (run.context?.report) host.insertAdjacentHTML('beforeend', reportHtml(run.context.report));
   const controls = document.createElement('div');
   controls.className = 'actions';
@@ -541,6 +546,36 @@ $('recruit-form').onsubmit = event => {
     skills:$('skills').value.split(',').map(skill => skill.trim()).filter(Boolean)
   }));
 };
+$('apply-sample').onclick = () => safely(async () => {
+  await api(base + '/events/apply', 'POST', {
+    entry_id:$('recruit-resume').value, job_title:$('title').value, job_description:$('description').value,
+    skills:$('skills').value.split(',').map(skill => skill.trim()).filter(Boolean)});
+  await loadReady();
+});
+const readyWords = {preparing:'Being prepared', ready:'Ready for review', 'needs your approval':'Needs your approval',
+  'waiting for the candidate':'Waiting for the candidate', 'could not prepare':'Could not be prepared', decided:'Decided'};
+let readyTimer = null, readyRequest = 0;
+// applications in the order they arrived, never by score
+async function loadReady() {
+  clearTimeout(readyTimer);
+  // only the newest answer draws and schedules, so timers never pile up
+  const request = ++readyRequest;
+  const rows = await api(base + '/recruitment/ready'), panel = $('ready-list');
+  if (request !== readyRequest) return;
+  panel.replaceChildren();
+  panel.insertAdjacentHTML('beforeend', '<h3>Ready for review</h3><p class="muted">In the order people applied. Nothing is ranked or hidden.</p>'
+    + (rows.length ? '' : '<p>No applications yet.</p>'));
+  for (const row of rows) {
+    const label = !row.receipt ? '' : row.receipt.model_used ? 'AI-assisted preparation' : 'Prepared automatically';
+    const item = button('', () => safely(async () => showRun(await api(base + '/runs/' + encodeURIComponent(row.run_id)), 'recruit-run')), panel);
+    item.style.cssText = 'display:block;width:100%;text-align:left;margin-top:8px';
+    item.innerHTML = `<b>${escape(row.job_title)}</b>
+      <p>Applied ${escape((row.applied_at || '').slice(0, 16).replace('T', ' '))} · ${escape(readyWords[row.state] || row.state)}</p>
+      ${label ? `<p class="muted">${escape(label)}</p>` : ''}`;
+  }
+  // keep checking while a report is still being prepared
+  if (rows.some(row => row.state === 'preparing') && !$('Recruitment').hidden) readyTimer = setTimeout(() => safely(loadReady), 3000);
+}
 async function loadNotifications() {
   const rows = await api(base + '/notifications');
   $('notifications').innerHTML = rows.length ? rows.map(row => `<article class="step">
@@ -662,8 +697,9 @@ window.addEventListener?.('resize', drawTrailLines);
 function receiptHtml(receipt, reviewed = false) {
   if (!receipt) return '';
   const label = receipt.model_used ? 'AI-assisted preparation' : 'Prepared automatically';
-  const seen = receipt.checked || {}, trigger = {'scheduled patrol': 'Regular check'}[receipt.trigger] || receipt.trigger;
-  const looked = [seen.runs != null && `${seen.runs} agent runs`, seen.requests != null && `${seen.requests} recent requests`]
+  const seen = receipt.checked || {}, trigger = {'scheduled patrol': 'Regular check', 'new application': 'A new application'}[receipt.trigger] || receipt.trigger;
+  const looked = [seen.runs != null && `${seen.runs} agent runs`, seen.requests != null && `${seen.requests} recent requests`,
+    seen.skills != null && `${seen.skills} skills`]
     .filter(Boolean).join(' and ');
   return `<div class="receipt"><b>${label} · ${escape(receipt.actor)}</b>
     <p class="muted">${escape(trigger)} · ${escape((receipt.finished_at || '').slice(0, 16).replace('T', ' '))}

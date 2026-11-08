@@ -177,3 +177,8 @@ def apply(entry_id: Annotated[str, Body()], job_title: Annotated[str, Body(min_l
         return result
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found in the logbook.")
+
+
+@router.get("/recruitment/ready")
+def ready() -> list[dict]:
+    return events.ready(TESTER_ID)
