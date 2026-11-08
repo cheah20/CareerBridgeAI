@@ -433,8 +433,18 @@ Map<String, dynamic> sampleEntryV2() => {
   },
 };
 
-Map<String, dynamic> sampleCoachRun({String waiting = 'reply'}) => {
+Map<String, dynamic> sampleCoachRun({
+  String waiting = 'reply',
+  int modelCalls = 2,
+  bool failedTurns = false,
+}) => {
   'id': 'coach-1',
+  'goal': 'Junior Data Analyst within 3 months',
+  'model_calls': modelCalls,
+  'turns': [
+    for (var i = 1; i <= modelCalls; i++) {'n': i, 'ok': !failedTurns},
+  ],
+  'updated_at': '2026-11-08T09:30:00+00:00',
   'waiting_for': waiting,
   'steps': [
     {

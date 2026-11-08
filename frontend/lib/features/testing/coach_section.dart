@@ -124,6 +124,7 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
                 style: TextStyle(color: t.textSub),
               ),
             ),
+          if (_run != null) _Receipt(run: _run!, saved: _mission != null),
           for (final step in _run?['steps'] as List? ?? [])
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -222,6 +223,81 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(_error!, style: TextStyle(color: t.danger)),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+// who did this, why, and what waits for the person
+class _Receipt extends StatefulWidget {
+  const _Receipt({required this.run, required this.saved});
+
+  final Map<String, dynamic> run;
+  final bool saved;
+
+  @override
+  State<_Receipt> createState() => _ReceiptState();
+}
+
+class _ReceiptState extends State<_Receipt> {
+  bool _open = false;
+
+  Map<String, dynamic> get run => widget.run;
+
+  String get _next => switch (run['waiting_for']) {
+    'plan' => 'Waiting for you to confirm the plan',
+    'user' || 'reply' => 'Waiting for your answer',
+    _ => run['status'] == 'failed' ? 'Stopped, see the steps' : 'Done',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    // only a model answer that came back counts, not a failed attempt
+    final turns = run['turns'] as List?;
+    final usedAi = turns == null
+        ? (run['model_calls'] as num? ?? 0) > 0
+        : turns.any((turn) => turn is Map && turn['ok'] == true);
+    final steps = (run['steps'] as List? ?? []).length;
+    final updated = run['updated_at'] as String?;
+    final time = updated == null
+        ? ''
+        : ' · ${updated.substring(0, updated.length.clamp(0, 16)).replaceFirst('T', ' ')}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: t.textSub),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            usedAi
+                ? 'AI-assisted preparation · Career Coach'
+                : 'Prepared automatically · Career Coach',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            'Started by your goal$time · $_next',
+            style: TextStyle(color: t.textSub),
+          ),
+          TextButton(
+            key: const Key('coach-receipt'),
+            onPressed: () => setState(() => _open = !_open),
+            child: Text(_open ? 'Hide details' : 'Why this appeared'),
+          ),
+          if (_open) ...[
+            Text('Your goal: ${run['goal'] ?? ''}'),
+            Text(
+              '$steps recorded step${steps == 1 ? '' : 's'} · '
+              '${usedAi ? 'the AI chose each next step' : 'no AI was used'}'
+              ' · ${widget.saved ? 'Your plan is saved' : 'The plan is saved only after you confirm'}',
+              style: TextStyle(color: t.textSub),
+            ),
+          ],
         ],
       ),
     );

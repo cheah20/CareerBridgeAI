@@ -305,6 +305,44 @@ void main() {
     expect(find.text('Try a small Tableau project.'), findsOneWidget);
   });
 
+  testWidgets('the coach result says who prepared it and what waits', (
+    tester,
+  ) async {
+    final api = await pumpResult(tester);
+    api.coachRun = sampleCoachRun(waiting: 'plan');
+    await startCoach(tester);
+    expect(find.text('AI-assisted preparation · Career Coach'), findsOneWidget);
+    expect(
+      find.textContaining('Waiting for you to confirm the plan'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Why this appeared'));
+    await tester.tap(find.text('Why this appeared'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Your goal: Junior Data Analyst within 3 months'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a run without the AI is not labelled as AI', (tester) async {
+    final api = await pumpResult(tester);
+    api.coachRun = sampleCoachRun(modelCalls: 0);
+    await startCoach(tester);
+    expect(find.text('Prepared automatically · Career Coach'), findsOneWidget);
+    expect(find.textContaining('AI-assisted'), findsNothing);
+  });
+
+  testWidgets('failed model attempts are not labelled as AI work', (
+    tester,
+  ) async {
+    final api = await pumpResult(tester);
+    api.coachRun = sampleCoachRun(failedTurns: true);
+    await startCoach(tester);
+    expect(find.text('Prepared automatically · Career Coach'), findsOneWidget);
+    expect(find.textContaining('AI-assisted'), findsNothing);
+  });
+
   testWidgets('a plan can be reviewed and saved', (tester) async {
     final api = await pumpResult(tester);
     api.coachRun = sampleCoachRun(waiting: 'plan');
@@ -319,6 +357,11 @@ void main() {
     expect(find.text('Your plan is saved.'), findsOneWidget);
     expect(find.text('Mission deadline: 2027-02-06'), findsOneWidget);
     expect(find.text('Save this plan'), findsNothing);
+    await tester.ensureVisible(find.text('Why this appeared'));
+    await tester.tap(find.text('Why this appeared'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your plan is saved'), findsWidgets);
+    expect(find.textContaining('only after you confirm'), findsNothing);
   });
 
   testWidgets('answers and requested changes go to the coach', (tester) async {

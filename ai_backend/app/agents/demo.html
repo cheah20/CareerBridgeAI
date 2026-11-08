@@ -105,6 +105,8 @@ section[hidden] { display:none !important; }
 .trail-strip.dragging { cursor:grabbing; }
 .trail-strip svg { display:block; min-width:0; min-height:0; height:180px; overflow:visible; }
 .trail-card { cursor:pointer; }
+.receipt { border:1px solid #94a5c3; border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+.receipt p { margin:4px 0; }
 .trail-card:focus-visible rect { stroke:#fff; stroke-width:2; }
 .trail-unfold .trail-strand { stroke-dasharray:5000; stroke-dashoffset:5000; animation:trail-draw .9s ease forwards; }
 .trail-unfold .trail-card { animation:trail-fade .35s ease both; }
@@ -581,7 +583,7 @@ safely(async () => {
 });
 let brainView = 'trail', trailAfter = '', trailLoaded = false, trailZoom = 1, trailFollow = true;
 const trailRows = new Map(), trailSeen = new Set(), trailSections = new Map(), trailCounts = new Map();
-const trailNames = {analysis:'Analysis', career_coach:'Coach', recruitment:'Recruitment', assessment:'Assessment', request:'Requests'};
+const trailNames = {analysis:'Analysis', career_coach:'Coach', recruitment:'Recruitment', assessment:'Assessment', request:'Requests', admin_patrol:'Admin patrol'};
 function setBrainView(view) {
   brainView = view;
   $('trail-wrap').hidden = view !== 'trail';
@@ -637,13 +639,27 @@ function drawTrailLines() {
   $('trail-lines').setAttribute('height', height);
 }
 window.addEventListener?.('resize', drawTrailLines);
+// same marker as the app: who did it, why, and what waits for a person
+function receiptHtml(receipt) {
+  if (!receipt) return '';
+  const label = receipt.model_used ? 'AI-assisted preparation' : 'Prepared automatically';
+  const checked = Object.entries(receipt.checked || {}).filter(([key]) => !key.endsWith('_bytes'))
+    .map(([key, value]) => `${escape(key.replace('_', ' '))} ${escape(value)}`).join(', ');
+  return `<div class="receipt"><b>${label} · ${escape(receipt.actor)}</b>
+    <p class="muted">${escape(receipt.trigger)} · ${escape((receipt.finished_at || '').slice(0, 16).replace('T', ' '))}
+    · ${escape(receipt.next_decision || 'nothing waits')}</p>
+    <details><summary>Why this appeared</summary><p>Checked: ${checked || 'not recorded'}</p>
+    <p>Sources: ${(receipt.sources || []).map(s => escape(`${s.type} ${String(s.id).slice(0, 8)} v${s.version}`)).join(', ') || 'none'}</p>
+    <p>Rule: ${receipt.policy ? escape(`${receipt.policy.id} v${receipt.policy.version}`) : 'observe only, no rule acted'}</p>
+    <p>AI model used: ${receipt.model_used ? 'yes' : 'no'}</p></details></div>`;
+}
 function trailDetails(item, label) {
   inspection++;
   const panel = $('details');
-  panel.innerHTML = `<h3>${escape(item.tool)}</h3><p>Time: ${escape(item.created_at)}</p>
+  panel.innerHTML = receiptHtml(item.receipt) + `<h3>${escape(item.tool)}</h3><p>Time: ${escape(item.created_at)}</p>
     <p>Interface: ${escape(item.interface_id)}</p><p>Flow: ${escape(label)} ${escape(item.flow_id || '')}</p>
     <p>Function: ${escape(item.tool)}</p><p>Status: ${escape(item.status)}</p>
-    <p>${escape(item.result_summary)}</p><p>${escape(item.ms ?? 'Unknown')} ms</p>
+    <p>${escape(item.result_summary)}</p>${item.ms == null ? '' : `<p>${escape(item.ms)} ms</p>`}
     <p>Request id: ${escape(item.request_id || 'None')}</p>`;
   if (item.request_id) button('Copy request id', () => navigator.clipboard.writeText(item.request_id), panel);
   if (['career_coach','recruitment','assessment'].includes(item.flow_kind)) button('Open run in Explore', async () => {
@@ -699,7 +715,7 @@ function drawDna(row, pop) {
       <line x1="${x}" x2="${x}" y1="${up ? 54 : 114}" y2="${up ? 66 : 126}" stroke="${color}"/><circle cx="${x}" cy="${up ? 66 : 114}" r="6" fill="${color}"/>
       <rect x="${x-135}" y="${top}" width="270" height="46" rx="10" fill="#121c33" stroke="${color}" opacity=".9"/>
       <text x="${x-121}" y="${top+20}" fill="#e9edf6" font-size="14" font-weight="700">${i+1} ${escape(item.tool)}</text>
-      <text x="${x-121}" y="${top+38}" fill="#94a5c3" font-size="12">${trailStatus(item)} · ${escape(item.ms ?? 'Unknown')} ms${item.request_id ? ' · req ' + escape(item.request_id.slice(0,6)) : ''}</text>`;
+      <text x="${x-121}" y="${top+38}" fill="#94a5c3" font-size="12">${item.ms == null ? escape((item.result_summary || '').slice(0, 40)) : `${trailStatus(item)} · ${escape(item.ms)} ms`}${item.request_id ? ' · req ' + escape(item.request_id.slice(0,6)) : ''}</text>`;
     card.onclick = () => trailDetails(item, row.label);
     card.onkeydown = event => { if (['Enter',' '].includes(event.key)) { event.preventDefault(); card.onclick(); } };
     svg.append(card); row.cards.push(card);
