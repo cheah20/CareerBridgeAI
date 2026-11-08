@@ -13,11 +13,12 @@ _ADDRESS_LINE = re.compile(
     r"selangor|terengganu|kuala lumpur|putrajaya|labuan|singapore)\b.*$",
     re.IGNORECASE | re.MULTILINE,
 )
+_SAID_NAME = re.compile(r"\b(my name is|my name's|call me|name:)\s+((?:(?!and\b|i\b|am\b)[a-z'/-]+\s*){1,4})", re.IGNORECASE)
 _PERSONAL_LINE = re.compile(r"^\s*(date of birth|dob|age|gender|religion|race|marital status|nationality|ic no|nric)\b.*$",
                             re.IGNORECASE | re.MULTILINE)
 
 
-def redact_personal_info(text: str, known_names: list[str] | None = None) -> str:
+def redact_personal_info(text: str, known_names: list[str] | None = None, first_line_is_name: bool = True) -> str:
     text = _EMAIL.sub("[EMAIL]", text)
     text = _URL.sub("[LINK]", text)
     text = _NRIC.sub("[ID]", text)
@@ -28,6 +29,8 @@ def redact_personal_info(text: str, known_names: list[str] | None = None) -> str
     for name in known_names or []:
         if name.strip():
             text = re.sub(re.escape(name.strip()), "[NAME]", text, flags=re.IGNORECASE)
+    if not first_line_is_name:  # chat: no first-line name rule
+        return _SAID_NAME.sub(lambda m: f"{m.group(1)} [NAME]" + m.group(2)[len(m.group(2).rstrip()):], text)
     # Resumes usually start with the person's name.
     lines = text.split("\n")
     for i, line in enumerate(lines):
@@ -36,3 +39,8 @@ def redact_personal_info(text: str, known_names: list[str] | None = None) -> str
                 lines[i] = "[NAME]"
             break
     return "\n".join(lines)
+
+
+def said_names(text: str) -> list[str]:
+    """Names from explicit introductions, e.g. 'my name is aina abdullah'."""
+    return [m.group(2).strip() for m in _SAID_NAME.finditer(text)]

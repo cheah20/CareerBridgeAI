@@ -1,4 +1,4 @@
-"""DeepSeek chat client with JSON output, caching, usage logging, budget limits and a daily limit per user."""
+"""DeepSeek chat client: JSON output or tool calls, caching, usage logging, budget limits and a daily limit per user."""
 
 import hashlib
 import json
@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from app.agents.activity import record
 from app.core.config import Settings, get_settings
 from app.ml.catalog import DATA_DIR
 
@@ -76,14 +77,41 @@ def requests_today(user_id: str, now: datetime | None = None) -> int:
 def user_status(user_id: str, settings: Settings | None = None) -> dict:
     s = settings or get_settings()
     used = requests_today(user_id)
-    return {"used_today": used, "daily_limit": s.llm_daily_requests_per_user,
-            "left_today": max(s.llm_daily_requests_per_user - used, 0)}
+    limit = None if s.testing_mode else s.llm_daily_requests_per_user
+    return {"used_today": used, "daily_limit": limit,
+            "left_today": None if limit is None else max(limit - used, 0)}
 
 
 def _log(entry: dict) -> None:
     LLM_DIR.mkdir(parents=True, exist_ok=True)
     with USAGE_LOG.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _guard(s: Settings, purpose: str, user_id: str | None, essential: bool) -> None:
+    """Stop the request when the user's daily limit or the monthly budget is used up."""
+    if not s.testing_mode and user_id is not None and requests_today(user_id) >= s.llm_daily_requests_per_user:
+        _log({"timestamp": _now(), "purpose": purpose, "model": s.deepseek_model,
+              "user": user_id, "status": "blocked_daily", "cost_usd": 0.0})
+        raise DailyLimitReached("You have used today's AI requests. They reset tomorrow, and your score still works without them.")
+    status = budget_status(s)
+    if status["limited"] and not essential:
+        _log({"timestamp": _now(), "purpose": purpose, "model": s.deepseek_model,
+              "user": user_id, "status": "blocked_budget", "cost_usd": 0.0})
+        raise BudgetExceeded("The monthly AI budget has been reached. AI explanations will return next month.")
+    if status["alert"]:
+        logger.warning("LLM budget alert: %.0f%% of USD %.2f used", status["used"] * 100, status["budget_usd"])
+
+
+def _cost(usage: dict, s: Settings) -> tuple[float, int, int]:
+    hit = usage.get("prompt_cache_hit_tokens", 0)
+    miss = usage.get("prompt_cache_miss_tokens", usage.get("prompt_tokens", 0) - hit)
+    out = usage.get("completion_tokens", 0)
+    return (hit * s.llm_price_input_hit + miss * s.llm_price_input_miss + out * s.llm_price_output) / 1_000_000, hit, out
 
 
 def chat_json(
@@ -121,18 +149,7 @@ def chat_json(
               "user": user_id, "status": "cache_hit", "cost_usd": 0.0})
         return LLMReply(json.loads(cache_file.read_text(encoding="utf-8")), cached=True, cost_usd=0.0)
 
-    if user_id is not None and requests_today(user_id) >= s.llm_daily_requests_per_user:
-        _log({"timestamp": datetime.now(UTC).isoformat(timespec="seconds"), "purpose": purpose, "model": s.deepseek_model,
-              "user": user_id, "status": "blocked_daily", "cost_usd": 0.0})
-        raise DailyLimitReached("You have used today's AI requests. They reset tomorrow, and your score still works without them.")
-
-    status = budget_status(s)
-    if status["limited"] and not essential:
-        _log({"timestamp": datetime.now(UTC).isoformat(timespec="seconds"), "purpose": purpose, "model": s.deepseek_model,
-              "user": user_id, "status": "blocked_budget", "cost_usd": 0.0})
-        raise BudgetExceeded("The monthly AI budget has been reached. AI explanations will return next month.")
-    if status["alert"]:
-        logger.warning("LLM budget alert: %.0f%% of USD %.2f used", status["used"] * 100, status["budget_usd"])
+    _guard(s, purpose, user_id, essential)
 
     entry = {"timestamp": datetime.now(UTC).isoformat(timespec="seconds"), "purpose": purpose, "model": s.deepseek_model,
              "user": user_id}
@@ -149,7 +166,9 @@ def chat_json(
             )
             response.raise_for_status()
             body = response.json()
+            record("shared", "language_model", "ok", purpose)
         except (httpx.HTTPError, ValueError) as exc:
+            record("shared", "language_model", "failed", purpose)
             _log({**entry, "status": "error", "error": type(exc).__name__, "cost_usd": 0.0})
             raise LLMUnavailable("The AI service is not responding right now. Please try again later.") from exc
         for k, v in body.get("usage", {}).items():
@@ -169,13 +188,65 @@ def chat_json(
         raise LLMUnavailable("The AI service returned an incomplete answer. Please try again.")
 
     usage = usage_total
-    hit = usage.get("prompt_cache_hit_tokens", 0)
-    miss = usage.get("prompt_cache_miss_tokens", usage.get("prompt_tokens", 0) - hit)
-    out = usage.get("completion_tokens", 0)
-    cost = (hit * s.llm_price_input_hit + miss * s.llm_price_input_miss + out * s.llm_price_output) / 1_000_000
+    cost, hit, out = _cost(usage, s)
     _log({**entry, "status": "ok", "prompt_tokens": usage.get("prompt_tokens", 0), "cache_hit_tokens": hit,
           "completion_tokens": out, "reasoning_tokens": usage.get("reasoning_tokens", 0), "cost_usd": round(cost, 6)})
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file.write_text(json.dumps(data), encoding="utf-8")
     return LLMReply(data, cached=False, cost_usd=round(cost, 6))
+
+
+@dataclass(frozen=True)
+class ToolReply:
+    content: str
+    tool_calls: list[dict]  # id, name, arguments (none if bad json)
+    message: dict           # sent back next turn
+    cost_usd: float
+    tokens: int = 0
+
+
+def chat_tools(
+    messages: list[dict],
+    tools: list[dict],
+    *,
+    purpose: str,
+    max_tokens: int = 1500,
+    temperature: float = 0.0,
+    thinking: bool = False,
+    user_id: str | None = None,
+    settings: Settings | None = None,
+) -> ToolReply:
+    s = settings or get_settings()
+    if not s.deepseek_api_key:
+        raise LLMUnavailable("AI explanations are not configured on this server.")
+    _guard(s, purpose, user_id, essential=False)
+    payload = {"model": s.deepseek_model, "messages": messages, "tools": tools, "tool_choice": "auto",
+               "max_tokens": max_tokens + (REASONING_HEADROOM if thinking else 0), "temperature": temperature}
+    if not thinking:
+        payload["thinking"] = {"type": "disabled"}
+    entry = {"timestamp": _now(), "purpose": purpose, "model": s.deepseek_model, "user": user_id}
+    try:
+        response = httpx.post(f"{s.deepseek_base_url.rstrip('/')}/chat/completions",
+                              headers={"Authorization": f"Bearer {s.deepseek_api_key}"}, json=payload, timeout=120)
+        response.raise_for_status()
+        body = response.json()
+        record("shared", "language_model", "ok", purpose)
+    except (httpx.HTTPError, ValueError) as exc:
+        record("shared", "language_model", "failed", purpose)
+        _log({**entry, "status": "error", "error": type(exc).__name__, "cost_usd": 0.0})
+        raise LLMUnavailable("The AI service is not responding right now. Please try again later.") from exc
+    message = body["choices"][0]["message"]
+    calls = []
+    for call in message.get("tool_calls") or []:
+        try:
+            args = json.loads(call["function"].get("arguments") or "{}")
+        except json.JSONDecodeError:
+            args = None
+        calls.append({"id": call.get("id"), "name": call["function"]["name"], "arguments": args})
+    usage = body.get("usage", {})
+    cost, hit, out = _cost(usage, s)
+    _log({**entry, "status": "ok", "prompt_tokens": usage.get("prompt_tokens", 0), "cache_hit_tokens": hit,
+          "completion_tokens": out, "cost_usd": round(cost, 6)})
+    clean = {k: v for k, v in message.items() if k in ("role", "content", "tool_calls")}
+    return ToolReply(message.get("content") or "", calls, clean, round(cost, 6), usage.get("total_tokens", 0))
