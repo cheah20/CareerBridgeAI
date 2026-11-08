@@ -22,6 +22,7 @@ class Element {
     this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, node); node.parent = this; node.parentNode = this;
   }
   remove() { this.parent.children = this.parent.children.filter(node => node !== this); }
+  scrollIntoView(options) { this.scrolled = options; }
   getBoundingClientRect() { return {left:0, top:0, width:160, height:38}; }
   replaceChildren() { this.children = []; this.html = ''; this.textContent = ''; }
   setAttribute(name, value) { this[name] = value; }
@@ -51,6 +52,7 @@ class Element {
 }
 
 const html = fs.readFileSync(path.join(__dirname, 'demo.html'), 'utf8');
+const inbox = {last_pass:null, last_error:null, heartbeat_on:false, open:0, groups:[]};
 const elements = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(match => [match[1], new Element()]));
 const runs = [
   {id:'run-1', agent:'career_coach', goal:'Sample analyst plan', status:'paused_for_user',
@@ -98,6 +100,7 @@ const context = vm.createContext({
     requests.push({url, options});
     let data;
     if (url.includes('/trail')) data = trail.filter(item => !url.includes('?after=') || item.created_at > decodeURIComponent(url.split('?after=')[1]));
+    else if (url.endsWith('/patrol/inbox')) data = inbox;
     else if (url.endsWith('/system')) data = system;
     else if (url.includes('/trace/')) data = system.recent_steps.filter(step => step.request_id === url.split('/').pop());
     else if (url === '/testing/logbook') data = [{id:'sample', file_name:'sample-resume.pdf'}];
@@ -320,6 +323,35 @@ async function check() {
   assert.equal(intervals.size, 0);
   assert.ok(requests.filter(request => request.url.includes('/runs/')).every(request => request.options.method === 'GET'));
   console.log('PASS tabs: Coach, Recruitment and Events navigation; polling stops and restarts');
+  await run('loadInbox()');
+  assert.match(elements.get('review-inbox').innerHTML, /Automatic checks are off/);
+  inbox.heartbeat_on = true;
+  await run('loadInbox()');
+  assert.match(elements.get('review-inbox').innerHTML, /No check has run yet/);
+  inbox.last_pass = '2026-11-08T10:00:00Z';
+  await run('loadInbox()');
+  assert.match(elements.get('review-inbox').innerHTML, /All clear/);
+  const firstRows = elements.get('review-inbox').children.slice();
+  inbox.last_pass = '2026-11-08T10:00:30Z';
+  await run('loadInbox()');
+  assert.ok(firstRows.length && elements.get('review-inbox').children.every((node, i) => node === firstRows[i]));
+  assert.match(run('inboxTime.textContent'), /Last check/);
+  run("trailFollow = true; setBrainView('explore')");
+  assert.equal(run('trailFollow'), false);
+  run("setBrainView('trail')");
+  inbox.last_error = 'malformed_records';
+  await run('loadInbox()');
+  assert.match(elements.get('review-inbox').innerHTML, /All clear/);
+  inbox.last_error = 'patrol_failed';
+  await run('loadInbox()');
+  assert.match(elements.get('review-inbox').innerHTML, /The last check could not finish/);
+  assert.ok(!elements.get('review-inbox').innerHTML.includes('patrol_failed'));
+  run('openInboxItem({items:[{id:row.items[1].id, reviewed_at:null}]})');
+  assert.equal(run('row.expanded'), true);
+  assert.equal(run('row.strip.hidden'), false);
+  assert.equal(run('row.cards[1].scrolled.behavior'), 'instant');
+  assert.equal(run('trailFollow'), false);
+  console.log('PASS inbox: checks off, no check yet, all clear and failed check');
   console.log('PASS lifecycle: hidden page stops polling, one timer, replay cancels, run requests read only');
 }
 check().catch(error => { console.error(error); process.exitCode = 1; });

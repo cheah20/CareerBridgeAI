@@ -25,6 +25,8 @@ h2,h3,p { margin:0 0 12px; }
 .stage { display:flex; flex-direction:column; min-width:0; background:radial-gradient(ellipse at 30% 50%,#172752,transparent 68%); }
 .path { padding:12px 24px 0; min-height:45px; }
 .path button { padding:3px 8px; font-size:13px; background:transparent; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.path button.has-new { border-color:#c9a3ff; color:#c9a3ff; }
 .legend { padding:12px 28px; display:flex; gap:16px; flex-wrap:wrap; color:#a9b4cc; font-size:12px; }
 .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--color); margin-right:6px; }
 .graph-wrap { position:relative; flex:1; overflow:auto; }
@@ -120,9 +122,9 @@ section[hidden] { display:none !important; }
 <div id="error" role="alert"></div>
 <main>
 <section id="Brain">
-<div class="stage"><div class="path"><button id="trail-view">Trail</button><button id="explore-view">Explore</button><button id="trail-now">Now</button><button id="trail-out" aria-label="Zoom out">−</button><button id="trail-in" aria-label="Zoom in">+</button></div>
-<div id="trail-wrap" tabindex="0" aria-label="Persistent activity trail"><div style="padding:12px 28px 0"><strong>Brain trail</strong><span class="sub"> · click a line to unfold its steps</span><div style="font-size:12px;padding-top:6px"><span style="color:#46c79a">● done</span> · <span style="color:#8aa8ff">● running</span> · <span style="color:#c9a3ff">● waiting</span> · <span style="color:#e6ae4f">● blocked</span> · <span style="color:#ef7d7d">● failed</span></div></div><div id="trail-canvas"><div class="trail-orb" id="trail-orb"><svg viewBox="0 0 200 180" aria-label="CareerBridge brain, Online"><circle data-orb="true" cx="100" cy="65" r="20" fill="#c9a3ff" style="filter:drop-shadow(0 0 15px #c9a3ff)"/><text x="100" y="130" text-anchor="middle" font-weight="700">CareerBridge brain</text><text x="100" y="150" text-anchor="middle" style="fill:#46c79a">● Online</text></svg></div><svg id="trail-lines" aria-label="Trail neural connections"></svg><div id="trail-comets" aria-hidden="true"></div></div></div><div id="explore-wrap"><div id="path" class="path"></div><div class="legend" id="legend"></div><form id="trace-form"><label for="trace-id">Find a trace</label> <input id="trace-id" maxlength="64" placeholder="Request id"><button>Find</button><pre id="trace-result" aria-live="polite"></pre></form><div id="activity" aria-live="polite"></div><div class="graph-wrap"><div id="graph"></div><div id="flight" aria-hidden="true"></div></div><div id="recent" class="recent"></div></div></div>
-<aside class="side"><div id="overview"></div><div id="details" class="panel"></div></aside>
+<div class="stage"><div class="path"><button id="trail-view">Trail</button><button id="explore-view">Explore</button><button id="trail-now">Now</button><span id="trail-news" class="sr-only" aria-live="polite"></span><button id="trail-out" aria-label="Zoom out">−</button><button id="trail-in" aria-label="Zoom in">+</button></div>
+<div id="trail-wrap" tabindex="0" aria-label="Persistent activity trail"><div style="padding:12px 28px 0"><strong>Brain trail</strong><span class="sub"> · click a line to unfold its steps</span><div style="font-size:12px;padding-top:6px"><span style="color:#46c79a">● done</span> · <span style="color:#8aa8ff">● running</span> · <span style="color:#c9a3ff">● waiting</span> · <span style="color:#e6ae4f">● blocked</span> · <span style="color:#75819c">● reviewed</span> · <span style="color:#ef7d7d">● failed</span></div></div><div id="trail-canvas"><div class="trail-orb" id="trail-orb"><svg viewBox="0 0 200 180" aria-label="CareerBridge brain, Online"><circle data-orb="true" cx="100" cy="65" r="20" fill="#c9a3ff" style="filter:drop-shadow(0 0 15px #c9a3ff)"/><text x="100" y="130" text-anchor="middle" font-weight="700">CareerBridge brain</text><text x="100" y="150" text-anchor="middle" style="fill:#46c79a">● Online</text></svg></div><svg id="trail-lines" aria-label="Trail neural connections"></svg><div id="trail-comets" aria-hidden="true"></div></div></div><div id="explore-wrap"><div id="path" class="path"></div><div class="legend" id="legend"></div><form id="trace-form"><label for="trace-id">Find a trace</label> <input id="trace-id" maxlength="64" placeholder="Request id"><button>Find</button><pre id="trace-result" aria-live="polite"></pre></form><div id="activity" aria-live="polite"></div><div class="graph-wrap"><div id="graph"></div><div id="flight" aria-hidden="true"></div></div><div id="recent" class="recent"></div></div></div>
+<aside class="side"><div id="overview"></div><section id="review-inbox" class="panel" aria-label="Needs your review"></section><div id="details" class="panel"></div></aside>
 </section>
 <section id="Coach" hidden>
 <div class="columns">
@@ -184,7 +186,7 @@ section[hidden] { display:none !important; }
 
 const base = '/testing/agents', $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const colors = {ok:'#46c79a',refused:'#e6ae4f',blocked:'#e6ae4f',retry:'#e6ae4f',waiting:'#c9a3ff',failed:'#ef7d7d',unused:'#75819c'};
+const colors = {reviewed:'#75819c',ok:'#46c79a',refused:'#e6ae4f',blocked:'#e6ae4f',retry:'#e6ae4f',waiting:'#c9a3ff',failed:'#ef7d7d',unused:'#75819c'};
 let system, selectedInterface = null, selectedTool = null, selectedRun = null;
 let inspection = 0, pollTimer = null, loadingBrain = false, replayTimer = null, replay = null;
 let newInterfaces = new Set();
@@ -349,10 +351,12 @@ function drawBrain(keepReplay = false) {
   }
   $('legend').innerHTML = Object.entries(colors).map(([name, color]) => `<span><i class="dot" style="--color:${color}"></i>${name === 'ok' ? 'live / used' : name === 'unused' ? 'never used' : name}</span>`).join('') + '<span>Dashed line: oversight only</span><span><i class="dot blink" style="--color:#46c79a"></i>Live</span>';
   const today = new Date().toISOString().slice(0, 10);
+  const rolesOpen = $('role-powers')?.open || false;
   $('overview').innerHTML = `<div class="panel"><p class="muted">System core · connects every role</p><h2>One brain for Job Seekers, Recruiters and Admins</h2><span class="online">Online</span></div>
     <div class="stats"><div class="tile"><b>${runs.filter(r => (r.started_at || '').slice(0, 10) === today).length}</b><small>runs today</small></div>
-    <div class="tile"><b>${runs.filter(r => r.waiting_for).length}</b><small>waiting for a person</small></div></div>
-    <div class="panel"><p class="muted">What the brain may do for each role</p>${system.interfaces.map(item => `<p><b>${escape(item.title)}:</b> ${escape(item.power)}</p>`).join('')}<small>Hiring decisions stay with people.</small></div>`;
+    <div class="tile"><b>${runs.filter(r => r.waiting_for).length}</b><small>waiting for a seeker or recruiter</small></div></div>
+    <details class="panel" id="role-powers"><summary>What the brain may do</summary><p class="muted">What the brain may do for each role</p>${system.interfaces.map(item => `<p><b>${escape(item.title)}:</b> ${escape(item.power)}</p>`).join('')}<small>Hiring decisions stay with people.</small></details>`;
+  $('role-powers').open = rolesOpen;
   if (brainView === 'explore' && !selectedRun) $('details').innerHTML = selectedInterface
     ? `<h3>${escape(selectedInterface.title)}</h3><p>${selectedInterface.tools.length} AI functions</p><p>${escape(selectedInterface.power)}</p><small>Select a function, then a run to see its steps.</small>`
     : '<h3>Explore the brain</h3><p>Select a role to see its AI functions.</p>';
@@ -586,6 +590,8 @@ const trailRows = new Map(), trailSeen = new Set(), trailSections = new Map(), t
 const trailNames = {analysis:'Analysis', career_coach:'Coach', recruitment:'Recruitment', assessment:'Assessment', request:'Requests', admin_patrol:'Admin patrol'};
 function setBrainView(view) {
   brainView = view;
+  // a hidden trail never moves on its own
+  if (view !== 'trail') holdTrail();
   $('trail-wrap').hidden = view !== 'trail';
   $('explore-wrap').hidden = view !== 'explore';
   if (view === 'trail') { stopFlights(); drawTrailLines(); }
@@ -599,15 +605,28 @@ function followTrail() {
   for (const row of trailRows.values()) if (row.strip) row.strip.scrollLeft = 0;
   drawTrailLines();
 }
-$('trail-now').onclick = () => { trailFollow = true; followTrail(); };
+function holdTrail() {
+  trailFollow = false;
+}
+// new activity waits behind the button while someone is reading
+let trailNew = false;
+function markNewActivity(on) {
+  if (on && !trailNew) $('trail-news').textContent = 'New activity is waiting. Choose New activity to see it.';
+  if (!on) $('trail-news').textContent = '';
+  trailNew = on;
+  $('trail-now').textContent = on ? 'New activity' : 'Now';
+  $('trail-now').classList.toggle('has-new', on);
+}
+$('trail-now').onclick = () => { trailFollow = true; markNewActivity(false); followTrail(); };
 for (const [id, change] of [['trail-in', .1], ['trail-out', -.1]]) $(id).onclick = () => {
   trailZoom = Math.max(.4, Math.min(2, trailZoom + change));
   $('trail-canvas').style.zoom = trailZoom;
   drawTrailLines();
 };
-$('trail-wrap').onwheel = () => { trailFollow = false; };
+$('trail-wrap').onwheel = holdTrail;
+$('trail-wrap').onpointerdown = holdTrail;
 $('trail-wrap').onkeydown = event => {
-  if (['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(event.key)) trailFollow = false;
+  if (['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End','Enter',' '].includes(event.key)) holdTrail();
 };
 const trailRoutes = new Map();
 function drawTrailLines() {
@@ -664,9 +683,12 @@ function trailDetails(item, label) {
   inspection++;
   const panel = $('details');
   if (item.plain) {
+    // seen is not the same as fixed, so say both
     const review = item.reviewed_at
-      ? `<p>Reviewed on ${escape(item.reviewed_at.slice(0, 16).replace('T', ' '))}</p>`
-      : '<button id="review-patrol">Mark as reviewed</button><p id="review-patrol-error" role="alert"></p>';
+      ? `<p>Reviewed on ${escape(item.reviewed_at.slice(0, 16).replace('T', ' '))}. This still happened; reviewing only records that you saw it.</p>`
+      : `<button id="review-patrol">Mark as reviewed</button>
+        <p class="muted">Marks every finding from this check as seen. It does not fix or change anything.</p>
+        <p id="review-patrol-error" role="alert"></p>`;
     panel.innerHTML = plainHtml(item) + review + receiptHtml(item.receipt, Boolean(item.reviewed_at));
     if (item.source_type === 'run') button('Open the run', () => inspect(item.target_id), panel);
     const reviewButton = panel.querySelector('#review-patrol');
@@ -678,7 +700,7 @@ function trailDetails(item, label) {
         for (const row of trailRows.values()) {
           if (row.kind !== 'admin_patrol' || row.items[0].flow_id !== item.flow_id) continue;
           for (const finding of row.items) {
-            finding.status = 'ok';
+            finding.status = 'reviewed';
             finding.reviewed_at = record.reviewed_at;
           }
           row.cards.forEach(card => card.remove());
@@ -686,6 +708,7 @@ function trailDetails(item, label) {
           renderLane(row);
         }
         drawTrailLines();
+        await loadInbox();
         if (request === inspection) trailDetails(item, label);
       } catch (error) {
         reviewButton.disabled = false;
@@ -839,6 +862,7 @@ function appendTrail(items, animate) {
   for (const row of arrivals) renderLane(row, animate && !motion.matches);
   for (const section of trailSections.values()) showTrailLanes(section);
   if (arrivals.size && trailFollow) followTrail();
+  else if (arrivals.size && trailLoaded) markNewActivity(true);
   drawTrailLines();
   if (animate && brainView === 'trail' && !motion.matches && !$('Brain').hidden && !document.hidden) {
     for (const row of arrivals) {
@@ -868,6 +892,63 @@ for (const [id,title,color] of [['job_seeker','Job Seeker','#8aa8ff'],['recruite
   more.onclick = () => { section.older = true; showTrailLanes(section); drawTrailLines(); };
   trailSections.set(id,section);
 }
+let inboxShown = '', inboxTime = null;
+async function loadInbox() {
+  const inbox = await api(base + '/patrol/inbox');
+  syncReviewed(inbox);
+  const panel = $('review-inbox');
+  const message = inbox.last_error === 'patrol_failed' ? 'The last check could not finish'
+    : !inbox.heartbeat_on ? 'Automatic checks are off'
+    : !inbox.last_pass ? 'No check has run yet.' : '';
+  // the time changes every pass, so only the rows decide a redraw and focus stays put
+  const shown = JSON.stringify([message, inbox.open, inbox.groups]);
+  if (shown !== inboxShown) {
+    inboxShown = shown;
+    panel.innerHTML = '<h3>Needs your review</h3>' + (message ? `<p>${escape(message)}</p>` : '')
+      + (!inbox.open && !message ? '<p>All clear. Nothing needs your review.</p>' : '');
+    inboxTime = document.createElement('p');
+    panel.append(inboxTime);
+    for (const group of inbox.groups) {
+      const row = button('', () => openInboxItem(group), panel);
+      row.style.cssText = 'display:block;width:100%;text-align:left;margin-top:8px';
+      row.innerHTML = `<b>${escape(group.title)}</b><p>${escape(group.summary)}</p>
+        <p>${group.open ? escape(group.open) + ' open' : 'Reviewed'}</p><p>What to do: ${escape(group.next)}</p>`;
+    }
+  }
+  inboxTime.textContent = 'Last check: ' + (inbox.last_pass ? new Date(inbox.last_pass).toLocaleString() : 'No check yet');
+}
+// a review made in another tab
+function syncReviewed(inbox) {
+  const reviewed = new Map(inbox.groups.flatMap(group => group.items).filter(item => item.reviewed_at)
+    .map(item => [item.id, item.reviewed_at]));
+  for (const row of trailRows.values()) {
+    if (row.kind !== 'admin_patrol' || !row.items.some(item => reviewed.has(item.id) && item.status !== 'reviewed')) continue;
+    for (const item of row.items) if (reviewed.has(item.id)) Object.assign(item, {status:'reviewed', reviewed_at:reviewed.get(item.id)});
+    row.cards.forEach(card => card.remove());
+    row.cards = [];
+    renderLane(row);
+  }
+}
+function openInboxItem(group) {
+  holdTrail();
+  const target = group.items.find(item => !item.reviewed_at) || group.items[0];
+  for (const row of trailRows.values()) {
+    const index = row.items.findIndex(item => item.id === target.id);
+    if (index < 0) continue;
+    setBrainView('trail');
+    row.section.older = true;
+    showTrailLanes(row.section);
+    row.expanded = true;
+    row.strip.hidden = false;
+    row.dna.setAttribute('class', '');
+    renderLane(row);
+    drawTrailLines();
+    row.cards[index].scrollIntoView({block:'nearest', inline:'center', behavior:'instant'});
+    trailDetails(row.items[index], row.label);
+    return;
+  }
+  $('error').textContent = 'This item is not in the trail yet. Please try again after the next check.';
+}
 async function loadTrail() {
   let cursor = trailAfter ? new Date(Date.parse(trailAfter) - 1000).toISOString() : '';
   while (true) {
@@ -881,6 +962,7 @@ async function loadTrail() {
     break;
   }
   trailLoaded = true;
+  await loadInbox();
 }
 setBrainView('trail');
 

@@ -995,8 +995,9 @@ def test_the_trail_groups_analysis_and_leaves_requests_single():
     assert [r["flow_id"] for r in rows] == ["sample-flow", None]
 
 
-def test_trail_polling_does_not_fill_the_activity_file():
-    activity.record("shared", "/testing/agents/trail", "ok", "", request_id="sample-poll")
+@pytest.mark.parametrize("path", ["/testing/agents/trail", "/testing/agents/patrol/inbox"])
+def test_page_polling_does_not_fill_the_activity_file(path):
+    activity.record("shared", path, "ok", "", request_id="sample-poll")
     assert activity.recent() == []
 
 
@@ -1472,7 +1473,7 @@ def test_review_marks_every_finding_done_and_keeps_the_first_time(local):
                                        "who": "simulated_admin", "at": reviewed["reviewed_at"]}]
     after = [row for row in trail() if row["flow_id"] == record["id"]]
     assert len(after) == len(before)
-    assert all(row["status"] == "ok" and row["reviewed_at"] == reviewed["reviewed_at"] for row in after)
+    assert all(row["status"] == "reviewed" and row["reviewed_at"] == reviewed["reviewed_at"] for row in after)
     assert patrol.run(now + timedelta(seconds=30)) is None
     patrol.run(now + timedelta(days=8))
     assert patrol_store.read(f"records/{record['id']}.json", None) is None
@@ -1581,3 +1582,64 @@ def test_a_broken_run_file_gives_general_words(local, text):
     (store.RUNS_DIR / f"{run_id}.json").write_text(text, encoding="utf-8")
     words = patrol.plain({"duty": "failed", "target_id": run_id, "version": 1, "count": 1, "source_type": "run"})
     assert words["title"] == "An agent stopped"
+
+
+def _inbox_record(number, reason="daily_limit", reviewed_at=None, at=None):
+    from app.agents import patrol_store
+
+    record_id = f"{number:032x}"
+    at = at or datetime.now(UTC).isoformat()
+    finding = {"duty": "failed", "agent": "career_coach", "reason": reason, "target_id": record_id,
+               "at": at, "source_type": "run"}
+    patrol_store.write(f"records/{record_id}.json", {"id": record_id, "findings": [finding],
+                       "receipt": {"finished_at": at}, "reviewed_at": reviewed_at})
+    return record_id
+
+
+def test_inbox_groups_runs_by_reason(local):
+    from app.api.agents_demo import patrol_inbox, trail
+
+    _inbox_record(1, at=(datetime.now(UTC) - timedelta(days=2)).isoformat())
+    _inbox_record(2)
+    _inbox_record(3, "ai_down")
+    inbox = patrol_inbox()
+    assert inbox["open"] == 3
+    assert len(inbox["groups"]) == 2
+    group = next(g for g in inbox["groups"] if g["count"] == 2)
+    assert group["title"] == "Career Coach stopped · 2 items"
+    assert all(item["id"] in {row["id"] for row in trail()} for item in group["items"])
+    for group in inbox["groups"]:
+        assert "_" not in group["title"] + group["summary"] + group["next"]
+
+
+def test_inbox_counts_open_items_after_review(local):
+    from app.api.agents_demo import patrol_inbox, patrol_review
+
+    first = _inbox_record(1)
+    _inbox_record(2)
+    patrol_review(first)
+    inbox = patrol_inbox()
+    assert inbox["open"] == 1
+    assert inbox["groups"][0]["count"] == 2
+    assert inbox["groups"][0]["open"] == 1
+
+
+def test_inbox_leaves_out_old_reviews_and_sorts_open_first(local):
+    from app.api.agents_demo import patrol_inbox
+
+    _inbox_record(1, reviewed_at=(datetime.now(UTC) - timedelta(days=2)).isoformat())
+    _inbox_record(2, "ai_down", reviewed_at=datetime.now(UTC).isoformat())
+    _inbox_record(3, "too_long", at=(datetime.now(UTC) - timedelta(hours=2)).isoformat())
+    inbox = patrol_inbox()
+    assert len(inbox["groups"]) == 2
+    assert [g["open"] for g in inbox["groups"]] == [1, 0]
+
+
+def test_inbox_can_be_empty(local, monkeypatch):
+    from app.agents import heartbeat, patrol_store
+    from app.api.agents_demo import patrol_inbox
+
+    monkeypatch.setattr(heartbeat, "status", lambda: {"on": True})
+    patrol_store.write("status.json", {"last_pass": "2026-11-08T10:00:00+00:00", "last_error": None})
+    assert patrol_inbox() == {"last_pass": "2026-11-08T10:00:00+00:00", "last_error": None,
+                              "heartbeat_on": True, "open": 0, "groups": []}

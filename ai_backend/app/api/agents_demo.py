@@ -1,7 +1,8 @@
 """Testing mode demo page for the agents and the brain view."""
 
+import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from sys import maxsize
 
@@ -105,7 +106,7 @@ def trail(after: datetime | None = None) -> list[dict]:
             words = patrol.plain(finding)
             rows.append({"id": f"{record['id']}:{n}", "n": n, "flow_id": record["id"], "flow_kind": "admin_patrol",
                          "interface_id": "admin", "tool": words["title"], "plain": words,
-                         "status": "ok" if record.get("reviewed_at") else "waiting",
+                         "status": "reviewed" if record.get("reviewed_at") else "waiting",
                          "reviewed_at": record.get("reviewed_at"),
                          "result_summary": words["summary"], "created_at": receipt["finished_at"],
                          "request_id": None, "ms": None, "target_id": finding["target_id"], "receipt": receipt,
@@ -128,6 +129,54 @@ class PatrolRule(BaseModel):
 def patrol_status() -> dict:
     with patrol_store.locked():
         return {"status": patrol_store.read("status.json", {}), "records": patrol_store.records()[:50]}
+
+
+@router.get("/patrol/inbox")
+def patrol_inbox() -> dict:
+    from app.agents import heartbeat
+
+    cutoff = datetime.now(UTC) - timedelta(days=1)
+    groups = {}
+    with patrol_store.locked():
+        status = patrol_store.read("status.json", {})
+        for record in patrol_store.records():
+            reviewed = record.get("reviewed_at")
+            if reviewed and patrol.timestamp(reviewed) < cutoff:
+                continue
+            latest = record["receipt"]["finished_at"]
+            for n, finding in enumerate(record["findings"], 1):
+                finding = dict(finding)
+                if finding.get("source_type") == "run" and not (finding.get("agent") and finding.get("reason")):
+                    try:
+                        run = store.get_run(finding["target_id"])
+                    except (ValueError, OSError):
+                        run = None
+                    if isinstance(run, dict) and run.get("version") == finding.get("version"):
+                        finding["agent"] = finding.get("agent") or run.get("agent")
+                        finding["reason"] = finding.get("reason") or patrol.why_failed(run)
+                key = json.dumps([finding["duty"], finding.get("agent"), finding.get("reason")])
+                words = patrol.plain(finding)
+                group = groups.setdefault(key, {
+                    "key": key, "title": words["title"].split(" · ")[0],
+                    "summary": words["summary"], "next": words["next"],
+                    "count": 0, "open": 0, "latest": latest, "items": [],
+                })
+                if patrol.timestamp(latest) > patrol.timestamp(group["latest"]):
+                    group["latest"] = latest
+                group["count"] += 1
+                group["open"] += not bool(reviewed)
+                group["items"].append({"id": f"{record['id']}:{n}", "record_id": record["id"],
+                                       "target_id": finding["target_id"], "at": finding.get("at") or latest,
+                                       "reviewed_at": reviewed})
+        rows = list(groups.values())
+        for group in rows:
+            group["items"].sort(key=lambda item: patrol.timestamp(item["at"]), reverse=True)
+            if group["count"] > 1:
+                group["title"] += f" · {group['count']} items"
+        rows.sort(key=lambda group: patrol.timestamp(group["latest"]), reverse=True)
+        rows.sort(key=lambda group: not bool(group["open"]))
+        return {"last_pass": status.get("last_pass"), "last_error": status.get("last_error"),
+                "heartbeat_on": heartbeat.status()["on"], "open": sum(g["open"] for g in rows), "groups": rows}
 
 
 @router.get("/patrol/rules")
