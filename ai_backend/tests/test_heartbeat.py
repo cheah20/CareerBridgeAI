@@ -122,3 +122,10 @@ def test_only_admin_switches_are_recorded_for_the_digest():
     changes = events._load()["heartbeat_changes"]
     assert [row["on"] for row in changes] == [True, False]
     assert all(datetime.fromisoformat(row["at"]).tzinfo is not None for row in changes)
+
+
+def test_a_simulated_day_does_not_move_the_patrol_clock(monkeypatch):
+    seen = []
+    monkeypatch.setattr(heartbeat, "_patrol", lambda now: seen.append(now))
+    heartbeat.tick(datetime(2027, 1, 31, tzinfo=UTC), expire=True, wait=True)
+    assert abs((seen[0] - datetime.now(UTC)).total_seconds()) < 60
