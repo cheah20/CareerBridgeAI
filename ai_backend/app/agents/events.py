@@ -72,7 +72,7 @@ def due_steps(today: date) -> int:
     return emitted
 
 
-def process(now: datetime, chat=None) -> dict:
+def process(now: datetime, chat=None, expire: bool = True) -> dict:
     now = now.astimezone(UTC)
     stamp = now.isoformat(timespec="seconds")
     counts = {"processed": 0, "notified": 0, "skipped": {"off": 0, "duplicate": 0, "daily_limit": 0}, "expired": 0}
@@ -110,6 +110,9 @@ def process(now: datetime, chat=None) -> dict:
             event["processed_at"] = stamp
             counts["processed"] += 1
         _save(data)
+    # expiry can call the model and race a candidate reply, so the heartbeat leaves it manual
+    if not expire:
+        return counts
     for path in sorted(store.RUNS_DIR.glob("*.json")):
         with store.locked(path.stem):
             run = store.get_run(path.stem)

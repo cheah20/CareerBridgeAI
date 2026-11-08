@@ -5,10 +5,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.agents import coach, events, orchestrator, recruitment, store
+from app.agents import coach, events, heartbeat, orchestrator, recruitment, store
 from app.agents.orchestrator import WrongState
 from app.agents.store import StaleRun
 from app.api.testing import TESTER_ID, local_only
+from app.core.config import get_settings
 
 router = APIRouter(prefix="/testing/agents", tags=["agents"], dependencies=[Depends(local_only)])
 
@@ -136,8 +137,22 @@ def expire(run_id: str) -> dict:
 @router.post("/events/tick")
 def tick(today: Annotated[date | None, Body(embed=True)] = None) -> dict:
     now = datetime.combine(today, datetime.min.time(), UTC) if today else datetime.now(UTC)
-    emitted = events.due_steps(now.date())
-    return {"emitted": emitted, **events.process(now)}
+    # waits for a running heartbeat cycle instead of overlapping it
+    return heartbeat.tick(now, expire=True, wait=True)
+
+
+@router.get("/heartbeat")
+def heartbeat_status() -> dict:
+    return heartbeat.status()
+
+
+@router.put("/heartbeat")
+def heartbeat_switch(on: Annotated[bool, Body(embed=True)]) -> dict:
+    if on:
+        heartbeat.start(heartbeat.status()["interval"] or get_settings().agent_heartbeat_seconds or 30)
+    else:
+        heartbeat.stop()
+    return heartbeat.status()
 
 
 @router.get("/notifications")

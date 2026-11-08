@@ -51,3 +51,17 @@ if settings.testing_mode:  # local testing only; see app/api/testing.py
             _load(deployed_version())
 
         threading.Thread(target=load, daemon=True).start()
+
+    @app.on_event("startup")
+    def _start_heartbeat() -> None:
+        import sys
+
+        from app.agents import heartbeat
+        # tests drive ticks themselves
+        if "pytest" not in sys.modules:
+            heartbeat.start(settings.agent_heartbeat_seconds)
+
+    @app.on_event("shutdown")
+    def _stop_heartbeat() -> None:
+        from app.agents import heartbeat
+        heartbeat.stop()
