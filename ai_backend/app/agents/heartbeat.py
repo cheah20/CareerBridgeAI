@@ -1,7 +1,7 @@
 import threading
 from datetime import UTC, datetime
 
-from app.agents import events
+from app.agents import events, store
 
 # manual ticks and timed ticks share this, so two cycles never overlap
 _cycle = threading.Lock()
@@ -72,3 +72,12 @@ def stop() -> None:
 
 def status() -> dict:
     return dict(_status)
+
+
+def record_switch(on):
+    with store.locked(events._LOCK_ID, events.EVENTS_DIR):
+        data = events._load()
+        changes = data.setdefault("heartbeat_changes", [])
+        changes.append({"on": on, "at": datetime.now(UTC).isoformat()})
+        data["heartbeat_changes"] = changes[-100:]
+        events._save(data)

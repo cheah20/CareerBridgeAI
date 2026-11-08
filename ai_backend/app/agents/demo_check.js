@@ -35,6 +35,7 @@ class Element {
   }
   get firstElementChild() { return this.children[0]; }
   set innerHTML(value) {
+    this.children = [];
     this.html = value;
     this.nodes = [...value.matchAll(/data-(card|leaf)="(\d+)"/g)].map(match => {
       const node = new Element();
@@ -82,6 +83,9 @@ const trail = [
   {id:'b1', flow_id:'analysis-2', flow_kind:'analysis', interface_id:'job_seeker', tool:'read_file', status:'ok', created_at:'2026-11-06T01:00:02Z'},
   {id:'b2', flow_id:'analysis-2', flow_kind:'analysis', interface_id:'job_seeker', tool:'match_job', status:'failed', created_at:'2026-11-06T01:00:03Z'}
 ];
+let digest = {items:[{sentence:'A practice pack is ready. <img>', count:2, at:'2026-11-08T10:00:00Z', targets:[]}],
+  window:'The last 7 days <img>', from:'2026-11-01T12:00:00Z', to:'2026-11-08', notice:'Older items may have been cleaned up.',
+  empty:'Nothing new since your last visit.'};
 const requests = [];
 const intervals = new Map(), timeouts = new Map(), listeners = new Map();
 let timerId = 0, reducedMotion = false;
@@ -103,6 +107,8 @@ const context = vm.createContext({
     requests.push({url, options});
     let data;
     if (url.includes('/trail')) data = trail.filter(item => !url.includes('?after=') || item.created_at > decodeURIComponent(url.split('?after=')[1]));
+    else if (url.endsWith('/digest?viewer=admin')) data = digest;
+    else if (url.endsWith('/digest/read?viewer=admin')) { digest.items = []; data = {read_at:'2026-11-08'}; }
     else if (url.endsWith('/patrol/inbox')) data = inbox;
     else if (url.endsWith('/recruitment/ready')) data = ready;
     else if (url.endsWith('/system')) data = system;
@@ -126,6 +132,18 @@ async function check() {
   assert.equal(elements.get('trail-wrap').hidden, false);
   assert.equal(vm.runInContext('trailRows.size', context), 2);
   const run = code => vm.runInContext(code, context);
+  const away = elements.get('away-digest');
+  assert.match(away.innerHTML, /Prepared automatically/);
+  assert.match(away.innerHTML, /The last 7 days &lt;img&gt;/);
+  assert.doesNotMatch(away.innerHTML, /<img>/);
+  assert.equal(away.children[0].textContent, '2 · A practice pack is ready. <img> · 2026-11-08 10:00');
+  assert.match(away.innerHTML, /The last 7 days &lt;img&gt;, from 2026-11-01 12:00/);
+  assert.equal(away.children[0].innerHTML, '');
+  await away.children.at(-1).onclick();
+  await flush();
+  assert.ok(requests.some(row => row.url.endsWith('/digest/read?viewer=admin') && row.options.method === 'POST'));
+  assert.equal(away.children[0].textContent, 'Nothing new since your last visit.');
+
   run('globalThis.row = [...trailRows.values()][0]');
   assert.equal(run('row.items.length'), 2);
   assert.equal(run('row.title.getAttribute("aria-expanded")'), 'false');

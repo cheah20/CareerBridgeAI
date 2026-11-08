@@ -37,6 +37,8 @@ class TestingFailure implements Exception {
 }
 
 abstract class TestingApi {
+  Future<Map<String, dynamic>> digest();
+  Future<Map<String, dynamic>> markDigestRead();
   Future<Catalog> catalog();
 
   Future<Map<String, dynamic>> startCoach(String entryId, String goal);
@@ -112,6 +114,15 @@ final logbookProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
 );
 
 class HttpTestingApi implements TestingApi {
+  @override
+  Future<Map<String, dynamic>> digest() async =>
+      await _send(() => _client.get(_uri('/agents/digest?viewer=seeker')))
+          as Map<String, dynamic>;
+
+  @override
+  Future<Map<String, dynamic>> markDigestRead() =>
+      _coachPost('/digest/read?viewer=seeker', {});
+
   HttpTestingApi(this._baseUrl, {http.Client? client})
     : _client = client ?? http.Client();
 

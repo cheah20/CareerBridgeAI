@@ -223,6 +223,7 @@ def _prepare(now: datetime, chat=None) -> int:
                 data = _load()
                 row = next(e for e in data["domain_events"] if e["id"] == event["id"])
                 row["prep"].update(state="failed" if give_up else "pending",
+                                   finished_at=store.now() if give_up else None,
                                    next_at=(now + timedelta(minutes=1)).isoformat())
                 _save(data)
             continue

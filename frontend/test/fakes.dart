@@ -90,6 +90,19 @@ class FakeHomeApi implements HomeApi {
 
 /// Stand-in for the testing-mode API.
 class FakeTestingApi implements TestingApi {
+  Map<String, dynamic> digestData = {'items': []};
+  int digestReads = 0;
+
+  @override
+  Future<Map<String, dynamic>> digest() async => digestData;
+
+  @override
+  Future<Map<String, dynamic>> markDigestRead() async {
+    digestReads++;
+    digestData = {'items': []};
+    return {'read_at': '2026-11-08T12:00:00Z'};
+  }
+
   FakeTestingApi({List<Map<String, dynamic>>? entries})
     : entries = entries ?? [sampleEntry()];
 

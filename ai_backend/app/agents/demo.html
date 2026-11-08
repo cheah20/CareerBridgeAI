@@ -124,7 +124,7 @@ section[hidden] { display:none !important; }
 <section id="Brain">
 <div class="stage"><div class="path"><button id="trail-view">Trail</button><button id="explore-view">Explore</button><button id="trail-now">Now</button><span id="trail-news" class="sr-only" aria-live="polite"></span><button id="trail-out" aria-label="Zoom out">−</button><button id="trail-in" aria-label="Zoom in">+</button></div>
 <div id="trail-wrap" tabindex="0" aria-label="Persistent activity trail"><div style="padding:12px 28px 0"><strong>Brain trail</strong><span class="sub"> · click a line to unfold its steps</span><div style="font-size:12px;padding-top:6px"><span style="color:#46c79a">● done</span> · <span style="color:#8aa8ff">● running</span> · <span style="color:#c9a3ff">● waiting</span> · <span style="color:#e6ae4f">● blocked</span> · <span style="color:#75819c">● reviewed</span> · <span style="color:#ef7d7d">● failed</span></div></div><div id="trail-canvas"><div class="trail-orb" id="trail-orb"><svg viewBox="0 0 200 180" aria-label="CareerBridge brain, Online"><circle data-orb="true" cx="100" cy="65" r="20" fill="#c9a3ff" style="filter:drop-shadow(0 0 15px #c9a3ff)"/><text x="100" y="130" text-anchor="middle" font-weight="700">CareerBridge brain</text><text x="100" y="150" text-anchor="middle" style="fill:#46c79a">● Online</text></svg></div><svg id="trail-lines" aria-label="Trail neural connections"></svg><div id="trail-comets" aria-hidden="true"></div></div></div><div id="explore-wrap"><div id="path" class="path"></div><div class="legend" id="legend"></div><form id="trace-form"><label for="trace-id">Find a trace</label> <input id="trace-id" maxlength="64" placeholder="Request id"><button>Find</button><pre id="trace-result" aria-live="polite"></pre></form><div id="activity" aria-live="polite"></div><div class="graph-wrap"><div id="graph"></div><div id="flight" aria-hidden="true"></div></div><div id="recent" class="recent"></div></div></div>
-<aside class="side"><div id="overview"></div><section id="review-inbox" class="panel" aria-label="Needs your review"></section><div id="details" class="panel"></div></aside>
+<aside class="side"><section id="away-digest" class="panel" aria-label="Since your last visit"></section><div id="overview"></div><section id="review-inbox" class="panel" aria-label="Needs your review"></section><div id="details" class="panel"></div></aside>
 </section>
 <section id="Coach" hidden>
 <div class="columns">
@@ -928,6 +928,38 @@ for (const [id,title,color] of [['job_seeker','Job Seeker','#8aa8ff'],['recruite
   more.onclick = () => { section.older = true; showTrailLanes(section); drawTrailLines(); };
   trailSections.set(id,section);
 }
+async function loadDigest() {
+  const data = await api(base + '/digest?viewer=admin');
+  const panel = $('away-digest'), short = value => (value || '').slice(0, 16).replace('T', ' ');
+  panel.innerHTML = '<h3>Since your last visit</h3><p>Prepared automatically</p>'
+    + `<p>${escape(data.window)}, from ${escape(short(data.from))}</p><p>${escape(data.notice)}</p>`;
+  if (!data.items.length) {
+    const empty = document.createElement('p');
+    empty.textContent = data.empty;
+    panel.append(empty);
+  }
+  for (const item of data.items) {
+    const targets = item.targets.filter(target => target.type === 'finding' || target.type === 'run');
+    const open = async target => {
+      if (target.type === 'finding') openInboxItem({items:[{id:target.id}]});
+      else await inspect(target.id);
+    };
+    const text = `${item.count} · ${item.sentence} · ${short(item.at)}`;
+    if (targets.length) {
+      const line = button(text, () => open(targets[0]), panel);
+      line.style.cssText = 'display:block;text-align:left';
+      targets.slice(1).forEach((target, i) => button(`Open #${i + 2}`, () => open(target), panel));
+    } else {
+      const line = document.createElement('p');
+      line.textContent = text;
+      panel.append(line);
+    }
+  }
+  button('Mark as read', () => safely(async () => {
+    await api(base + '/digest/read?viewer=admin', 'POST', {});
+    await loadDigest();
+  }), panel);
+}
 let inboxShown = '', inboxTime = null;
 async function loadInbox() {
   const inbox = await api(base + '/patrol/inbox');
@@ -1003,6 +1035,7 @@ async function loadTrail() {
 setBrainView('trail');
 
 safely(loadBrain);
+safely(loadDigest);
 safely(async () => {
   const prefs = await api(base + '/settings', 'PUT', {});
   $('coach-on').checked = prefs.coach_on;

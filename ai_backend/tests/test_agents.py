@@ -2023,6 +2023,7 @@ def test_a_broken_practice_preparation_stops_after_five_tries(monkeypatch):
         with pytest.raises(ZeroDivisionError):
             events.process(now + timedelta(minutes=2*i), expire=False)
     assert events._load()['domain_events'][0]['prep']['state'] == 'failed'
+    assert events._load()['domain_events'][0]['prep']['finished_at']
     assert practice.get(mission['id'])['state'] == 'could not prepare'
     assert events.process(now + timedelta(minutes=20), expire=False)['prepared'] == 0
 
@@ -2105,3 +2106,124 @@ def test_offline_pack_uses_the_bank_and_templates_only_for_unknown_skills(monkey
     assert rows[3]["questions"] == practice.questions_for("Woodworking")
     assert rows[3]["questions"][0] == "Describe a small task where you used Woodworking."
     assert pack["receipt"]["model_used"] is False
+
+
+def test_digest_is_read_only_private_grouped_and_uses_seven_days(monkeypatch):
+    from app.agents import digest, practice
+    from app.llm import client
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('digest called a model')
+
+    for module, name in ((client, 'chat_json'), (client, 'chat_tools'), (practice, 'chat_json'),
+                         (orchestrator, 'chat_tools')):
+        monkeypatch.setattr(module, name, forbidden)
+    now = datetime.now(UTC)
+    recent = (now - timedelta(hours=1)).isoformat()
+    old = (now - timedelta(days=7)).isoformat()
+    future = (now + timedelta(seconds=1)).isoformat()
+    data = events._load()
+    for owner, at in [('local-tester', recent), ('local-tester', recent), ('other', recent),
+                      ('local-tester', old), ('local-tester', future)]:
+        data['domain_events'].append({'id': uuid.uuid4().hex, 'type': 'mission.created',
+            'entity_id': uuid.uuid4().hex, 'user_id': owner, 'occurred_at': at,
+            'payload': {'private': 'private payload'}})
+    events._save(data)
+    before = (events.EVENTS_DIR / 'events.json').read_bytes()
+    result = digest.get('seeker', 'local-tester', now)
+    assert result['window'] == 'The last 7 days'
+    assert result['from'] == old
+    assert len(result['items']) == 1
+    assert result['items'][0]['count'] == 2
+    assert 'private payload' not in json.dumps(result)
+    assert not cursors_exist()
+    assert digest.get('seeker', 'local-tester', now) == result
+    assert (events.EVENTS_DIR / 'events.json').read_bytes() == before
+    digest.mark_read('seeker')
+    assert digest.get('seeker', 'local-tester', now)['items'] == []
+    assert digest.get('admin', 'local-tester', now)['window'] == 'The last 7 days'
+
+
+def cursors_exist():
+    return (events.EVENTS_DIR / 'digest-read.json').exists()
+
+
+def test_digest_reports_preparations_findings_and_heartbeat_without_private_text():
+    from app.agents import digest, patrol_store
+
+    now = datetime.now(UTC)
+    at = (now - timedelta(minutes=1)).isoformat()
+    run = store.new_run('recruitment', 'private goal', 'local-tester', {'report': {'private': 'report contents'}})
+    run['receipt'] = {'finished_at': at}
+    store.save_run(run)
+    mission_id = uuid.uuid4().hex
+    store.save_mission({'id': mission_id, 'practice': {'state': 'ready', 'receipt': {'finished_at': at}}})
+    data = events._load()
+    for kind, target, owner in [('application.created', run['id'], 'local-tester'),
+                                ('mission.created', mission_id, 'local-tester'),
+                                ('application.created', run['id'], 'other')]:
+        data['domain_events'].append({'id': uuid.uuid4().hex, 'type': kind, 'entity_id': target,
+            'run_id': target, 'user_id': owner, 'occurred_at': at})
+    data['domain_events'].append({'id': uuid.uuid4().hex, 'type': 'mission.created',
+        'entity_id': uuid.uuid4().hex, 'user_id': 'other', 'occurred_at': at,
+        'prep': {'state': 'failed', 'finished_at': at}})
+    data['notifications'] = [{'user_id': 'local-tester', 'kind': 'mission.step_due', 'created_at': at,
+                              'run_id': run['id'], 'body': 'private reply'},
+                             {'user_id': 'other', 'kind': 'mission.step_due', 'created_at': at}]
+    data['heartbeat_changes'] = [{'on': True, 'at': at}, {'on': False, 'at': at}]
+    events._save(data)
+    for reviewed in [None, at]:
+        record_id = uuid.uuid4().hex
+        patrol_store.write(f'records/{record_id}.json', {'id': record_id, 'findings': [{}],
+            'receipt': {'finished_at': at}, 'reviewed_at': reviewed})
+    seeker = digest.get('seeker', 'local-tester', now)
+    counts = {row['type']: row['count'] for row in seeker['items']}
+    assert counts == {'report_ready': 1, 'practice_ready': 1, 'plan_saved': 1, 'coach_notification': 1}
+    report = next(row for row in seeker['items'] if row['type'] == 'report_ready')
+    assert report['sentence'] == 'Your application was received and is with the recruiter.'
+    assert report['target']['type'] == 'application'
+    admin = digest.get('admin', 'local-tester', now)
+    assert {row['type']: row['count'] for row in admin['items']} == {
+        'report_ready': 2, 'practice_ready': 1, 'preparation_failed': 1,
+        'patrol_finding': 2, 'heartbeat_on': 1, 'heartbeat_off': 1}
+    assert len(next(row for row in admin['items'] if row['type'] == 'patrol_finding')['targets']) == 2
+    assert 'private' not in json.dumps([seeker, admin])
+    assert 'report contents' not in json.dumps(seeker)
+
+
+def test_digest_cursor_excludes_the_exact_boundary_and_empty_is_honest():
+    from app.agents import digest
+
+    now = datetime.now(UTC)
+    at = (now - timedelta(minutes=1)).isoformat()
+    store._write(events.EVENTS_DIR / 'digest-read.json', {'seeker': at})
+    data = events._load()
+    for offset in [-1, 0, 1]:
+        data['domain_events'].append({'id': uuid.uuid4().hex, 'type': 'mission.created',
+            'entity_id': uuid.uuid4().hex, 'user_id': 'local-tester',
+            'occurred_at': (datetime.fromisoformat(at) + timedelta(seconds=offset)).isoformat()})
+    events._save(data)
+    assert digest.get('seeker', 'local-tester', now)['items'][0]['count'] == 1
+    digest.mark_read('seeker')
+    empty = digest.get('seeker', 'local-tester')
+    assert empty['items'] == []
+    assert empty['empty'] == 'Nothing new since your last visit.'
+
+
+def test_digest_routes_reject_bad_viewers_and_keep_the_testing_guard():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import agents
+
+    app = FastAPI()
+    app.include_router(agents.router)
+    client = TestClient(app, client=('192.0.2.1', 5000))
+    assert client.get('/testing/agents/digest?viewer=seeker').status_code == 403
+    assert client.post('/testing/agents/digest/read?viewer=admin').status_code == 403
+    app.dependency_overrides[agents.local_only] = lambda: None
+    assert client.get('/testing/agents/digest?viewer=other').status_code == 422
+    assert client.post('/testing/agents/digest/read?viewer=other').status_code == 422
+    assert client.get('/testing/agents/digest?viewer=seeker').json()['items'] == []
+    assert not cursors_exist()
+    assert client.post('/testing/agents/digest/read?viewer=seeker').status_code == 200
+    assert cursors_exist()

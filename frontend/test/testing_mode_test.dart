@@ -135,12 +135,14 @@ void main() {
     VoidCallback? onTips,
     ValueChanged<Map<String, dynamic>>? onChanged,
     Map<String, dynamic>? entry,
+    Map<String, dynamic>? digest,
   }) async {
     tester.view.physicalSize = wide;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final shown = entry ?? sampleEntryV2();
     final api = FakeTestingApi(entries: [shown]);
+    if (digest != null) api.digestData = digest;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [testingApiProvider.overrideWithValue(api)],
@@ -292,6 +294,71 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('refresh-tips')));
     await tester.tap(find.byKey(const Key('refresh-tips')));
     expect(asked, isTrue);
+  });
+
+  testWidgets('away digest shows lines and hides after mark as read', (
+    tester,
+  ) async {
+    final api = await pumpResult(
+      tester,
+      digest: {
+        'items': [
+          {
+            'sentence': 'A practice pack is ready.',
+            'count': 2,
+            'at': '2026-11-08T10:00:00Z',
+          },
+        ],
+        'window': 'The last 7 days',
+        'from': '2026-11-01T12:00:00Z',
+        'to': '2026-11-08T12:00:00Z',
+        'notice': 'Older items may have been cleaned up.',
+      },
+    );
+    expect(find.text('While you were away'), findsOneWidget);
+    expect(find.text('Prepared automatically'), findsOneWidget);
+    expect(
+      find.text('A practice pack is ready. (2) · 2026-11-08 10:00'),
+      findsOneWidget,
+    );
+    expect(find.text('The last 7 days, from 2026-11-01 12:00'), findsOneWidget);
+    expect(find.textContaining('The last 7 days'), findsOneWidget);
+    await tester.ensureVisible(find.text('Why this appeared'));
+    await tester.tap(find.text('Why this appeared'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No AI was used.'), findsOneWidget);
+    expect(api.digestReads, 0);
+    await tester.ensureVisible(find.text('Mark as read'));
+    await tester.tap(find.text('Mark as read'));
+    await tester.pumpAndSettle();
+    expect(api.digestReads, 1);
+    expect(find.byKey(const Key('away-digest')), findsNothing);
+  });
+
+  testWidgets('empty away digest stays hidden', (tester) async {
+    await pumpResult(tester);
+    expect(find.byKey(const Key('away-digest')), findsNothing);
+  });
+
+  test('digest requests keep the seeker viewer and read method', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+    final api = HttpTestingApi('http://localhost:8000', client: client);
+    await api.digest();
+    await api.markDigestRead();
+    expect(requests.map((request) => request.method), ['GET', 'POST']);
+    expect(requests.map((request) => request.url.path), [
+      '/testing/agents/digest',
+      '/testing/agents/digest/read',
+    ]);
+    expect(
+      requests.map((request) => request.url.queryParameters['viewer']),
+      everyElement('seeker'),
+    );
   });
 
   Future<void> startCoach(WidgetTester tester) async {

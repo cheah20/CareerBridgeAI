@@ -101,6 +101,7 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _AwayDigest(),
           const CardHeader(title: 'Talk to your coach'),
           if (_run == null) ...[
             TextField(
@@ -450,4 +451,90 @@ class _PracticePackState extends ConsumerState<_PracticePack> {
       ),
     );
   }
+}
+
+class _AwayDigest extends ConsumerStatefulWidget {
+  const _AwayDigest();
+
+  @override
+  ConsumerState<_AwayDigest> createState() => _AwayDigestState();
+}
+
+class _AwayDigestState extends ConsumerState<_AwayDigest> {
+  Map<String, dynamic>? _digest;
+  bool _open = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final result = await ref.read(testingApiProvider).digest();
+      if (mounted) setState(() => _digest = result);
+    } catch (_) {
+      // a quiet card can be loaded on the next visit
+    }
+  }
+
+  Future<void> _read() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(testingApiProvider).markDigestRead();
+      if (mounted) setState(() => _digest = null);
+      await _load();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Please try marking this again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _digest?['items'] as List? ?? [];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Card(
+      key: const Key('away-digest'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('While you were away'),
+            const Text('Prepared automatically'),
+            Text('${_digest!['window']}, from ${_short(_digest!['from'])}'),
+            Text('${_digest!['notice']}'),
+            for (final item in items)
+              Text(
+                '${item['sentence']} (${item['count']}) · ${_short(item['at'])}',
+              ),
+            TextButton(
+              onPressed: () => setState(() => _open = !_open),
+              child: const Text('Why this appeared'),
+            ),
+            if (_open)
+              const Text(
+                'This gathers recorded activity since you last marked it as read. No AI was used.',
+              ),
+            TextButton(
+              onPressed: _busy ? null : _read,
+              child: const Text('Mark as read'),
+            ),
+            if (_error != null) Text(_error!),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// date and minutes, like the receipt
+String _short(Object? value) {
+  final text = '${value ?? ''}';
+  return text.substring(0, text.length.clamp(0, 16)).replaceFirst('T', ' ');
 }

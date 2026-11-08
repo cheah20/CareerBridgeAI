@@ -1,11 +1,11 @@
 """Testing mode agent api (local only)."""
 
 from datetime import UTC, date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.agents import coach, events, heartbeat, orchestrator, practice, recruitment, store
+from app.agents import coach, digest, events, heartbeat, orchestrator, practice, recruitment, store
 from app.agents.orchestrator import WrongState
 from app.agents.store import StaleRun
 from app.api.testing import TESTER_ID, local_only
@@ -148,10 +148,14 @@ def heartbeat_status() -> dict:
 
 @router.put("/heartbeat")
 def heartbeat_switch(on: Annotated[bool, Body(embed=True)]) -> dict:
+    was = heartbeat.status()["on"]
     if on:
         heartbeat.start(heartbeat.status()["interval"] or get_settings().agent_heartbeat_seconds or 30)
     else:
         heartbeat.stop()
+    # only a real change by the admin goes in the digest, not server restarts
+    if heartbeat.status()["on"] != was:
+        heartbeat.record_switch(heartbeat.status()["on"])
     return heartbeat.status()
 
 
@@ -198,3 +202,13 @@ def practice_done(mission_id: str, skill: str) -> dict:
         return practice.done(mission_id, skill)
     except KeyError:
         raise HTTPException(404, "Practice skill not found.")
+
+
+@router.get("/digest")
+def away_digest(viewer: Literal["seeker", "admin"]) -> dict:
+    return digest.get(viewer, TESTER_ID)
+
+
+@router.post("/digest/read")
+def read_digest(viewer: Literal["seeker", "admin"]) -> dict:
+    return digest.mark_read(viewer)
