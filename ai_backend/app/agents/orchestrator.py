@@ -275,9 +275,13 @@ def revise_plan(run: dict, text: str, tools: list[Tool], system: str, **kw) -> d
 
 
 def confirm_plan(run: dict, save=store.save_run, save_mission=store.save_mission) -> dict:
+    from app.agents import events
+
     # mission id = run id, so a repeat is safe
     if run["context"].get("mission_id"):
-        return store.get_mission(run["context"]["mission_id"])
+        mission = store.get_mission(run["context"]["mission_id"])
+        events.mission_created(mission)
+        return mission
     draft = run["checkpoint"].get("draft")
     if run["checkpoint"].get("waiting_for") != PLAN_STATE or not draft:
         raise WrongState("There is no plan waiting for confirmation.")
@@ -297,6 +301,7 @@ def confirm_plan(run: dict, save=store.save_run, save_mission=store.save_mission
                    "current_match": current, "status": "active", "steps": steps,
                    "created_at": datetime.now(UTC).isoformat(timespec="seconds")}
         save_mission(mission)
+    events.mission_created(mission)
     _step(run, "save_mission", f"{len(mission['steps'])} steps", f"saved after the user confirmed, due {mission['deadline']}",
           "ok", "L2: the user confirmed their own plan.")
     retried = any(s["status"] == "retry" for s in run["steps"])

@@ -44,6 +44,23 @@ void main() {
     expect(jsonDecode(requests[2].body), {'text': 'Smaller steps please.'});
   });
 
+  test('practice calls keep the mission and encode the skill', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('{}', 200);
+    });
+    addTearDown(client.close);
+    final api = HttpTestingApi('http://localhost:8000', client: client);
+    await api.practicePack('mission-1');
+    await api.practiseSkill('mission-1', 'CI/CD');
+    expect(requests[0].method, 'GET');
+    expect(requests[0].url.path, '/testing/agents/missions/mission-1/practice');
+    expect(requests[1].method, 'POST');
+    expect(requests[1].url.toString(), contains('/practice/CI%2FCD/done'));
+    expect(jsonDecode(requests[1].body), {});
+  });
+
   test('coach errors keep the readable server message', () async {
     final client = MockClient(
       (_) async => http.Response(
@@ -357,11 +374,144 @@ void main() {
     expect(find.text('Your plan is saved.'), findsOneWidget);
     expect(find.text('Mission deadline: 2027-02-06'), findsOneWidget);
     expect(find.text('Save this plan'), findsNothing);
-    await tester.ensureVisible(find.text('Why this appeared'));
-    await tester.tap(find.text('Why this appeared'));
+    await tester.ensureVisible(find.byKey(const Key('coach-receipt')));
+    await tester.tap(find.byKey(const Key('coach-receipt')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Your plan is saved'), findsWidgets);
     expect(find.textContaining('only after you confirm'), findsNothing);
+  });
+
+  for (final modelUsed in [true, false]) {
+    testWidgets('practice polling, marker and progress with model $modelUsed', (
+      tester,
+    ) async {
+      final api = await pumpResult(tester);
+      api.coachRun = sampleCoachRun(waiting: 'plan');
+      api.pack = {'state': 'preparing', 'skills': [], 'receipt': null};
+      await startCoach(tester);
+      await tester.ensureVisible(find.text('Save this plan'));
+      await tester.tap(find.text('Save this plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your practice pack is being prepared'), findsOneWidget);
+      api.pack = {
+        'state': 'ready',
+        'skills': [
+          {
+            'skill': 'SQL',
+            'questions': [
+              'Describe a task?',
+              'How would you test it?',
+              'What could you improve?',
+            ],
+            'practised_at': null,
+          },
+        ],
+        'receipt': {
+          'model_used': modelUsed,
+          'trigger': 'plan saved',
+          'finished_at': '2026-11-08T12:34:56+00:00',
+          'next_decision': 'You choose when to practise',
+        },
+      };
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Describe a task?'), findsOneWidget);
+      final card = find.byKey(const Key('practice-pack'));
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text(
+            modelUsed
+                ? 'AI-assisted preparation · Career Coach'
+                : 'Prepared automatically · Career Coach',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text(
+            modelUsed
+                ? 'Prepared automatically · Career Coach'
+                : 'AI-assisted preparation · Career Coach',
+          ),
+        ),
+        findsNothing,
+      );
+      await tester.ensureVisible(find.byKey(const Key('practice-receipt')));
+      await tester.tap(find.byKey(const Key('practice-receipt')));
+      await tester.pumpAndSettle();
+      expect(find.text('You choose when to practise'), findsOneWidget);
+      expect(find.text('Started when you saved your plan'), findsOneWidget);
+      expect(find.text('Started by plan saved'), findsNothing);
+      expect(find.text('Prepared: 2026-11-08 12:34'), findsOneWidget);
+      expect(find.textContaining('12:34:56'), findsNothing);
+      await tester.ensureVisible(find.text('Mark as practised'));
+      await tester.tap(find.text('Mark as practised'));
+      await tester.pumpAndSettle();
+      expect(api.practised, ['SQL']);
+      expect(find.text('Practised'), findsOneWidget);
+      final calls = api.practiceCalls;
+      await tester.pump(const Duration(seconds: 9));
+      expect(api.practiceCalls, calls);
+    });
+  }
+
+  testWidgets(
+    'practice errors stop polling and try again starts a fresh attempt',
+    (tester) async {
+      final api = await pumpResult(tester);
+      api.coachRun = sampleCoachRun(waiting: 'plan');
+      api.practiceFails = true;
+      await startCoach(tester);
+      await tester.ensureVisible(find.text('Save this plan'));
+      await tester.tap(find.text('Save this plan'));
+      await tester.pumpAndSettle();
+      expect(api.practiceCalls, 1);
+      expect(find.text('Try again'), findsNothing);
+      for (var i = 0; i < 2; i++) {
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+      }
+      expect(api.practiceCalls, 3);
+      expect(
+        find.text('Your practice pack could not be loaded. Please try again.'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 30));
+      expect(api.practiceCalls, 3);
+      api.practiceFails = false;
+      api.pack = {'state': 'preparing', 'skills': [], 'receipt': null};
+      await tester.ensureVisible(find.text('Try again'));
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(api.practiceCalls, 4);
+      expect(find.text('Try again'), findsNothing);
+      api.pack = {'state': 'ready', 'skills': [], 'receipt': null};
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(api.practiceCalls, 5);
+      expect(find.text('Your practice pack'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30));
+      expect(api.practiceCalls, 5);
+    },
+  );
+
+  testWidgets('practice polling stops when the coach is disposed', (
+    tester,
+  ) async {
+    final api = await pumpResult(tester);
+    api.coachRun = sampleCoachRun(waiting: 'plan');
+    api.pack = {'state': 'preparing', 'skills': [], 'receipt': null};
+    await startCoach(tester);
+    await tester.ensureVisible(find.text('Save this plan'));
+    await tester.tap(find.text('Save this plan'));
+    await tester.pumpAndSettle();
+    final calls = api.practiceCalls;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 9));
+    expect(api.practiceCalls, calls);
   });
 
   testWidgets('answers and requested changes go to the coach', (tester) async {

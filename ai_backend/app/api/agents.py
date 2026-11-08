@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.agents import coach, events, heartbeat, orchestrator, recruitment, store
+from app.agents import coach, events, heartbeat, orchestrator, practice, recruitment, store
 from app.agents.orchestrator import WrongState
 from app.agents.store import StaleRun
 from app.api.testing import TESTER_ID, local_only
@@ -182,3 +182,19 @@ def apply(entry_id: Annotated[str, Body()], job_title: Annotated[str, Body(min_l
 @router.get("/recruitment/ready")
 def ready() -> list[dict]:
     return events.ready(TESTER_ID)
+
+
+@router.get("/missions/{mission_id}/practice")
+def practice_pack(mission_id: str) -> dict:
+    try:
+        return practice.get(mission_id)
+    except KeyError:
+        raise HTTPException(404, "Practice pack not found.")
+
+
+@router.post("/missions/{mission_id}/practice/{skill:path}/done")
+def practice_done(mission_id: str, skill: str) -> dict:
+    try:
+        return practice.done(mission_id, skill)
+    except KeyError:
+        raise HTTPException(404, "Practice skill not found.")

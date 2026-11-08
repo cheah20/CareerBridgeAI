@@ -46,6 +46,8 @@ abstract class TestingApi {
   Future<Map<String, dynamic>> reviseCoach(String id, String text);
 
   Future<Map<String, dynamic>> confirmCoach(String id);
+  Future<Map<String, dynamic>> practicePack(String id);
+  Future<Map<String, dynamic>> practiseSkill(String id, String skill);
 
   /// Start an analysis in the background; returns the task (id, status, step).
   Future<Map<String, dynamic>> startAnalysis({
@@ -182,6 +184,18 @@ class HttpTestingApi implements TestingApi {
   @override
   Future<Map<String, dynamic>> confirmCoach(String id) =>
       _coachPost('/runs/$id/confirm', {});
+
+  @override
+  Future<Map<String, dynamic>> practicePack(String id) async =>
+      await _send(() => _client.get(_uri('/agents/missions/$id/practice')))
+          as Map<String, dynamic>;
+
+  @override
+  Future<Map<String, dynamic>> practiseSkill(String id, String skill) =>
+      _coachPost(
+        '/missions/$id/practice/${Uri.encodeComponent(skill)}/done',
+        {},
+      );
 
   @override
   Future<Catalog> catalog() async {

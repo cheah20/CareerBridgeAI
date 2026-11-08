@@ -123,6 +123,14 @@ def plain(finding):
                 "detail": f"{f'On {day}, the' if day else 'The'} {name} stopped because {why}. "
                           "The person's saved results were kept.",
                 "next": next_step}
+    if duty == "prep_late" and finding.get("source_type") == "event":
+        return {"title": "Preparation is late", "summary": "Not ready after 10 minutes",
+                "detail": "An automatic preparation has waited more than 10 minutes.",
+                "next": "Make sure automatic checks are on, then open the details."}
+    if duty == "prep_late" and finding.get("source_type") == "mission":
+        return {"title": "Practice pack is late", "summary": "Not ready after 10 minutes",
+                "detail": "A saved plan has waited more than 10 minutes for its practice pack.",
+                "next": "Make sure automatic checks are on, then look at the Coach page."}
     return {
         "stuck": {"title": f"{name} seems stuck", "summary": "No progress for 10+ minutes",
                   "detail": f"The {name} has not moved for more than 10 minutes. Nothing was restarted.",
@@ -200,14 +208,18 @@ def _scan(now, started):
                 add("role_guard", path.stem, version, "Role guard blocked requests.", hits, **about)
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             checked["malformed"] += 1
-    # an application whose report is still not prepared
+    # preparation still waiting
     for event in events._load().get("domain_events", []):
         try:
             prep = event.get("prep") or {}
-            if (event["type"] == "application.created" and prep.get("state") in {"pending", "working"}
+            if (prep.get("state") in {"pending", "working"}
                     and now - timestamp(event["occurred_at"]) > PREP_LATE):
-                add("prep_late", event["id"], 0, "Application report is late.", source_type="application",
-                    agent="recruitment", at=event["occurred_at"])
+                source, agent, title = {
+                    "mission.created": ("mission", "career_coach", "Practice pack is late."),
+                    "application.created": ("application", "recruitment", "Application report is late."),
+                }.get(event.get("type"), ("event", None, "Preparation is late."))
+                add("prep_late", event["id"], 0, title, source_type=source,
+                    agent=agent, at=event["occurred_at"])
         except (ValueError, KeyError, TypeError, AttributeError):
             checked["malformed"] += 1
     requests = activity.recent()

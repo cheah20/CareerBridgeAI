@@ -2,7 +2,7 @@ import json
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from app.agents import coach, recruitment, store
+from app.agents import coach, practice, recruitment, store
 from app.services import logbook
 from app.ml.catalog import DATA_DIR
 
@@ -152,6 +152,44 @@ def apply(entry_id: str, job: dict, owner: str, **kw) -> dict:
         return {"event": event, "started": True, "run": run}
 
 
+def mission_created(mission):
+    event_id = uuid.uuid5(uuid.NAMESPACE_URL, f"mission.created:{mission['id']}").hex
+    with store.locked(_LOCK_ID, EVENTS_DIR):
+        data = _load()
+        if not any(e["id"] == event_id for e in data["domain_events"]):
+            data["domain_events"].append({
+                "id": event_id, "type": "mission.created", "entity_id": mission["id"],
+                "user_id": mission["owner_id"], "payload": {}, "occurred_at": store.now(),
+                "processed_at": store.now(), "version": 1,
+                "prep": {"state": "pending", "tries": 0, "next_at": store.now()}})
+            _save(data)
+
+
+def _work(event, chat):
+    if event["type"] == "mission.created":
+        with store.locked(event["entity_id"], store.MISSIONS_DIR):
+            mission = store.get_mission(event["entity_id"])
+            return bool(mission.get("practice")) or practice.prepare(mission, event, chat=chat)
+    with store.locked(event["run_id"]):
+        run = store.get_run(event["run_id"])
+        if not run.get("context", {}).get("report"):
+            run = recruitment.prepare(run, event, **({"chat": chat} if chat is not None else {}))
+        return run["status"] != "preparing"
+
+
+def _failed(event):
+    if event["type"] == "mission.created":
+        with store.locked(event["entity_id"], store.MISSIONS_DIR):
+            mission = store.get_mission(event["entity_id"])
+            mission["practice"] = {"state": "could not prepare", "skills": [], "receipt": None}
+            store.save_mission(mission)
+        return
+    with store.locked(event["run_id"]):
+        run = store.get_run(event["run_id"])
+        run.update(status="failed", reply="The evidence report could not be prepared. An admin can look at this run.")
+        store.save_run(run)
+
+
 GIVE_UP_AFTER = 5
 
 
@@ -173,21 +211,14 @@ def _prepare(now: datetime, chat=None) -> int:
     error = None
     for event in picked:
         try:
-            with store.locked(event["run_id"]):
-                run = store.get_run(event["run_id"])
-                if not run.get("context", {}).get("report"):
-                    run = recruitment.prepare(run, event, **({"chat": chat} if chat is not None else {}))
-                done = run["status"] != "preparing"
+            done = _work(event, chat)
         except Exception as exc:  # noqa: BLE001  the other picked work still runs
             error = error or exc
             # try again later, but stop for good so a broken report cannot loop forever
             give_up = event["prep"]["tries"] >= GIVE_UP_AFTER
             if give_up:
-                # the run first, so a crash here leaves the event to be picked again
-                with store.locked(event["run_id"]):
-                    run = store.get_run(event["run_id"])
-                    run.update(status="failed", reply="The evidence report could not be prepared. An admin can look at this run.")
-                    store.save_run(run)
+                # the run or mission first, so a crash leaves the event to be picked again
+                _failed(event)
             with store.locked(_LOCK_ID, EVENTS_DIR):
                 data = _load()
                 row = next(e for e in data["domain_events"] if e["id"] == event["id"])

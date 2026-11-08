@@ -130,8 +130,36 @@ class FakeTestingApi implements TestingApi {
         'draft': null,
         'reply': 'You can follow your plan now.',
       },
-      'mission': {'deadline': '2027-02-06'},
+      'mission': {'id': 'coach-1', 'deadline': '2027-02-06'},
     };
+  }
+
+  Map<String, dynamic> pack = {'state': 'ready', 'skills': [], 'receipt': null};
+  int practiceCalls = 0;
+  bool practiceFails = false;
+  final practised = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> practicePack(String id) async {
+    practiceCalls++;
+    if (practiceFails) throw Exception('Practice pack unavailable');
+    return pack;
+  }
+
+  @override
+  Future<Map<String, dynamic>> practiseSkill(String id, String skill) async {
+    practised.add(skill);
+    pack = {
+      ...pack,
+      'skills': [
+        for (final row in pack['skills'] as List)
+          {
+            ...row as Map<String, dynamic>,
+            if (row['skill'] == skill) 'practised_at': '2026-11-08',
+          },
+      ],
+    };
+    return pack;
   }
 
   @override
