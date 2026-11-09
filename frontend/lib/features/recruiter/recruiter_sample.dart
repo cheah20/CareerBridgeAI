@@ -34,31 +34,36 @@ enum AppStatus {
   final String label;
 
   Color color(GlassTokens t) => switch (this) {
-    AppStatus.shortlisted || AppStatus.interview || AppStatus.offer || AppStatus.hired => t.success,
+    AppStatus.shortlisted ||
+    AppStatus.interview ||
+    AppStatus.offer ||
+    AppStatus.hired => t.success,
     AppStatus.rejected => t.danger,
     _ => t.textSub,
   };
 }
 
-enum MatchLevel {
-  strong('Strong'),
-  moderate('Moderate'),
-  low('Low');
+enum SkillEvidence {
+  proven('Proven at work'),
+  listed('Listed only'),
+  notShown('Not shown');
 
-  const MatchLevel(this.label);
+  const SkillEvidence(this.label);
   final String label;
-
-  static MatchLevel of(int match) => match >= 80 ? strong : (match >= 60 ? moderate : low);
-
-  Color color(GlassTokens t) => switch (this) {
-    MatchLevel.strong => t.success,
-    MatchLevel.moderate => t.warning,
-    MatchLevel.low => t.danger,
-  };
 }
 
-const experienceLevels = ['Fresh graduate', 'Junior (1–2 years)', 'Mid level (3–5 years)', 'Senior (5+ years)'];
-const educationLevels = ['Diploma', "Bachelor's degree", "Master's degree", 'No degree required'];
+const experienceLevels = [
+  'Fresh graduate',
+  'Junior (1–2 years)',
+  'Mid level (3–5 years)',
+  'Senior (5+ years)',
+];
+const educationLevels = [
+  'Diploma',
+  "Bachelor's degree",
+  "Master's degree",
+  'No degree required',
+];
 const workModes = ['On-site', 'Hybrid', 'Remote'];
 const workTypes = ['Full-time', 'Part-time', 'Contract', 'Internship'];
 
@@ -122,16 +127,13 @@ class Applicant {
     required this.id,
     required this.jobId,
     required this.name,
-    required this.match,
     required this.skills,
+    required this.evidence,
     required this.education,
     required this.educationLevel,
     required this.experience,
     required this.experienceLevel,
     required this.status,
-    required this.matched,
-    required this.missing,
-    required this.summary,
     required this.resume,
     required this.history,
     this.interview,
@@ -140,22 +142,22 @@ class Applicant {
   final int id;
   final int jobId;
   final String name;
-  final int match;
+  final Map<String, SkillEvidence> evidence;
   final String skills;
+  DateTime get appliedAt => history.first.date;
+
+  SkillEvidence evidenceFor(String skill) =>
+      evidence[skill] ?? SkillEvidence.notShown;
   final String education;
   final String educationLevel;
   final String experience;
   final String experienceLevel;
   AppStatus status;
-  final List<String> matched;
-  final List<String> missing;
-  final String summary;
   final List<ResumeSection> resume;
   final List<StatusChange> history;
   Interview? interview;
 
   String get initials => name.split(' ').take(2).map((w) => w[0]).join();
-  MatchLevel get level => MatchLevel.of(match);
 }
 
 class Company {
@@ -206,9 +208,24 @@ const industries = [
   'Manufacturing',
   'Logistics',
 ];
-const companySizes = ['1–50 employees', '51–200 employees', '201–500 employees', '500+ employees'];
-const workArrangements = ['On-site', 'Hybrid', 'Fully remote', 'Flexible hours'];
-const allBenefits = ['Medical and dental', 'Parking allowance', 'Performance bonus', 'Training sponsorship'];
+const companySizes = [
+  '1–50 employees',
+  '51–200 employees',
+  '201–500 employees',
+  '500+ employees',
+];
+const workArrangements = [
+  'On-site',
+  'Hybrid',
+  'Fully remote',
+  'Flexible hours',
+];
+const allBenefits = [
+  'Medical and dental',
+  'Parking allowance',
+  'Performance bonus',
+  'Training sponsorship',
+];
 
 // one shared copy so every page sees the same changes
 class RecruiterSample extends ChangeNotifier {
@@ -264,7 +281,8 @@ class RecruiterSample extends ChangeNotifier {
     Job(
       id: 3,
       title: 'Data Analyst Intern',
-      description: 'Help the analytics team clean data and build weekly reports.',
+      description:
+          'Help the analytics team clean data and build weekly reports.',
       skills: ['Excel', 'SQL', 'Power BI'],
       experience: experienceLevels[0],
       education: educationLevels[0],
@@ -279,7 +297,8 @@ class RecruiterSample extends ChangeNotifier {
     Job(
       id: 4,
       title: 'UI/UX Designer',
-      description: 'Design web and mobile screens with clear, accessible layouts.',
+      description:
+          'Design web and mobile screens with clear, accessible layouts.',
       skills: ['Figma', 'User research', 'Prototyping'],
       experience: experienceLevels[1],
       education: educationLevels[1],
@@ -298,16 +317,19 @@ class RecruiterSample extends ChangeNotifier {
       id: 1,
       jobId: 1,
       name: 'Aina Example',
-      match: 94,
-      skills: 'Flutter, Dart, REST API, Git',
+      evidence: {
+        'Flutter': SkillEvidence.proven,
+        'Dart': SkillEvidence.listed,
+        'REST API': SkillEvidence.proven,
+        'Git': SkillEvidence.listed,
+        'Firebase': SkillEvidence.listed,
+      },
+      skills: 'Flutter, Dart, REST API, Git, Firebase',
       education: 'Bachelor of Computer Science',
       educationLevel: "Bachelor's degree",
       experience: '1 year mobile development',
       experienceLevel: '1–2 years',
       status: AppStatus.shortlisted,
-      matched: ['Flutter', 'Dart', 'REST API', 'Git', 'Firebase'],
-      missing: ['Swift or Kotlin', 'CI/CD pipelines'],
-      summary: 'Covers every required skill, with Flutter work from a six-month internship and a final year project.',
       resume: const [
         ResumeSection('Education', [
           'Bachelor of Computer Science (Software Engineering), 2022–2026',
@@ -323,7 +345,9 @@ class RecruiterSample extends ChangeNotifier {
           'Built four Flutter screens for a logistics tracking app',
           'Connected REST endpoints with an offline SQLite cache',
         ]),
-        ResumeSection('Projects', ['Campus parcel tracker (final year project): Flutter app with push notifications']),
+        ResumeSection('Projects', [
+          'Campus parcel tracker (final year project): Flutter app with push notifications',
+        ]),
       ],
       history: [
         StatusChange(DateTime(2026, 10, 25), 'Applied', 'Aina Example'),
@@ -340,41 +364,49 @@ class RecruiterSample extends ChangeNotifier {
       id: 2,
       jobId: 1,
       name: 'Danial Example',
-      match: 88,
-      skills: 'Flutter, Firebase, Java, SQLite',
+      evidence: {
+        'Flutter': SkillEvidence.listed,
+        'Firebase': SkillEvidence.listed,
+        'Git': SkillEvidence.listed,
+      },
+      skills: 'Flutter, Firebase, Java, SQLite, Git',
       education: 'Diploma in Information Technology',
       educationLevel: 'Diploma',
       experience: 'Fresh graduate, internship done',
       experienceLevel: 'Fresh graduate',
       status: AppStatus.applied,
-      matched: ['Flutter', 'Firebase', 'Git', 'REST API'],
-      missing: ['Dart (not stated)'],
-      summary: 'Strong Flutter and Firebase projects. Dart is not named in the resume, though Flutter uses it.',
       resume: const [
-        ResumeSection('Education', ['Diploma in Information Technology, 2023–2026']),
+        ResumeSection('Education', [
+          'Diploma in Information Technology, 2023–2026',
+        ]),
         ResumeSection('Skills', ['Flutter, Firebase, Java, SQLite, Git']),
         ResumeSection('Experience', ['Intern, Example Apps Sdn Bhd, 3 months']),
       ],
-      history: [StatusChange(DateTime(2026, 10, 28), 'Applied', 'Danial Example')],
+      history: [
+        StatusChange(DateTime(2026, 10, 28), 'Applied', 'Danial Example'),
+      ],
     ),
     Applicant(
       id: 3,
       jobId: 1,
       name: 'Farah Example',
-      match: 72,
-      skills: 'React Native, JavaScript, API integration',
+      evidence: {'Git': SkillEvidence.listed},
+      skills: 'React Native, JavaScript, API integration, Git',
       education: 'Bachelor of Information Technology',
       educationLevel: "Bachelor's degree",
       experience: '2 years web and mobile',
       experienceLevel: '1–2 years',
       status: AppStatus.underReview,
-      matched: ['REST API', 'Git'],
-      missing: ['Flutter', 'Dart', 'Firebase'],
-      summary: 'Mobile experience is in React Native, not Flutter. API skills carry over.',
       resume: const [
-        ResumeSection('Education', ['Bachelor of Information Technology, 2020–2024']),
-        ResumeSection('Skills', ['React Native, JavaScript, API integration, Git']),
-        ResumeSection('Experience', ['Web Developer, Example Media Sdn Bhd, 2024–2026']),
+        ResumeSection('Education', [
+          'Bachelor of Information Technology, 2020–2024',
+        ]),
+        ResumeSection('Skills', [
+          'React Native, JavaScript, API integration, Git',
+        ]),
+        ResumeSection('Experience', [
+          'Web Developer, Example Media Sdn Bhd, 2024–2026',
+        ]),
       ],
       history: [
         StatusChange(DateTime(2026, 10, 26), 'Applied', 'Farah Example'),
@@ -385,36 +417,35 @@ class RecruiterSample extends ChangeNotifier {
       id: 4,
       jobId: 1,
       name: 'Hafiz Example',
-      match: 55,
-      skills: 'HTML, CSS, PHP, MySQL',
+      evidence: {'Git': SkillEvidence.listed},
+      skills: 'HTML, CSS, PHP, MySQL, Git',
       education: 'Diploma in Computer Science',
       educationLevel: 'Diploma',
       experience: 'Fresh graduate',
       experienceLevel: 'Fresh graduate',
       status: AppStatus.applied,
-      matched: ['Git'],
-      missing: ['Flutter', 'Dart', 'REST API', 'Firebase'],
-      summary: 'Web skills (HTML, CSS, PHP, MySQL). Few of the required mobile skills yet.',
       resume: const [
         ResumeSection('Education', ['Diploma in Computer Science, 2023–2026']),
         ResumeSection('Skills', ['HTML, CSS, PHP, MySQL, Git']),
       ],
-      history: [StatusChange(DateTime(2026, 10, 31), 'Applied', 'Hafiz Example')],
+      history: [
+        StatusChange(DateTime(2026, 10, 31), 'Applied', 'Hafiz Example'),
+      ],
     ),
     Applicant(
       id: 5,
       jobId: 4,
       name: 'Mei Example',
-      match: 81,
-      skills: 'Figma, prototyping, user research',
+      evidence: {
+        'Figma': SkillEvidence.listed,
+        'Prototyping': SkillEvidence.listed,
+      },
+      skills: 'Figma, prototyping, user interviews',
       education: 'Bachelor of Design',
       educationLevel: "Bachelor's degree",
       experience: '2 years product design',
       experienceLevel: '1–2 years',
       status: AppStatus.hired,
-      matched: ['Figma', 'Prototyping', 'User research'],
-      missing: [],
-      summary: 'Covers every required skill.',
       resume: const [
         ResumeSection('Skills', ['Figma, prototyping, user interviews']),
       ],
@@ -426,18 +457,34 @@ class RecruiterSample extends ChangeNotifier {
   ];
 
   final tickets = <Ticket>[
-    Ticket('TKT-2041', 'Company verification document', 'Resolved', DateTime(2026, 10, 14)),
-    Ticket('TKT-1982', 'Job post status did not refresh', 'Resolved', DateTime(2026, 10, 2)),
+    Ticket(
+      'TKT-2041',
+      'Company verification document',
+      'Resolved',
+      DateTime(2026, 10, 14),
+    ),
+    Ticket(
+      'TKT-1982',
+      'Job post status did not refresh',
+      'Resolved',
+      DateTime(2026, 10, 2),
+    ),
   ];
 
   Job? job(int id) => jobs.where((j) => j.id == id).firstOrNull;
-  Applicant? applicant(int id) => applicants.where((a) => a.id == id).firstOrNull;
+  Applicant? applicant(int id) =>
+      applicants.where((a) => a.id == id).firstOrNull;
 
-  // highest match first
-  List<Applicant> applicantsFor(int jobId) =>
-      applicants.where((a) => a.jobId == jobId).toList()..sort((a, b) => b.match.compareTo(a.match));
-
-  int rankOf(Applicant a) => applicantsFor(a.jobId).indexOf(a) + 1;
+  // oldest application first; equal timestamps keep submission order
+  List<Applicant> applicantsFor(int jobId) {
+    final result = applicants.where((a) => a.jobId == jobId).toList();
+    final positions = {for (var i = 0; i < result.length; i++) result[i]: i};
+    result.sort((a, b) {
+      final time = a.appliedAt.compareTo(b.appliedAt);
+      return time != 0 ? time : positions[a]!.compareTo(positions[b]!);
+    });
+    return result;
+  }
 
   void saveCompany() => notifyListeners();
 
@@ -484,13 +531,20 @@ class RecruiterSample extends ChangeNotifier {
     a.interview = interview;
     if (a.status != AppStatus.interview) {
       a.status = AppStatus.interview;
-      a.history.add(StatusChange(DateTime.now(), AppStatus.interview.label, 'You'));
+      a.history.add(
+        StatusChange(DateTime.now(), AppStatus.interview.label, 'You'),
+      );
     }
     notifyListeners();
   }
 
   Ticket addTicket(String subject) {
-    final ticket = Ticket('TKT-${2042 + tickets.length}', subject, 'Open', DateTime.now());
+    final ticket = Ticket(
+      'TKT-${2042 + tickets.length}',
+      subject,
+      'Open',
+      DateTime.now(),
+    );
     tickets.insert(0, ticket);
     notifyListeners();
     return ticket;
@@ -499,8 +553,22 @@ class RecruiterSample extends ChangeNotifier {
 
 final recruiterSample = RecruiterSample();
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
-String clock(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+String clock(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';

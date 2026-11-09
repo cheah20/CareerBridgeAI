@@ -97,22 +97,124 @@ Future<RecruiterSample> pumpAt(
 }
 
 void main() {
-  testWidgets('applicants are sorted by match and can be filtered by skill', (
+  test('equal application times keep submission order despite later status changes', () {
+    final s = RecruiterSample();
+    final first = s.applicant(1)!;
+    final second = s.applicant(2)!;
+    second.history[0] = StatusChange(first.appliedAt, 'Applied', second.name);
+    s.setStatus(first, AppStatus.rejected);
+    expect(s.applicantsFor(1).map((a) => a.id), [1, 2, 3, 4]);
+    expect(s.applicantsFor(4).map((a) => a.id), [5]);
+    expect(s.applicantsFor(2), isEmpty);
+  });
+
+  testWidgets('applicants follow application time with factual skill filters', (
     tester,
   ) async {
-    await pumpAt(tester, '/recruiter/applicants?job=1');
+    final s = await pumpAt(tester, '/recruiter/applicants?job=1');
+    expect(s.applicantsFor(1).map((a) => a.id), [1, 3, 2, 4]);
     expect(find.text('4 applicants'), findsOneWidget);
-    final first = tester.getTopLeft(find.text('94%')).dy;
-    expect(first, lessThan(tester.getTopLeft(find.text('55%')).dy));
+    expect(
+      find.text(
+        'In the order people applied. Nothing is ranked or hidden by AI.',
+      ),
+      findsOneWidget,
+    );
+    final names = [
+      'Aina Example',
+      'Farah Example',
+      'Danial Example',
+      'Hafiz Example',
+    ];
+    for (var i = 1; i < names.length; i++) {
+      expect(
+        tester.getTopLeft(find.text(names[i - 1])).dy,
+        lessThan(tester.getTopLeft(find.text(names[i])).dy),
+      );
+    }
+    expect(find.text('Match'), findsNothing);
+    expect(find.text('All matches'), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
+    expect(find.textContaining('Ranked'), findsNothing);
+    expect(find.text('Education'), findsNothing);
+    // the status filter and the table column
+    expect(find.text('Status'), findsNWidgets(2));
+    expect(find.text('Flutter: Proven at work'), findsOneWidget);
+    expect(find.text('Dart: Listed only'), findsOneWidget);
+    expect(find.text('Dart: Not shown'), findsNWidgets(3));
 
     await tester.enterText(find.byKey(const Key('skill-filter')), 'php');
     await tester.pump();
     expect(find.text('1 applicant'), findsOneWidget);
     expect(find.text('Hafiz Example'), findsOneWidget);
-
     await tester.tap(find.text('Reset filters'));
     await tester.pump();
     expect(find.text('4 applicants'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButtonFormField<AppStatus?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Applied').last);
+    await tester.pumpAndSettle();
+    expect(find.text('2 applicants'), findsOneWidget);
+    expect(find.text('Danial Example'), findsOneWidget);
+    expect(find.text('Hafiz Example'), findsOneWidget);
+  });
+
+  testWidgets('weaker evidence never hides or moves an earlier application', (
+    tester,
+  ) async {
+    final s = await pumpAt(tester, '/recruiter/applicants?job=1');
+    final weaker = s.applicant(4)!;
+    weaker.history[0] = StatusChange(
+      DateTime(2026, 10, 20),
+      'Applied',
+      weaker.name,
+    );
+    s.applicants.setAll(0, s.applicants.take(4).toList().reversed);
+    s.changed();
+    await tester.pump();
+    expect(s.applicantsFor(1).map((a) => a.id), [4, 1, 3, 2]);
+    expect(find.text('4 applicants'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Hafiz Example')).dy,
+      lessThan(tester.getTopLeft(find.text('Aina Example')).dy),
+    );
+    expect(find.widgetWithText(TextButton, 'Interview'), findsNWidgets(4));
+    expect(find.widgetWithText(TextButton, 'Reject'), findsNWidgets(4));
+    await tester.enterText(find.byKey(const Key('skill-filter')), 'git');
+    await tester.pump();
+    expect(find.text('4 applicants'), findsOneWidget);
+    expect(find.text('Hafiz Example'), findsOneWidget);
+  });
+
+  testWidgets(
+    'detail shows each required skill with checkable evidence and no rank',
+    (tester) async {
+      await pumpAt(tester, '/recruiter/applicants/1');
+      expect(find.text('Required skill evidence'), findsOneWidget);
+      for (final skill in ['Flutter', 'Dart', 'REST API', 'Git', 'Firebase']) {
+        expect(find.text(skill), findsOneWidget);
+      }
+      expect(find.text('Proven at work'), findsNWidgets(2));
+      expect(find.text('Listed only'), findsNWidgets(3));
+      expect(
+        find.textContaining('You make the hiring decision.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Ranked'), findsNothing);
+      expect(find.textContaining('%'), findsNothing);
+    },
+  );
+
+  testWidgets('unlisted required skills remain visible as not shown', (
+    tester,
+  ) async {
+    await pumpAt(tester, '/recruiter/applicants/4');
+    expect(find.text('Not shown'), findsNWidgets(4));
+    expect(find.text('Listed only'), findsOneWidget);
+    expect(find.text('Proven at work'), findsNothing);
+    expect(find.textContaining('Ranked'), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
   });
 
   testWidgets('closing a job asks first', (tester) async {
