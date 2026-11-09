@@ -37,6 +37,11 @@ class TestingFailure implements Exception {
 }
 
 abstract class TestingApi {
+  Future<Map<String, dynamic>> writingDraft(
+    String id,
+    String title,
+    String notes,
+  );
   Future<Map<String, dynamic>> digest();
   Future<Map<String, dynamic>> markDigestRead();
   Future<Catalog> catalog();
@@ -114,6 +119,16 @@ final logbookProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
 );
 
 class HttpTestingApi implements TestingApi {
+  @override
+  Future<Map<String, dynamic>> writingDraft(
+    String id,
+    String title,
+    String notes,
+  ) => _coachPost('/entries/$id/draft', {
+    'job_title': title,
+    'job_notes': notes,
+  });
+
   Future<Map<String, dynamic>> checkJobDraft(Map<String, dynamic> draft) =>
       _coachPost('/jobs/check', draft);
 

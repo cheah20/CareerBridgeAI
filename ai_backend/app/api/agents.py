@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.agents import coach, digest, events, heartbeat, job_check, orchestrator, practice, recruitment, store
+from app.agents import coach, digest, events, heartbeat, job_check, orchestrator, practice, recruitment, store, writing
 from app.agents.orchestrator import WrongState
 from app.agents.store import StaleRun
 from app.api.testing import TESTER_ID, local_only
@@ -217,3 +217,12 @@ def read_digest(viewer: Literal["seeker", "admin"]) -> dict:
 @router.post("/jobs/check")
 def check_job(draft: job_check.JobDraft) -> dict:
     return job_check.check(draft)
+
+
+@router.post("/entries/{entry_id}/draft")
+def writing_draft(entry_id: str, job_title: Annotated[str, Body(max_length=120)] = "",
+                  job_notes: Annotated[str, Body(max_length=1500)] = "") -> dict:
+    try:
+        return writing.prepare(entry_id, job_title, job_notes, TESTER_ID)
+    except KeyError:
+        raise HTTPException(404, "Resume not found in the logbook.")

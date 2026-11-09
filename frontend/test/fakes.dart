@@ -90,6 +90,31 @@ class FakeHomeApi implements HomeApi {
 
 /// Stand-in for the testing-mode API.
 class FakeTestingApi implements TestingApi {
+  Map<String, dynamic> writingResult = {
+    'draft': 'A draft to edit',
+    'skills_used': ['Python'],
+    'missing_skills': ['SQL'],
+    'receipt': {
+      'model_used': true,
+      'trigger': 'you asked for a draft',
+      'finished_at': '2026-11-09T12:00:00Z',
+      'next_decision': 'You edit and decide whether to use it',
+    },
+  };
+  bool writingError = false;
+  final writingCalls = <List<String>>[];
+
+  @override
+  Future<Map<String, dynamic>> writingDraft(
+    String id,
+    String title,
+    String notes,
+  ) async {
+    writingCalls.add([id, title, notes]);
+    if (writingError) throw const TestingFailure('Unavailable');
+    return writingResult;
+  }
+
   Map<String, dynamic> digestData = {'items': []};
   int digestReads = 0;
 
