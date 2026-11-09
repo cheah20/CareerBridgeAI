@@ -82,6 +82,9 @@ begin
     (resume_a, seeker_a, 'a.pdf', seeker_a || '/a.pdf', 'application/pdf', 1000),
     (resume_b, seeker_b, 'b.pdf', seeker_b || '/b.pdf', 'application/pdf', 1000);
 
+  perform public.complete_resume_upload(seeker_a, resume_a);
+  perform public.complete_resume_upload(seeker_b, resume_b);
+
   insert into public.applications (id, job_id, seeker_id, resume_id) values
     (app_a, job_x_pub, seeker_a, resume_a);   -- A applied to Company X
 
@@ -191,7 +194,7 @@ begin
 
   perform pg_temp.act_as('authenticated', recruiter_c);
   select count(*) into n from public.resumes;         perform set_config('role', 'none', true);
-  perform pg_temp.check('Recruiter C sees only the submitted resume', '1', n::text);
+  perform pg_temp.check('Recruiter C cannot read submitted resume metadata yet', '0', n::text);
 
   perform pg_temp.act_as('authenticated', recruiter_c);
   select count(*) into n from public.resumes where id = resume_b;
@@ -309,6 +312,8 @@ begin
   exception when check_violation then res := 'blocked';
   end;
   perform pg_temp.check('6th resume is blocked (max 5)', 'blocked', res);
+  select count(*) into n from public.resumes where owner_id = seeker_a;
+  perform pg_temp.check('Five reservations remain after sixth is blocked', '5', n::text);
 
   begin
     insert into public.resumes (owner_id, file_name, storage_path, mime_type, file_size_bytes)
