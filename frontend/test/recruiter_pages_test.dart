@@ -12,13 +12,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 // opens one recruiter page with its own fresh sample data
-Future<RecruiterSample> pumpAt(WidgetTester tester, String path) async {
+Future<RecruiterSample> pumpAt(
+  WidgetTester tester,
+  String path, {
+  bool draftFix = false,
+}) async {
   tester.view.physicalSize = const Size(1440, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final s = RecruiterSample();
+  Future<Map<String, dynamic>> checkDraft(Map<String, dynamic> draft) async => {
+    'findings': draftFix
+        ? [
+            {
+              'level': 'fix',
+              'field': 'description',
+              'text': 'Remove contact details.',
+              'why': 'Apply through CareerBridge.',
+            },
+          ]
+        : [],
+    'receipt': {
+      'finished_at': '2026-11-09',
+      'next_decision': 'You decide what to change',
+    },
+  };
   int id(GoRouterState st) => int.parse(st.pathParameters['id']!);
-  Widget page(Widget child) => Scaffold(body: SingleChildScrollView(child: child));
+  Widget page(Widget child) =>
+      Scaffold(body: SingleChildScrollView(child: child));
   final router = GoRouter(
     initialLocation: path,
     routes: [
@@ -32,23 +53,31 @@ Future<RecruiterSample> pumpAt(WidgetTester tester, String path) async {
       ),
       GoRoute(
         path: '/recruiter/jobs/new',
-        builder: (c, st) => page(JobFormPage(store: s)),
+        builder: (c, st) => page(JobFormPage(store: s, checkDraft: checkDraft)),
       ),
       GoRoute(
         path: '/recruiter/jobs/:id/edit',
-        builder: (c, st) => page(JobFormPage(jobId: id(st), store: s)),
+        builder: (c, st) =>
+            page(JobFormPage(jobId: id(st), store: s, checkDraft: checkDraft)),
       ),
       GoRoute(
         path: '/recruiter/applicants',
-        builder: (c, st) => page(ApplicantsPage(jobId: int.tryParse(st.uri.queryParameters['job'] ?? ''), store: s)),
+        builder: (c, st) => page(
+          ApplicantsPage(
+            jobId: int.tryParse(st.uri.queryParameters['job'] ?? ''),
+            store: s,
+          ),
+        ),
       ),
       GoRoute(
         path: '/recruiter/applicants/:id',
-        builder: (c, st) => page(ApplicantDetailPage(applicantId: id(st), store: s)),
+        builder: (c, st) =>
+            page(ApplicantDetailPage(applicantId: id(st), store: s)),
       ),
       GoRoute(
         path: '/recruiter/applicants/:id/manage',
-        builder: (c, st) => page(ApplicantManagePage(applicantId: id(st), store: s)),
+        builder: (c, st) =>
+            page(ApplicantManagePage(applicantId: id(st), store: s)),
       ),
       GoRoute(
         path: '/recruiter/support',
@@ -68,7 +97,9 @@ Future<RecruiterSample> pumpAt(WidgetTester tester, String path) async {
 }
 
 void main() {
-  testWidgets('applicants are sorted by match and can be filtered by skill', (tester) async {
+  testWidgets('applicants are sorted by match and can be filtered by skill', (
+    tester,
+  ) async {
     await pumpAt(tester, '/recruiter/applicants?job=1');
     expect(find.text('4 applicants'), findsOneWidget);
     final first = tester.getTopLeft(find.text('94%')).dy;
@@ -95,26 +126,48 @@ void main() {
     expect(s.job(1)!.status, JobStatus.closed);
   });
 
-  testWidgets('submitting a job needs the required fields, a draft needs only a title', (tester) async {
-    final s = await pumpAt(tester, '/recruiter/jobs/new');
+  testWidgets(
+    'submitting a job needs the required fields, a draft needs only a title',
+    (tester) async {
+      final s = await pumpAt(tester, '/recruiter/jobs/new');
+      await tester.tap(find.text('Submit for review'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a job title.'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('job-title')),
+        'Junior Data Analyst',
+      );
+      await tester.tap(find.text('Submit for review'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fill this in before submitting.'), findsNWidgets(3));
+      expect(s.jobs.length, 4);
+
+      await tester.tap(find.text('Save as draft'));
+      await tester.pumpAndSettle();
+      expect(s.jobs.first.title, 'Junior Data Analyst');
+      expect(s.jobs.first.status, JobStatus.draft);
+      expect(find.text('No problems found'), findsOneWidget);
+    },
+  );
+
+  testWidgets('draft findings leave submitting available', (tester) async {
+    final s = await pumpAt(tester, '/recruiter/jobs/1/edit', draftFix: true);
+    await tester.ensureVisible(find.text('Check this draft'));
+    await tester.tap(find.text('Check this draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please fix'), findsOneWidget);
+    expect(find.textContaining('Some points need attention'), findsOneWidget);
+    await tester.ensureVisible(find.text('Submit for review'));
     await tester.tap(find.text('Submit for review'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter a job title.'), findsOneWidget);
-
-    await tester.enterText(find.byKey(const Key('job-title')), 'Junior Data Analyst');
-    await tester.tap(find.text('Submit for review'));
-    await tester.pumpAndSettle();
-    expect(find.text('Fill this in before submitting.'), findsNWidgets(3));
-    expect(s.jobs.length, 4);
-
-    await tester.tap(find.text('Save as draft'));
-    await tester.pumpAndSettle();
-    expect(s.jobs.first.title, 'Junior Data Analyst');
-    expect(s.jobs.first.status, JobStatus.draft);
+    expect(s.job(1)!.status, JobStatus.review);
     expect(find.text('Job postings'), findsOneWidget);
   });
 
-  testWidgets('changing status is saved and shown in the history', (tester) async {
+  testWidgets('changing status is saved and shown in the history', (
+    tester,
+  ) async {
     final s = await pumpAt(tester, '/recruiter/applicants/2/manage');
     await tester.tap(find.byType(DropdownButtonFormField<AppStatus>));
     await tester.pumpAndSettle();
@@ -139,11 +192,20 @@ void main() {
 
   testWidgets('a support report gets a reference number', (tester) async {
     final s = await pumpAt(tester, '/recruiter/support');
-    await tester.enterText(find.byKey(const Key('report-subject')), 'Score looks wrong');
-    await tester.enterText(find.byKey(const Key('report-message')), 'The missing skills list shows an optional skill.');
+    await tester.enterText(
+      find.byKey(const Key('report-subject')),
+      'Score looks wrong',
+    );
+    await tester.enterText(
+      find.byKey(const Key('report-message')),
+      'The missing skills list shows an optional skill.',
+    );
     await tester.tap(find.text('Send to Admin'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Your reference is ${s.tickets.first.ref}'), findsOneWidget);
+    expect(
+      find.textContaining('Your reference is ${s.tickets.first.ref}'),
+      findsOneWidget,
+    );
     expect(s.tickets.first.subject, 'Score looks wrong');
   });
 
@@ -151,7 +213,10 @@ void main() {
     final s = await pumpAt(tester, '/recruiter/company');
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('company-name')), 'Example Logistics Sdn Bhd');
+    await tester.enterText(
+      find.byKey(const Key('company-name')),
+      'Example Logistics Sdn Bhd',
+    );
     await tester.tap(find.text('Save profile'));
     await tester.pumpAndSettle();
     expect(s.company.name, 'Example Logistics Sdn Bhd');

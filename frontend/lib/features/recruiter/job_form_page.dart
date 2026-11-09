@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/config.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../testing/testing_api.dart';
 import 'recruiter_parts.dart';
 import 'recruiter_sample.dart';
 
 // post a job, or edit one when jobId is set
 class JobFormPage extends StatefulWidget {
-  const JobFormPage({super.key, this.jobId, this.store});
+  const JobFormPage({super.key, this.jobId, this.store, this.checkDraft});
 
   final int? jobId;
   final RecruiterSample? store;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic>)? checkDraft;
 
   @override
   State<JobFormPage> createState() => _JobFormPageState();
@@ -21,14 +24,16 @@ class JobFormPage extends StatefulWidget {
 
 class _JobFormPageState extends State<JobFormPage> {
   RecruiterSample get _s => widget.store ?? recruiterSample;
-  late final Job? _job = widget.jobId == null ? null : _s.job(widget.jobId!);
+  late Job? _job = widget.jobId == null ? null : _s.job(widget.jobId!);
 
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(text: _job?.title);
   late final _description = TextEditingController(text: _job?.description);
   late final _skills = TextEditingController(text: _job?.skills.join(', '));
   late final _location = TextEditingController(text: _job?.location);
-  late final _vacancies = TextEditingController(text: '${_job?.vacancies ?? 1}');
+  late final _vacancies = TextEditingController(
+    text: '${_job?.vacancies ?? 1}',
+  );
   late final _salary = TextEditingController(text: _job?.salary);
   late String _experience = _job?.experience ?? experienceLevels.first;
   late String _education = _job?.education ?? educationLevels[1];
@@ -38,29 +43,135 @@ class _JobFormPageState extends State<JobFormPage> {
 
   // drafts need only a title
   bool _submitting = false;
+  bool _checking = false;
+  Map<String, dynamic>? _check;
+  String? _checkError;
+  bool _details = false;
+  int _revision = 0;
+
+  Future<void> _checkDraft() async {
+    final revision = _revision;
+    setState(() {
+      _checking = true;
+      _checkError = null;
+      _check = null;
+    });
+    try {
+      final result =
+          await (widget.checkDraft ??
+              HttpTestingApi(AppConfig.apiBaseUrl).checkJobDraft)({
+            'title': _title.text,
+            'description': _description.text,
+            'required_skills': _skills.text
+                .split(',')
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty)
+                .toList(),
+            'location': _location.text,
+            'closing_date': _closing?.toIso8601String().substring(0, 10),
+            'experience': _experience,
+            'education': _education,
+            'work_mode': _workMode,
+            'work_type': _workType,
+            'vacancies': int.tryParse(_vacancies.text) ?? 1,
+            'salary': _salary.text,
+          });
+      if (mounted && revision == _revision) setState(() => _check = result);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _checkError =
+              'The draft check is unavailable. You can still save or submit.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  Widget _draftFindings() {
+    final findings = _check!['findings'] as List;
+    final receipt = _check!['receipt'] as Map;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Prepared automatically · Job draft check',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        Text(
+          'Draft checked · ${'${receipt['finished_at'] ?? ''}'.replaceFirst('T', ' ').padRight(16).substring(0, 16).trim()} · ${receipt['next_decision']}',
+        ),
+        TextButton(
+          onPressed: () => setState(() => _details = !_details),
+          child: Text(_details ? 'Hide details' : 'Why this appeared'),
+        ),
+        if (_details)
+          const Text(
+            'You requested a draft check. Rules checked the form and skill catalogue. No AI was used.',
+          ),
+        if (findings.isEmpty) const Text('No problems found'),
+        for (final level in ['fix', 'look'])
+          if (findings.any((f) => f['level'] == level)) ...[
+            Text(
+              level == 'fix' ? 'Please fix' : 'Worth a look',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            for (final f in findings.where((f) => f['level'] == level))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  "${(f['field'] as String).replaceAll('_', ' ')}: ${f['text']} ${f['why']}",
+                ),
+              ),
+          ],
+      ],
+    );
+  }
 
   @override
   void dispose() {
-    for (final c in [_title, _description, _skills, _location, _vacancies, _salary]) {
+    for (final c in [
+      _title,
+      _description,
+      _skills,
+      _location,
+      _vacancies,
+      _salary,
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  String? _required(String? v) => _submitting && (v ?? '').trim().isEmpty ? 'Fill this in before submitting.' : null;
+  String? _required(String? v) => _submitting && (v ?? '').trim().isEmpty
+      ? 'Fill this in before submitting.'
+      : null;
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final earliest = DateTime(now.year, now.month, now.day);
+    final initial = _closing != null && !_closing!.isBefore(earliest)
+        ? _closing!
+        : now.add(const Duration(days: 30));
     final picked = await showDatePicker(
       context: context,
-      initialDate: _closing ?? now.add(const Duration(days: 30)),
+      initialDate: initial,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
     );
-    if (picked != null) setState(() => _closing = picked);
+    if (picked != null) {
+      setState(() {
+        _closing = picked;
+        _revision++;
+        _check = null;
+      });
+    }
   }
 
-  void _save({required bool submit}) {
+  Future<void> _save({required bool submit}) async {
+    if (!submit) await _checkDraft();
+    if (!mounted) return;
     setState(() => _submitting = submit);
     if (_title.text.trim().isEmpty) {
       _form.currentState!.validate();
@@ -70,12 +181,18 @@ class _JobFormPageState extends State<JobFormPage> {
     if (submit && (!_form.currentState!.validate() || _closing == null)) {
       showDone(
         context,
-        _closing == null ? 'Choose a closing date before submitting.' : 'Fill in the fields marked in red.',
+        _closing == null
+            ? 'Choose a closing date before submitting.'
+            : 'Fill in the fields marked in red.',
       );
       return;
     }
     final status = submit ? JobStatus.review : JobStatus.draft;
-    final skills = _skills.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    final skills = _skills.text
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
     final job =
         _job ??
         Job(
@@ -108,21 +225,33 @@ class _JobFormPageState extends State<JobFormPage> {
       ..status = status;
     if (_job == null) {
       _s.addJob(job);
+      _job = job;
     } else {
       _s.changed();
     }
-    showDone(context, submit ? '"${job.title}" was sent to the Admin for review.' : 'Draft saved.');
-    context.go('/recruiter/jobs');
+    showDone(
+      context,
+      submit
+          ? '"${job.title}" was sent to the Admin for review.'
+          : 'Draft saved.',
+    );
+    if (submit) context.go('/recruiter/jobs');
   }
 
-  Widget _dropdown(String label, String value, List<String> options, ValueChanged<String> onChanged) =>
-      DropdownButtonFormField<String>(
-        isExpanded: true,
-        initialValue: options.contains(value) ? value : options.first,
-        decoration: InputDecoration(labelText: label),
-        items: [for (final o in options) DropdownMenuItem(value: o, child: Text(o))],
-        onChanged: (v) => setState(() => onChanged(v!)),
-      );
+  Widget _dropdown(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) => DropdownButtonFormField<String>(
+    isExpanded: true,
+    initialValue: options.contains(value) ? value : options.first,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      for (final o in options) DropdownMenuItem(value: o, child: Text(o)),
+    ],
+    onChanged: (v) => setState(() => onChanged(v!)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +260,10 @@ class _JobFormPageState extends State<JobFormPage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BackLink(label: 'Back to job postings', path: '/recruiter/jobs'),
+          const BackLink(
+            label: 'Back to job postings',
+            path: '/recruiter/jobs',
+          ),
           const SizedBox(height: 12),
           const PageHeader(
             kicker: 'Recruiter',
@@ -156,6 +288,10 @@ class _JobFormPageState extends State<JobFormPage> {
         GlassCard(
           child: Form(
             key: _form,
+            onChanged: () {
+              _revision++;
+              if (_check != null) setState(() => _check = null);
+            },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -166,7 +302,8 @@ class _JobFormPageState extends State<JobFormPage> {
                     labelText: 'Job title *',
                     hintText: 'For example: Junior Data Analyst',
                   ),
-                  validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a job title.' : null,
+                  validator: (v) =>
+                      (v ?? '').trim().isEmpty ? 'Enter a job title.' : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -192,26 +329,51 @@ class _JobFormPageState extends State<JobFormPage> {
                 ),
                 const SizedBox(height: 16),
                 FieldPair(
-                  _dropdown('Experience *', _experience, experienceLevels, (v) => _experience = v),
-                  _dropdown('Education *', _education, educationLevels, (v) => _education = v),
+                  _dropdown(
+                    'Experience *',
+                    _experience,
+                    experienceLevels,
+                    (v) => _experience = v,
+                  ),
+                  _dropdown(
+                    'Education *',
+                    _education,
+                    educationLevels,
+                    (v) => _education = v,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 FieldPair(
-                  _dropdown('Work mode *', _workMode, workModes, (v) => _workMode = v),
-                  _dropdown('Work type *', _workType, workTypes, (v) => _workType = v),
+                  _dropdown(
+                    'Work mode *',
+                    _workMode,
+                    workModes,
+                    (v) => _workMode = v,
+                  ),
+                  _dropdown(
+                    'Work type *',
+                    _workType,
+                    workTypes,
+                    (v) => _workType = v,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 FieldPair(
                   TextFormField(
                     key: const Key('job-location'),
                     controller: _location,
-                    decoration: const InputDecoration(labelText: 'Location *', hintText: 'For example: Melaka'),
+                    decoration: const InputDecoration(
+                      labelText: 'Location *',
+                      hintText: 'For example: Melaka',
+                    ),
                     validator: _required,
                   ),
                   TextFormField(
                     controller: _vacancies,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Number of openings'),
+                    decoration: const InputDecoration(
+                      labelText: 'Number of openings',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -230,10 +392,14 @@ class _JobFormPageState extends State<JobFormPage> {
                       decoration: InputDecoration(
                         labelText: 'Closing date *',
                         suffixIcon: const Icon(Icons.event_outlined),
-                        errorText: _submitting && _closing == null ? 'Choose a date before submitting.' : null,
+                        errorText: _submitting && _closing == null
+                            ? 'Choose a date before submitting.'
+                            : null,
                       ),
                       child: Text(
-                        _closing == null ? 'Choose a date' : shortDate(_closing!),
+                        _closing == null
+                            ? 'Choose a date'
+                            : shortDate(_closing!),
                         style: TextStyle(fontSize: 16, color: t.text),
                       ),
                     ),
@@ -242,7 +408,10 @@ class _JobFormPageState extends State<JobFormPage> {
                 const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: t.row, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(
+                    color: t.row,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Row(
                     children: [
                       Icon(Icons.info_outline, color: t.textSub),
@@ -257,11 +426,32 @@ class _JobFormPageState extends State<JobFormPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                OutlinedButton(
+                  onPressed: _checking ? null : _checkDraft,
+                  child: Text(
+                    _checking ? 'Checking draft...' : 'Check this draft',
+                  ),
+                ),
+                if (_checkError != null) Text(_checkError!),
+                if (_check != null) _draftFindings(),
+                const SizedBox(height: 12),
+                if ((_check?['findings'] as List? ?? []).any(
+                  (f) => f['level'] == 'fix',
+                ))
+                  const Text(
+                    'Some points need attention. You decide whether to change them before submitting.',
+                  ),
                 Row(
                   children: [
-                    FilledButton(onPressed: () => _save(submit: true), child: const Text('Submit for review')),
+                    FilledButton(
+                      onPressed: () => _save(submit: true),
+                      child: const Text('Submit for review'),
+                    ),
                     const SizedBox(width: 12),
-                    OutlinedButton(onPressed: () => _save(submit: false), child: const Text('Save as draft')),
+                    OutlinedButton(
+                      onPressed: _checking ? null : () => _save(submit: false),
+                      child: const Text('Save as draft'),
+                    ),
                   ],
                 ),
               ],

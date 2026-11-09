@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.agents import coach, digest, events, heartbeat, orchestrator, practice, recruitment, store
+from app.agents import coach, digest, events, heartbeat, job_check, orchestrator, practice, recruitment, store
 from app.agents.orchestrator import WrongState
 from app.agents.store import StaleRun
 from app.api.testing import TESTER_ID, local_only
@@ -212,3 +212,8 @@ def away_digest(viewer: Literal["seeker", "admin"]) -> dict:
 @router.post("/digest/read")
 def read_digest(viewer: Literal["seeker", "admin"]) -> dict:
     return digest.mark_read(viewer)
+
+
+@router.post("/jobs/check")
+def check_job(draft: job_check.JobDraft) -> dict:
+    return job_check.check(draft)

@@ -114,6 +114,9 @@ final logbookProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
 );
 
 class HttpTestingApi implements TestingApi {
+  Future<Map<String, dynamic>> checkJobDraft(Map<String, dynamic> draft) =>
+      _coachPost('/jobs/check', draft);
+
   @override
   Future<Map<String, dynamic>> digest() async =>
       await _send(() => _client.get(_uri('/agents/digest?viewer=seeker')))
