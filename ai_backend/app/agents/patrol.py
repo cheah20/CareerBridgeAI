@@ -123,6 +123,10 @@ def plain(finding):
                 "detail": f"{f'On {day}, the' if day else 'The'} {name} stopped because {why}. "
                           "The person's saved results were kept.",
                 "next": next_step}
+    if duty == "prep_late" and finding.get("source_type") == "job":
+        return {"title": "Job alert check is late", "summary": "Not ready after 10 minutes",
+                "detail": "A job has waited more than 10 minutes for its private alert check.",
+                "next": "Make sure automatic checks are on."}
     if duty == "prep_late" and finding.get("source_type") == "event":
         return {"title": "Preparation is late", "summary": "Not ready after 10 minutes",
                 "detail": "An automatic preparation has waited more than 10 minutes.",
@@ -215,6 +219,7 @@ def _scan(now, started):
             if (prep.get("state") in {"pending", "working"}
                     and now - timestamp(event["occurred_at"]) > PREP_LATE):
                 source, agent, title = {
+                    "job.published": ("job", None, "Job alert check is late."),
                     "mission.created": ("mission", "career_coach", "Practice pack is late."),
                     "application.created": ("application", "recruitment", "Application report is late."),
                 }.get(event.get("type"), ("event", None, "Preparation is late."))

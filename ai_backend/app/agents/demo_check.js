@@ -115,6 +115,7 @@ const context = vm.createContext({
     else if (url.includes('/trace/')) data = system.recent_steps.filter(step => step.request_id === url.split('/').pop());
     else if (url === '/testing/logbook') data = [{id:'sample', file_name:'sample-resume.pdf'}];
     else if (url.endsWith('/settings')) data = {coach_on:false};
+    else if (url.endsWith('/jobs/publish')) data = {job_id:'job-example'};
     else if (url.endsWith('/notifications')) data = [];
     else if (url.endsWith('/runs/run-1')) data = {...runs.find(run => run.id === 'run-1'), model_calls:2, tokens_used:120,
       steps:[{tool:'read_resume', status:'ok', ms:40, result_summary:'Sample text read', why_next:'Check sample skills'},
@@ -389,6 +390,16 @@ async function check() {
   await elements.get('tabs').children.find(node => node.textContent === 'Events').onclick();
   assert.equal(readyTimers(), 0, 'leaving the tab stops the list');
   console.log('PASS ready list: arrival order, plain states, marker and escaping');
+  elements.get('title').value = 'Example Analyst';
+  elements.get('description').value = 'Prepare reports using the required skills.';
+  elements.get('skills').value = 'SQL, Excel, Python';
+  await elements.get('publish-job').onclick();
+  const published = requests.find(row => row.url.endsWith('/jobs/publish'));
+  assert.equal(published.options.method, 'POST');
+  assert.deepEqual(JSON.parse(published.options.body), {title:'Example Analyst',
+    description:'Prepare reports using the required skills.', required_skills:['SQL', 'Excel', 'Python']});
+  assert.equal(elements.get('recruit-run').textContent, 'Job published.');
+  assert.match(html, /You will not see who/);
   console.log('PASS lifecycle: hidden page stops polling, one timer, replay cancels, run requests read only');
 }
 check().catch(error => { console.error(error); process.exitCode = 1; });

@@ -36,6 +36,10 @@ def get(viewer, owner, now=None):
 
     data = events._load()
     for event in data["domain_events"]:
+        if event["type"] == "job.published":
+            if viewer == "admin" and event.get("prep", {}).get("state") == "done":
+                add("jobs_checked", "Jobs checked for alerts.", event["prep"].get("finished_at"))
+            continue
         if viewer == "seeker" and event["user_id"] != owner:
             continue
         kind = event["type"]
@@ -64,6 +68,9 @@ def get(viewer, owner, now=None):
                     "application" if viewer == "seeker" else "run", event["id"] if viewer == "seeker" else target_id)
     if viewer == "seeker":
         for notification in data["notifications"]:
+            if notification["user_id"] == owner and notification["kind"] == "job.published":
+                add("job_alert", notification["body"], notification["created_at"],
+                    "job", notification["link"].rsplit("/", 1)[-1])
             if notification["user_id"] == owner and notification["kind"] == "mission.step_due":
                 add("coach_notification", "A coach reminder was created for a due step.", notification["created_at"],
                     "run", notification.get("run_id"))
@@ -79,9 +86,10 @@ def get(viewer, owner, now=None):
     rows.sort(key=lambda row: timestamp(row["at"]), reverse=True)
     groups = {}
     for row in rows:
-        if row["type"] not in groups:
-            groups[row["type"]] = dict(row, count=0, targets=[])
-        group = groups[row["type"]]
+        key = (row["type"], row["sentence"]) if row["type"] == "job_alert" else row["type"]
+        if key not in groups:
+            groups[key] = dict(row, count=0, targets=[])
+        group = groups[key]
         group["count"] += 1
         if row["target"] and row["target"] not in group["targets"]:
             group["targets"].append(row["target"])

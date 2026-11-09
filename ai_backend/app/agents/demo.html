@@ -156,6 +156,8 @@ section[hidden] { display:none !important; }
 </select>
 </label>
 <button>Start</button> <button type="button" id="apply-sample">Send as an application</button>
+<button type="button" id="publish-job">Publish as a new job</button>
+<p class="muted">Job seekers who turned on job alerts may get a private note. You will not see who.</p>
 <p class="muted">Start runs it now for the recruiter. Send as an application acts like a job seeker applying; the report is then prepared in the background.</p>
 </form>
 <div><section id="ready-list" class="panel" aria-label="Ready for review" aria-live="polite"></section>
@@ -546,6 +548,12 @@ $('recruit-form').onsubmit = event => {
     skills:$('skills').value.split(',').map(skill => skill.trim()).filter(Boolean)
   }));
 };
+$('publish-job').onclick = () => safely(async () => {
+  await api(base + '/jobs/publish', 'POST', {
+    title:$('title').value, description:$('description').value,
+    required_skills:$('skills').value.split(',').map(s => s.trim()).filter(Boolean)});
+  $('recruit-run').textContent = 'Job published.';
+});
 $('apply-sample').onclick = () => safely(async () => {
   await api(base + '/events/apply', 'POST', {
     entry_id:$('recruit-resume').value, job_title:$('title').value, job_description:$('description').value,

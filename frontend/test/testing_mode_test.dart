@@ -335,6 +335,36 @@ void main() {
     expect(find.byKey(const Key('away-digest')), findsNothing);
   });
 
+  testWidgets('private job note shows the title and overlapping skills', (
+    tester,
+  ) async {
+    await pumpResult(
+      tester,
+      digest: {
+        'items': [
+          {
+            'type': 'job_alert',
+            'sentence': 'A new job fits skills you already have: SQL, Excel. Take a look at Example Analyst when you like.',
+            'count': 1,
+            'at': '2026-11-09T10:00:00Z',
+          },
+        ],
+        'window': 'The last 7 days',
+        'from': '2026-11-02T10:00:00Z',
+        'notice': 'Older items may have been cleaned up.',
+      },
+    );
+    final note = find.descendant(
+      of: find.byKey(const Key('away-digest')),
+      matching: find.textContaining('Example Analyst'),
+    );
+    expect(note, findsOneWidget);
+    final text = tester.widget<Text>(note).data!;
+    expect(text, contains('SQL, Excel'));
+    expect(text, isNot(contains('Python')));
+    expect(text, isNot(contains('missing skills')));
+  });
+
   testWidgets('empty away digest stays hidden', (tester) async {
     await pumpResult(tester);
     expect(find.byKey(const Key('away-digest')), findsNothing);

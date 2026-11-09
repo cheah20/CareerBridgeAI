@@ -1,8 +1,10 @@
+import hashlib
 import json
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
 from app.agents import coach, practice, recruitment, store
+from app.agents.recruit_tools import _skills, strict_aliases
 from app.services import logbook
 from app.ml.catalog import DATA_DIR
 
@@ -72,6 +74,11 @@ def due_steps(today: date) -> int:
     return emitted
 
 
+def _notifications_today(data: dict, user_id: str, today: date) -> int:
+    return sum(n["user_id"] == user_id and datetime.fromisoformat(n["created_at"]).astimezone(UTC).date() == today
+               for n in data["notifications"])
+
+
 def process(now: datetime, chat=None, expire: bool = True) -> dict:
     now = now.astimezone(UTC)
     stamp = now.isoformat(timespec="seconds")
@@ -84,8 +91,7 @@ def process(now: datetime, chat=None, expire: bool = True) -> dict:
             user_id = event["user_id"]
             prefs = data["user_agent_settings"].get(user_id, {})
             key = {"event_id": event["id"], "user_id": user_id, "action": "notify"}
-            taken = sum(n["user_id"] == user_id and datetime.fromisoformat(n["created_at"]).astimezone(UTC).date() == now.date()
-                        for n in data["notifications"])
+            taken = _notifications_today(data, user_id, now.date())
             reason = None
             if not prefs.get("coach_on", False):
                 reason = "off"
@@ -166,6 +172,8 @@ def mission_created(mission):
 
 
 def _work(event, chat):
+    if event["type"] == "job.published":
+        return _job_alerts(event)
     if event["type"] == "mission.created":
         with store.locked(event["entity_id"], store.MISSIONS_DIR):
             mission = store.get_mission(event["entity_id"])
@@ -178,6 +186,8 @@ def _work(event, chat):
 
 
 def _failed(event):
+    if event["type"] == "job.published":
+        return
     if event["type"] == "mission.created":
         with store.locked(event["entity_id"], store.MISSIONS_DIR):
             mission = store.get_mission(event["entity_id"])
@@ -231,6 +241,7 @@ def _prepare(now: datetime, chat=None) -> int:
             data = _load()
             row = next(e for e in data["domain_events"] if e["id"] == event["id"])
             row["prep"].update(state="done" if done else "pending",
+                               finished_at=store.now() if done else None,
                                next_at=(now + timedelta(minutes=1)).isoformat())
             _save(data)
     if error:
@@ -260,3 +271,73 @@ def ready(owner: str) -> list[dict]:
                      "applied_at": event["occurred_at"], "state": state, "receipt": run.get("receipt"),
                      "skills": run["context"].get("report", {}).get("skills", [])})
     return rows
+
+
+def publish(title, description, required_skills):
+    job = {"title": title.strip(), "description": description.strip(),
+           "required_skills": [s.strip() for s in required_skills if s.strip()]}
+    job_id = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()[:32]
+    with store.locked(_LOCK_ID, EVENTS_DIR):
+        data = _load()
+        if not any(e["id"] == job_id for e in data["domain_events"]):
+            data["domain_events"].append({
+                "id": job_id, "type": "job.published", "entity_id": job_id, "user_id": None,
+                "payload": job, "occurred_at": store.now(), "processed_at": store.now(), "version": 1,
+                "prep": {"state": "pending", "tries": 0, "next_at": store.now()}})
+            _save(data)
+    return {"job_id": job_id, **job}
+
+
+def latest_profile(user_id):
+    latest = None
+    for path in sorted(logbook.LOGBOOK_DIR.glob("*.json"), reverse=True):
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(entry, dict):
+            continue
+        # older testing entries belong to the single local seeker
+        if entry.get("user_id", "local-tester") == user_id and entry.get("profile") is not None:
+            if latest is None or entry.get("created_at", entry["id"]) > latest.get("created_at", latest["id"]):
+                latest = entry
+    return (latest or {}).get("profile", {})
+
+
+def _job_alerts(event):
+    job = event["payload"]
+    requested = set().union(*(strict_aliases(s) for s in job["required_skills"]))
+    required, seen = [], set()
+    for name in _skills():
+        aliases = strict_aliases(name)
+        if aliases & requested and not aliases & seen:
+            required.append(name)
+            seen |= aliases
+    with store.locked(_LOCK_ID, EVENTS_DIR):
+        data = _load()
+        stamp = store.now()
+        for user_id, prefs in data["user_agent_settings"].items():
+            if not prefs.get("job_alerts", False):
+                continue
+            profile = latest_profile(user_id)
+            present = set().union(*(strict_aliases(s) for s in profile.get("skills", [])))
+            overlap = [s for s in required if strict_aliases(s) & present]
+            if len(overlap) < 2 or len(overlap) < 0.6 * len(required):
+                continue
+            key = {"event_id": event["id"], "user_id": user_id, "action": "job_alert"}
+            taken = _notifications_today(data, user_id, datetime.fromisoformat(stamp).astimezone(UTC).date())
+            if key in data["agent_actions"] or taken >= prefs.get("daily_alert_limit", 3):
+                continue
+            data["notifications"].append({
+                "id": uuid.uuid4().hex, "user_id": user_id, "kind": "job.published", "title": job["title"],
+                "body": f"A new job fits skills you already have: {', '.join(overlap)}. "
+                        f"Take a look at {job['title']} when you like.",
+                "link": f"/jobs/{event['entity_id']}", "read_at": None, "created_at": stamp,
+                "receipt": {"kind": "automatic", "actor": "Job alerts", "trigger": "new job published",
+                            "started_at": event["prep"].get("started_at", stamp), "finished_at": stamp,
+                            "checked": {"skills": len(overlap)}, "sources": [
+                                {"type": "job", "id": event["entity_id"], "version": 1}],
+                            "policy": None, "model_used": False, "next_decision": "You decide whether to look"}})
+            data["agent_actions"].append(key)
+        _save(data)
+    return True

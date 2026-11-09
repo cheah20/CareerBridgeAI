@@ -226,3 +226,10 @@ def writing_draft(entry_id: str, job_title: Annotated[str, Body(max_length=120)]
         return writing.prepare(entry_id, job_title, job_notes, TESTER_ID)
     except KeyError:
         raise HTTPException(404, "Resume not found in the logbook.")
+
+
+@router.post("/jobs/publish")
+def publish_job(title: Annotated[str, Body(min_length=2, max_length=120)],
+                description: Annotated[str, Body(min_length=20, max_length=6000)],
+                required_skills: Annotated[list[str], Body(max_length=20)]) -> dict:
+    return events.publish(title, description, required_skills)
