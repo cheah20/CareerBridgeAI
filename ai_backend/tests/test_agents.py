@@ -2716,3 +2716,18 @@ def test_extra_spaces_and_blank_skill_names_do_not_change_the_job_id():
     other = events.publish(title, description, ["SQL", "Python"])
     assert other["job_id"] != job["job_id"]
     assert len(events._load()["domain_events"]) == 2
+
+
+@pytest.mark.parametrize("source, expected", [("run", "run"), ("job", "job"), ("requests", "requests"), ("untrusted", None)])
+def test_inbox_provides_only_known_source_types(local, source, expected):
+    from app.agents import patrol_store
+    from app.api.agents_demo import patrol_inbox
+
+    record_id = _inbox_record(1)
+    record = patrol_store.read(f"records/{record_id}.json", {})
+    record["findings"][0]["source_type"] = source
+    patrol_store.write(f"records/{record_id}.json", record)
+    item = patrol_inbox()["groups"][0]["items"][0]
+    assert item["source_type"] == expected
+    assert item["record_id"] == record_id
+    assert item["target_id"] == record_id
