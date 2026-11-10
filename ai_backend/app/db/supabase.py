@@ -1,5 +1,3 @@
-"""The one place that talks to Supabase with the backend key. Callers must pass the owner themselves."""
-
 import logging
 
 import httpx
@@ -15,7 +13,6 @@ class StoreUnavailable(Exception):
 
 
 class Refused(Exception):
-    """The database said no; `code` is its short reason."""
 
     def __init__(self, code: str):
         super().__init__(code)

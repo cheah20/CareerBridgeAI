@@ -79,6 +79,16 @@ class FakeSupabase:
     def mutate(self, name, a):
         if "actor" in a:
             self.active(a["actor"])
+        if name == "delete_seeker_resume":
+            row = next((r for r in self.tables["resumes"] if r["id"] == a["resume"] and r["owner_id"] == a["actor"]), None)
+            if row is None:
+                return False
+            analyses = {r["id"] for r in self.tables["resume_analyses"] if r["resume_id"] == row["id"]}
+            if any(r.get("source_analysis_id") in analyses for table in ("agent_runs", "missions") for r in self.tables[table]):
+                raise db.Refused("resume_in_use")
+            self.tables["resumes"].remove(row)
+            self.tables["resume_analyses"][:] = [r for r in self.tables["resume_analyses"] if r["id"] not in analyses]
+            return True
         if name == "save_seeker_profile":
             row = next((r for r in self.tables["seeker_profiles"] if r["user_id"] == a["actor"]), None)
             if row is None:
@@ -360,6 +370,20 @@ def api(monkeypatch, tmp_path, caplog):
 
     monkeypatch.setattr(socket.socket, "connect", no_network)
     monkeypatch.setattr(socket, "create_connection", no_network)
+    fixed_now = datetime(2026, 11, 10, 12, 0, 0, 500000, tzinfo=UTC)
+
+    def tick():
+        nonlocal fixed_now
+        fixed_now += timedelta(microseconds=1)
+        return fixed_now
+
+    class WorkerClock:
+        @staticmethod
+        def now(tz):
+            return tick()
+
+    monkeypatch.setattr(worker, "datetime", WorkerClock)
+    monkeypatch.setattr(__import__(__name__, fromlist=["now"]), "now", tick)
     fake = FakeSupabase()
     users = {}
     for role in [UserRole.JOB_SEEKER, UserRole.JOB_SEEKER, UserRole.RECRUITER, UserRole.ADMIN]:
@@ -497,10 +521,13 @@ def test_a_seeker_can_finish_the_saved_resume_and_practice_journey(api):
     assert stamp and request(api, "POST", practice_path + f"/{skill}/done").json()["skills"][0]["practised_at"] == stamp
     resumes = request(api, "GET", "/seeker/resumes").json()
     assert len(resumes) == 1 and "storage_path" not in resumes[0]
-    assert request(api, "DELETE", f"/seeker/resumes/{resumes[0]["id"]}").json() == {"deleted": True}
-    assert request(api, "GET", "/seeker/resumes").json() == []
-    assert request(api, "GET", f"/seeker/logbook/{entry_id}").status_code == 404
-    assert api.db.objects == {}
+    response = request(api, "DELETE", f"/seeker/resumes/{resumes[0]["id"]}")
+    assert response.status_code == 409
+    assert response.json()["error"]["message"] == "This resume is used by a coach session or saved plan. Keep it while that preparation is saved."
+    assert len(request(api, "GET", "/seeker/resumes").json()) == 1
+    assert request(api, "GET", f"/seeker/logbook/{entry_id}").status_code == 200
+    assert api.db.objects
+
 
 
 def routes(task_id, entry_id, run_id, mission_id, resume_id):
@@ -1039,3 +1066,50 @@ def test_restore_returns_no_run_until_one_exists_and_reloads_confirmed_mission(a
     assert len(api.db.tables["missions"]) == 1
     mission["owner_id"] = api.b
     assert request(api, "GET", path).json()["mission"] is None
+
+
+def test_unused_resume_delete_removes_analysis_and_file(api):
+    task = upload(api)
+    resume = api.db.tables["resumes"][0]
+    assert request(api, "DELETE", f"/seeker/resumes/{resume['id']}", actor=api.b).status_code == 404
+    assert api.db.objects
+    assert request(api, "DELETE", f"/seeker/resumes/{resume['id']}").json() == {"deleted": True}
+    assert request(api, "GET", f"/seeker/logbook/{task['entry_id']}").status_code == 404
+    assert api.db.objects == {}
+
+
+def test_coach_session_alone_protects_resume(api):
+    task = upload(api)
+    start_plan(api, task["entry_id"])
+    before = copy.deepcopy(api.db.tables)
+    response = request(api, "DELETE", f"/seeker/resumes/{api.db.tables['resumes'][0]['id']}")
+    assert response.status_code == 409
+    assert api.db.tables == before
+    assert api.db.objects
+
+
+def test_worker_batch_orders_ties_and_recovers_expired_claims(api):
+    mission = api.db.add("missions", {"owner_id": api.a, "goal": "Learn SQL"})
+    due = (now() - timedelta(seconds=1)).isoformat()
+    future = (now() + timedelta(seconds=1)).isoformat()
+    for n in [4, 2, 1, 3, 6, 5, 7, 8]:
+        api.db.add("agent_tasks", {"id": str(uuid.UUID(int=n)), "owner_id": api.a,
+            "mission_id": mission["id"], "action": "digest", "attempts": 0,
+            "state": "pending" if n <= 4 or n == 7 else "running",
+            "next_at": future if n == 7 else due,
+            "claim_expiry": future if n == 8 else due, "claim_token": None})
+    api.monkeypatch.setattr(practice, "build", lambda *args, **kwargs: {})
+    claimed = []
+    original = api.db.mutate
+
+    def record(name, args):
+        if name == "claim_agent_task":
+            claimed.append(uuid.UUID(args["task"]).int)
+        return original(name, args)
+
+    api.monkeypatch.setattr(api.db, "mutate", record)
+    assert worker.run_due() == {"claimed": 3, "done": 3, "retry": 0}
+    assert claimed == [1, 2, 3]
+    assert worker.run_due() == {"claimed": 3, "done": 3, "retry": 0}
+    assert claimed == [1, 2, 3, 4, 5, 6]
+    assert worker.run_due() == {"claimed": 0, "done": 0, "retry": 0}

@@ -1,5 +1,3 @@
-"""Who a request acts for. Set for signed-in users; empty in local testing mode."""
-
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass

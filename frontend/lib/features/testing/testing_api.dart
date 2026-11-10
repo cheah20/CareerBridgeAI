@@ -174,9 +174,8 @@ class HttpTestingApi implements TestingApi {
   HttpTestingApi(
     this._baseUrl, {
     http.Client? client,
-    String prefix = '/testing',
-  }) : _client = client ?? http.Client(),
-       _prefix = prefix;
+    this._prefix = '/testing',
+  }) : _client = client ?? http.Client();
 
   final String _baseUrl;
   final http.Client _client;

@@ -108,7 +108,14 @@ def delete_resume(resume_id: str) -> bool:
     row = db.one("resumes", id=eq(wanted), owner_id=eq(_uid()), select="id,storage_path") if wanted else None
     if row is None:
         return False
-    db.delete("resumes", id=eq(row["id"]), owner_id=eq(_uid()))
+    try:
+        deleted = db.rpc("delete_seeker_resume", actor=_uid(), resume=row["id"])
+    except db.Refused as exc:
+        if exc.code == "resume_in_use":
+            raise HTTPException(409, "This resume is used by a coach session or saved plan. Keep it while that preparation is saved.") from None
+        raise
+    if not deleted:
+        return False
     db.remove(row["storage_path"])
     return True
 

@@ -1,5 +1,3 @@
-"""Background work for signed-in users: claims tasks from the database, one at a time."""
-
 import logging
 import threading
 from datetime import UTC, datetime
@@ -21,9 +19,10 @@ def run_due(chat=None) -> dict:
         return counts
     try:
         now = datetime.now(UTC).isoformat()
-        due = db.select("agent_tasks", select="id", state="eq.pending", next_at=f"lte.{now}", order="next_at",
+        due = db.select("agent_tasks", select="id", state="eq.pending", next_at=f"lte.{now}", order="next_at,id",
                         limit=str(BATCH))
-        due += db.select("agent_tasks", select="id", state="eq.running", claim_expiry=f"lte.{now}", limit=str(BATCH))
+        due += db.select("agent_tasks", select="id", state="eq.running", claim_expiry=f"lte.{now}",
+                         order="claim_expiry,id", limit=str(BATCH))
         for row in due[:BATCH]:
             claimed = db.rpc("claim_agent_task", task=row["id"])
             if not claimed:

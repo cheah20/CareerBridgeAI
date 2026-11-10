@@ -194,49 +194,52 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                 const CardHeader(title: 'Saved resumes'),
                 if (rows.isEmpty) const Text('No saved resumes yet.'),
                 for (final row in rows)
-                  ListTile(
-                    title: Text(row['file_name'] as String),
-                    trailing: IconButton(
-                      tooltip: 'Delete resume',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: busy
-                          ? null
-                          : () async {
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Delete this resume?'),
-                                  content: const Text(
-                                    'Its saved analyses and linked preparation may also be removed.',
+                  Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      title: Text(row['file_name'] as String),
+                      trailing: IconButton(
+                        tooltip: 'Delete resume',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: const Text('Delete this resume?'),
+                                    content: const Text(
+                                      'Its saved analyses will be removed. Resumes used by coach sessions or saved plans cannot be deleted.',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, false),
+                                        child: const Text('Keep'),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, true),
+                                        child: const Text('Delete'),
+                                      ),
+                                    ],
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, false),
-                                      child: const Text('Keep'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, true),
-                                      child: const Text('Delete'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirmed != true || !mounted) return;
-                              await act(() async {
-                                await ref
-                                    .read(seekerApiProvider)
-                                    .request(
-                                      '/resumes/${row['id']}',
-                                      method: 'DELETE',
-                                    );
-                                diff = null;
-                                selected.clear();
-                                ref.invalidate(resumesProvider);
-                                ref.invalidate(missionsProvider);
-                              });
-                            },
+                                );
+                                if (confirmed != true || !mounted) return;
+                                await act(() async {
+                                  await ref
+                                      .read(seekerApiProvider)
+                                      .request(
+                                        '/resumes/${row['id']}',
+                                        method: 'DELETE',
+                                      );
+                                  diff = null;
+                                  selected.clear();
+                                  ref.invalidate(resumesProvider);
+                                  ref.invalidate(missionsProvider);
+                                });
+                              },
+                      ),
                     ),
                   ),
               ],
@@ -305,23 +308,26 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                     if ((diff!['fields'] as List).isEmpty)
                       const Text('No extracted changes to review.'),
                     for (final row in diff!['fields'] as List)
-                      CheckboxListTile(
-                        value: selected.contains(row['field']),
-                        title: Text(
-                          labels[row['field']] ?? row['field'] as String,
+                      Material(
+                        type: MaterialType.transparency,
+                        child: CheckboxListTile(
+                          value: selected.contains(row['field']),
+                          title: Text(
+                            labels[row['field']] ?? row['field'] as String,
+                          ),
+                          subtitle: Text(
+                            'Saved: ${display(row['saved'])}\nRead from resume: ${display(row['extracted'])}',
+                          ),
+                          onChanged: busy
+                              ? null
+                              : (value) => setState(() {
+                                  if (value == true) {
+                                    selected.add(row['field'] as String);
+                                  } else {
+                                    selected.remove(row['field']);
+                                  }
+                                }),
                         ),
-                        subtitle: Text(
-                          'Saved: ${display(row['saved'])}\nRead from resume: ${display(row['extracted'])}',
-                        ),
-                        onChanged: busy
-                            ? null
-                            : (value) => setState(() {
-                                if (value == true) {
-                                  selected.add(row['field'] as String);
-                                } else {
-                                  selected.remove(row['field']);
-                                }
-                              }),
                       ),
                     FilledButton(
                       onPressed: busy || selected.isEmpty
@@ -420,27 +426,30 @@ class _MissionPageState extends ConsumerState<MissionPage> {
                           Text('Target: ${mission['target_role']}'),
                           if (!widget.interview)
                             for (final step in mission['steps'] as List)
-                              ListTile(
-                                title: Text(step['task'] as String),
-                                subtitle: Text(
-                                  'Due: ${step['due'] ?? 'No date'}',
+                              Material(
+                                type: MaterialType.transparency,
+                                child: ListTile(
+                                  title: Text(step['task'] as String),
+                                  subtitle: Text(
+                                    'Due: ${step['due'] ?? 'No date'}',
+                                  ),
+                                  trailing: step['status'] == 'done'
+                                      ? const Text('Done')
+                                      : TextButton(
+                                          onPressed:
+                                              busy ||
+                                                  mission['status'] != 'active'
+                                              ? null
+                                              : () => done(
+                                                  '/missions/${mission['id']}/steps/${step['n']}/done',
+                                                  {
+                                                    'version':
+                                                        mission['steps_version'],
+                                                  },
+                                                ),
+                                          child: const Text('Mark done'),
+                                        ),
                                 ),
-                                trailing: step['status'] == 'done'
-                                    ? const Text('Done')
-                                    : TextButton(
-                                        onPressed:
-                                            busy ||
-                                                mission['status'] != 'active'
-                                            ? null
-                                            : () => done(
-                                                '/missions/${mission['id']}/steps/${step['n']}/done',
-                                                {
-                                                  'version':
-                                                      mission['steps_version'],
-                                                },
-                                              ),
-                                        child: const Text('Mark done'),
-                                      ),
                               ),
                           if (widget.interview) ...[
                             if (mission['practice']['state'] != 'ready')
