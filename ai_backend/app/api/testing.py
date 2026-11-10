@@ -169,6 +169,7 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "file": {"name": file_name, "kind": str(extracted.kind), "method": extracted.method,
                  "pages": extracted.pages, "ocr_pages": extracted.ocr_pages, "warnings": extracted.warnings,
+                 "page_details": extracted.page_details, "ocr_confidence": extracted.ocr_confidence,
                  "words": len(extracted.text.split())},
         "markdown": markdown,             # full content, kept like the original file
         "clean_markdown": clean,          # personal details removed; what scoring and the AI see

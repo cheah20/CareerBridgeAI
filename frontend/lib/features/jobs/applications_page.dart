@@ -180,6 +180,9 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                   },
             child: const Text('Withdraw application'),
           ),
+          if (selected!['status'] == 'rejected' &&
+              selected!['rejection_advice'] != null)
+            Text('${selected!['rejection_advice']}'),
           const Text('Status history'),
           for (final row in history)
             Text('${words(row['to_status'])} · ${row['changed_at']}'),

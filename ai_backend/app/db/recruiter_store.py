@@ -4,7 +4,7 @@ from app.db import seeker_store, supabase as db
 from app.db.supabase import eq
 
 JOB_COLUMNS = "id,company_id,title,description,location,work_type,work_mode,experience_level,required_skills,education_requirement,industry,vacancy_count,application_deadline,status,published_at"
-APPLICATION_COLUMNS = "id,job_id,seeker_id,resume_id,status,applied_at,cover_note,interview_at,interview_mode,interview_place,interview_link,interview_note"
+APPLICATION_COLUMNS = "id,job_id,seeker_id,resume_id,status,rejection_reason,applied_at,cover_note,interview_at,interview_mode,interview_place,interview_link,interview_note"
 EXECUTOR_ID = seeker_store.new_id()
 COMPANY_COLUMNS = "id,name,registration_no,industry,website,description,location,verification_status,rejection_reason"
 
@@ -40,7 +40,11 @@ def job(job_id, company=None, public=False):
 
 def application(application_id, company=None):
     if company is None:
-        return required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()), select=APPLICATION_COLUMNS))
+        from app.services.rejection import ADVICE
+
+        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()), select=APPLICATION_COLUMNS)))
+        row["rejection_advice"] = ADVICE.get(row.get("rejection_reason")) if row["status"] == "rejected" else None
+        return row
     membership(company)
     row = required(db.one("applications", id=eq(application_id), **{"jobs.company_id": eq(company)},
                           select=APPLICATION_COLUMNS + ",jobs!inner(company_id)"))

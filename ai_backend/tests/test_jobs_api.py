@@ -103,13 +103,15 @@ class Database:
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
                      application_id=row["id"], to_status="applied", changed_at=row["applied_at"])
             return row
-        if name in ("withdraw_application", "change_application_status"):
+        if name in ("withdraw_application", "change_application_status", "reject_application"):
             row = self.require("applications", id=a["application"], seeker_id=a["actor"]) if name == "withdraw_application" else self.actor_application(a)
             if row["status"] in ("withdrawn", "hired", "rejected"):
                 raise db.Refused("invalid_application_state")
-            next_status = "withdrawn" if name == "withdraw_application" else a["next_status"]
+            next_status = "withdrawn" if name == "withdraw_application" else "rejected" if name == "reject_application" else a["next_status"]
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
                      application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=datetime.now(UTC).isoformat())
+            if name == "reject_application":
+                row["rejection_reason"] = a["reason"]
             row.update(status=next_status, **a.get("interview", {}))
             return row
         if name == "save_application_request":
@@ -582,3 +584,43 @@ def test_default_daily_limit_is_zero_without_changing_monthly_limit(monkeypatch)
     settings = Settings(_env_file=None)
     assert settings.llm_daily_requests_per_user == 0
     assert settings.llm_monthly_budget_usd == 0
+
+
+def test_rejection_requires_fixed_reason_and_stays_with_owner(journey):
+    from app.services.rejection import ADVICE
+
+    database, call, _, c, _, a, _, _, _ = journey
+    path = f"/recruiter/applications/{a}/status?company_id={c}"
+    for body in ({"status": "rejected"}, {"status": "rejected", "rejection_reason": "unapproved words"},
+                 {"status": "rejected", "rejection_reason": "skills", "note": "private recruiter text"},
+                 {"status": "hired", "rejection_reason": "skills"}):
+        assert call("PUT", path, json=body).status_code == 422
+    body = {"status": "rejected", "rejection_reason": "skills"}
+    assert call("PUT", path, "foreign", json=body).status_code == 404
+    assert call("PUT", path, "job_seeker", json=body).status_code == 403
+    assert call("PUT", path, json=body).status_code == 200
+    response = call("GET", f"/seeker/applications/{a}", "job_seeker")
+    assert response.json()["rejection_advice"] == ADVICE["skills"]
+    assert response.json()["rejection_reason"] == "skills"
+    assert call("GET", f"/seeker/applications/{a}", "other").status_code == 404
+    assert call("PUT", path, json=body).status_code == 400
+    history = database.tables["application_status_history"]
+    assert len(history) == 1 and history[0]["to_status"] == "rejected"
+
+
+def test_trends_uses_admin_only_backend_function(journey, monkeypatch):
+    database, call, actors, _, _, _, _, _, _ = journey
+    original = database.rpc
+
+    def rpc(name, args):
+        if name == "rejection_trends":
+            assert args == {"actor": str(actors["admin"])}
+            return [{"month": "2026-11", "reason": "skills", "count": "fewer than 3"}]
+        return original(name, args)
+
+    monkeypatch.setattr(database, "rpc", rpc)
+    assert call("GET", "/admin/rejection-trends", "job_seeker").status_code == 403
+    assert call("GET", "/admin/rejection-trends", "recruiter").status_code == 403
+    response = call("GET", "/admin/rejection-trends", "admin")
+    assert response.status_code == 200
+    assert response.json() == [{"month": "2026-11", "reason": "skills", "count": "fewer than 3"}]

@@ -40,6 +40,7 @@ class ExtractedText:
     ocr_pages: int = 0
     ocr_confidence: float | None = None  # average OCR line score, 0–1
     warnings: list[str] = field(default_factory=list)
+    page_details: list[dict] = field(default_factory=list)
 
 
 def detect_kind(data: bytes) -> FileKind:
@@ -101,14 +102,17 @@ def _from_pdf(data: bytes) -> ExtractedText:
             warnings.append(f"Only the first {MAX_PAGES} of {page_count} pages were read.")
 
         texts, scores, ocr_pages = [], [], 0
+        details = []
         for page in list(doc)[:MAX_PAGES]:
             text = _pdf_page_text(page)
             if len(text.strip()) >= MIN_TEXT_CHARS_PER_PAGE:
                 texts.append(text)
+                details.append({"number": len(details) + 1, "text": _clean(text), "boxes": [], "confidence": None})
                 continue
             # Scanned page: render it as an image and read it with OCR.
             png = page.get_pixmap(dpi=OCR_RENDER_DPI).tobytes("png")
-            ocr_text, ocr_scores = _ocr(_image_array(png))
+            ocr_text, ocr_scores, boxes = _ocr(_image_array(png))
+            details.append({"number": len(details) + 1, "text": _clean(ocr_text), "boxes": boxes, "confidence": _mean(ocr_scores)})
             texts.append(ocr_text)
             scores.extend(ocr_scores)
             ocr_pages += 1
@@ -123,6 +127,7 @@ def _from_pdf(data: bytes) -> ExtractedText:
         ocr_pages=ocr_pages,
         ocr_confidence=_mean(scores),
         warnings=warnings,
+        page_details=details,
     )
 
 
@@ -175,13 +180,14 @@ def _from_image(data: bytes, kind: FileKind) -> ExtractedText:
         image = _image_array(data)
     except Exception as exc:
         raise UnsupportedFile("This image could not be opened. It may be damaged.") from exc
-    text, scores = _ocr(image)
+    text, scores, boxes = _ocr(image)
     warnings = []
     confidence = _mean(scores)
     if confidence is not None and confidence < 0.8:
         warnings.append("The image is hard to read. Please check the extracted text, or upload a clearer copy.")
     return ExtractedText(
-        text=_clean(text), kind=kind, method="image-ocr", ocr_pages=1, ocr_confidence=confidence, warnings=warnings
+        text=_clean(text), kind=kind, method="image-ocr", ocr_pages=1, ocr_confidence=confidence, warnings=warnings,
+        page_details=[{"number": 1, "text": _clean(text), "boxes": boxes, "confidence": confidence}]
     )
 
 
@@ -212,15 +218,20 @@ def _get_ocr():
         return _ocr_engine
 
 
-def _ocr(image) -> tuple[str, list[float]]:
+def _ocr(image):
     result = _get_ocr()(image)
     if not result.txts:
-        return "", []
+        return "", [], []
     # Put the text back in reading order, column by column (see app/services/layout.py).
     boxes = [Box(float(min(p[0] for p in pts)), float(min(p[1] for p in pts)),
                  float(max(p[0] for p in pts)), float(max(p[1] for p in pts)), txt)
              for pts, txt in zip(result.boxes, result.txts)]
-    return to_text(order_boxes(boxes)), [float(s) for s in result.scores]
+    scores = [float(s) for s in result.scores]
+    height, width = image.shape[:2]
+    details = [{"x0": b.x0 / width, "y0": b.y0 / height, "x1": b.x1 / width,
+                "y1": b.y1 / height, "text": b.text, "confidence": score}
+               for b, score in zip(boxes, scores)]
+    return to_text(order_boxes(boxes)), scores, details
 
 
 # Helpers

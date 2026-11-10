@@ -2,7 +2,9 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.services.rejection import RejectionReason
 
 WorkType = Literal["full_time", "part_time", "contract", "internship", "temporary"]
 WorkMode = Literal["on_site", "remote", "hybrid"]
@@ -67,6 +69,8 @@ class Application(BaseModel):
     resume_id: UUID | None = None
     status: ApplicationStatus
     applied_at: datetime
+    rejection_reason: RejectionReason | None = None
+    rejection_advice: str | None = None
     cover_note: str | None = None
     interview_at: datetime | None = None
     interview_mode: str | None = None
@@ -77,6 +81,13 @@ class Application(BaseModel):
 
 class StatusChange(Input):
     status: Literal["under_review", "shortlisted", "interview", "offer", "hired", "rejected"]
+    rejection_reason: RejectionReason | None = None
+
+    @model_validator(mode="after")
+    def reason_matches_status(self):
+        if (self.status == "rejected") != (self.rejection_reason is not None):
+            raise ValueError("Choose a reason only when rejecting an application.")
+        return self
 
 
 class Interview(Input):

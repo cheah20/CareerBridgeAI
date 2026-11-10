@@ -294,6 +294,29 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   }
 
   Future<void> changeStatus(String next) async {
+    String? reason;
+    if (next == "rejected") {
+      reason = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text("Choose a rejection reason"),
+          children: [
+            for (final reason in [
+              "skills",
+              "experience",
+              "availability",
+              "role_closed",
+              "other_candidate",
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, reason),
+                child: Text(words(reason)),
+              ),
+          ],
+        ),
+      );
+      if (reason == null || !mounted) return;
+    }
     if (!await confirmJobAction(
       context,
       'Change application status?',
@@ -306,7 +329,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       await call(
         '/applications/${widget.id}/status',
         method: 'PUT',
-        body: {'status': next},
+        body: {'status': next, 'rejection_reason': ?reason},
       );
       await refresh();
     });

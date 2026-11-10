@@ -538,6 +538,7 @@ def routes(task_id, entry_id, run_id, mission_id, resume_id):
         ("GET", "/seeker/usage", None),
         ("GET", "/seeker/logbook", None),
         ("GET", f"/seeker/logbook/{entry_id}", None),
+        ("GET", f"/seeker/logbook/{entry_id}/xray", None),
         ("POST", f"/seeker/logbook/{entry_id}/advice", None),
         ("POST", f"/seeker/logbook/{entry_id}/whatif", {"level": "junior", "skills": []}),
         ("PUT", f"/seeker/logbook/{entry_id}/profile", {"profile": {"skills": ["SQL"]}}),
@@ -1113,3 +1114,24 @@ def test_worker_batch_orders_ties_and_recovers_expired_claims(api):
     assert worker.run_due() == {"claimed": 3, "done": 3, "retry": 0}
     assert claimed == [1, 2, 3, 4, 5, 6]
     assert worker.run_due() == {"claimed": 0, "done": 0, "retry": 0}
+
+
+def test_xray_private_document_and_owner_only(api):
+    import base64
+
+    task = upload(api, "Skills: Python Excel SQL")
+    entry_id = task["entry_id"]
+    path = f"/seeker/logbook/{entry_id}/xray"
+    response = request(api, "GET", path)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert "Python" in body["pages"][0]["text"]
+    assert base64.b64decode(body["document"]) == next(iter(api.db.objects.values()))
+    assert body["proofs"][0]["page"] == 1
+    assert response.headers["cache-control"] == "no-store"
+    assert "storage_path" not in response.text and "https://" not in response.text
+    before = len([r for r in api.db.requests if "/storage/" in r.url.path])
+    assert request(api, "GET", path, actor=api.b).status_code == 404
+    assert request(api, "GET", path, actor=api.recruiter).status_code == 403
+    assert request(api, "GET", path, actor=api.admin).status_code == 403
+    assert len([r for r in api.db.requests if "/storage/" in r.url.path]) == before

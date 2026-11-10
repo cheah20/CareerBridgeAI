@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/session.dart';
+import 'xray_page.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
@@ -27,6 +31,23 @@ class AnalysisResultView extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      Consumer(
+        builder: (context, ref, _) {
+          final session = ref.watch(sessionProvider);
+          return session.isLoggedIn &&
+                  session.role == UserRole.jobSeeker &&
+                  !session.isPreview
+              ? TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => XrayPage(entryId: entry["id"] as String),
+                    ),
+                  ),
+                  child: const Text("Resume X-ray"),
+                )
+              : const SizedBox.shrink();
+        },
+      ),
       _result(context),
       const SizedBox(height: Gaps.block),
       CoachSection(key: ValueKey(entry['id']), entry: entry),

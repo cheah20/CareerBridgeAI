@@ -67,6 +67,7 @@ class ContractServer {
   bool empty = false;
   bool shared = false;
   String status = 'applied';
+  String? rejectionReason;
   String jobStatus = 'draft';
   int resumes = 1;
   Completer<http.Response>? pending;
@@ -112,7 +113,12 @@ class ContractServer {
           ? []
           : [application(status: status)];
     } else if (path == '/seeker/applications/$applicationId') {
-      value = application(status: status);
+      value = {
+        ...application(status: status),
+        if (rejectionReason != null)
+          'rejection_advice':
+              'Try a short project showing the requested skills.',
+      };
     } else if (path == '/seeker/applications/$applicationId/history') {
       value = [
         {'to_status': status, 'changed_at': '2026-11-10T08:00:00Z'},
@@ -186,7 +192,13 @@ class ContractServer {
         ],
       };
     } else if (path == '/recruiter/applications/$applicationId/status') {
-      status = jsonDecode(request.body)['status'];
+      final body = jsonDecode(request.body) as Map;
+      status = body['status'] as String;
+      if (status == 'rejected') {
+        expect(body.keys.toSet(), {'status', 'rejection_reason'});
+        expect(body['rejection_reason'], 'skills');
+        rejectionReason = body['rejection_reason'] as String;
+      }
       value = application(status: status);
     } else if (path == '/recruiter/applications/$applicationId/interview') {
       final body = jsonDecode(request.body);
@@ -301,6 +313,46 @@ Widget recruiter(String page) => RecruiterWorkspace(
 );
 
 void main() {
+  testWidgets('rejection needs a fixed reason and explicit confirmation', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(tester, recruiter('manage'), server);
+    await press(tester, 'Set rejected');
+    expect(server.writes, isEmpty);
+    await tester.tap(find.text('skills').last);
+    await tester.pumpAndSettle();
+    await press(tester, 'Cancel');
+    expect(server.writes, isEmpty);
+    await press(tester, 'Set rejected');
+    await tester.tap(find.text('skills').last);
+    await tester.pumpAndSettle();
+    await press(tester, 'Confirm');
+    expect(server.writes.single.method, 'PUT');
+    expect(server.rejectionReason, 'skills');
+  });
+
+  testWidgets('rejected application shows advice only when supplied', (
+    tester,
+  ) async {
+    final server = ContractServer()..status = 'rejected';
+    await pumpPage(tester, const ApplicationsPage(), server, company: false);
+    await tester.tap(find.text('Job $jobId'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Try a short project showing the requested skills.'),
+      findsNothing,
+    );
+    server.rejectionReason = 'skills';
+    await press(tester, 'Back to applications');
+    await tester.tap(find.text('Job $jobId'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Try a short project showing the requested skills.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'public listings use published API without credentials and show details',
     (tester) async {

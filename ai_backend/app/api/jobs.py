@@ -143,6 +143,8 @@ def applicant(application_id: UUID, company_id: CompanyId):
 @recruiter.put("/applications/{application_id}/status", response_model=s.Application)
 def change_status(application_id: UUID, company_id: CompanyId, body: s.StatusChange):
     store.application(application_id, company_id)
+    if body.status == "rejected":
+        return db.rpc("reject_application", actor=store.uid(), application=str(application_id), reason=body.rejection_reason.value)
     return db.rpc("change_application_status", actor=store.uid(), application=str(application_id), next_status=body.status)
 
 
@@ -289,3 +291,8 @@ def report_request(application_id: UUID, run_id: UUID, company_id: CompanyId, bo
 @recruiter.post("/applications/{application_id}/report/{run_id}/continue", response_model=s.Report)
 def continue_report(application_id: UUID, run_id: UUID, company_id: CompanyId, body: s.ContinueReport):
     return store.public_report(store.continue_report(application_id, company_id, run_id, body.request_id, body.expected_version))
+
+
+@admin.get("/rejection-trends")
+def rejection_trends():
+    return db.rpc("rejection_trends", actor=store.uid())
