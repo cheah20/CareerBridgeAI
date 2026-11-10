@@ -23,23 +23,23 @@ class SeekerApi {
   final http.Client client;
   final String? Function() token;
 
-  Future<dynamic> request(
+  Future<http.Response> send(
     String path, {
     String method = 'GET',
     Map<String, dynamic>? body,
+    bool absolute = false,
+    bool authenticated = true,
   }) async {
-    final access = token();
-    if (access == null) {
+    final access = authenticated ? token() : null;
+    if (authenticated && access == null) {
       throw Exception('Sign in to view your saved career data.');
     }
     final request = http.Request(
       method,
-      Uri.parse('${AppConfig.apiBaseUrl}/seeker$path'),
+      Uri.parse('${AppConfig.apiBaseUrl}${absolute ? '' : '/seeker'}$path'),
     );
-    request.headers.addAll({
-      'Authorization': 'Bearer $access',
-      'Content-Type': 'application/json',
-    });
+    request.headers['Content-Type'] = 'application/json';
+    if (access != null) request.headers['Authorization'] = 'Bearer $access';
     if (body != null) request.body = jsonEncode(body);
     final http.Response response;
     try {
@@ -48,15 +48,43 @@ class SeekerApi {
     } catch (_) {
       throw Exception('Cannot reach the server. Please try again.');
     }
-    final data = jsonDecode(response.body);
-    if (response.statusCode != 200) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(
-        data is Map && data['detail'] is String
-            ? data['detail']
-            : 'Please refresh and try again.',
+        response.statusCode == 503
+            ? 'The service is unavailable. Please try again.'
+            : 'This action could not be completed. Refresh and try again.',
       );
     }
-    return data;
+    return response;
+  }
+
+  Future<dynamic> request(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) => requestAt(path, method: method, body: body);
+
+  Future<dynamic> requestAt(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+    bool absolute = false,
+    bool authenticated = true,
+  }) async {
+    final response = await send(
+      path,
+      method: method,
+      body: body,
+      absolute: absolute,
+      authenticated: authenticated,
+    );
+    try {
+      return jsonDecode(response.body);
+    } catch (_) {
+      throw Exception(
+        'The server returned an unreadable response. Please try again.',
+      );
+    }
   }
 }
 

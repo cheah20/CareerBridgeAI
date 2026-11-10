@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../core/widgets/page_parts.dart';
 import '../features/admin/admin_overview_page.dart';
+import '../features/jobs/recruiter_workspace.dart';
+import '../features/jobs/job_browse_page.dart';
+import '../features/jobs/applications_page.dart';
 import '../features/admin/admin_users_page.dart';
 import '../features/auth/loading_page.dart';
 import '../features/auth/login_page.dart';
@@ -33,20 +36,38 @@ const _authPaths = {'/login', '/signup', '/loading'};
 String? redirectFor(Session session, Uri uri) {
   final path = uri.path;
   // Remember where the user was going across /login and /loading.
-  final from = uri.queryParameters['from'] ?? (_publicPaths.contains(path) || path == '/loading' ? null : uri.toString());
+  final from =
+      uri.queryParameters['from'] ??
+      (_publicPaths.contains(path) || path == '/loading'
+          ? null
+          : uri.toString());
 
   if (session.status == SessionStatus.loading) {
-    return path == '/loading' ? null : Uri(path: '/loading', queryParameters: from == null ? null : {'from': from}).toString();
+    return path == '/loading'
+        ? null
+        : Uri(
+            path: '/loading',
+            queryParameters: from == null ? null : {'from': from},
+          ).toString();
   }
 
   final role = session.isLoggedIn ? session.role : null;
   if (role == null) {
-    if (path == '/loading') return Uri(path: '/login', queryParameters: from == null ? null : {'from': from}).toString();
+    if (path == '/loading') {
+      return Uri(
+        path: '/login',
+        queryParameters: from == null ? null : {'from': from},
+      ).toString();
+    }
     if (_publicPaths.contains(path)) return null;
-    return Uri(path: '/login', queryParameters: {'from': uri.toString()}).toString();
+    return Uri(
+      path: '/login',
+      queryParameters: {'from': uri.toString()},
+    ).toString();
   }
 
-  bool inArea(String p) => p == role.homePath || p.startsWith('${role.homePath}/');
+  bool inArea(String p) =>
+      p == role.homePath || p.startsWith('${role.homePath}/');
   if (_authPaths.contains(path)) {
     final target = from == null ? null : Uri.parse(from).path;
     return target != null && inArea(target) ? from : role.homePath;
@@ -58,16 +79,32 @@ String? redirectFor(Session session, Uri uri) {
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/',
-    redirect: (context, state) => redirectFor(ref.read(sessionProvider), state.uri),
+    redirect: (context, state) =>
+        redirectFor(ref.read(sessionProvider), state.uri),
     routes: [
-      GoRoute(path: '/', pageBuilder: (context, state) => _fade(state, const LandingPage())),
-      GoRoute(path: '/jobs', pageBuilder: (context, state) => _fade(state, const PublicJobsPage())),
+      GoRoute(
+        path: '/',
+        pageBuilder: (context, state) => _fade(state, const LandingPage()),
+      ),
+      GoRoute(
+        path: '/jobs',
+        pageBuilder: (context, state) => _fade(state, const PublicJobsPage()),
+      ),
       GoRoute(
         path: '/login',
-        pageBuilder: (context, state) => _fade(state, LoginPage(redirectTo: state.uri.queryParameters['from'])),
+        pageBuilder: (context, state) => _fade(
+          state,
+          LoginPage(redirectTo: state.uri.queryParameters['from']),
+        ),
       ),
-      GoRoute(path: '/signup', pageBuilder: (context, state) => _fade(state, const SignUpPage())),
-      GoRoute(path: '/loading', pageBuilder: (context, state) => _fade(state, const LoadingPage())),
+      GoRoute(
+        path: '/signup',
+        pageBuilder: (context, state) => _fade(state, const SignUpPage()),
+      ),
+      GoRoute(
+        path: '/loading',
+        pageBuilder: (context, state) => _fade(state, const LoadingPage()),
+      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),
         routes: [
@@ -75,15 +112,51 @@ final routerProvider = Provider<GoRouter>((ref) {
             for (final item in entry.value)
               GoRoute(
                 path: item.path,
-                pageBuilder: (context, state) => _fade(state, _pageFor(entry.key, item, state)),
+                pageBuilder: (context, state) =>
+                    _fade(state, _pageFor(entry.key, item, state)),
               ),
           // recruiter sub-pages
-          GoRoute(path: '/recruiter/jobs/new', pageBuilder: (context, state) => _fade(state, const JobFormPage())),
-          GoRoute(path: '/recruiter/jobs/:id/edit', pageBuilder: (context, state) => _fade(state, JobFormPage(jobId: _id(state)))),
-          GoRoute(path: '/recruiter/applicants/:id', pageBuilder: (context, state) => _fade(state, ApplicantDetailPage(applicantId: _id(state)))),
+          GoRoute(
+            path: '/recruiter/jobs/new',
+            pageBuilder: (context, state) => _fade(
+              state,
+              const RecruiterWorkspace(page: 'new', preview: JobFormPage()),
+            ),
+          ),
+          GoRoute(
+            path: '/recruiter/jobs/:id/edit',
+            pageBuilder: (context, state) => _fade(
+              state,
+              RecruiterWorkspace(
+                page: 'edit',
+                id: state.pathParameters['id'],
+                preview: JobFormPage(jobId: _id(state)),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/recruiter/applicants/:id',
+            pageBuilder: (context, state) => _fade(
+              state,
+              RecruiterWorkspace(
+                page: 'detail',
+                id: state.pathParameters['id'],
+                reportId: state.uri.queryParameters['report'],
+                preview: ApplicantDetailPage(applicantId: _id(state)),
+              ),
+            ),
+          ),
           GoRoute(
             path: '/recruiter/applicants/:id/manage',
-            pageBuilder: (context, state) => _fade(state, ApplicantManagePage(applicantId: _id(state))),
+            pageBuilder: (context, state) => _fade(
+              state,
+              RecruiterWorkspace(
+                page: 'manage',
+                id: state.pathParameters['id'],
+                reportId: state.uri.queryParameters['report'],
+                preview: ApplicantManagePage(applicantId: _id(state)),
+              ),
+            ),
           ),
         ],
       ),
@@ -95,28 +168,50 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-int _id(GoRouterState state) => int.tryParse(state.pathParameters['id'] ?? '') ?? -1;
+int _id(GoRouterState state) =>
+    int.tryParse(state.pathParameters['id'] ?? '') ?? -1;
 
 Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
   if (item.path == role.homePath) {
     return switch (role) {
       UserRole.jobSeeker => const SeekerOverviewPage(),
-      UserRole.recruiter => const RecruiterOverviewPage(),
+      UserRole.recruiter => const RecruiterWorkspace(
+        page: 'home',
+        preview: RecruiterOverviewPage(),
+      ),
       UserRole.admin => const AdminOverviewPage(),
     };
   }
   return switch (item.path) {
+    '/seeker/jobs' => const JobBrowsePage(),
+    '/seeker/applications' => const ApplicationsPage(),
     '/seeker/resume' => const ResumeProfilePage(),
     '/seeker/roadmap' => const MissionPage(),
     '/seeker/interview' => const MissionPage(interview: true),
     '/seeker/analyse' => const ResumeAnalysisPage(),
     '/seeker/logbook' => const LogbookPage(),
     '/admin/users' => const AdminUsersPage(),
-    '/recruiter/company' => const CompanyProfilePage(),
-    '/recruiter/jobs' => const JobPostsPage(),
-    '/recruiter/applicants' => ApplicantsPage(jobId: int.tryParse(state.uri.queryParameters['job'] ?? '')),
+    '/recruiter/company' => const RecruiterWorkspace(
+      page: 'company',
+      preview: CompanyProfilePage(),
+    ),
+    '/recruiter/jobs' => const RecruiterWorkspace(
+      page: 'jobs',
+      preview: JobPostsPage(),
+    ),
+    '/recruiter/applicants' => RecruiterWorkspace(
+      page: 'applicants',
+      jobId: state.uri.queryParameters['job'],
+      preview: ApplicantsPage(
+        jobId: int.tryParse(state.uri.queryParameters['job'] ?? ''),
+      ),
+    ),
     '/recruiter/support' => const RecruiterSupportPage(),
-    _ => ComingSoonPage(title: item.label, description: item.description, phase: item.phase),
+    _ => ComingSoonPage(
+      title: item.label,
+      description: item.description,
+      phase: item.phase,
+    ),
   };
 }
 
@@ -127,11 +222,17 @@ CustomTransitionPage<void> _fade(GoRouterState state, Widget child) {
     child: child,
     transitionDuration: const Duration(milliseconds: 260),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
-          position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(curved),
+          position: Tween(
+            begin: const Offset(0, 0.015),
+            end: Offset.zero,
+          ).animate(curved),
           child: child,
         ),
       );

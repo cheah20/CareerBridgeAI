@@ -50,7 +50,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Job matches',
       icon: Icons.work_outline,
       group: 'Job seeker',
-      description: 'Career directions and job openings sorted by match, with filters for location, salary, work type and more.',
+      description: 'Browse published jobs, review skill coverage and apply with your chosen resume.',
       phase: 'Phase 3–4',
     ),
     NavItem(
@@ -110,7 +110,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Applicants',
       icon: Icons.groups_outlined,
       group: 'Hiring',
-      description: 'Review applicants, their authorised resumes and AI match results, and update application status.',
+      description: 'Review applicants in arrival order, inspect submitted evidence and update application status.',
       phase: 'Phase 5',
     ),
     NavItem(

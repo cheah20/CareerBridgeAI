@@ -34,7 +34,6 @@ class _JobFormPageState extends State<JobFormPage> {
   late final _vacancies = TextEditingController(
     text: '${_job?.vacancies ?? 1}',
   );
-  late final _salary = TextEditingController(text: _job?.salary);
   late String _experience = _job?.experience ?? experienceLevels.first;
   late String _education = _job?.education ?? educationLevels[1];
   late String _workMode = _job?.workMode ?? workModes.first;
@@ -74,7 +73,7 @@ class _JobFormPageState extends State<JobFormPage> {
             'work_mode': _workMode,
             'work_type': _workType,
             'vacancies': int.tryParse(_vacancies.text) ?? 1,
-            'salary': _salary.text,
+            'salary': '',
           });
       if (mounted && revision == _revision) setState(() => _check = result);
     } catch (_) {
@@ -131,14 +130,7 @@ class _JobFormPageState extends State<JobFormPage> {
 
   @override
   void dispose() {
-    for (final c in [
-      _title,
-      _description,
-      _skills,
-      _location,
-      _vacancies,
-      _salary,
-    ]) {
+    for (final c in [_title, _description, _skills, _location, _vacancies]) {
       c.dispose();
     }
     super.dispose();
@@ -220,7 +212,7 @@ class _JobFormPageState extends State<JobFormPage> {
       ..workType = _workType
       ..location = _location.text.trim()
       ..vacancies = int.tryParse(_vacancies.text) ?? 1
-      ..salary = _salary.text.trim()
+      ..salary = ''
       ..closing = _closing
       ..status = status;
     if (_job == null) {
@@ -378,13 +370,7 @@ class _JobFormPageState extends State<JobFormPage> {
                 ),
                 const SizedBox(height: 16),
                 FieldPair(
-                  TextFormField(
-                    controller: _salary,
-                    decoration: const InputDecoration(
-                      labelText: 'Monthly salary range (RM)',
-                      hintText: 'For example: 3,000 – 4,000',
-                    ),
-                  ),
+                  const Text('Choose when applications close.'),
                   InkWell(
                     onTap: _pickDate,
                     borderRadius: BorderRadius.circular(8),

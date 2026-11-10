@@ -17,7 +17,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('preview-seeker')));
       await tester.tap(find.byKey(const Key('preview-seeker')));
       await tester.pumpAndSettle();
-      expect(find.text('Coming in Phase 4'), findsOneWidget);
+      expect(find.text('You have no applications yet.'), findsOneWidget);
       expect(find.text('Applications'), findsWidgets);
     },
   );

@@ -29,6 +29,34 @@ void main() {
   });
 
   testWidgets(
+    'a recruiter can retry the home server check without selecting a company',
+    (tester) async {
+      final home = FakeHomeApi(
+        failWith: 'Cannot reach the CareerBridge server.',
+      );
+      final container = await pumpApp(
+        tester,
+        desktop,
+        auth: accounts(),
+        profiles: roles,
+        home: home,
+      );
+      container.read(routerProvider).go('/login');
+      await tester.pumpAndSettle();
+
+      await logIn(tester, recruiterEmail, 'correct-password');
+
+      expect(find.text('Hiring at a glance'), findsOneWidget);
+      expect(find.text('Server connected'), findsNothing);
+      expect(find.text('Server offline, retry'), findsOneWidget);
+      expect(find.text('Open company'), findsOneWidget);
+      await tester.tap(find.text('Server offline, retry'));
+      await tester.pumpAndSettle();
+      expect(home.calls, [UserRole.recruiter, UserRole.recruiter]);
+    },
+  );
+
+  testWidgets(
     'a server problem is shown on the home page, not a blank screen',
     (tester) async {
       final container = await pumpApp(
