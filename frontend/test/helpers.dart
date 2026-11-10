@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:careerbridge_ai/app/app.dart';
 import 'package:careerbridge_ai/features/auth/auth_backend.dart';
 import 'package:careerbridge_ai/features/shell/server_status.dart';
+import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/testing/testing_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'fakes.dart';
 
@@ -16,6 +21,7 @@ Future<ProviderContainer> pumpApp(
   ProfileApi? profiles,
   HomeApi? home,
   TestingApi? testing,
+  SeekerApi? seeker,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -31,6 +37,21 @@ Future<ProviderContainer> pumpApp(
       profileApiProvider.overrideWithValue(profiles ?? FakeProfileApi({})),
       homeApiProvider.overrideWithValue(home ?? FakeHomeApi()),
       testingApiProvider.overrideWithValue(testing ?? FakeTestingApi()),
+      seekerApiProvider.overrideWithValue(
+        seeker ??
+            SeekerApi(
+              MockClient((request) async {
+                if (request.url.path == '/seeker/resumes' ||
+                    request.url.path == '/seeker/missions') {
+                  return http.Response(jsonEncode([]), 200);
+                }
+                throw StateError(
+                  'Unexpected seeker request: ${request.url.path}',
+                );
+              }),
+              () => UniqueKey().toString(),
+            ),
+      ),
     ],
   );
   addTearDown(container.dispose);

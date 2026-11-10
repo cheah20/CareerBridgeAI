@@ -14,6 +14,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 from app.agents.activity import record
 from app.core import scope
 from app.db.seeker_store import ResumeLimit
+from app.db.supabase import StoreUnavailable
 from app.llm.advice import coach
 from app.llm.client import LLMUnavailable, budget_status, user_status
 from app.llm.profile_extract import extract_profile, from_dict
@@ -223,10 +224,13 @@ def _work(task_id: str, data: bytes, file_name: str, role: dict, level: str, use
     _set_task(task_id, status="processing", step="Starting")
     try:
         entry = _run(data, file_name, role, level, use_llm, step=lambda text: _set_task(task_id, step=text))
+    except StoreUnavailable:
+        _set_task(task_id, status="failed", step=None, error="The service is busy. Please try again shortly.",
+                  service_unavailable=True)
     except HTTPException as exc:
         _set_task(task_id, status="failed", step=None, error=str(exc.detail))
     except Exception:
-        logger.exception("Resume analysis task %s failed", task_id)
+        logger.warning("Resume analysis task %s failed", task_id)
         _set_task(task_id, status="failed", step=None,
                   error="Something went wrong while reading this resume. Please try again, or try another file.")
     else:
@@ -234,7 +238,7 @@ def _work(task_id: str, data: bytes, file_name: str, role: dict, level: str, use
 
 
 def _shown(task: dict) -> dict:
-    return {k: v for k, v in task.items() if k != "owner"}
+    return {k: v for k, v in task.items() if k not in {"owner", "service_unavailable"}}
 
 
 @router.post("/tasks")
@@ -268,6 +272,8 @@ def task_status(task_id: str) -> dict:
         # someone else's task looks the same as a missing one
         if task is None or task["owner"] != scope.owner():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "This task was not found. Please analyse the resume again.")
+        if task.get("service_unavailable"):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, task["error"])
         return _shown(task)
 
 

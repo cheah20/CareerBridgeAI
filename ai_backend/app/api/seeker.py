@@ -1,8 +1,8 @@
-"""The signed-in job seeker's routes: the testing-mode handlers again, saved in Supabase for that person."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents import worker
 from app.api import agents, testing
@@ -12,13 +12,14 @@ from app.db import seeker_store
 from app.schemas.user import CurrentUser, UserRole
 
 
-async def signed_in_seeker(user: Annotated[CurrentUser, Depends(require_role(UserRole.JOB_SEEKER))]) -> None:
-    # async on purpose: the scope must be set in the request's own context
-    scope.enter(scope.Scope(str(user.id), user.role))
+async def signed_in_seeker(user: Annotated[CurrentUser, Depends(require_role(UserRole.JOB_SEEKER))]):
+    with scope.use(scope.Scope(str(user.id), user.role)):
+        yield
 
 
-async def signed_in_admin(user: Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]) -> None:
-    scope.enter(scope.Scope(str(user.id), user.role))
+async def signed_in_admin(user: Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]):
+    with scope.use(scope.Scope(str(user.id), user.role)):
+        yield
 
 
 _ANALYSIS = {"/catalog", "/tasks", "/tasks/{task_id}", "/usage", "/logbook", "/logbook/{entry_id}",
@@ -60,3 +61,44 @@ admin_router = APIRouter(prefix="/admin/agents", tags=["admin"], dependencies=[D
 @admin_router.post("/tick")
 def tick() -> dict:
     return worker.run_due()
+
+
+class SavedProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    headline: str | None = Field(default=None, max_length=200)
+    summary: str | None = Field(default=None, max_length=5000)
+    skills: list[str] = Field(default_factory=list, max_length=100)
+    education: list[dict] = Field(default_factory=list, max_length=20)
+    experience: list[dict] = Field(default_factory=list, max_length=50)
+    years_experience: float | None = Field(default=None, ge=0, le=999)
+    preferred_locations: list[str] = Field(default_factory=list, max_length=30)
+
+
+class StepDone(BaseModel):
+    version: int = Field(ge=1)
+
+
+@router.get("/missions")
+def missions() -> list[dict]:
+    return seeker_store.list_missions()
+
+
+@router.post("/missions/{mission_id}/steps/{n}/done")
+def step_done(mission_id: str, n: int, body: StepDone) -> dict:
+    return seeker_store.step_done(mission_id, n, body.version)
+
+
+@router.get("/profile")
+def profile() -> dict:
+    return seeker_store.get_profile()
+
+
+@router.put("/profile")
+def save_profile(body: SavedProfile) -> dict:
+    return seeker_store.save_profile(body.model_dump(exclude_unset=True))
+
+
+@router.get("/profile/diff")
+def profile_diff(analysis_id: str | None = None) -> dict:
+    return seeker_store.profile_diff(analysis_id)

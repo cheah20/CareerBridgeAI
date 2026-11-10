@@ -6,6 +6,7 @@ import json
 import re
 import threading
 import time
+from contextvars import copy_context
 from datetime import UTC, date, datetime, timedelta
 
 from pydantic import ValidationError
@@ -86,7 +87,8 @@ def _call_with_deadline(fn, *args):
         except BaseException as exc:  # noqa: BLE001  handed back to the caller below
             box["error"] = exc
 
-    worker = threading.Thread(target=work, daemon=True)
+    context = copy_context()
+    worker = threading.Thread(target=context.run, args=(work,), daemon=True)
     with _slots:  # take a slot before starting, so parallel runs can't pass the cap
         _stuck.difference_update({t for t in _stuck if not t.is_alive()})
         if len(_stuck) >= MAX_STUCK_TOOLS:

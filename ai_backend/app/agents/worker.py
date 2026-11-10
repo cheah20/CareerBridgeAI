@@ -30,15 +30,25 @@ def run_due(chat=None) -> dict:
                 continue
             task = claimed[0]
             counts["claimed"] += 1
-            # the model call happens here, outside any database transaction
-            with scope.use(scope.Scope(task["owner_id"], "job_seeker")):
-                mission = seeker_store.get_mission(task["mission_id"])
-                pack = practice.build(mission, task["attempts"], chat=chat) if mission else None
-            if pack is None:
-                db.rpc("retry_agent_task", task=task["id"], token=task["claim_token"], error_code="unavailable")
+            error = "unavailable"
+            try:
+                with scope.use(scope.Scope(task["owner_id"], "job_seeker")):
+                    mission = seeker_store.get_mission(task["mission_id"])
+                    pack = practice.build(mission, task["attempts"], chat=chat) if mission else None
+                if pack is not None:
+                    if db.rpc("complete_agent_task", task=task["id"], token=task["claim_token"], result=pack):
+                        counts["done"] += 1
+                    continue
+                if mission is None:
+                    error = "stale_source"
+            except db.Refused as exc:
+                errors = {"stale_mission": "stale_source", "inactive_seeker": "inactive_owner",
+                          "invalid_output": "invalid_output", "invalid_practice": "invalid_output"}
+                if exc.code not in errors:
+                    raise
+                error = errors[exc.code]
+            if db.rpc("retry_agent_task", task=task["id"], token=task["claim_token"], error_code=error):
                 counts["retry"] += 1
-            elif db.rpc("complete_agent_task", task=task["id"], token=task["claim_token"], result=pack):
-                counts["done"] += 1
         return counts
     finally:
         _one_at_a_time.release()

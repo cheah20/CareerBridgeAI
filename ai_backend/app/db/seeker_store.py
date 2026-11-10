@@ -1,7 +1,7 @@
-"""A job seeker's analyses, coach runs and missions in Supabase. Every query names the owner."""
-
 import hashlib
 import uuid
+
+from fastapi import HTTPException
 
 from app.core import scope
 from app.db import supabase as db
@@ -76,7 +76,7 @@ def get_entry(entry_id: str) -> dict | None:
     row = db.one("resume_analyses", id=eq(wanted), owner_id=eq(_uid()), select="id,version,resume_id,result")
     if row is None:
         return None
-    return dict(row["result"], id=row["id"], resume_id=row["resume_id"])
+    return dict(row["result"], id=row["id"], resume_id=row["resume_id"], version=row["version"])
 
 
 def update_entry(entry: dict) -> None:
@@ -146,10 +146,13 @@ def save_run(run: dict) -> None:
 
     if run["version"] == 0:
         entry = _uuid(run["context"].get("entry_id") or "")
+        analysis = get_entry(entry) if entry else None
+        if analysis is None:
+            raise db.Refused("analysis_not_available")
         db.insert("agent_runs", {
             "id": run["id"], "agent": run["agent"], "owner_id": _uid(), "goal": run["goal"], "status": run["status"],
             "context": _pack(run), "reply": run.get("reply"), "model_calls": run.get("model_calls", 0),
-            "source_analysis_id": entry, "source_version": 1 if entry else None,
+            "source_analysis_id": entry, "source_version": analysis["version"],
             "finished_at": run.get("finished_at")})
         db.insert("agent_checkpoints", {"run_id": run["id"], "state": run["checkpoint"],
                                         "waiting_for": run["checkpoint"].get("waiting_for")})
@@ -205,3 +208,52 @@ def practice_done(mission_id: str, skill: str) -> dict:
             raise KeyError(skill) from None
         raise
     return row["practice"]
+
+
+_PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "education": [], "experience": [],
+                     "years_experience": None, "preferred_locations": []}
+
+
+def get_profile() -> dict:
+    row = db.one("seeker_profiles", user_id=eq(_uid()), select=",".join(_PROFILE_DEFAULTS))
+    return {key: (row or {}).get(key, value) for key, value in _PROFILE_DEFAULTS.items()}
+
+
+def save_profile(changes: dict) -> dict:
+    db.rpc("save_seeker_profile", actor=_uid(), changes=changes)
+    return get_profile()
+
+
+def profile_diff(analysis_id: str | None = None) -> dict:
+    if analysis_id is None:
+        row = db.one("resume_analyses", owner_id=eq(_uid()), state="eq.completed",
+                     order="created_at.desc", select="id")
+        analysis_id = row["id"] if row else None
+    entry = get_entry(analysis_id) if analysis_id else None
+    if entry is None:
+        raise HTTPException(404, "Analysis not found.")
+    saved = get_profile()
+    extracted = entry.get("profile_original") or entry.get("profile") or {}
+    return {"analysis_id": entry["id"], "fields": [
+        {"field": key, "saved": saved[key], "extracted": extracted[key]}
+        for key in _PROFILE_DEFAULTS if key in extracted and saved[key] != extracted[key]]}
+
+
+def list_missions() -> list[dict]:
+    rows = db.select("missions", owner_id=eq(_uid()), order="created_at.desc", select="*")
+    return [get_mission(row["id"]) for row in rows]
+
+
+def step_done(mission_id: str, n: int, version: int) -> dict:
+    mission = get_mission(mission_id)
+    if mission is None:
+        raise HTTPException(404, "Mission not found.")
+    try:
+        db.rpc("complete_mission_step", actor=_uid(), mission=mission["id"], step=n, expected_version=version)
+    except db.Refused as exc:
+        if exc.code == "stale_mission":
+            raise HTTPException(409, "This plan changed. Refresh and try again.") from None
+        if exc.code in {"unknown_step", "mission_not_owned"}:
+            raise HTTPException(404, "Step not found.") from None
+        raise
+    return get_mission(mission["id"])

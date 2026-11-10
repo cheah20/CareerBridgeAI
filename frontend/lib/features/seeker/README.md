@@ -1,9 +1,13 @@
-# Job Seeker pages
+# Job seeker pages
 
-What a job seeker sees after logging in.
+Signed-in pages use the seeker API with the current access token. Preview sessions show a sign-in message and do not use local resume files.
 
-| File | What it is |
+| File | Purpose |
 |---|---|
-| `seeker_overview_page.dart` | The job seeker's home page |
+| `seeker_api.dart` | Authenticated requests and saved-data providers |
+| `seeker_overview_page.dart` | Resume, plan, step and practice counts |
+| `seeker_pages.dart` | Resume profile, learning roadmap and interview preparation |
 
-The resume analysis page is in `../testing/` for now, because it works without login. It moves here once login is finished.
+Resume analysis and coaching reuse the widgets in `../testing/` with the signed-in API prefix. Profile comparisons read the latest completed analysis by default. Only checked fields are saved when the person confirms them.
+
+Step completion sends `steps_version` as the request body's `version`. It advances progress without changing the source version used by pending practice preparation.

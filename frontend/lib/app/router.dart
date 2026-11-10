@@ -20,6 +20,7 @@ import '../features/recruiter/job_posts_page.dart';
 import '../features/recruiter/recruiter_overview_page.dart';
 import '../features/recruiter/recruiter_support_page.dart';
 import '../features/seeker/seeker_overview_page.dart';
+import '../features/seeker/seeker_pages.dart';
 import '../features/testing/logbook_page.dart';
 import '../features/testing/resume_analysis_page.dart';
 import '../features/shell/app_shell.dart';
@@ -105,6 +106,9 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     };
   }
   return switch (item.path) {
+    '/seeker/resume' => const ResumeProfilePage(),
+    '/seeker/roadmap' => const MissionPage(),
+    '/seeker/interview' => const MissionPage(interview: true),
     '/seeker/analyse' => const ResumeAnalysisPage(),
     '/seeker/logbook' => const LogbookPage(),
     '/admin/users' => const AdminUsersPage(),
