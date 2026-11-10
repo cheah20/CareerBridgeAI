@@ -25,6 +25,11 @@ SYSTEM = (
 
 
 def start(entry_id: str, job: dict, owner: str, event: dict | None = None, prepare: bool = False, **kw) -> dict:
+    from app.core import scope
+    from app.db import recruiter_store
+
+    if scope.current() and scope.current().role == "recruiter":
+        return recruiter_store.start_preparation(entry_id, kw.pop("company_id"), **kw)
     if logbook.get_entry(entry_id) is None:
         raise KeyError(entry_id)
     run = store.new_run("recruitment", "", owner, {"entry_id": entry_id,
@@ -65,6 +70,10 @@ def reply(run: dict, text: str, **kw) -> dict:
 
 
 def decide(run: dict, approve: bool, by: str, **kw) -> dict:
+    from app.core import scope
+
+    if scope.current():
+        raise WrongState("Approve the exact request draft before sharing it.")
     # l3: a recruiter approves contacting the candidate
     _mine(run)
     if run["status"] != "paused_for_approval" or run["checkpoint"]["waiting_for"] != "approval":

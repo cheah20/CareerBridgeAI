@@ -79,7 +79,13 @@ class Tool:
 
 
 def _entry(ctx: dict) -> dict:
-    entry = logbook.get_entry(ctx["entry_id"])
+    from app.core import scope
+    from app.db import recruiter_store
+
+    if scope.current() and scope.current().role == "recruiter":
+        entry = recruiter_store.entry_for_application(ctx["application_id"], ctx["company_id"])
+    else:
+        entry = logbook.get_entry(ctx["entry_id"])
     if entry is None:
         raise ToolError("The resume could not be found.")
     if not entry.get("profile"):

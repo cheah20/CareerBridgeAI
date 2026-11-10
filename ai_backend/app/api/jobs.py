@@ -1,0 +1,291 @@
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+
+from app.api.seeker import signed_in_admin, signed_in_seeker
+from app.core import scope
+from app.core.security import require_role
+from app.db import recruiter_store as store, supabase as db
+from app.db.supabase import eq
+from app.schemas import jobs as s
+from app.schemas.user import CurrentUser, UserRole
+
+
+async def signed_in_recruiter(user: Annotated[CurrentUser, Depends(require_role(UserRole.RECRUITER))]):
+    with scope.use(scope.Scope(str(user.id), user.role)):
+        yield
+
+
+public = APIRouter(prefix="/jobs", tags=["jobs"])
+recruiter = APIRouter(prefix="/recruiter", tags=["recruiter"], dependencies=[Depends(signed_in_recruiter)])
+seeker = APIRouter(prefix="/seeker", tags=["applications"], dependencies=[Depends(signed_in_seeker)])
+admin = APIRouter(prefix="/admin", tags=["reviews"], dependencies=[Depends(signed_in_admin)])
+Limit = Annotated[int, Query(ge=1, le=100)]
+Offset = Annotated[int, Query(ge=0, le=10000)]
+CompanyId = Annotated[UUID, Query()]
+
+
+@public.get("", response_model=list[s.Job])
+def published(limit: Limit = 20, offset: Offset = 0,
+              search: Annotated[str | None, Query(max_length=100, pattern=r"^[\w\s-]*$")] = None,
+              location: Annotated[str | None, Query(max_length=100)] = None,
+              work_type: s.WorkType | None = None, work_mode: s.WorkMode | None = None,
+              experience_level: s.Experience | None = None):
+    filters = {"status": "eq.published", "select": store.JOB_COLUMNS,
+               "order": "published_at.desc,id.asc", "limit": str(limit), "offset": str(offset)}
+    if search:
+        filters["title"] = f"ilike.*{search}*"
+    for key, value in (("location", location), ("work_type", work_type), ("work_mode", work_mode), ("experience_level", experience_level)):
+        if value:
+            filters[key] = eq(value)
+    return db.select("jobs", **filters)
+
+
+@public.get("/{job_id}", response_model=s.Job)
+def published_detail(job_id: UUID):
+    return store.job(job_id, public=True)
+
+
+@recruiter.get("/company", response_model=s.Company)
+def company(company_id: CompanyId):
+    return store.company_profile(company_id)
+
+
+@recruiter.put("/company", response_model=s.Company)
+def save_company(company_id: CompanyId, body: s.CompanyFields):
+    store.company_profile(company_id)
+    return db.rpc("save_company_profile", actor=store.uid(), company=str(company_id), fields=body.model_dump(mode="json"))
+
+
+@recruiter.get("/jobs", response_model=list[s.Job])
+def company_jobs(company_id: CompanyId, limit: Limit = 20, offset: Offset = 0, status: s.JobStatus | None = None):
+    store.membership(company_id)
+    filters = {"company_id": eq(company_id), "select": store.JOB_COLUMNS, "order": "created_at.desc,id.asc",
+               "limit": str(limit), "offset": str(offset)}
+    if status:
+        filters["status"] = eq(status)
+    return db.select("jobs", **filters)
+
+
+@recruiter.post("/jobs", response_model=s.Job)
+def create_job(company_id: CompanyId, body: s.JobFields):
+    store.membership(company_id)
+    return db.rpc("save_company_job", actor=store.uid(), company=str(company_id), job=None, fields=body.model_dump(mode="json"))
+
+
+@recruiter.get("/jobs/{job_id}", response_model=s.Job)
+def company_job(job_id: UUID, company_id: CompanyId):
+    return store.job(job_id, company_id)
+
+
+@recruiter.put("/jobs/{job_id}", response_model=s.Job)
+def save_job(job_id: UUID, company_id: CompanyId, body: s.JobFields):
+    store.job(job_id, company_id)
+    return db.rpc("save_company_job", actor=store.uid(), company=str(company_id), job=str(job_id), fields=body.model_dump(mode="json"))
+
+
+@recruiter.delete("/jobs/{job_id}", response_model=s.Deleted)
+def delete_job(job_id: UUID, company_id: CompanyId):
+    store.job(job_id, company_id)
+    db.rpc("manage_company_job", actor=store.uid(), company=str(company_id), job=str(job_id), action="delete")
+    return {"deleted": True}
+
+
+@recruiter.post("/jobs/{job_id}/submit", response_model=s.Job)
+def submit_job(job_id: UUID, company_id: CompanyId):
+    store.job(job_id, company_id)
+    return db.rpc("submit_company_job", actor=store.uid(), job=str(job_id))
+
+
+@recruiter.post("/jobs/{job_id}/close", response_model=s.Job)
+def close_job(job_id: UUID, company_id: CompanyId):
+    store.job(job_id, company_id)
+    return db.rpc("manage_company_job", actor=store.uid(), company=str(company_id), job=str(job_id), action="close")
+
+
+@recruiter.post("/jobs/{job_id}/reopen", response_model=s.Job)
+def reopen_job(job_id: UUID, company_id: CompanyId):
+    store.job(job_id, company_id)
+    return db.rpc("manage_company_job", actor=store.uid(), company=str(company_id), job=str(job_id), action="reopen")
+
+
+@recruiter.post("/jobs/{job_id}/check", response_model=s.DraftCheck)
+def check_job(job_id: UUID, company_id: CompanyId):
+    from app.agents import job_check
+
+    row = store.job(job_id, company_id)
+    return job_check.check(job_check.JobDraft(
+        title=row["title"], description=row["description"], required_skills=row["required_skills"],
+        location=row["location"] or "", closing_date=row["application_deadline"], experience=row["experience_level"],
+        education=row["education_requirement"] or "", work_mode=row["work_mode"], work_type=row["work_type"], vacancies=row["vacancy_count"]))
+
+
+@recruiter.get("/jobs/{job_id}/applicants", response_model=list[s.Application])
+def applicants(job_id: UUID, company_id: CompanyId, status: s.ApplicationStatus | None = None, limit: Limit = 20, offset: Offset = 0):
+    return store.applicants(job_id, company_id, status, limit, offset)
+
+
+@recruiter.get("/applications/{application_id}", response_model=s.ApplicantDetail)
+def applicant(application_id: UUID, company_id: CompanyId):
+    from app.agents.recruit_tools import check_evidence, SkillList
+
+    a = store.application(application_id, company_id)
+    j = store.job(a["job_id"], company_id)
+    skills = []
+    for start in range(0, len(j["required_skills"]), 15):
+        evidence, _ = check_evidence({"application_id": str(application_id), "company_id": str(company_id)},
+                                     SkillList(skills=j["required_skills"][start:start + 15], why="Review submitted skill evidence."))
+        skills.extend(evidence["skills"])
+    return {"application": a, "skills": skills}
+
+
+@recruiter.put("/applications/{application_id}/status", response_model=s.Application)
+def change_status(application_id: UUID, company_id: CompanyId, body: s.StatusChange):
+    store.application(application_id, company_id)
+    return db.rpc("change_application_status", actor=store.uid(), application=str(application_id), next_status=body.status)
+
+
+@recruiter.put("/applications/{application_id}/interview", response_model=s.Application)
+def interview(application_id: UUID, company_id: CompanyId, body: s.Interview):
+    store.application(application_id, company_id)
+    return db.rpc("change_application_status", actor=store.uid(), application=str(application_id), next_status="interview",
+                  interview=body.model_dump(mode="json"))
+
+
+@recruiter.get("/applications/{application_id}/resume", response_class=Response)
+def resume(application_id: UUID, company_id: CompanyId):
+    content, mime = store.download(application_id, company_id)
+    return Response(content, media_type=mime, headers={"Content-Disposition": "attachment", "Cache-Control": "no-store"})
+
+
+@recruiter.post("/applications/{application_id}/report", response_model=s.Report)
+def prepare_report(application_id: UUID, company_id: CompanyId):
+    from app.agents import recruitment
+
+    return store.public_report(recruitment.start(str(application_id), {}, store.uid(), company_id=str(company_id)))
+
+
+@recruiter.get("/applications/{application_id}/report/{run_id}", response_model=s.Report)
+def report(application_id: UUID, run_id: UUID, company_id: CompanyId):
+    store.application(application_id, company_id)
+    run = store.required(store.get_run(str(run_id)))
+    if run["application_id"] != str(application_id):
+        raise HTTPException(404, "Report not found.")
+    return store.public_report(run)
+
+
+@recruiter.get("/applications/{application_id}/requests", response_model=list[s.EvidenceRequest])
+def recruiter_requests(application_id: UUID, company_id: CompanyId, limit: Limit = 20, offset: Offset = 0):
+    return store.requests(application_id, company_id, limit, offset)
+
+
+@recruiter.post("/applications/{application_id}/requests", response_model=s.EvidenceRequest)
+def draft_request(application_id: UUID, company_id: CompanyId, body: s.RequestDraft):
+    store.application(application_id, company_id)
+    return db.rpc("save_application_request", actor=store.uid(), application=str(application_id), request=None,
+                  expected_version=body.expected_version, content=body.content)
+
+
+@recruiter.put("/applications/{application_id}/requests/{request_id}", response_model=s.EvidenceRequest)
+def revise_request(application_id: UUID, request_id: UUID, company_id: CompanyId, body: s.RequestDraft):
+    store.request(request_id, application_id, company_id)
+    return db.rpc("save_application_request", actor=store.uid(), application=str(application_id), request=str(request_id),
+                  expected_version=body.expected_version, content=body.content)
+
+
+@recruiter.post("/applications/{application_id}/requests/{request_id}/approve", response_model=s.Approved)
+def approve_request(application_id: UUID, request_id: UUID, company_id: CompanyId, body: s.Approval):
+    store.request(request_id, application_id, company_id)
+    return db.rpc("approve_application_request", actor=store.uid(), request=str(request_id), **body.model_dump(mode="json"))
+
+
+@recruiter.post("/applications/{application_id}/requests/{request_id}/share", response_model=s.EvidenceRequest)
+def share_request(application_id: UUID, request_id: UUID, company_id: CompanyId, body: s.Share):
+    row = store.request(request_id, application_id, company_id)
+    if row.get("run_id") and not db.rpc("contact_preparation_allowed", actor=store.uid(), application=str(application_id)):
+        raise HTTPException(409, "A candidate question needs an active admin rule. An admin has been notified.")
+    return db.rpc("share_application_request", actor=store.uid(), request=str(request_id), approval=str(body.approval_id))
+
+
+@seeker.get("/jobs/recommended", response_model=list[s.Job])
+def recommended(limit: Limit = 20, offset: Offset = 0):
+    return store.recommended(limit, offset)
+
+
+@seeker.get("/applications", response_model=list[s.Application])
+def applications(limit: Limit = 20, offset: Offset = 0, status: s.ApplicationStatus | None = None):
+    filters = {"seeker_id": eq(store.uid()), "select": store.APPLICATION_COLUMNS, "order": "applied_at.desc,id.asc",
+               "limit": str(limit), "offset": str(offset)}
+    if status:
+        filters["status"] = eq(status)
+    return db.select("applications", **filters)
+
+
+@seeker.post("/applications", response_model=s.Application)
+def apply(body: s.Apply):
+    store.job(body.job_id, public=True)
+    store.required(db.one("resumes", id=eq(body.resume_id), owner_id=eq(store.uid()), upload_state="eq.completed", select="id"))
+    return db.rpc("apply_to_job", actor=store.uid(), job=str(body.job_id), resume=str(body.resume_id), note=body.note)
+
+
+@seeker.get("/applications/{application_id}", response_model=s.Application)
+def application(application_id: UUID):
+    return store.application(application_id)
+
+
+@seeker.post("/applications/{application_id}/withdraw", response_model=s.Application)
+def withdraw(application_id: UUID):
+    store.application(application_id)
+    return db.rpc("withdraw_application", actor=store.uid(), application=str(application_id))
+
+
+@seeker.get("/applications/{application_id}/history", response_model=list[s.History])
+def history(application_id: UUID, limit: Limit = 20, offset: Offset = 0):
+    return store.history(application_id, limit, offset)
+
+
+@seeker.get("/applications/{application_id}/requests", response_model=list[s.EvidenceRequest])
+def candidate_requests(application_id: UUID, limit: Limit = 20, offset: Offset = 0):
+    return store.requests(application_id, None, limit, offset)
+
+
+@seeker.post("/applications/{application_id}/requests/{request_id}/reply", response_model=s.EvidenceRequest)
+def candidate_reply(application_id: UUID, request_id: UUID, body: s.Reply):
+    store.request(request_id, application_id)
+    return db.rpc("reply_application_request", actor=store.uid(), request=str(request_id), response=body.response)
+
+
+@admin.get("/jobs", response_model=list[s.Job])
+def review_jobs(limit: Limit = 20, offset: Offset = 0):
+    return db.select("jobs", status="eq.pending_review", select=store.JOB_COLUMNS, order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
+
+
+@admin.post("/jobs/{job_id}/review", response_model=s.Job)
+def review_job(job_id: UUID, body: s.JobReview):
+    store.job(job_id)
+    return db.rpc("review_company_job", actor=store.uid(), job=str(job_id), decision=body.decision, note=body.note)
+
+
+@admin.get("/companies", response_model=list[s.Company])
+def review_companies(limit: Limit = 20, offset: Offset = 0, status: Literal["pending", "re_review", "verified", "rejected"] = "pending"):
+    return db.select("companies", verification_status=eq(status), select=store.COMPANY_COLUMNS, order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
+
+
+@admin.post("/companies/{company_id}/review", response_model=s.Company)
+def review_company(company_id: UUID, body: s.CompanyReview):
+    store.required(db.one("companies", id=eq(company_id), select="id"))
+    return db.rpc("review_company", actor=store.uid(), company=str(company_id), **body.model_dump())
+
+
+@recruiter.post("/applications/{application_id}/report/{run_id}/request", response_model=s.EvidenceRequest)
+def report_request(application_id: UUID, run_id: UUID, company_id: CompanyId, body: s.RunVersion):
+    store.application_run(application_id, company_id, run_id)
+    if not db.rpc("contact_preparation_allowed", actor=store.uid(), application=str(application_id)):
+        raise HTTPException(409, "A candidate question needs an active admin rule. An admin has been notified.")
+    return db.rpc("draft_preparation_request", actor=store.uid(), application=str(application_id), run=str(run_id), expected_version=body.expected_version)
+
+
+@recruiter.post("/applications/{application_id}/report/{run_id}/continue", response_model=s.Report)
+def continue_report(application_id: UUID, run_id: UUID, company_id: CompanyId, body: s.ContinueReport):
+    return store.public_report(store.continue_report(application_id, company_id, run_id, body.request_id, body.expected_version))

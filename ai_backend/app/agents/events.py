@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 
 from app.agents import coach, practice, recruitment, store
+from app.core import scope
 from app.agents.recruit_tools import _skills, strict_aliases
 from app.services import logbook
 from app.ml.catalog import DATA_DIR
@@ -13,6 +14,8 @@ _LOCK_ID = uuid.uuid5(uuid.NAMESPACE_URL, "initiative-engine").hex
 
 
 def _load() -> dict:
+    if scope.current():
+        raise RuntimeError("signed-in events must use the database")
     path = EVENTS_DIR / "events.json"
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
@@ -20,6 +23,8 @@ def _load() -> dict:
 
 
 def _save(data: dict) -> None:
+    if scope.current():
+        raise RuntimeError("signed-in events must use the database")
     # keep notifications and action keys in the same write
     store._write(EVENTS_DIR / "events.json", data)
 
@@ -132,6 +137,8 @@ def process(now: datetime, chat=None, expire: bool = True) -> dict:
 
 
 def apply(entry_id: str, job: dict, owner: str, **kw) -> dict:
+    if scope.current():
+        return recruitment.start(entry_id, job, owner, **kw)
     if logbook.get_entry(entry_id) is None:
         raise KeyError(entry_id)
     job_key = job["title"].strip().casefold()
@@ -250,6 +257,11 @@ def _prepare(now: datetime, chat=None) -> int:
 
 
 def ready(owner: str) -> list[dict]:
+    from app.db import recruiter_store, supabase as db
+
+    if scope.current():
+        rows = db.select("agent_runs", owner_id=db.eq(scope.owner()), agent="eq.recruitment", select="id", limit="100")
+        return [recruiter_store.public_report(run) for row in rows if (run := recruiter_store.get_run(row["id"]))]
     rows = []
     for event in sorted(_load()["domain_events"], key=lambda e: datetime.fromisoformat(e["occurred_at"])):
         if event["type"] != "application.created" or event["user_id"] != owner:

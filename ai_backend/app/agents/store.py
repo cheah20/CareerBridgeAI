@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core import scope
-from app.db import seeker_store as remote
+from app.db import seeker_store as remote, recruiter_store
 from app.ml.catalog import DATA_DIR
 
 try:
@@ -89,7 +89,7 @@ def locked(run_id: str, folder: Path | None = None):
 def save_run(run: dict, folder: Path | None = None) -> None:
     # refuse if someone saved a newer version
     if scope.current():
-        return remote.save_run(run)
+        return (recruiter_store if scope.current().role == "recruiter" else remote).save_run(run)
     folder = folder or RUNS_DIR
     on_disk = get_run(run["id"], folder)
     if on_disk is not None and on_disk.get("version", 0) != run.get("version", 0):
@@ -101,7 +101,7 @@ def save_run(run: dict, folder: Path | None = None) -> None:
 
 def get_run(run_id: str, folder: Path | None = None) -> dict | None:
     if scope.current():
-        return remote.get_run(run_id)
+        return (recruiter_store if scope.current().role == "recruiter" else remote).get_run(run_id)
     try:
         path = _path(folder or RUNS_DIR, run_id)
     except KeyError:
