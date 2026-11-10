@@ -124,6 +124,17 @@ begin
     'select public.share_application_request(%L,%L,%L)', recruiter, request.id, approval.id)));
   perform pg_temp.record('blocked share preserves approval', (select consumed_at is null from public.request_approvals where id = approval.id));
   update public.admin_standing_rules set enabled = true, version = public.admin_standing_rules.version + 1 where id = rule;
+  perform pg_temp.record('changed rule blocks old draft', pg_temp.refused(format(
+    'select public.share_application_request(%L,%L,%L)', recruiter, request.id, approval.id)));
+  set local role service_role;
+  request := public.save_application_request(recruiter, application.id, request.id, request.version, request.draft);
+  approval := public.approve_application_request(recruiter, request.id, request.version, request.draft, clock_timestamp() + interval '1 hour');
+  reset role;
+  update public.admin_standing_rules set expires_at = clock_timestamp() - interval '1 second' where id = rule;
+  perform pg_temp.record('expired bound rule blocks linked share', pg_temp.refused(format(
+    'select public.share_application_request(%L,%L,%L)', recruiter, request.id, approval.id)));
+  perform pg_temp.record('expired rule preserves exact approval', (select consumed_at is null from public.request_approvals where id = approval.id));
+  update public.admin_standing_rules set expires_at = clock_timestamp() + interval '1 hour' where id = rule;
   set local role service_role;
   request := public.share_application_request(recruiter, request.id, approval.id);
   request := public.reply_application_request(seeker, request.id, 'I used SQL in a project.');

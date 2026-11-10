@@ -62,3 +62,10 @@ def kick() -> None:
             logger.warning("background pass failed", exc_info=False)
 
     threading.Thread(target=work, name="agent-worker", daemon=True).start()
+
+
+def run_tick() -> dict:
+    from app.agents import admin_patrol
+
+    maintenance = db.rpc("admin_maintenance")
+    return {"tasks": run_due(), "maintenance": maintenance, "patrol": admin_patrol.run()}

@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import agents, agents_demo, health, home, jobs, seeker, testing, users
+from app.api import admin, agents, agents_demo, health, home, internal, jobs, seeker, testing, users
 from app.core.trace import TraceMiddleware
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -31,6 +31,8 @@ app.add_middleware(TraceMiddleware)
 register_error_handlers(app)
 
 app.include_router(health.router)
+app.include_router(internal.router)
+app.include_router(admin.router)
 app.include_router(users.router)
 app.include_router(home.router)
 app.include_router(jobs.public)

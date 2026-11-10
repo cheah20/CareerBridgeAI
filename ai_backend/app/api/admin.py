@@ -1,0 +1,154 @@
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from app.agents import admin_patrol
+from app.core.security import get_current_user, require_role
+from app.db import admin_store
+from app.db import supabase as db
+from app.schemas.user import CurrentUser, UserRole
+
+Admin = Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]
+User = Annotated[CurrentUser, Depends(get_current_user)]
+Seeker = Annotated[CurrentUser, Depends(require_role(UserRole.JOB_SEEKER))]
+router = APIRouter(tags=["account controls"])
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class UserChange(Input):
+    action: Literal["disable", "enable", "role"]
+    role: UserRole | None = None
+
+
+class BugReport(Input):
+    severity: Literal["low", "medium", "high", "critical"]
+    description: str = Field(min_length=1, max_length=4000)
+
+
+class Triage(Input):
+    status: Literal["open", "investigating", "resolved", "closed"]
+
+
+class RuleEdit(Input):
+    expected_version: int = Field(ge=0)
+    duty: Literal["stuck", "failed", "approval", "candidate", "role_guard", "request_errors", "data_size", "prep_late"]
+    enabled: bool
+    actions: list[Literal["create_incident", "prepare_evidence_request"]] = Field(default_factory=list, max_length=2)
+    expires_at: AwareDatetime | None = None
+
+
+class ReminderSettings(Input):
+    enabled: bool
+    daily_cap: int = Field(ge=0, le=20)
+
+
+@router.get("/admin/dashboard")
+def dashboard(user: Admin):
+    result = admin_store.read(user.id, "stats")
+    return {**result, "ai_usage": admin_store.usage_this_month()}
+
+
+@router.get("/admin/users")
+def users(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return admin_store.read(user.id, "users", limit, offset)
+
+
+@router.post("/admin/users/{target}/change")
+def change_user(target: UUID, body: UserChange, user: Admin):
+    return db.rpc("admin_change_user", actor=str(user.id), target=str(target), action=body.action, new_role=body.role)
+
+
+@router.post("/bug-reports")
+def report_bug(body: BugReport, user: User):
+    return db.rpc("file_bug_report", actor=str(user.id), severity=body.severity, description=body.description)
+
+
+@router.get("/bug-reports")
+def my_bugs(user: User):
+    return db.select("bug_reports", owner_id=db.eq(user.id), select="id,severity,description,status,created_at",
+                     order="created_at.desc,id", limit="100")
+
+
+@router.get("/admin/bug-reports")
+def bug_reports(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return admin_store.read(user.id, "bugs", limit, offset)
+
+
+@router.post("/admin/bug-reports/{report}/triage")
+def triage(report: UUID, body: Triage, user: Admin):
+    return db.rpc("triage_bug_report", actor=str(user.id), report=str(report), new_status=body.status)
+
+
+@router.get("/admin/standing-rules")
+def rules(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return admin_store.read(user.id, "rules", limit, offset)
+
+
+@router.put("/admin/standing-rules/{rule}")
+def edit_rule(rule: UUID, body: RuleEdit, user: Admin):
+    return db.rpc("edit_admin_rule", actor=str(user.id), rule=str(rule), expected_version=body.expected_version,
+                  duty=body.duty, enabled=body.enabled, actions=body.actions,
+                  expiry=body.expires_at.isoformat() if body.expires_at else None)
+
+
+@router.get("/admin/reviews")
+def reviews(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return admin_store.read(user.id, "reviews", limit, offset)
+
+
+@router.get("/admin/audit")
+def audit(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return admin_store.read(user.id, "audit", limit, offset)
+
+
+@router.get("/admin/deletion-requests")
+def deletions(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return admin_store.read(user.id, "deletions", limit, offset)
+
+
+@router.post("/account/deletion-request")
+def request_deletion(user: User):
+    return db.rpc("request_account_deletion", actor=str(user.id), cancel=False)
+
+
+@router.delete("/account/deletion-request")
+def cancel_deletion(user: User):
+    return db.rpc("request_account_deletion", actor=str(user.id), cancel=True)
+
+
+@router.get("/seeker/notifications")
+def notifications(user: Seeker):
+    return db.rpc("read_seeker_notifications", actor=str(user.id), notification=None)
+
+
+@router.post("/seeker/notifications/{notification}/read")
+def mark_read(notification: UUID, user: Seeker):
+    return db.rpc("read_seeker_notifications", actor=str(user.id), notification=str(notification))
+
+
+@router.put("/seeker/reminders")
+def reminders(body: ReminderSettings, user: Seeker):
+    return db.rpc("seeker_reminder_settings", actor=str(user.id), enabled=body.enabled, daily_cap=body.daily_cap)
+
+
+@router.get("/seeker/reminders")
+def reminder_settings(user: Seeker):
+    return db.one("user_agent_settings", user_id=db.eq(user.id), select="reminders_on,daily_alert_limit") or {
+        "reminders_on": False, "daily_alert_limit": 3}
+
+
+@router.get("/admin/patrol")
+def patrol_status(user: Admin):
+    admin_store.read(user.id, "rules", 1)
+    return admin_patrol.status()
+
+
+@router.post("/admin/patrol/run")
+def patrol_run(user: Admin):
+    admin_store.read(user.id, "rules", 1)
+    return admin_patrol.run()

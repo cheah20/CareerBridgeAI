@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     # Backend-only key that bypasses RLS.
     supabase_secret_key: str = ""
 
+    tick_oidc_audience: str = ""
+    tick_oidc_repository: str = ""
+    tick_oidc_workflow_ref: str = ""
+    tick_oidc_ref: str = ""
+
     # Testing mode: analysis without login, saved locally. Keep off in production.
     testing_mode: bool = False
     # seconds between brain heartbeats in testing mode; 0 turns it off
