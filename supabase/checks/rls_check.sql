@@ -194,7 +194,7 @@ begin
 
   perform pg_temp.act_as('authenticated', recruiter_c);
   select count(*) into n from public.resumes;         perform set_config('role', 'none', true);
-  perform pg_temp.check('Recruiter C cannot read submitted resume metadata yet', '0', n::text);
+  perform pg_temp.check('Recruiter C reads only submitted resume metadata', '1', n::text);
 
   perform pg_temp.act_as('authenticated', recruiter_c);
   select count(*) into n from public.resumes where id = resume_b;

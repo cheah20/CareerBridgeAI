@@ -165,7 +165,7 @@ begin
   perform pg_temp.act(c);
   select count(*) into n from public.resumes;
   reset role;
-  perform pg_temp.record('recruiter cannot read submitted resume metadata yet', n = 0);
+  perform pg_temp.record('recruiter reads submitted resume metadata', n = 1);
 
   -- weaken the audience rule locally to prove the isolation assertion detects it
   select pg_get_functiondef('private.can_read_run(uuid)'::regprocedure) into original_helper;

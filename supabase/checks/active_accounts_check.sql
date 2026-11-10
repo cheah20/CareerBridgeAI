@@ -30,7 +30,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b
 insert into result values
   ('active recruiter reads applicant profile', (select count(*) from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), 1),
   ('active recruiter reads applications', (select count(*) from public.applications), 1),
-  ('active recruiter cannot read resume metadata yet', (select count(*) from public.resumes), 0);
+  ('active recruiter reads submitted resume metadata', (select count(*) from public.resumes), 1);
 with u as (update public.profiles set full_name = 'Active' where id = '00000000-0000-0000-0000-00000000000b' returning 1)
 insert into result select 'active recruiter updates own name', count(*), 1 from u;
 
@@ -53,6 +53,15 @@ set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 insert into result values ('guest reads published job', (select count(*) from public.jobs), 1);
 reset role;
+
+-- removing submitted access must break the active recruiter expectation
+drop policy "Recruiters read submitted resumes" on public.resumes;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+insert into result values ('counterexample detects missing submitted resume access', (select count(*) from public.resumes), 0);
+reset role;
+create policy "Recruiters read submitted resumes" on public.resumes for select to authenticated
+  using (private.is_resume_shared_with_me(id));
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000e', 'new@example.com');
 insert into result values ('signup still creates a profile', (select count(*) from public.profiles where id = '00000000-0000-0000-0000-00000000000e'), 1);
