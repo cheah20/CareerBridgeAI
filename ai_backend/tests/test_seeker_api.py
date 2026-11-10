@@ -289,8 +289,9 @@ class FakeSupabase:
                     rows = [r for r in rows if str(r.get(key)) == target] if op == "eq" else [
                         r for r in rows if r.get(key) is not None and str(r[key]) <= target]
                 if "order" in params:
-                    key, *direction = params["order"].split(".")
-                    rows.sort(key=lambda r: r[key], reverse=direction == ["desc"])
+                    for order in reversed(params["order"].split(",")):
+                        key, *direction = order.split(".")
+                        rows.sort(key=lambda r: r[key], reverse=direction == ["desc"])
                 if "limit" in params:
                     rows = rows[:int(params["limit"])]
                 if request.method == "POST":
@@ -341,6 +342,19 @@ def call(name, **args):
 
 @pytest.fixture
 def api(monkeypatch, tmp_path, caplog):
+    from app.matching import roles
+    from app.services import resume_markdown
+
+    catalog = tmp_path / "roles.json"
+    catalog.write_text(json.dumps({"roles": [{
+        "id": "data-analyst", "title": "Data Analyst", "field": "Data & Artificial Intelligence", "aka": [],
+        "postings": {"total": 0}, "skills": {"essential": ["Python", "SQL", "Statistics"],
+        "optional": ["Tableau"], "tools": ["Excel"], "soft": []}}]}), encoding="utf-8")
+    monkeypatch.setattr(roles, "CATALOG_FILE", catalog)
+    roles.load_roles.cache_clear()
+    monkeypatch.setattr(resume_markdown, "_catalog_names", lambda: {
+        "data analyst", "python", "sql", "statistics", "tableau", "excel"})
+
     def no_network(*args, **kwargs):
         pytest.fail("network access is forbidden")
 
@@ -392,6 +406,7 @@ def api(monkeypatch, tmp_path, caplog):
         yield SimpleNamespace(client=client, db=fake, users=users, a=ids[0], b=ids[1], recruiter=ids[2],
                               admin=ids[3], key=key, tmp=tmp_path, monkeypatch=monkeypatch)
     transport.close()
+    roles.load_roles.cache_clear()
     assert key not in caplog.text
     testing._TASKS.clear()
     assert not (tmp_path / "logbook").exists()
@@ -501,6 +516,7 @@ def routes(task_id, entry_id, run_id, mission_id, resume_id):
         ("PUT", f"/seeker/logbook/{entry_id}/profile", {"profile": {"skills": ["SQL"]}}),
         ("POST", f"/seeker/logbook/{entry_id}/feedback", {"section": "skills", "helpful": False}),
         ("POST", "/seeker/agents/coach", {"entry_id": entry_id, "goal": "Help me plan"}),
+        ("GET", f"/seeker/agents/entries/{entry_id}/coach", None),
         ("GET", f"/seeker/agents/runs/{run_id}", None),
         ("POST", f"/seeker/agents/runs/{run_id}/reply", {"text": "Hello"}),
         ("POST", f"/seeker/agents/runs/{run_id}/revise", {"text": "Change the plan"}),
@@ -962,3 +978,64 @@ def test_the_http_boundary_applies_filters_order_and_limit(api):
     assert rows == [{"file_name": "2"}, {"file_name": "1"}]
     assert db.update("resumes", {"file_name": "changed"}, owner_id=db.eq(api.b))[0]["owner_id"] == api.b
     assert [r["file_name"] for r in db.select("resumes", owner_id=db.eq(api.a), order="file_name")] == ["0", "1", "2"]
+
+
+def saved_coach(api, actor=None, analysis=None):
+    owner = actor or api.a
+    if analysis is None:
+        resume = api.db.add("resumes", {"owner_id": owner, "upload_state": "completed"})
+        analysis = api.db.add("resume_analyses", {"owner_id": owner, "resume_id": resume["id"],
+                                               "state": "completed", "result": {}})
+    run = api.db.add("agent_runs", {"owner_id": owner, "source_analysis_id": analysis["id"],
+        "source_version": 1, "agent": "career_coach", "status": "paused_for_user", "goal": "Learn SQL",
+        "reply": "Which project?", "context": {"ctx": {"entry_id": analysis["id"], "private": "internal"}},
+        "receipt": {"model_used": False}})
+    api.db.add("agent_checkpoints", {"run_id": run["id"],
+        "state": {"waiting_for": "user", "messages": [{"role": "system", "content": "internal"}], "draft": None}})
+    return analysis, run
+
+
+def test_reopening_an_analysis_restores_only_its_latest_coach(api):
+    analysis, old = saved_coach(api)
+    _, latest = saved_coach(api, analysis=analysis)
+    old["started_at"] = "2026-01-01T00:00:00+00:00"
+    saved_coach(api)
+    response = request(api, "GET", f"/seeker/agents/entries/{analysis["id"]}/coach")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["run"]["id"] == latest["id"]
+    assert body["run"]["waiting_for"] == "user"
+    assert body["run"]["receipt"] == {"model_used": False}
+    assert body["mission"] is None
+    assert "internal" not in response.text
+    assert "checkpoint" not in body["run"] and "context" not in body["run"]
+    assert api.db.tables["missions"] == []
+
+
+def test_restore_denies_foreign_missing_and_invalid_analyses(api):
+    analysis, _ = saved_coach(api)
+    path = f"/seeker/agents/entries/{analysis["id"]}/coach"
+    foreign = request(api, "GET", path, actor=api.b)
+    missing = request(api, "GET", f"/seeker/agents/entries/{uid()}/coach", actor=api.b)
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json() == missing.json()
+    assert request(api, "GET", "/seeker/agents/entries/invalid/coach").status_code == 404
+    for actor in (api.recruiter, api.admin):
+        assert request(api, "GET", path, actor=actor).status_code == 403
+    assert api.client.get(path).status_code == 401
+
+
+def test_restore_returns_no_run_until_one_exists_and_reloads_confirmed_mission(api):
+    analysis, run = saved_coach(api)
+    path = f"/seeker/agents/entries/{analysis["id"]}/coach"
+    api.db.tables["agent_runs"].clear()
+    assert request(api, "GET", path).json() == {"run": None, "mission": None}
+    api.db.tables["agent_runs"].append(run)
+    mission = api.db.add("missions", {"owner_id": api.a, "goal": "Learn SQL"})
+    run["context"]["mission_id"] = mission["id"]
+    run["status"] = "done"
+    restored = request(api, "GET", path).json()
+    assert restored["mission"]["id"] == mission["id"]
+    assert len(api.db.tables["missions"]) == 1
+    mission["owner_id"] = api.b
+    assert request(api, "GET", path).json()["mission"] is None

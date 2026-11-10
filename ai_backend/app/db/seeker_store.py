@@ -138,7 +138,16 @@ def get_run(run_id: str) -> dict | None:
             "model_calls": row["model_calls"], "tokens_used": packed.get("tokens_used", 0),
             "started_at": row["started_at"], "updated_at": row["updated_at"], "finished_at": row["finished_at"],
             "steps": packed.get("steps", []), "turns": packed.get("turns", []), "context": context,
-            "checkpoint": checkpoint, "reply": row["reply"]}
+            "checkpoint": checkpoint, "reply": row["reply"], "receipt": row.get("receipt") or {}}
+
+
+def latest_coach(entry_id: str) -> dict | None:
+    entry = get_entry(entry_id)
+    if entry is None:
+        raise KeyError(entry_id)
+    row = db.one("agent_runs", owner_id=eq(_uid()), agent="eq.career_coach",
+                 source_analysis_id=eq(entry["id"]), order="started_at.desc,id.desc", select="id")
+    return get_run(row["id"]) if row else None
 
 
 def save_run(run: dict) -> None:

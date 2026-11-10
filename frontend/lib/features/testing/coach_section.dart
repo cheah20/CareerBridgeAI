@@ -28,7 +28,37 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
   Map<String, dynamic>? _mission;
   String? _error;
   bool _busy = false;
+  bool _restoring = true;
   bool _revising = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  Future<void> _restore() async {
+    setState(() {
+      _restoring = true;
+      _error = null;
+    });
+    try {
+      final result = await ref
+          .read(testingApiProvider)
+          .restoreCoach(widget.entry['id'] as String);
+      if (!mounted) return;
+      setState(() {
+        _run = result['run'] as Map<String, dynamic>?;
+        _mission = result['mission'] as Map<String, dynamic>?;
+        _restoring = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Your saved conversation could not load. Please try again.';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -103,7 +133,12 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
         children: [
           const _AwayDigest(),
           const CardHeader(title: 'Talk to your coach'),
-          if (_run == null) ...[
+          if (_restoring) ...[
+            Text(_error ?? 'Loading your saved conversation...'),
+            if (_error != null)
+              TextButton(onPressed: _restore, child: const Text('Try again')),
+          ],
+          if (!_restoring && _run == null) ...[
             TextField(
               key: const Key('coach-goal'),
               controller: _goal,

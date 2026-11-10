@@ -43,6 +43,17 @@ router = _mirror(testing.router, _ANALYSIS, "/seeker")
 agent_router = _mirror(agents.router, _AGENTS, "/seeker/agents")
 
 
+@agent_router.get("/entries/{entry_id}/coach")
+def restore_coach(entry_id: str) -> dict:
+    try:
+        run = seeker_store.latest_coach(entry_id)
+    except KeyError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Analysis not found.") from None
+    mission_id = run["context"].get("mission_id") if run else None
+    return {"run": agents._public(run) if run else None,
+            "mission": seeker_store.get_mission(mission_id) if mission_id else None}
+
+
 @router.get("/resumes")
 def resumes() -> list[dict]:
     return seeker_store.list_resumes()

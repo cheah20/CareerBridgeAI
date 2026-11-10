@@ -58,6 +58,8 @@ def main():
                                capture_output=True, text=True)
             subprocess.run(command + ['-f', str(ROOT / 'supabase/checks/seeker_journey_check.sql')],
                            env=env, check=True)
+            subprocess.run(command + ['-f', str(ROOT / 'supabase/checks/coach_restore_check.sql')],
+                           env=env, check=True)
             concurrent_limit(command, env, sql)
         except subprocess.CalledProcessError as error:
             raise SystemExit(error.stderr or str(error)) from error

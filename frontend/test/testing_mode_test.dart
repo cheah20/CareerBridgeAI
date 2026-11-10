@@ -44,6 +44,38 @@ void main() {
     expect(jsonDecode(requests[2].body), {'text': 'Smaller steps please.'});
   });
 
+  test(
+    'saved coach lookup uses the signed-in path and leaves local mode alone',
+    () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        return http.Response(jsonEncode({'run': null, 'mission': null}), 200);
+      });
+      addTearDown(client.close);
+      final signedIn = HttpTestingApi(
+        'http://localhost:8000',
+        prefix: '/seeker',
+        client: client,
+      );
+      expect(await signedIn.restoreCoach('analysis-1'), {
+        'run': null,
+        'mission': null,
+      });
+      expect(requests.single.method, 'GET');
+      expect(
+        requests.single.url.path,
+        '/seeker/agents/entries/analysis-1/coach',
+      );
+      final local = HttpTestingApi('http://localhost:8000', client: client);
+      expect(await local.restoreCoach('analysis-1'), {
+        'run': null,
+        'mission': null,
+      });
+      expect(requests.length, 1);
+    },
+  );
+
   test('practice calls keep the mission and encode the skill', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
@@ -136,6 +168,8 @@ void main() {
     ValueChanged<Map<String, dynamic>>? onChanged,
     Map<String, dynamic>? entry,
     Map<String, dynamic>? digest,
+    Map<String, dynamic>? restoredCoach,
+    String? restoreError,
   }) async {
     tester.view.physicalSize = wide;
     tester.view.devicePixelRatio = 1;
@@ -143,6 +177,8 @@ void main() {
     final shown = entry ?? sampleEntryV2();
     final api = FakeTestingApi(entries: [shown]);
     if (digest != null) api.digestData = digest;
+    if (restoredCoach != null) api.restoredCoach = restoredCoach;
+    api.restoreError = restoreError;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [testingApiProvider.overrideWithValue(api)],
@@ -396,6 +432,43 @@ void main() {
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('reopening a saved coach restores its pending question', (
+    tester,
+  ) async {
+    final api = await pumpResult(
+      tester,
+      restoredCoach: {'run': sampleCoachRun(), 'mission': null},
+    );
+    expect(api.restoredEntries, [sampleEntryV2()['id']]);
+    expect(find.byKey(const Key('coach-goal')), findsNothing);
+    expect(find.byKey(const Key('coach-answer')), findsOneWidget);
+    expect(api.coachCalls, isEmpty);
+    await tester.enterText(
+      find.byKey(const Key('coach-answer')),
+      'A SQL project',
+    );
+    await tester.ensureVisible(find.text('Send'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(api.coachCalls.single['id'], 'coach-1');
+    expect(api.coachCalls.single['action'], 'reply');
+  });
+
+  testWidgets(
+    'failed restoration waits for a retry before starting a new coach',
+    (tester) async {
+      final api = await pumpResult(tester, restoreError: 'Unavailable');
+      expect(find.byKey(const Key('coach-goal')), findsNothing);
+      expect(api.coachCalls, isEmpty);
+      api.restoreError = null;
+      await tester.ensureVisible(find.text('Try again'));
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('coach-goal')), findsOneWidget);
+      expect(api.restoredEntries.length, 2);
+    },
+  );
 
   testWidgets('starting the coach shows its steps and reply', (tester) async {
     final api = await pumpResult(tester);

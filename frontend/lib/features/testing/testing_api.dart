@@ -48,6 +48,8 @@ abstract class TestingApi {
   Future<Map<String, dynamic>> markDigestRead();
   Future<Catalog> catalog();
 
+  Future<Map<String, dynamic>> restoreCoach(String entryId);
+
   Future<Map<String, dynamic>> startCoach(String entryId, String goal);
 
   Future<Map<String, dynamic>> replyCoach(String id, String text);
@@ -234,6 +236,15 @@ class HttpTestingApi implements TestingApi {
     ),
     timeout: const Duration(seconds: 120),
   ) as Map<String, dynamic>;
+
+  @override
+  Future<Map<String, dynamic>> restoreCoach(String entryId) async => _local
+      ? {'run': null, 'mission': null}
+      : await _send(
+          () => _client.get(
+            _uri('/agents/entries/${Uri.encodeComponent(entryId)}/coach'),
+          ),
+        ) as Map<String, dynamic>;
 
   @override
   Future<Map<String, dynamic>> startCoach(String entryId, String goal) =>

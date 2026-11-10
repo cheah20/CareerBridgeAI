@@ -2731,3 +2731,18 @@ def test_inbox_provides_only_known_source_types(local, source, expected):
     assert item["source_type"] == expected
     assert item["record_id"] == record_id
     assert item["target_id"] == record_id
+
+
+def test_a_saved_coach_question_can_continue_after_reload(monkeypatch):
+    from app.services import resume_markdown
+
+    monkeypatch.setattr(resume_markdown, "_catalog_names", lambda: {"data analyst", "sql"})
+    chat = Script([call("ask_user", question="Which project would you like?")], "Start with a SQL project.")
+    original = coach.start(ENTRY["id"], "Help me choose a project", "local-tester", chat=chat)
+    restored = store.get_run(original["id"])
+    assert restored["checkpoint"]["waiting_for"] == "user"
+    assert restored["version"] == original["version"]
+    result = coach.reply(restored, "A SQL project", chat=chat)
+    assert result["reply"] == "Start with a SQL project."
+    assert result["id"] == original["id"]
+    assert chat.turns == []

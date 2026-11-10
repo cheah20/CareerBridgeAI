@@ -133,6 +133,17 @@ class FakeTestingApi implements TestingApi {
 
   final List<Map<String, dynamic>> entries;
   Map<String, dynamic> coachRun = sampleCoachRun();
+  Map<String, dynamic> restoredCoach = {'run': null, 'mission': null};
+  String? restoreError;
+  final restoredEntries = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> restoreCoach(String entryId) async {
+    restoredEntries.add(entryId);
+    if (restoreError != null) throw TestingFailure(restoreError!);
+    return restoredCoach;
+  }
+
   String? coachError;
   final coachCalls = <Map<String, String>>[];
 
