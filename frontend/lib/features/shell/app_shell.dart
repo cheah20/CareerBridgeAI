@@ -1,3 +1,5 @@
+import '../admin/account_controls.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,7 +34,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final role = ref.watch(sessionProvider).role;
-    if (role == null) return const SizedBox.shrink(); // the router redirects guests away
+    if (role == null) {
+      return const SizedBox.shrink(); // the router redirects guests away
+    }
     final items = navItemsFor(role);
     final location = GoRouterState.of(context).uri.path;
     final current = _currentItem(items, location);
@@ -49,7 +53,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                 children: [
                   _TopBar(role: role, current: current, compact: true),
                   Expanded(
-                    child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), child: widget.child),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                      child: widget.child,
+                    ),
                   ),
                   MobileBottomNav(items: items, current: current),
                 ],
@@ -75,7 +82,10 @@ class _AppShellState extends ConsumerState<AppShell> {
               padding: const EdgeInsets.fromLTRB(40, _barHeight + 28, 40, 48),
               child: Align(
                 alignment: Alignment.topLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1180), child: widget.child),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: widget.child,
+                ),
               ),
             ),
           ),
@@ -111,8 +121,13 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   static NavItem _currentItem(List<NavItem> items, String location) {
     // The longest matching path wins, so "/seeker/jobs" beats "/seeker".
-    final matches = items.where((i) => location == i.path || location.startsWith('${i.path}/')).toList()
-      ..sort((a, b) => b.path.length.compareTo(a.path.length));
+    final matches =
+        items
+            .where(
+              (i) => location == i.path || location.startsWith('${i.path}/'),
+            )
+            .toList()
+          ..sort((a, b) => b.path.length.compareTo(a.path.length));
     return matches.isNotEmpty ? matches.first : items.first;
   }
 }
@@ -127,8 +142,18 @@ class _Logo extends StatelessWidget {
       width: 32,
       height: 32,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: t.ink, borderRadius: BorderRadius.circular(8)),
-      child: Text('C', style: TextStyle(color: t.inkText, fontWeight: FontWeight.w700, fontSize: 16)),
+      decoration: BoxDecoration(
+        color: t.ink,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        'C',
+        style: TextStyle(
+          color: t.inkText,
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+        ),
+      ),
     );
   }
 }
@@ -162,7 +187,20 @@ class _Rail extends StatelessWidget {
         child: Row(
           children: [
             const _Logo(),
-            Expanded(child: _Fade(open: open, gap: 12, child: Text('CareerBridge', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: t.text)))),
+            Expanded(
+              child: _Fade(
+                open: open,
+                gap: 12,
+                child: Text(
+                  'CareerBridge',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 17,
+                    color: t.text,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -171,17 +209,33 @@ class _Rail extends StatelessWidget {
     for (final item in items) {
       if (item.group != group) {
         group = item.group;
-        children.add(SizedBox(
-          height: 32,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 10, 12, 4),
-            child: open
-                ? _Fade(open: open, child: Text(group, style: TextStyle(fontSize: 13, color: t.textFaint)))
-                : Align(alignment: Alignment.centerLeft, child: SizedBox(width: 24, child: Divider(color: t.cardEdge))),
+        children.add(
+          SizedBox(
+            height: 32,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 10, 12, 4),
+              child: open
+                  ? _Fade(
+                      open: open,
+                      child: Text(
+                        group,
+                        style: TextStyle(fontSize: 13, color: t.textFaint),
+                      ),
+                    )
+                  : Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: 24,
+                        child: Divider(color: t.cardEdge),
+                      ),
+                    ),
+            ),
           ),
-        ));
+        );
       }
-      children.add(_RailTile(item: item, selected: item == current, open: open));
+      children.add(
+        _RailTile(item: item, selected: item == current, open: open),
+      );
     }
 
     final menu = AnimatedContainer(
@@ -194,19 +248,36 @@ class _Rail extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Expanded(child: ListView(padding: EdgeInsets.zero, children: children)),
+          Expanded(
+            child: ListView(padding: EdgeInsets.zero, children: children),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 0, 14),
             child: Row(
               children: [
                 IconButton(
-                  constraints: const BoxConstraints.tightFor(width: 48, height: 40),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 40,
+                  ),
                   padding: EdgeInsets.zero,
                   tooltip: pinned ? 'Let the menu hide' : 'Keep the menu open',
                   onPressed: onPin,
-                  icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined, size: 18, color: t.textSub),
+                  icon: Icon(
+                    pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                    size: 18,
+                    color: t.textSub,
+                  ),
                 ),
-                Expanded(child: _Fade(open: open, child: Text(pinned ? 'Menu pinned' : 'Pin menu', style: TextStyle(fontSize: 13, color: t.textFaint)))),
+                Expanded(
+                  child: _Fade(
+                    open: open,
+                    child: Text(
+                      pinned ? 'Menu pinned' : 'Pin menu',
+                      style: TextStyle(fontSize: 13, color: t.textFaint),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -215,7 +286,15 @@ class _Rail extends StatelessWidget {
     );
     if (!floating) return menu;
     return DecoratedBox(
-      decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x29172033), blurRadius: 32, offset: Offset(8, 0))]),
+      decoration: const BoxDecoration(
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x29172033),
+            blurRadius: 32,
+            offset: Offset(8, 0),
+          ),
+        ],
+      ),
       child: GlassBar(child: menu),
     );
   }
@@ -238,14 +317,23 @@ class _Fade extends StatelessWidget {
       opacity: open ? 1 : 0,
       child: Padding(
         padding: EdgeInsets.only(left: gap),
-        child: DefaultTextStyle.merge(maxLines: 1, softWrap: false, overflow: TextOverflow.clip, child: child),
+        child: DefaultTextStyle.merge(
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          child: child,
+        ),
       ),
     );
   }
 }
 
 class _RailTile extends StatelessWidget {
-  const _RailTile({required this.item, required this.selected, required this.open});
+  const _RailTile({
+    required this.item,
+    required this.selected,
+    required this.open,
+  });
 
   final NavItem item;
   final bool selected;
@@ -280,7 +368,9 @@ class _RailTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         color: selected ? t.text : t.textSub,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w400,
                       ),
                     ),
                   ),
@@ -291,12 +381,22 @@ class _RailTile extends StatelessWidget {
         ),
       ),
     );
-    return open ? tile : Tooltip(message: item.label, waitDuration: const Duration(milliseconds: 400), child: tile);
+    return open
+        ? tile
+        : Tooltip(
+            message: item.label,
+            waitDuration: const Duration(milliseconds: 400),
+            child: tile,
+          );
   }
 }
 
 class _TopBar extends ConsumerWidget {
-  const _TopBar({required this.role, required this.current, required this.compact});
+  const _TopBar({
+    required this.role,
+    required this.current,
+    required this.compact,
+  });
 
   final UserRole role;
   final NavItem current;
@@ -317,18 +417,41 @@ class _TopBar extends ConsumerWidget {
               if (compact) ...[const _Logo(), const SizedBox(width: 10)],
               Expanded(
                 child: Text.rich(
-                  TextSpan(children: [
-                    if (!compact) TextSpan(text: '${role.label} / ', style: TextStyle(color: t.textSub)),
-                    TextSpan(text: current.label, style: TextStyle(color: t.text, fontWeight: FontWeight.w700)),
-                  ]),
+                  TextSpan(
+                    children: [
+                      if (!compact)
+                        TextSpan(
+                          text: '${role.label} / ',
+                          style: TextStyle(color: t.textSub),
+                        ),
+                      TextSpan(
+                        text: current.label,
+                        style: TextStyle(
+                          color: t.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                   style: const TextStyle(fontSize: 15),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (role == UserRole.jobSeeker)
+                NotificationsBell(
+                  onPressed: () => context.go('/seeker/notifications'),
+                ),
               IconButton(
-                tooltip: style == GlassStyle.night ? 'Switch to light' : 'Switch to dark',
+                tooltip: style == GlassStyle.night
+                    ? 'Switch to light'
+                    : 'Switch to dark',
                 onPressed: () => ref.read(glassStyleProvider.notifier).toggle(),
-                icon: Icon(style == GlassStyle.night ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: t.textSub),
+                icon: Icon(
+                  style == GlassStyle.night
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  color: t.textSub,
+                ),
               ),
               const SizedBox(width: 4),
               _AccountMenu(role: role, compact: compact),
@@ -360,7 +483,10 @@ class _AccountMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(enabled: false, child: Text(name, style: TextStyle(color: t.focusTextSub))),
+        PopupMenuItem(
+          enabled: false,
+          child: Text(name, style: TextStyle(color: t.focusTextSub)),
+        ),
         const PopupMenuItem(value: 'sign-out', child: Text('Sign out')),
       ],
       child: Row(
@@ -369,7 +495,14 @@ class _AccountMenu extends ConsumerWidget {
           CircleAvatar(
             radius: 15,
             backgroundColor: t.accent,
-            child: Text(role.label[0], style: TextStyle(fontSize: 13, color: t.inkText, fontWeight: FontWeight.w700)),
+            child: Text(
+              role.label[0],
+              style: TextStyle(
+                fontSize: 13,
+                color: t.inkText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           if (!compact) ...[
             const SizedBox(width: 8),

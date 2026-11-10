@@ -1,0 +1,235 @@
+import 'dart:convert';
+
+import 'package:careerbridge_ai/app/router.dart';
+import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
+import 'package:careerbridge_ai/features/admin/account_controls.dart';
+import 'package:careerbridge_ai/features/auth/session.dart';
+import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
+import 'package:careerbridge_ai/features/shell/nav_items.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class SignedIn extends SessionNotifier {
+  SignedIn(this.role);
+  final UserRole role;
+
+  @override
+  Session build() => Session(status: SessionStatus.signedIn, role: role);
+}
+
+Future<void> showPage(
+  WidgetTester tester,
+  Widget page,
+  MockClient client, {
+  UserRole role = UserRole.admin,
+}) async {
+  tester.view.physicalSize = const Size(1440, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(() => SignedIn(role)),
+        seekerApiProvider.overrideWithValue(
+          SeekerApi(
+            client,
+            () => const String.fromEnvironment('TEST_ACCESS_TOKEN'),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(extensions: const [GlassTokens.paper]),
+        home: Scaffold(body: SingleChildScrollView(child: page)),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('navigation stays within each role', () {
+    for (final role in UserRole.values) {
+      expect(
+        navItemsFor(role).every((item) => item.path.startsWith(role.homePath)),
+        isTrue,
+      );
+      final session = Session(status: SessionStatus.signedIn, role: role);
+      expect(
+        redirectFor(session, Uri.parse('/admin/users')),
+        role == UserRole.admin ? null : role.homePath,
+      );
+    }
+  });
+
+  testWidgets('wrong role cannot read admin data', (tester) async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return http.Response('[]', 200);
+    });
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'users'),
+      client,
+      role: UserRole.jobSeeker,
+    );
+    expect(find.text('You do not have access to this page.'), findsOneWidget);
+    expect(requests, 0);
+  });
+
+  testWidgets('confirmation cancellation does not mutate selected user', (
+    tester,
+  ) async {
+    final calls = <http.Request>[];
+    final client = MockClient((request) async {
+      calls.add(request);
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'selected person',
+            'role': 'job_seeker',
+            'account_status': 'active',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(tester, const AdminWorkspace(page: 'users'), client);
+    await tester.tap(find.text('disable'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Selected: selected person'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls.where((request) => request.method != 'GET'), isEmpty);
+  });
+
+  testWidgets('rule conflict reloads current version', (tester) async {
+    var reads = 0;
+    Map<String, dynamic>? saved;
+    final client = MockClient((request) async {
+      if (request.method == 'PUT') {
+        saved = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response('{}', 409);
+      }
+      reads++;
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'selected rule',
+            'version': reads == 1 ? 2 : 3,
+            'scope': 'failed',
+            'enabled': true,
+            'allowed_action_ids': ['create_incident'],
+            'expires_at': '2099-01-01T00:00:00Z',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'standing-rules'),
+      client,
+    );
+    await tester.tap(find.text('Revoke'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review change'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('expected version: 2'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(saved?['expected_version'], 2);
+    expect(saved?['enabled'], false);
+    expect(reads, 2);
+    expect(find.text('version: 3'), findsOneWidget);
+    expect(
+      find.textContaining('latest data has been reloaded'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('service failure offers retry and never shows sample users', (
+    tester,
+  ) async {
+    var reads = 0;
+    final client = MockClient((request) async {
+      reads++;
+      return http.Response(reads == 1 ? '{}' : '[]', reads == 1 ? 503 : 200);
+    });
+    await showPage(tester, const AdminWorkspace(page: 'users'), client);
+    expect(find.textContaining('unavailable'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+    await tester.tap(find.text('Refresh or retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing to review.'), findsOneWidget);
+  });
+
+  testWidgets('bug report requires text and uses explicit submit', (
+    tester,
+  ) async {
+    final posts = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'POST') posts.add(request);
+      return http.Response(request.method == 'GET' ? '[]' : '{}', 200);
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'support'),
+      client,
+      role: UserRole.recruiter,
+    );
+    await tester.tap(find.text('Send bug report'));
+    await tester.pumpAndSettle();
+    expect(posts, isEmpty);
+    await tester.enterText(find.byType(TextField), 'The page did not load.');
+    expect(posts, isEmpty);
+    await tester.tap(find.text('Send bug report'));
+    await tester.pumpAndSettle();
+    expect(posts.single.url.path, '/bug-reports');
+    expect(
+      jsonDecode(posts.single.body)['description'],
+      'The page did not load.',
+    );
+  });
+  testWidgets('forbidden response stays visible without sample data', (
+    tester,
+  ) async {
+    final client = MockClient((request) async => http.Response('{}', 403));
+    await showPage(tester, const AdminWorkspace(page: 'users'), client);
+    expect(find.textContaining('You do not have access'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+  });
+
+  testWidgets('account deletion waits for the selected account confirmation', (
+    tester,
+  ) async {
+    final writes = <http.Request>[];
+    final client = MockClient((request) async {
+      writes.add(request);
+      return http.Response('{}', 200);
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'settings'),
+      client,
+      role: UserRole.recruiter,
+    );
+    await tester.tap(find.text('Request account deletion'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    expect(find.textContaining('Selected account:'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Request account deletion'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(writes.single.url.path, '/account/deletion-request');
+    expect(writes.single.method, 'POST');
+  });
+}

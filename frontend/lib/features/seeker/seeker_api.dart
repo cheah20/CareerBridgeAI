@@ -50,7 +50,11 @@ class SeekerApi {
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(
-        response.statusCode == 503
+        response.statusCode == 403
+            ? 'You do not have access to this page.'
+            : response.statusCode == 409
+            ? 'This record changed. Refresh and review the latest version.'
+            : response.statusCode == 503
             ? 'The service is unavailable. Please try again.'
             : 'This action could not be completed. Refresh and try again.',
       );

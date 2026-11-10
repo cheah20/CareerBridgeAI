@@ -1,3 +1,6 @@
+import '../features/admin/admin_workspace.dart';
+import '../features/admin/account_controls.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,7 +24,6 @@ import '../features/recruiter/company_profile_page.dart';
 import '../features/recruiter/job_form_page.dart';
 import '../features/recruiter/job_posts_page.dart';
 import '../features/recruiter/recruiter_overview_page.dart';
-import '../features/recruiter/recruiter_support_page.dart';
 import '../features/seeker/seeker_overview_page.dart';
 import '../features/seeker/seeker_pages.dart';
 import '../features/testing/logbook_page.dart';
@@ -179,7 +181,10 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
         page: 'home',
         preview: RecruiterOverviewPage(),
       ),
-      UserRole.admin => const AdminOverviewPage(),
+      UserRole.admin => const AdminWorkspace(
+        page: 'overview',
+        preview: AdminOverviewPage(),
+      ),
     };
   }
   return switch (item.path) {
@@ -190,7 +195,22 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/seeker/interview' => const MissionPage(interview: true),
     '/seeker/analyse' => const ResumeAnalysisPage(),
     '/seeker/logbook' => const LogbookPage(),
-    '/admin/users' => const AdminUsersPage(),
+    '/admin/users' => const AdminWorkspace(
+      page: 'users',
+      preview: AdminUsersPage(),
+    ),
+    '/admin/companies' => const AdminWorkspace(page: 'companies'),
+    '/admin/jobs' => const AdminWorkspace(page: 'jobs'),
+    '/admin/monitoring' => const AdminWorkspace(page: 'monitoring'),
+    '/admin/bug-reports' => const AdminWorkspace(page: 'bug-reports'),
+    '/admin/standing-rules' => const AdminWorkspace(page: 'standing-rules'),
+    '/admin/reviews' => const AdminWorkspace(page: 'reviews'),
+    '/admin/trace' => const AdminWorkspace(page: 'trace'),
+    '/seeker/support' ||
+    '/recruiter/support' => const AccountControls(page: 'support'),
+    '/seeker/settings' ||
+    '/recruiter/settings' => const AccountControls(page: 'settings'),
+    '/seeker/notifications' => const AccountControls(page: 'notifications'),
     '/recruiter/company' => const RecruiterWorkspace(
       page: 'company',
       preview: CompanyProfilePage(),
@@ -206,7 +226,6 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
         jobId: int.tryParse(state.uri.queryParameters['job'] ?? ''),
       ),
     ),
-    '/recruiter/support' => const RecruiterSupportPage(),
     _ => ComingSoonPage(
       title: item.label,
       description: item.description,
