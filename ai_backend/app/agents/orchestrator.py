@@ -11,6 +11,8 @@ from datetime import UTC, date, datetime, timedelta
 from pydantic import ValidationError
 
 from app.agents import store
+from app.core import scope
+from app.db import seeker_store as remote
 from app.agents.tools import Tool, ToolError, coverage
 from app.matching.roles import load_roles
 from app.llm.client import BudgetExceeded, DailyLimitReached, LLMUnavailable, chat_tools
@@ -277,14 +279,19 @@ def revise_plan(run: dict, text: str, tools: list[Tool], system: str, **kw) -> d
 def confirm_plan(run: dict, save=store.save_run, save_mission=store.save_mission) -> dict:
     from app.agents import events
 
+    signed_in = scope.current() is not None
     # mission id = run id, so a repeat is safe
     if run["context"].get("mission_id"):
         mission = store.get_mission(run["context"]["mission_id"])
-        events.mission_created(mission)
+        if not signed_in:
+            events.mission_created(mission)
         return mission
     draft = run["checkpoint"].get("draft")
     if run["checkpoint"].get("waiting_for") != PLAN_STATE or not draft:
         raise WrongState("There is no plan waiting for confirmation.")
+    if signed_in:
+        # the database saves the mission, its steps and the practice task together
+        return remote.confirm_plan(run)
     mission = store.get_mission(run["id"])
     if mission is None:
         due, steps = date.today(), []

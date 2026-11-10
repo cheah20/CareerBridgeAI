@@ -12,6 +12,8 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, HTTPE
 from pydantic import BaseModel, BeforeValidator, Field
 
 from app.agents.activity import record
+from app.core import scope
+from app.db.seeker_store import ResumeLimit
 from app.llm.advice import coach
 from app.llm.client import LLMUnavailable, budget_status, user_status
 from app.llm.profile_extract import extract_profile, from_dict
@@ -25,7 +27,7 @@ from app.services.resume_text import MAX_FILE_BYTES, UnsupportedFile, extract_te
 
 MIN_DIRECTION = 0.05
 # Testing mode has no login, so every AI request counts for this one local tester.
-TESTER_ID = "local-tester"
+TESTER_ID = scope.LOCAL_TESTER
 
 logger = logging.getLogger(__name__)
 _LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
@@ -122,7 +124,7 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
     profile, profile_error = None, None
     step("Reading the details with AI")
     try:
-        profile = _observe("profile_extract", lambda: extract_profile(clean, user_id=TESTER_ID),
+        profile = _observe("profile_extract", lambda: extract_profile(clean, user_id=scope.owner()),
                            lambda x: f"{len(x.skills)} skills found", flow_id)
     except LLMUnavailable as exc:
         profile_error = str(exc)
@@ -181,7 +183,11 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
     }
     step("Saving the result")
     enrich(entry)
-    logbook.save(entry, data, file_name)
+    try:
+        logbook.save(entry, data, file_name)
+    except ResumeLimit:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            "You already have 5 resumes saved. Remove one on the Resume profile page, then try again.")
     return entry
 
 
@@ -227,6 +233,10 @@ def _work(task_id: str, data: bytes, file_name: str, role: dict, level: str, use
         _set_task(task_id, status="completed", step=None, entry_id=entry["id"], entry=entry)
 
 
+def _shown(task: dict) -> dict:
+    return {k: v for k, v in task.items() if k != "owner"}
+
+
 @router.post("/tasks")
 async def start_analysis(
     background: BackgroundTasks,
@@ -242,29 +252,30 @@ async def start_analysis(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The file is larger than 10 MB.")
     now = datetime.now(UTC).isoformat(timespec="seconds")
     task = {"id": uuid.uuid4().hex, "status": "pending", "step": "Waiting to start", "error": None,
-            "file_name": file.filename or "resume", "created_at": now, "updated_at": now}
+            "file_name": file.filename or "resume", "created_at": now, "updated_at": now, "owner": scope.owner()}
     with _TASKS_LOCK:
         while len(_TASKS) >= MAX_TASKS:  # drop the oldest
             _TASKS.pop(next(iter(_TASKS)))
         _TASKS[task["id"]] = task
     background.add_task(_work, task["id"], data, task["file_name"], role, level, use_llm)
-    return dict(task)
+    return _shown(task)
 
 
 @router.get("/tasks/{task_id}")
 def task_status(task_id: str) -> dict:
     with _TASKS_LOCK:
         task = _TASKS.get(task_id)
-        if task is None:
+        # someone else's task looks the same as a missing one
+        if task is None or task["owner"] != scope.owner():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "This task was not found. Please analyse the resume again.")
-        return dict(task)
+        return _shown(task)
 
 
 @router.get("/usage")
 def usage() -> dict:
     """How many AI requests the tester has left today, and whether the monthly AI limit is close."""
     budget = budget_status()
-    return {**user_status(TESTER_ID), "monthly_used": budget["used"], "monthly_alert": budget["alert"],
+    return {**user_status(scope.owner()), "monthly_used": budget["used"], "monthly_alert": budget["alert"],
             "monthly_limited": budget["limited"]}
 
 
@@ -280,7 +291,7 @@ def advice(entry_id: str) -> dict:
     t0 = time.perf_counter()
     try:
         entry["advice"] = _observe("coach_tips", lambda: coach(role, entry["level_label"], entry["assessment"], from_dict(entry["profile"]).to_dict(),
-                                thinking=True, user_id=TESTER_ID,
+                                thinking=True, user_id=scope.owner(),
                                 known_names=candidate_names(entry.get("markdown", ""))).data, lambda _: "Coaching tips ready", entry["id"])
         entry["advice_error"] = None
         entry["advice_stale"] = False

@@ -2,6 +2,8 @@ import json
 import re
 
 from app.agents import store
+from app.core import scope
+from app.db import seeker_store as remote
 from app.catalog.skillnames import skill_aliases, skill_key, text_ngrams
 from app.llm.client import LLMUnavailable, chat_json
 from app.matching.fit import requirements_for
@@ -113,7 +115,8 @@ def validate(data, names):
     return rows
 
 
-def prepare(mission, event, chat=None):
+def build(mission, tries, started_at=None, chat=None):
+    # the pack, or None when the ai should be tried again later
     role, names = selected(mission)
     used, rows = False, []
     if names:
@@ -127,14 +130,21 @@ def prepare(mission, event, chat=None):
             rows = validate(reply.data, names)
             used = True
         except (LLMUnavailable, ValueError, TypeError, KeyError, AttributeError):
-            if event["prep"]["tries"] < 3:
-                return False
+            if tries < 3:
+                return None
             rows = [{"skill": name, "questions": questions_for(name)} for name in names]
-    mission["practice"] = {"state": "ready", "skills": [dict(row, practised_at=None) for row in rows], "receipt": {
+    return {"state": "ready", "skills": [dict(row, practised_at=None) for row in rows], "receipt": {
         "kind": "automatic", "actor": "Career Coach", "trigger": "plan saved",
-        "started_at": event["prep"].get("started_at", store.now()), "finished_at": store.now(),
+        "started_at": started_at or store.now(), "finished_at": store.now(),
         "checked": {"skills": len(rows)}, "sources": [{"type": "mission", "id": mission["id"], "version": 1}],
         "policy": None, "model_used": used, "next_decision": "You choose when to practise"}}
+
+
+def prepare(mission, event, chat=None):
+    pack = build(mission, event["prep"]["tries"], event["prep"].get("started_at"), chat)
+    if pack is None:
+        return False
+    mission["practice"] = pack
     store.save_mission(mission)
     return True
 
@@ -147,6 +157,8 @@ def get(mission_id):
 
 
 def done(mission_id, skill):
+    if scope.current():
+        return remote.practice_done(mission_id, skill)
     with store.locked(mission_id, store.MISSIONS_DIR):
         mission = store.get_mission(mission_id)
         if mission is None:

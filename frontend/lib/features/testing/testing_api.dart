@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/config.dart';
+import '../auth/auth_backend.dart';
+import '../auth/session.dart';
 
 /// Testing mode API (backend `/testing/...`, only on this computer, no login).
 
@@ -99,9 +101,33 @@ abstract class TestingApi {
   });
 }
 
-final testingApiProvider = Provider<TestingApi>(
-  (ref) => HttpTestingApi(AppConfig.apiBaseUrl),
-);
+final testingApiProvider = Provider<TestingApi>((ref) {
+  final session = ref.watch(sessionProvider);
+  // a real login saves to the person's own account; otherwise local testing mode
+  if (session.isLoggedIn && !session.isPreview) {
+    final auth = ref.watch(authBackendProvider);
+    return HttpTestingApi(
+      AppConfig.apiBaseUrl,
+      prefix: '/seeker',
+      client: _SignedInClient(() => auth.currentAccessToken),
+    );
+  }
+  return HttpTestingApi(AppConfig.apiBaseUrl);
+});
+
+class _SignedInClient extends http.BaseClient {
+  _SignedInClient(this._token);
+
+  final String? Function() _token;
+  final _inner = http.Client();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    final token = _token();
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    return _inner.send(request);
+  }
+}
 
 final catalogProvider = FutureProvider<Catalog>(
   (ref) => ref.read(testingApiProvider).catalog(),
@@ -132,22 +158,31 @@ class HttpTestingApi implements TestingApi {
   Future<Map<String, dynamic>> checkJobDraft(Map<String, dynamic> draft) =>
       _coachPost('/jobs/check', draft);
 
+  // the away digest is local testing only for now
   @override
-  Future<Map<String, dynamic>> digest() async =>
-      await _send(() => _client.get(_uri('/agents/digest?viewer=seeker')))
-          as Map<String, dynamic>;
+  Future<Map<String, dynamic>> digest() async => _local
+      ? await _send(() => _client.get(_uri('/agents/digest?viewer=seeker')))
+            as Map<String, dynamic>
+      : {'items': []};
 
   @override
-  Future<Map<String, dynamic>> markDigestRead() =>
-      _coachPost('/digest/read?viewer=seeker', {});
+  Future<Map<String, dynamic>> markDigestRead() async =>
+      _local ? await _coachPost('/digest/read?viewer=seeker', {}) : {};
 
-  HttpTestingApi(this._baseUrl, {http.Client? client})
-    : _client = client ?? http.Client();
+  HttpTestingApi(
+    this._baseUrl, {
+    http.Client? client,
+    String prefix = '/testing',
+  }) : _client = client ?? http.Client(),
+       _prefix = prefix;
 
   final String _baseUrl;
   final http.Client _client;
+  final String _prefix;
 
-  Uri _uri(String path) => Uri.parse('$_baseUrl/testing$path');
+  bool get _local => _prefix == '/testing';
+
+  Uri _uri(String path) => Uri.parse('$_baseUrl$_prefix$path');
 
   Future<dynamic> _send(
     Future<http.Response> Function() request, {
@@ -157,8 +192,10 @@ class HttpTestingApi implements TestingApi {
     try {
       response = await request().timeout(timeout);
     } catch (_) {
-      throw const TestingFailure(
-        'Cannot reach the CareerBridge server. Is the backend running with TESTING_MODE=true?',
+      throw TestingFailure(
+        _local
+            ? 'Cannot reach the CareerBridge server. Is the backend running with TESTING_MODE=true?'
+            : 'Cannot reach the CareerBridge server. Please try again in a moment.',
       );
     }
     final dynamic body;

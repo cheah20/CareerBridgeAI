@@ -5,18 +5,22 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.agents import coach, digest, events, heartbeat, job_check, orchestrator, practice, recruitment, store, writing
+from app.agents import (coach, digest, events, heartbeat, job_check, orchestrator, practice, recruitment, store,
+                        worker, writing)
 from app.agents.orchestrator import WrongState
 from app.agents.store import StaleRun
 from app.api.testing import TESTER_ID, local_only
+from app.core import scope
 from app.core.config import get_settings
 
 router = APIRouter(prefix="/testing/agents", tags=["agents"], dependencies=[Depends(local_only)])
 
 
 def _public(run: dict) -> dict:
-    return {k: v for k, v in run.items() if k != "checkpoint"} | {"waiting_for": run["checkpoint"]["waiting_for"],
-                                                                     "draft": run["checkpoint"]["draft"]}
+    # tool results in the context stay on the server for signed-in users
+    hidden = {"checkpoint", "context"} if scope.current() else {"checkpoint"}
+    return {k: v for k, v in run.items() if k not in hidden} | {"waiting_for": run["checkpoint"]["waiting_for"],
+                                                                 "draft": run["checkpoint"]["draft"]}
 
 
 def _get(run_id: str) -> dict:
@@ -30,7 +34,7 @@ def _get(run_id: str) -> dict:
 def start_coach(entry_id: Annotated[str, Body()], goal: Annotated[str, Body(min_length=3, max_length=300)],
                 fail_once: Annotated[str | None, Body()] = None) -> dict:
     try:
-        return _public(coach.start(entry_id, goal, TESTER_ID, fail_once))
+        return _public(coach.start(entry_id, goal, scope.owner(), fail_once))
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found in the logbook.")
 
@@ -74,6 +78,8 @@ def confirm(run_id: str) -> dict:
             mission = orchestrator.confirm_plan(run)
     except (WrongState, StaleRun) as exc:
         raise _conflict(exc)
+    if scope.current():
+        worker.kick()
     return {"run": _public(run), "mission": mission}
 
 
@@ -191,7 +197,10 @@ def ready() -> list[dict]:
 @router.get("/missions/{mission_id}/practice")
 def practice_pack(mission_id: str) -> dict:
     try:
-        return practice.get(mission_id)
+        pack = practice.get(mission_id)
+        if scope.current() and pack.get("state") == "preparing":
+            worker.kick()
+        return pack
     except KeyError:
         raise HTTPException(404, "Practice pack not found.")
 
@@ -223,7 +232,7 @@ def check_job(draft: job_check.JobDraft) -> dict:
 def writing_draft(entry_id: str, job_title: Annotated[str, Body(max_length=120)] = "",
                   job_notes: Annotated[str, Body(max_length=1500)] = "") -> dict:
     try:
-        return writing.prepare(entry_id, job_title, job_notes, TESTER_ID)
+        return writing.prepare(entry_id, job_title, job_notes, scope.owner())
     except KeyError:
         raise HTTPException(404, "Resume not found in the logbook.")
 

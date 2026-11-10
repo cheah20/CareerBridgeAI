@@ -6,6 +6,8 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.core import scope
+from app.db import seeker_store as remote
 from app.ml.catalog import DATA_DIR
 
 LOGBOOK_DIR = DATA_DIR / "logbook"
@@ -13,10 +15,15 @@ _ID = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$")
 
 
 def new_id() -> str:
+    if scope.current():
+        return remote.new_id()
     return f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
 
 
 def save(entry: dict, file_bytes: bytes, file_name: str, folder: Path | None = None) -> None:
+    # signed-in users never touch the local files
+    if scope.current():
+        return remote.save_entry(entry, file_bytes, file_name)
     folder = folder or LOGBOOK_DIR
     (folder / "files").mkdir(parents=True, exist_ok=True)
     suffix = Path(file_name).suffix.lower()[:8] if Path(file_name).suffix else ""
@@ -26,12 +33,16 @@ def save(entry: dict, file_bytes: bytes, file_name: str, folder: Path | None = N
 
 def update(entry: dict, folder: Path | None = None) -> None:
     """Rewrite an existing entry (e.g. after the AI advice arrives)."""
+    if scope.current():
+        return remote.update_entry(entry)
     path = (folder or LOGBOOK_DIR) / f"{entry['id']}.json"
     path.write_text(json.dumps(entry, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def list_entries(folder: Path | None = None, limit: int = 200) -> list[dict]:
     """Newest first, summary fields only."""
+    if scope.current():
+        return remote.list_entries()
     folder = folder or LOGBOOK_DIR
     out = []
     for path in sorted(folder.glob("*.json"), reverse=True)[:limit]:
@@ -45,6 +56,8 @@ def list_entries(folder: Path | None = None, limit: int = 200) -> list[dict]:
 
 
 def get_entry(entry_id: str, folder: Path | None = None) -> dict | None:
+    if scope.current():
+        return remote.get_entry(entry_id)
     if not _ID.match(entry_id):  # only ids we created; no path tricks
         return None
     path = (folder or LOGBOOK_DIR) / f"{entry_id}.json"
