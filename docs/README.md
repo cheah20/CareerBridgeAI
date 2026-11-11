@@ -1,11 +1,12 @@
-# Documents
+# Documentation
 
-| File or folder | What it is |
-|---|---|
-| `requirements.md` | What the system must do (the agreed scope) |
-| `progress.md` | The plan, week by week, and what is done |
-| `database.md` | The database tables explained, and what is kept locally during testing |
-| `api.md` | Every backend address the website calls, with examples |
-| `testing/` | Step-by-step test checklists |
-| `CONTRIBUTING.md` | **How teammates hand in work** |
-| `setup-ubuntu.md` | Owner's own setup on Ubuntu (teammates: use the Windows steps in the main README) |
+- [Setup](setup.md)
+- [API reference](api.md)
+- [Database structure](database.md)
+- [Model report](model-report.md)
+- [Test plan](testing/test-plan.md)
+- [Test report](testing/test-report.md)
+- [Deployment](deployment.md)
+- [Backup and recovery](backup-and-recovery.md)
+
+Historical planning documents describe proposals; use the router inventory and release notes for implemented behavior.
