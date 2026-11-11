@@ -51,6 +51,22 @@ Future<void> showPage(
 }
 
 void main() {
+  testWidgets('dashboard reads saved totals without sample fallback', (
+    tester,
+  ) async {
+    final reads = <String>[];
+    final client = MockClient((request) async {
+      reads.add(request.url.path);
+      expect(request.method, 'GET');
+      expect(request.url.path, '/admin/dashboard');
+      return http.Response(jsonEncode({'users': 7, 'pending_jobs': 2}), 200);
+    });
+    await showPage(tester, const AdminWorkspace(page: 'overview'), client);
+    expect(reads, ['/admin/dashboard']);
+    expect(find.text('users: 7'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+  });
+
   test('navigation stays within each role', () {
     for (final role in UserRole.values) {
       expect(

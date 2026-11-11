@@ -186,7 +186,10 @@ class ContractServer {
       };
     } else if (path == '/recruiter/applications/$applicationId') {
       value = {
-        'application': application(status: status),
+        'application': {
+          ...application(status: status),
+          if (status == 'interview') 'interview_at': '2026-12-01T09:00:00Z',
+        },
         'skills': [
           {'skill': 'Dart', 'evidence_level': 'missing', 'proof': null},
         ],
@@ -313,6 +316,53 @@ Widget recruiter(String page) => RecruiterWorkspace(
 );
 
 void main() {
+  testWidgets('interviews load company applicants with interview status only', (
+    tester,
+  ) async {
+    final server = ContractServer()..status = 'interview';
+    await pumpPage(tester, recruiter('interviews'), server);
+    expect(find.text('Interviews'), findsOneWidget);
+    expect(find.text('interview at: 2026-12-01T09:00:00Z'), findsOneWidget);
+    expect(find.text('Application $applicationId'), findsOneWidget);
+    final reads = server.seen.where(
+      (r) => r.url.path == '/recruiter/jobs/$jobId/applicants',
+    );
+    expect(reads, hasLength(1));
+    expect(reads.single.url.queryParameters['status'], 'interview');
+    expect(reads.single.url.queryParameters['company_id'], companyId);
+    expect(server.writes, isEmpty);
+    expect(find.text('Preview sample'), findsNothing);
+  });
+
+  testWidgets('interviews require company selection before any read', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(tester, recruiter('interviews'), server, company: false);
+    expect(find.text('Open company'), findsOneWidget);
+    expect(server.seen, isEmpty);
+    expect(find.text('Preview sample'), findsNothing);
+  });
+
+  for (final code in [403, 404]) {
+    testWidgets('interviews clear data on refused access $code', (
+      tester,
+    ) async {
+      final server = ContractServer()..status = 'interview';
+      await pumpPage(tester, recruiter('interviews'), server);
+      expect(find.text('Application $applicationId'), findsOneWidget);
+      server.failPath = '/recruiter/jobs/$jobId/applicants';
+      server.failCode = code;
+      await press(tester, 'Change company');
+      await tester.enterText(find.byType(TextField), companyId);
+      await press(tester, 'Open company');
+      expect(find.text('Application $applicationId'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Preview sample'), findsNothing);
+      expect(server.writes, isEmpty);
+    });
+  }
+
   testWidgets('rejection needs a fixed reason and explicit confirmation', (
     tester,
   ) async {

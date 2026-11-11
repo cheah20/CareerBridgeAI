@@ -62,6 +62,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   void initState() {
     super.initState();
     selectedJob = widget.jobId;
+    status = widget.page == 'interviews' ? 'interview' : null;
     Future.microtask(() {
       if (!ref.read(sessionProvider).isPreview && companyId != null) load();
     });
@@ -85,6 +86,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       requests = [];
       offset = 0;
       selectedJob = widget.jobId;
+      status = widget.page == 'interviews' ? 'interview' : null;
       if (companyId != null && !ref.read(sessionProvider).isPreview) load();
     }
   }
@@ -143,21 +145,26 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     final rows = widget.page == 'edit'
         ? [await call('/jobs/${widget.id}')]
         : await call('/jobs?offset=$jobOffset') as List;
-    if (widget.page == 'applicants' &&
+    if (['applicants', 'interviews'].contains(widget.page) &&
         selectedJob != null &&
         !rows.any((j) => j['id'] == selectedJob)) {
       rows.add(await call('/jobs/$selectedJob'));
     }
     List people = [];
     selectedJob ??= rows.isEmpty ? null : '${rows.first['id']}';
-    if (widget.page == 'applicants' && selectedJob != null) {
+    if (['applicants', 'interviews'].contains(widget.page) &&
+        selectedJob != null) {
       final arrivals = await call(
         '/jobs/$selectedJob/applicants?offset=$offset${status == null ? '' : '&status=$status'}',
       ) as List;
       people = await Future.wait(
         arrivals.map((a) async {
           final evidence = await call('/applications/${a['id']}') as Map;
-          return {...a as Map, 'skills': evidence['skills']};
+          return {
+            ...a as Map,
+            'skills': evidence['skills'],
+            'interview': evidence['application'],
+          };
         }),
       );
     }
@@ -576,6 +583,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Text('Applicants in arrival order. Filter by status.'),
+      if (widget.page == 'interviews')
+        const Text(
+          'Open an application to review or schedule an interview. Saving a schedule does not send an invitation.',
+        ),
       DropdownButtonFormField<String>(
         key: ValueKey(selectedJob),
         initialValue: selectedJob,
@@ -626,6 +637,13 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('${a['applied_at']} · ${words(a['status'])}'),
+              if (widget.page == 'interviews')
+                recordText(a['interview'] as Map, [
+                  'interview_at',
+                  'interview_mode',
+                  'interview_place',
+                  'interview_link',
+                ]),
               for (final skill in a['skills'] as List)
                 Text('${skill['skill']}: ${words(skill['evidence_level'])}'),
             ],
@@ -817,6 +835,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
             'new' => 'Post a job',
             'edit' => 'Edit job',
             'applicants' => 'Applicants',
+            'interviews' => 'Interviews',
             'detail' || 'manage' => 'Application review',
             _ => 'Job posts',
           }, style: Theme.of(context).textTheme.headlineMedium),
@@ -861,7 +880,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                     button('Edit company', editCompany),
                   ],
                 ),
-                'applicants' => applicantList(),
+                'applicants' || 'interviews' => applicantList(),
                 'detail' || 'manage' => applicationDetail(),
                 _ => jobList(),
               },

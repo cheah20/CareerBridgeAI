@@ -1,6 +1,6 @@
 # Recruiter pages
 
-What a company recruiter sees after logging in. Built from Fiqz's HTML pages in `contrib/fiqz/`, with sample data for now.
+What a company recruiter sees after logging in. Built from Fiqz's HTML pages in `contrib/fiqz/`, with synthetic data in debug preview only. Signed-in routes use `../jobs/recruiter_workspace.dart` and `../admin/account_controls.dart`.
 
 | File | What it is |
 |---|---|
@@ -14,3 +14,5 @@ What a company recruiter sees after logging in. Built from Fiqz's HTML pages in 
 | `recruiter_support_page.dart` | Help and bug report form, with earlier reports |
 | `recruiter_sample.dart` | Shared sample data for these pages |
 | `recruiter_parts.dart` | Small table and form pieces used by these pages |
+
+The Interviews navigation entry uses the company workspace with an initial interview status filter. It reads saved schedules and opens application review for manual scheduling. Saving a schedule does not send an invitation. Candidate contact uses the separate exact-draft approval flow.

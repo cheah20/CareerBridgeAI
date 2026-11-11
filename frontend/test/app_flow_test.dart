@@ -5,6 +5,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 
 void main() {
+  testWidgets('interviews navigation opens its connected workspace', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester, const Size(1280, 860));
+    container.read(routerProvider).go('/login');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('preview-recruiter')));
+    await tester.tap(find.byKey(const Key('preview-recruiter')));
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go('/recruiter/interviews');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Sign in to review and schedule interviews.'),
+      findsOneWidget,
+    );
+    expect(find.text('Coming soon'), findsNothing);
+  });
+
   testWidgets(
     'guest opening a role page lands on login, then the preview opens that page',
     (tester) async {

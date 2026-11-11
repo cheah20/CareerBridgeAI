@@ -225,6 +225,10 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/seeker/settings' ||
     '/recruiter/settings' => const AccountControls(page: 'settings'),
     '/seeker/notifications' => const AccountControls(page: 'notifications'),
+    '/recruiter/interviews' => const RecruiterWorkspace(
+      page: 'interviews',
+      preview: Text('Sign in to review and schedule interviews.'),
+    ),
     '/recruiter/company' => const RecruiterWorkspace(
       page: 'company',
       preview: CompanyProfilePage(),

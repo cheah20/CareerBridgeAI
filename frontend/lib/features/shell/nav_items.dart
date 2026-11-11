@@ -158,7 +158,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Interviews',
       icon: Icons.event_outlined,
       group: 'Hiring',
-      description: 'Arrange interviews and send notices to candidates.',
+      description: 'Review and schedule interviews. Approve candidate contact separately.',
       phase: 'Phase 5',
     ),
     NavItem(
