@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/glass.dart';
@@ -24,7 +25,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   String get _path => switch (widget.page) {
     'overview' || 'monitoring' => '/admin/dashboard',
-    'trace' => '/admin/audit',
+    'trace' => '/admin/agent-traces',
     _ => '/admin/${widget.page}',
   };
 
@@ -123,6 +124,41 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     Map<String, dynamic> body, {
     String method = 'POST',
   }) async {
+    if (body['decision'] == 'rejected') {
+      final reason = TextEditingController();
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('What needs to change?'),
+          content: TextField(
+            controller: reason,
+            maxLength: 3000,
+            decoration: const InputDecoration(labelText: 'Reason'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Review decision'),
+            ),
+          ],
+        ),
+      );
+      final text = reason.text.trim();
+      reason.dispose();
+      if (accepted != true || !mounted) return;
+      if (text.isEmpty) {
+        setState(
+          () => _error =
+              'Add a short reason so the recruiter knows what to change.',
+        );
+        return;
+      }
+      body[widget.page == 'companies' ? 'reason' : 'note'] = text;
+    }
     final selected = row['name'] ?? row['title'] ?? row['id'];
     final yes = await showDialog<bool>(
       context: context,
@@ -209,6 +245,47 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     );
   }
 
+  Future<void> _trace(Map row) async {
+    setState(() => _busy = true);
+    try {
+      final data = await ref
+          .read(jobsApiProvider)
+          .call('/admin/agent-traces/${row['id']}');
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Run steps'),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(child: _value(data)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _label(String key) => switch (key) {
+    'id' => 'Record reference',
+    'allowed_action_ids' => 'Permitted actions',
+    'scope' => 'Rule purpose',
+    'ai_usage' => 'Preparation usage',
+    'steps_count' => 'Steps completed',
+    'receipt_marker' => 'Preparation method',
+    _ => key.replaceAll('_', ' '),
+  };
+
   List<Widget> _actions(Map row) {
     final id = row['id'];
     Widget action(String label, String path, Map<String, dynamic> body) =>
@@ -217,26 +294,45 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           child: Text(label),
         );
     return switch (widget.page) {
+      'trace' => [
+        TextButton(
+          onPressed: _busy ? null : () => _trace(row),
+          child: const Text('View steps'),
+        ),
+      ],
       'users' => [
         if (row['role'] != 'admin') ...[
           for (final value in ['enable', 'disable'])
-            action(value, '/admin/users/$id/change', {'action': value}),
+            action(
+              value == 'enable' ? 'Enable account' : 'Disable account',
+              '/admin/users/$id/change',
+              {'action': value},
+            ),
           for (final role in ['job_seeker', 'recruiter'])
-            action('Change to $role', '/admin/users/$id/change', {
-              'action': 'role',
-              'role': role,
-            }),
+            action(
+              'Change to ${role == 'job_seeker' ? 'job seeker' : 'recruiter'}',
+              '/admin/users/$id/change',
+              {'action': 'role', 'role': role},
+            ),
         ],
       ],
       'companies' => [
         for (final decision in ['verified', 'rejected'])
-          action(decision, '/admin/companies/$id/review', {
-            'decision': decision,
-          }),
+          action(
+            decision == 'verified'
+                ? 'Verify company'
+                : 'Request company changes',
+            '/admin/companies/$id/review',
+            {'decision': decision},
+          ),
       ],
       'jobs' => [
         for (final decision in ['published', 'rejected'])
-          action(decision, '/admin/jobs/$id/review', {'decision': decision}),
+          action(
+            decision == 'published' ? 'Approve job' : 'Request job changes',
+            '/admin/jobs/$id/review',
+            {'decision': decision},
+          ),
       ],
       'bug-reports' => [
         for (final status in ['open', 'investigating', 'resolved', 'closed'])
@@ -283,12 +379,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(entry.key.toString().replaceAll('_', ' ')),
+                        Text(_label(entry.key.toString())),
                         _value(entry.value),
                       ],
                     )
                   : Text(
-                      '${entry.key.toString().replaceAll('_', ' ')}: ${entry.value ?? 'Unavailable'}',
+                      '${_label(entry.key.toString())}: ${entry.value ?? 'Unavailable'}',
                     ),
             ),
         ],
@@ -310,7 +406,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         PageHeader(
           kicker: 'Admin',
           title: widget.page == 'trace'
-              ? 'Agent audit events'
+              ? 'Agent traces'
               : widget.page.replaceAll('-', ' '),
           subtitle: session.isPreview
               ? 'Sample data'
@@ -341,9 +437,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                     _load();
                   },
           ),
-        if (widget.page == 'trace')
-          const Text(
-            'Detailed agent traces are not available here. This list shows recorded audit events.',
+        if (widget.page == 'reviews')
+          TextButton(
+            onPressed: () => context.go('/admin/trace'),
+            child: const Text('View agent traces'),
           ),
         if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text(_error!),

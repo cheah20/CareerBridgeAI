@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.agents import admin_patrol
@@ -13,6 +13,7 @@ from app.schemas.user import CurrentUser, UserRole
 Admin = Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]
 User = Annotated[CurrentUser, Depends(get_current_user)]
 Seeker = Annotated[CurrentUser, Depends(require_role(UserRole.JOB_SEEKER))]
+Recruiter = Annotated[CurrentUser, Depends(require_role(UserRole.RECRUITER))]
 router = APIRouter(tags=["account controls"])
 
 
@@ -152,3 +153,28 @@ def patrol_status(user: Admin):
 def patrol_run(user: Admin):
     admin_store.read(user.id, "rules", 1)
     return admin_patrol.run()
+
+
+@router.get("/recruiter/notifications")
+def recruiter_notifications(user: Recruiter):
+    return db.rpc("read_recruiter_notifications", actor=str(user.id), notification=None)
+
+
+@router.post("/recruiter/notifications/{notification}/read")
+def recruiter_mark_read(notification: UUID, user: Recruiter):
+    try:
+        return db.rpc("read_recruiter_notifications", actor=str(user.id), notification=str(notification))
+    except db.Refused as exc:
+        if exc.code == "notification_missing":
+            raise HTTPException(404, "Notification not found.") from None
+        raise
+
+
+@router.get("/admin/agent-traces")
+def agent_traces(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return db.rpc("read_admin_agent_traces", actor=str(user.id), selected=None, page_size=limit, page_offset=offset)
+
+
+@router.get("/admin/agent-traces/{run}")
+def agent_trace(run: UUID, user: Admin):
+    return db.rpc("read_admin_agent_traces", actor=str(user.id), selected=str(run), page_size=50, page_offset=0)

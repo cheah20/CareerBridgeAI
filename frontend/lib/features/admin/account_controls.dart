@@ -42,8 +42,9 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
     }
   }
 
-  String get _path =>
-      widget.page == 'notifications' ? '/seeker/notifications' : '/bug-reports';
+  String get _path => widget.page == 'notifications'
+      ? '/${ref.read(sessionProvider).role == UserRole.recruiter ? 'recruiter' : 'seeker'}/notifications'
+      : '/bug-reports';
 
   Future<void> _load() async {
     setState(() => _busy = true);
@@ -206,9 +207,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   ? TextButton(
                       onPressed: _busy
                           ? null
-                          : () => _send(
-                              '/seeker/notifications/${row['id']}/read',
-                            ),
+                          : () => _send('$_path/${row['id']}/read'),
                       child: const Text('Mark read'),
                     )
                   : null,

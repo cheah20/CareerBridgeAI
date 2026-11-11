@@ -118,6 +118,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
   ],
   UserRole.recruiter: [
     NavItem(
+      path: '/recruiter/notifications',
+      label: 'Notifications',
+      icon: Icons.notifications_outlined,
+      group: 'Account',
+    ),
+    NavItem(
       path: '/recruiter/settings',
       label: 'Settings',
       icon: Icons.settings_outlined,

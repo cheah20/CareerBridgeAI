@@ -437,9 +437,13 @@ class _TopBar extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (role == UserRole.jobSeeker)
+              if (role == UserRole.jobSeeker || role == UserRole.recruiter)
                 NotificationsBell(
-                  onPressed: () => context.go('/seeker/notifications'),
+                  onPressed: () => context.go(
+                    role == UserRole.recruiter
+                        ? '/recruiter/notifications'
+                        : '/seeker/notifications',
+                  ),
                 ),
               IconButton(
                 tooltip: style == GlassStyle.night

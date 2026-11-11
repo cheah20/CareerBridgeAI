@@ -77,8 +77,11 @@ class Gateway:
         if name == "request_account_deletion":
             self.users[actor]["deletion_requested"] = not a["cancel"]
             return {"requested": not a["cancel"], "stored_data_deleted": False}
-        if name in ("seeker_reminder_settings", "read_seeker_notifications"):
-            self.active(actor, "job_seeker")
+        if name == "read_admin_agent_traces":
+            self.active(actor, "admin")
+            return [] if a["selected"] is None else {"run": {"id": a["selected"]}, "steps": []}
+        if name in ("seeker_reminder_settings", "read_seeker_notifications", "read_recruiter_notifications"):
+            self.active(actor, "recruiter" if name == "read_recruiter_notifications" else "job_seeker")
             if name == "seeker_reminder_settings":
                 self.settings[actor] = {"reminders_on": a["enabled"], "daily_alert_limit": a["daily_cap"]}
                 return self.settings[actor]
@@ -321,9 +324,38 @@ def test_tick_runs_bounded_worker_and_maintenance(monkeypatch):
     monkeypatch.setattr(worker, "run_due", lambda: calls.append("tasks") or {"claimed": 0})
     monkeypatch.setattr(admin_patrol, "run", lambda: calls.append("patrol") or {})
     def send(method, path, **kwargs):
-        assert method == "POST" and path == "/rest/v1/rpc/admin_maintenance" and kwargs["json"] == {}
-        calls.append("maintenance")
+        assert method == "POST" and kwargs["json"] == {}
+        assert path in ("/rest/v1/rpc/admin_maintenance", "/rest/v1/rpc/deliver_recruiter_notifications")
+        calls.append("maintenance" if path.endswith("admin_maintenance") else "notifications")
         return httpx.Response(200, json={"disabled": 0, "reminders": 0})
     monkeypatch.setattr(db, "_send", send)
     assert worker.run_tick()["maintenance"] == {"disabled": 0, "reminders": 0}
-    assert calls == ["maintenance", "tasks", "patrol"]
+    assert calls == ["maintenance", "notifications", "tasks", "patrol"]
+
+
+def test_recruiter_inbox_is_owner_only(api):
+    owner = api.ids["recruiter"]
+    foreign = uid()
+    api.db.users[foreign] = {"role": "recruiter", "status": "active"}
+    notice = uid()
+    api.db.notifications.append({"id": notice, "user_id": owner, "title": "An update is ready"})
+    assert api.request("GET", "/recruiter/notifications", "recruiter").json()[0]["id"] == notice
+    assert api.request("GET", "/recruiter/notifications", foreign).json() == []
+    assert api.request("POST", f"/recruiter/notifications/{notice}/read", foreign).status_code == 404
+    assert api.request("POST", f"/recruiter/notifications/{notice}/read", "recruiter").status_code == 200
+    for role in ("admin", "job_seeker", None):
+        assert api.request("GET", "/recruiter/notifications", role).status_code in (401, 403)
+        assert api.request("POST", f"/recruiter/notifications/{notice}/read", role).status_code in (401, 403)
+
+
+def test_trace_requires_admin_and_never_reads_local_runs(api, monkeypatch):
+    from app.agents import store
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("local run access")
+
+    monkeypatch.setattr(store, "get_run", forbidden)
+    for path in ("/admin/agent-traces", f"/admin/agent-traces/{uid()}"):
+        assert api.request("GET", path, "admin").status_code == 200
+        for role in ("recruiter", "job_seeker", None):
+            assert api.request("GET", path, role).status_code in (401, 403)

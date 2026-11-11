@@ -68,4 +68,6 @@ def run_tick() -> dict:
     from app.agents import admin_patrol
 
     maintenance = db.rpc("admin_maintenance")
-    return {"tasks": run_due(), "maintenance": maintenance, "patrol": admin_patrol.run()}
+    notifications = db.rpc("deliver_recruiter_notifications")
+    return {"tasks": run_due(), "maintenance": maintenance, "notifications": notifications,
+            "patrol": admin_patrol.run()}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:careerbridge_ai/app/router.dart';
@@ -115,7 +116,7 @@ void main() {
       );
     });
     await showPage(tester, const AdminWorkspace(page: 'users'), client);
-    await tester.tap(find.text('disable'));
+    await tester.tap(find.text('Disable account'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Selected: selected person'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
@@ -247,5 +248,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(writes.single.url.path, '/account/deletion-request');
     expect(writes.single.method, 'POST');
+  });
+  testWidgets('recruiter inbox uses recruiter endpoints', (tester) async {
+    final reads = <String>[];
+    final client = MockClient((request) async {
+      reads.add(request.url.path);
+      expect(request.url.path.startsWith('/recruiter/notifications'), isTrue);
+      return http.Response(
+        jsonEncode([
+          {'id': 'notice', 'title': 'Your job was approved'},
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'notifications'),
+      client,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Your job was approved'), findsOneWidget);
+    await tester.tap(find.text('Mark read'));
+    await tester.pumpAndSettle();
+    expect(reads, contains('/recruiter/notifications/notice/read'));
+    expect(reads.any((path) => path.startsWith('/seeker')), isFalse);
+  });
+
+  testWidgets('admin selects a trace and sees safe steps', (tester) async {
+    final detail = Completer<http.Response>();
+    final client = MockClient((request) async {
+      if (request.url.path == '/admin/agent-traces') {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'run',
+              'kind': 'recruitment',
+              'receipt_marker': 'Prepared automatically',
+            },
+          ]),
+          200,
+        );
+      }
+      expect(request.url.path, '/admin/agent-traces/run');
+      expect(request.method, 'GET');
+      return detail.future;
+    });
+    await showPage(tester, const AdminWorkspace(page: 'trace'), client);
+    await tester.tap(find.text('View steps'));
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Run steps'), findsNothing);
+    detail.complete(
+      http.Response(
+        jsonEncode({
+          'steps': [
+            {'tool': 'read_resume', 'result': 'Step completed', 'status': 'ok'},
+          ],
+        }),
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('result: Step completed'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Run steps'), findsNothing);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'View steps'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('recruiter cannot open admin traces', (tester) async {
+    final client = MockClient(
+      (request) async => throw StateError('unexpected request'),
+    );
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'trace'),
+      client,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('You do not have access to this page.'), findsOneWidget);
   });
 }
