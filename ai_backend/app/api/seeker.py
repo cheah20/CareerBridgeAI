@@ -124,8 +124,8 @@ def xray(entry_id: str, response: Response) -> dict:
     if entry is None:
         raise HTTPException(404, "Analysis not found.")
     resume = db.one("resumes", id=db.eq(entry["resume_id"]), owner_id=db.eq(seeker_store._uid()),
-                    upload_state="eq.completed", select="storage_path")
-    if resume is None:
+                    upload_state="eq.completed", select="storage_path,parsed_data")
+    if resume is None or (resume.get("parsed_data") or {}).get("file_removed"):
         raise HTTPException(404, "Resume not found.")
     response.headers["Cache-Control"] = "no-store"
     return prepare(db.download(resume["storage_path"]), entry)

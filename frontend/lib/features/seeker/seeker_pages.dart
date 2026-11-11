@@ -198,6 +198,9 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                     type: MaterialType.transparency,
                     child: ListTile(
                       title: Text(row['file_name'] as String),
+                      subtitle: row['file_removed'] == true
+                          ? const Text('Photo removed after analysis')
+                          : null,
                       trailing: IconButton(
                         tooltip: 'Delete resume',
                         icon: const Icon(Icons.delete_outline),

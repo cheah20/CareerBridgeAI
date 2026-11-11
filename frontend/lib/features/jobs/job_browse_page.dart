@@ -128,7 +128,9 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                         labelText: 'Choose a resume',
                       ),
                       items: [
-                        for (final r in resumes)
+                        for (final r in resumes.where(
+                          (r) => r['file_removed'] != true,
+                        ))
                           DropdownMenuItem(
                             value: '${r['id']}',
                             child: Text('${r['file_name'] ?? r['id']}'),

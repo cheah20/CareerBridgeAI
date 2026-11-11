@@ -11,10 +11,18 @@ import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import 'analysis_result_view.dart';
 import 'testing_api.dart';
+import 'photo_picker.dart';
 
 /// Testing mode: upload a resume, choose a job title and level, see the analysis.
 class ResumeAnalysisPage extends ConsumerStatefulWidget {
-  const ResumeAnalysisPage({super.key});
+  const ResumeAnalysisPage({
+    super.key,
+    this.scan = false,
+    this.photoPicker = pickPhoto,
+  });
+
+  final bool scan;
+  final Future<({String name, Uint8List bytes})?> Function(bool) photoPicker;
 
   @override
   ConsumerState<ResumeAnalysisPage> createState() => _ResumeAnalysisPageState();
@@ -51,6 +59,25 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
       _fileName = picked.name;
       _bytes = bytes.length > _maxBytes ? null : bytes;
     });
+  }
+
+  Future<void> _photo(bool camera) async {
+    try {
+      final photo = await widget.photoPicker(camera);
+      if (!mounted || photo == null) return;
+      setState(() {
+        _fileName = photo.name;
+        _bytes = photo.bytes;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Please choose a JPG, PNG or WebP photo smaller than 10 MB.',
+        );
+      }
+    }
   }
 
   static const _pollEvery = Duration(seconds: 1);
@@ -159,15 +186,26 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const CardHeader(title: 'New analysis'),
-              OutlinedButton.icon(
-                key: const Key('pick-resume'),
-                onPressed: _busy ? null : _pickFile,
-                icon: const Icon(Icons.upload_file_outlined),
-                label: Text(
-                  _fileName ?? 'Choose resume (PDF, DOCX, JPG, PNG)',
-                  overflow: TextOverflow.ellipsis,
+              if (widget.scan) ...[
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _photo(true),
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('Take a photo'),
                 ),
-              ),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _photo(false),
+                  child: Text(_fileName ?? 'Choose a photo'),
+                ),
+              ] else
+                OutlinedButton.icon(
+                  key: const Key('pick-resume'),
+                  onPressed: _busy ? null : _pickFile,
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: Text(
+                    _fileName ?? 'Choose resume (PDF, DOCX, JPG, PNG)',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 key: const Key('field'),
@@ -226,27 +264,28 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                     : (v) => setState(() => _level = v ?? _level),
               ),
               const SizedBox(height: 8),
-              Material(
-                type: MaterialType.transparency, // list tiles draw on the nearest Material, not on glass
-                child: CheckboxListTile(
-                  key: const Key('use-llm'),
-                  contentPadding: EdgeInsets.zero,
-                  value: _useLlm,
-                  onChanged: _busy
-                      ? null
-                      : (v) => setState(() => _useLlm = v ?? false),
-                  title: Text(
-                    'Include AI coach tips',
-                    style: TextStyle(fontSize: 14, color: t.text),
+              if (!widget.scan)
+                Material(
+                  type: MaterialType.transparency, // list tiles draw on the nearest Material, not on glass
+                  child: CheckboxListTile(
+                    key: const Key('use-llm'),
+                    contentPadding: EdgeInsets.zero,
+                    value: _useLlm,
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _useLlm = v ?? false),
+                    title: Text(
+                      'Include AI coach tips',
+                      style: TextStyle(fontSize: 14, color: t.text),
+                    ),
+                    subtitle: Text(
+                      'Short tips, interview practice and a roadmap. They appear after your score.',
+                      style: TextStyle(fontSize: 12, color: t.textSub),
+                    ),
+                    controlAffinity: ListTileControlAffinity.leading,
                   ),
-                  subtitle: Text(
-                    'Short tips, interview practice and a roadmap. They appear after your score.',
-                    style: TextStyle(fontSize: 12, color: t.textSub),
-                  ),
-                  controlAffinity: ListTileControlAffinity.leading,
                 ),
-              ),
-              const _UsageLine(),
+              if (!widget.scan) const _UsageLine(),
               const SizedBox(height: 8),
               FilledButton(
                 key: const Key('analyse'),
@@ -259,7 +298,9 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               ],
               const SizedBox(height: 12),
               Text(
-                'Testing mode: results are saved to the local logbook on this computer, not to the database.',
+                widget.scan
+                    ? 'Your photo is removed after analysis. Your result stays saved.'
+                    : 'Results are saved in your logbook.',
                 style: TextStyle(fontSize: 11.5, color: t.textFaint),
               ),
             ],
@@ -268,7 +309,9 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
       ),
     );
 
-    final Widget results = _result != null
+    final Widget results = _result != null && widget.scan
+        ? ScanResult(entry: _result!)
+        : _result != null
         ? AnalysisResultView(
             entry: _result!,
             adviceLoading: _adviceLoading,
@@ -304,12 +347,18 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PageHeader(
-          kicker: 'Testing mode',
-          title: 'Resume analysis',
-          subtitle: 'Upload a resume, choose the job you are aiming for, and see how it fits.',
-          trailing: GlassChip(label: 'Local logbook'),
-        ),
+        if (widget.scan)
+          const Text(
+            'Scan and snap',
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          )
+        else
+          const PageHeader(
+            kicker: 'Testing mode',
+            title: 'Resume analysis',
+            subtitle: 'Upload a resume, choose the job you are aiming for, and see how it fits.',
+            trailing: GlassChip(label: 'Local logbook'),
+          ),
         const SizedBox(height: Gaps.section),
         LayoutBuilder(
           builder: (context, c) => c.maxWidth >= 1100
@@ -507,4 +556,32 @@ class _UsageLine extends ConsumerWidget {
           orElse: () => const SizedBox.shrink(),
         );
   }
+}
+
+class ScanResult extends StatelessWidget {
+  const ScanResult({super.key, required this.entry});
+  final Map<String, dynamic> entry;
+
+  @override
+  Widget build(BuildContext context) => GlassCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Your result', style: TextStyle(fontSize: 24)),
+        const SizedBox(height: 12),
+        Text('${entry['role']['title']}'),
+        Text('${entry['assessment']['label']}'),
+        Text('Score: ${entry['assessment']['score']}'),
+        const SizedBox(height: 12),
+        Text(
+          entry['profile'] != null && entry['profile_error'] == null
+              ? 'AI-assisted preparation'
+              : 'Prepared automatically',
+        ),
+        const Text(
+          'Your photo was removed. Your analysis is saved in your logbook.',
+        ),
+      ],
+    ),
+  );
 }

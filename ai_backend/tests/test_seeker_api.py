@@ -1135,3 +1135,25 @@ def test_xray_private_document_and_owner_only(api):
     assert request(api, "GET", path, actor=api.recruiter).status_code == 403
     assert request(api, "GET", path, actor=api.admin).status_code == 403
     assert len([r for r in api.db.requests if "/storage/" in r.url.path]) == before
+
+
+def test_photo_analysis_removes_only_the_photo_and_keeps_private_result(api):
+    from app.services.resume_text import ExtractedText, FileKind
+
+    api.monkeypatch.setattr(testing, "extract_text", lambda data: ExtractedText(
+        text="Example Candidate\nPython Excel SQL projects and experience", kind=FileKind.PNG, method="image-ocr"))
+    response = request(api, "POST", "/seeker/tasks", files={"file": ("photo.png", b"\x89PNG\r\n\x1a\n", "image/png")},
+                       data={"role_id": "data-analyst", "level": "junior"})
+    assert response.status_code == 200, response.text
+    task = request(api, "GET", f"/seeker/tasks/{response.json()['id']}").json()
+    assert task["status"] == "completed", task
+    row = api.db.tables["resumes"][0]
+    assert row["storage_path"] not in api.db.objects
+    assert row["parsed_data"]["file_removed"] is True
+    path = f"/seeker/logbook/{task['entry_id']}"
+    assert request(api, "GET", path).status_code == 200
+    assert request(api, "GET", path, actor=api.b).status_code == 404
+    assert request(api, "GET", path + "/xray").status_code == 404
+    assert request(api, "GET", path + "/xray", actor=api.b).status_code == 404
+    assert request(api, "GET", path + "/xray", actor=api.recruiter).status_code == 403
+    assert request(api, "GET", "/seeker/resumes").json()[0]["file_removed"] is True

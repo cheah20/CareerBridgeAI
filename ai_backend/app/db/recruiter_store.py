@@ -87,8 +87,10 @@ def history(application_id, limit, offset):
 def download(application_id, company):
     row = application(application_id, company)
     resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
-                             upload_state="eq.completed", select="id,storage_path,mime_type"))
+                             upload_state="eq.completed", select="id,storage_path,mime_type,parsed_data"))
     membership(company)
+    if (resume.get("parsed_data") or {}).get("file_removed"):
+        raise HTTPException(404, "Resume file was removed after analysis.")
     return db.download(resume["storage_path"]), resume["mime_type"]
 
 
