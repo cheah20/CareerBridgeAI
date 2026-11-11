@@ -32,6 +32,7 @@ declare
   company uuid := gen_random_uuid(); foreign_company uuid := gen_random_uuid();
   resume public.resumes; foreign_resume public.resumes; pending public.resumes;
   job public.jobs; unpublished public.jobs; application public.applications;
+  hired_application public.applications;
   run public.agent_runs; evidence public.candidate_evidence; request public.application_requests;
   approval public.request_approvals; second_request public.application_requests; c public.companies; n integer; f regprocedure;
 begin
@@ -89,23 +90,52 @@ begin
   application := public.apply_to_job(seeker, job.id, resume.id);
   reset role;
   perform pg_temp.record('completed owned resume accepted', application.resume_id = resume.id);
+  perform pg_temp.record('apply records seeker actor', exists (
+    select 1 from public.application_status_history where application_id = application.id and changed_by = seeker));
+  perform pg_temp.record('applied cannot jump to hired', pg_temp.refused(format(
+    'select public.change_application_status(%L,%L,''hired'')', recruiter, application.id)));
+
   perform pg_temp.record('duplicate application refused', pg_temp.refused(format(
     'select public.apply_to_job(%L,%L,%L)', seeker, job.id, resume.id)));
   perform pg_temp.record('foreign status change refused', pg_temp.refused(format(
     'select public.change_application_status(%L,%L,''under_review'')', foreign_recruiter, application.id)));
+  set local role service_role;
+  application := public.change_application_status(recruiter, application.id, 'under_review');
+  application := public.change_application_status(recruiter, application.id, 'shortlisted');
+  reset role;
   perform pg_temp.record('incomplete interview refused', pg_temp.refused(format(
     'select public.change_application_status(%L,%L,''interview'')', recruiter, application.id)));
   set local role service_role;
   application := public.change_application_status(recruiter, application.id, 'interview',
     '{"interview_at":"2030-01-15T10:00:00Z","interview_mode":"video","interview_link":"https://example.test/meeting","interview_note":"Bring questions"}');
+  hired_application := public.apply_to_job(other, job.id, foreign_resume.id);
+  hired_application := public.change_application_status(recruiter, hired_application.id, 'under_review');
+  hired_application := public.change_application_status(recruiter, hired_application.id, 'shortlisted');
+  hired_application := public.change_application_status(recruiter, hired_application.id, 'interview',
+    '{"interview_at":"2030-01-15T10:00:00Z","interview_mode":"phone"}');
+  hired_application := public.change_application_status(recruiter, hired_application.id, 'offer');
+  hired_application := public.change_application_status(recruiter, hired_application.id, 'hired');
+  reset role;
+  perform pg_temp.record('full forward path reaches hired with actor history', hired_application.status = 'hired'
+    and (select count(*) = 6 from public.application_status_history where application_id = hired_application.id)
+    and not exists (select 1 from public.application_status_history where application_id = hired_application.id
+      and changed_by is distinct from case when from_status is null then other else recruiter end));
+  perform pg_temp.record('hired cannot return to review', pg_temp.refused(format(
+    'select public.change_application_status(%L,%L,''under_review'')', recruiter, hired_application.id)));
+  set local role service_role;
   run := public.start_application_preparation(recruiter, application.id, 'Prepare questions');
   evidence := public.save_preparation_evidence(recruiter, run.id, 'SQL', 'Private preparation');
   request := public.save_application_request(recruiter, application.id, null, null, 'Please share an example');
   reset role;
   perform pg_temp.record('interview details and status history persist', application.interview_mode = 'video'
-    and (select count(*) = 2 from public.application_status_history where application_id = application.id)
+    and (select count(*) = 4 from public.application_status_history where application_id = application.id)
     and not exists (select 1 from public.application_status_history where application_id = application.id
-      and (note is not null or changed_by is not null)));
+      and (note is not null or changed_by is distinct from
+        case when from_status is null then seeker else recruiter end)));
+  perform pg_temp.record('interview cannot move back to shortlisted', pg_temp.refused(format(
+    'select public.change_application_status(%L,%L,''shortlisted'')', recruiter, application.id)));
+  perform pg_temp.record('interview cannot skip offer', pg_temp.refused(format(
+    'select public.change_application_status(%L,%L,''hired'')', recruiter, application.id)));
   begin
     update public.application_status_history set note = 'changed' where application_id = application.id;
     perform pg_temp.record('history is immutable', false);
@@ -115,11 +145,11 @@ begin
   perform pg_temp.act(recruiter);
   select count(*) into n from public.resumes;
   reset role;
-  perform pg_temp.record('recruiter sees exactly submitted metadata', n = 1);
+  perform pg_temp.record('recruiter sees exactly submitted metadata', n = 2);
   perform pg_temp.act(recruiter);
   select count(*) into n from storage.objects where bucket_id = 'resumes';
   reset role;
-  perform pg_temp.record('recruiter sees exactly submitted file', n = 1);
+  perform pg_temp.record('recruiter sees exactly submitted file', n = 2);
   perform pg_temp.act(foreign_recruiter);
   select (select count(*) from public.applications) + (select count(*) from public.resumes)
     + (select count(*) from public.candidate_evidence) + (select count(*) from public.application_requests)
@@ -228,7 +258,10 @@ begin
   application := public.withdraw_application(seeker, application.id);
   reset role;
   perform pg_temp.record('seeker withdraws explicitly with history', application.withdrawn_at is not null
-    and (select count(*) = 3 from public.application_status_history where application_id = application.id));
+    and (select count(*) = 5 from public.application_status_history where application_id = application.id));
+  perform pg_temp.record('withdrawal records seeker rather than previous recruiter', exists (
+    select 1 from public.application_status_history where application_id = application.id
+      and to_status = 'withdrawn' and changed_by = seeker));
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and p.proname = any(array['save_company_profile', 'review_company',
       'save_company_job', 'submit_company_job', 'review_company_job', 'apply_to_job', 'withdraw_application',

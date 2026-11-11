@@ -1,5 +1,6 @@
 """safe request activity for the brain."""
 
+import logging
 import re
 import time
 import uuid
@@ -8,6 +9,21 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 
 from app.agents import activity
+from app.db import supabase as db
+
+logger = logging.getLogger(__name__)
+
+
+def _record_error(status: int, protected: bool) -> None:
+    event = "request_failed" if status >= 500 else "request_refused"
+    event_id = str(uuid.uuid4())
+    logger.warning("%s id=%s status=%s count=1", event, event_id, status)
+    if not protected:
+        return
+    try:
+        db.insert("admin_audit_events", {"id": event_id, "event": event})
+    except Exception:
+        logger.warning("audit_unavailable count=1")
 
 
 class TraceMiddleware:
@@ -19,6 +35,8 @@ class TraceMiddleware:
             return await self.app(scope, receive, send)
         incoming = Headers(scope=scope).get("x-request-id", "")
         request_id = incoming if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", incoming) else uuid.uuid4().hex
+        if scope["path"].startswith(("/seeker/", "/recruiter/", "/admin/", "/internal/")):
+            request_id = uuid.uuid4().hex
         started = time.perf_counter()
         status, error, sent = 500, "", False
 
@@ -27,7 +45,10 @@ class TraceMiddleware:
             if message["type"] == "http.response.start":
                 status = message["status"]
                 sent = True
-                MutableHeaders(scope=message)["X-Request-ID"] = request_id
+                headers = MutableHeaders(scope=message)
+                headers["X-Request-ID"] = request_id
+                if scope["path"].startswith(("/seeker/", "/recruiter/", "/admin/", "/internal/")):
+                    headers["Cache-Control"] = "no-store"
             await send(message)
 
         try:
@@ -42,6 +63,9 @@ class TraceMiddleware:
                                status_code=500)(scope, receive, traced_send)
         finally:
             route = getattr(scope.get("route"), "path", None)
+            if status >= 400:
+                protected = bool(route and route.startswith(("/seeker/", "/recruiter/", "/admin/", "/internal/")))
+                _record_error(status, protected)
             path = route
             if route and scope["path"] not in {"/health", "/favicon.ico", "/testing/agents/demo", "/testing/agents/system"}:
                 interface = "shared"

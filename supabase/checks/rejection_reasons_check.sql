@@ -71,6 +71,9 @@ begin
   perform pg_temp.record('one is suppressed', displayed = 'fewer than 3');
   select count(*) into n from public.application_status_history where application_id = application and to_status = 'rejected';
   perform pg_temp.record('rejection history kept once', n = 1);
+  perform pg_temp.record('rejection records recruiter actor', exists (
+    select 1 from public.application_status_history where application_id = application
+      and to_status = 'rejected' and changed_by = recruiter));
   perform pg_temp.record('replay refused', pg_temp.refused(format(
     'select public.reject_application(%L,%L,''experience'')', recruiter, application)));
   set local role service_role;

@@ -820,12 +820,14 @@ def test_requests_record_templates_and_safe_ids_without_private_data():
                            json={'email': 'aina@example.test'},
                            headers={'X-Request-ID': 'report_12-safe', 'Authorization': 'private-token'})
     assert response.status_code == 403
-    assert response.headers['X-Request-ID'] == 'report_12-safe'
+    assert len(response.headers["X-Request-ID"]) == 32
+    assert response.headers["X-Request-ID"] != "report_12-safe"
     row = activity.recent()[0]
     assert row['tool'] == '/recruiter/people/{person_id}/approve'
     assert row['interface_id'] == 'recruiter'
     assert row['status'] == 'refused'
-    assert row['request_id'] == 'report_12-safe'
+    assert row["request_id"] == response.headers["X-Request-ID"]
+    assert "report_12-safe" not in activity.ACTIVITY_FILE.read_text()
     assert row['ms'] >= 0
     text = activity.ACTIVITY_FILE.read_text()
     for private in ('private-person', 'private-query', 'aina@example.test', 'private-token', 'private refusal'):

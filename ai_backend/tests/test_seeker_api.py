@@ -1157,3 +1157,20 @@ def test_photo_analysis_removes_only_the_photo_and_keeps_private_result(api):
     assert request(api, "GET", path + "/xray", actor=api.b).status_code == 404
     assert request(api, "GET", path + "/xray", actor=api.recruiter).status_code == 403
     assert request(api, "GET", "/seeker/resumes").json()[0]["file_removed"] is True
+
+
+def test_delete_dependency_is_a_store_exception_not_an_http_error(api):
+    task = upload(api)
+    start_plan(api, task["entry_id"])
+    resume = api.db.tables["resumes"][0]
+    with scope.use(scope.Scope(api.a, "job_seeker")):
+        with pytest.raises(seeker_store.ResumeInUse):
+            seeker_store.delete_resume(resume["id"])
+    assert request(api, "DELETE", f"/seeker/resumes/{resume['id']}").status_code == 409
+    def refused(name, **args):
+        raise db.Refused("unrelated_refusal")
+
+    api.monkeypatch.setattr(db, "rpc", refused)
+    with scope.use(scope.Scope(api.a, "job_seeker")):
+        with pytest.raises(db.Refused):
+            seeker_store.delete_resume(resume["id"])

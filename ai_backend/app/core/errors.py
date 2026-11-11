@@ -64,8 +64,7 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        # Full details go to the server log for developers; the client gets a safe message.
-        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        logger.error("request_failed status=500 count=1")
         return error_response(
             status.HTTP_500_INTERNAL_SERVER_ERROR, "Something went wrong. Please try again."
         )

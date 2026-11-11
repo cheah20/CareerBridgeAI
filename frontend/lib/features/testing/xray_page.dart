@@ -71,6 +71,10 @@ class _XrayState extends ConsumerState<XrayPage> {
                 for (final problem in data!['layout_problems'] as List)
                   Text('$problem'),
                 if (data!['document'] != null)
+                  const Text(
+                    'DOCX layout preview is unavailable. Read the extracted text below, or download your document to check its original layout.',
+                  ),
+                if (data!['document'] != null)
                   TextButton(
                     onPressed: () async {
                       await FilePicker.saveFile(

@@ -690,15 +690,50 @@ void main() {
       );
     },
   );
+  testWidgets('applied status cannot skip stages or schedule an interview', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(tester, recruiter('manage'), server);
+    for (final label in [
+      'Set shortlisted',
+      'Set offer',
+      'Set hired',
+      'Schedule interview',
+    ]) {
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, label))
+            .onPressed,
+        isNull,
+      );
+    }
+    expect(
+      tester
+          .widget<TextButton>(
+            find.widgetWithText(TextButton, 'Set under review'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Set rejected'))
+          .onPressed,
+      isNotNull,
+    );
+    expect(server.writes, isEmpty);
+  });
+
   testWidgets(
     'manage status is manual and terminal states disable changes and interviews',
     (tester) async {
-      final server = ContractServer();
+      final server = ContractServer()..status = 'offer';
       await pumpPage(tester, recruiter('manage'), server);
       await press(tester, 'Set hired');
       expect(server.writes, isEmpty);
       await press(tester, 'Cancel');
-      expect(server.status, 'applied');
+      expect(server.status, 'offer');
       await press(tester, 'Set hired');
       await press(tester, 'Confirm');
       expect(server.status, 'hired');
@@ -721,7 +756,7 @@ void main() {
   testWidgets('interview form validates date and confirms before saving', (
     tester,
   ) async {
-    final server = ContractServer();
+    final server = ContractServer()..status = 'shortlisted';
     await pumpPage(tester, recruiter('manage'), server);
     await press(tester, 'Schedule interview');
     await press(tester, 'Save changes');

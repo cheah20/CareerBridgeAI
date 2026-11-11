@@ -37,14 +37,14 @@ def client() -> httpx.Client:
 def _send(method: str, path: str, **kw) -> httpx.Response:
     try:
         response = client().request(method, path, **kw)
-    except httpx.HTTPError as exc:
-        # never log headers or bodies: they can hold keys and personal data
-        logger.warning("supabase %s %s failed: %s", method, path.split("?")[0], type(exc).__name__)
+    except httpx.HTTPError:
+        logger.warning("store_unavailable count=1")
         raise StoreUnavailable(path) from None
     if response.status_code >= 500:
-        logger.warning("supabase %s %s gave %s", method, path.split("?")[0], response.status_code)
+        logger.warning("store_unavailable status=%s count=1", response.status_code)
         raise StoreUnavailable(path)
     if response.status_code >= 400:
+        logger.warning("store_refused status=%s count=1", response.status_code)
         try:
             body = response.json()
         except ValueError:

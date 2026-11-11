@@ -300,6 +300,9 @@ def test_patrol_uses_only_metadata_and_rechecks_rule_at_execution(monkeypatch):
         if path == "/rest/v1/agent_tasks":
             assert kwargs["params"]["select"] == "id,attempts"
             return httpx.Response(200, json=[])
+        if path == "/rest/v1/admin_audit_events":
+            assert kwargs["params"]["select"] == "id"
+            return httpx.Response(200, json=[])
         if path == "/rest/v1/admin_standing_rules":
             return httpx.Response(200, json=[{"id": rule, "version": 2, "scope": "failed", "allowed_action_ids": ["create_incident"]}])
         if path == "/rest/v1/rpc/notify_patrol_rule_required":
@@ -359,3 +362,31 @@ def test_trace_requires_admin_and_never_reads_local_runs(api, monkeypatch):
         assert api.request("GET", path, "admin").status_code == 200
         for role in ("recruiter", "job_seeker", None):
             assert api.request("GET", path, role).status_code in (401, 403)
+
+
+def test_request_failures_reach_patrol_without_private_data(monkeypatch):
+    source, rule = uid(), uid()
+    calls = []
+
+    def send(method, path, **kwargs):
+        calls.append((method, path, kwargs))
+        if path == "/rest/v1/admin_audit_events":
+            params = kwargs["params"]
+            assert params["select"] == "id" and params["event"] == "eq.request_failed"
+            assert params["created_at"].startswith("gte.") and params["limit"] == "100"
+            return httpx.Response(200, json=[{"id": source}])
+        if path in {"/rest/v1/agent_runs", "/rest/v1/agent_tasks"}:
+            return httpx.Response(200, json=[])
+        if path == "/rest/v1/admin_standing_rules":
+            return httpx.Response(200, json=[{"id": rule, "version": 2, "scope": "request_errors",
+                                             "allowed_action_ids": ["create_incident"]}])
+        assert path == "/rest/v1/rpc/apply_admin_rule"
+        assert kwargs["json"] == {"rule": rule, "expected_version": 2, "source": source,
+                                  "source_version": 1, "duty": "request_errors"}
+        return httpx.Response(200, json=True)
+
+    monkeypatch.setattr(db, "_send", send)
+    result = admin_patrol.run()["last_pass"]
+    assert result["findings"] == [{"source": source, "version": 1, "duty": "request_errors"}]
+    assert result["incidents_created"] == 1
+    assert not any("name" in str(call) or "resume" in str(call) for call in calls)

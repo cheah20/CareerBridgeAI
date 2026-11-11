@@ -13,6 +13,10 @@ MIME = {"pdf": "application/pdf",
 _STALE = {"stale_run", "stale_confirmation", "stale_analysis", "stale_mission"}
 
 
+class ResumeInUse(Exception):
+    pass
+
+
 class ResumeLimit(Exception):
     pass
 
@@ -120,7 +124,7 @@ def delete_resume(resume_id: str) -> bool:
         deleted = db.rpc("delete_seeker_resume", actor=_uid(), resume=row["id"])
     except db.Refused as exc:
         if exc.code == "resume_in_use":
-            raise HTTPException(409, "This resume is used by a coach session or saved plan. Keep it while that preparation is saved.") from None
+            raise ResumeInUse() from None
         raise
     if not deleted:
         return False

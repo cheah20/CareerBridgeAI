@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   tick:
+    if: ${{ vars.AGENT_TICK_URL != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

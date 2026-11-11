@@ -61,7 +61,11 @@ def resumes() -> list[dict]:
 
 @router.delete("/resumes/{resume_id}")
 def delete_resume(resume_id: str) -> dict:
-    if not seeker_store.delete_resume(resume_id):
+    try:
+        deleted = seeker_store.delete_resume(resume_id)
+    except seeker_store.ResumeInUse:
+        raise HTTPException(409, "This resume is used by a coach session or saved plan. Keep it while that preparation is saved.") from None
+    if not deleted:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found.")
     return {"deleted": True}
 

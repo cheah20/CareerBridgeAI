@@ -688,6 +688,13 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     }
     final a = detail!['application'] as Map;
     final ended = ['hired', 'rejected', 'withdrawn'].contains(a['status']);
+    final next = {
+      'applied': 'under_review',
+      'under_review': 'shortlisted',
+      'shortlisted': 'interview',
+      'interview': 'offer',
+      'offer': 'hired',
+    }[a['status']];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -710,7 +717,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         Wrap(
           children: [
             button('View resume', resume),
-            button('Schedule interview', interview, enabled: !ended),
+            button(
+              'Schedule interview',
+              interview,
+              enabled: next == 'interview',
+            ),
             for (final s in [
               'under_review',
               'shortlisted',
@@ -721,7 +732,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               button(
                 'Set ${words(s)}',
                 () => changeStatus(s),
-                enabled: !ended && a['status'] != s,
+                enabled: !ended && (s == 'rejected' || s == next),
               ),
           ],
         ),

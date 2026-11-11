@@ -33,6 +33,9 @@ def run():
         tasks = db.select("agent_tasks", select="id,attempts", state="in.(pending,running)", next_at=f"lt.{cutoff}",
                           order="next_at,id", limit="100")
         findings.extend({"source": r["id"], "version": r["attempts"], "duty": "prep_late"} for r in tasks)
+        errors = db.select("admin_audit_events", select="id", event="eq.request_failed",
+                           created_at=f"gte.{cutoff}", order="created_at,id", limit="100")
+        findings.extend({"source": r["id"], "version": 1, "duty": "request_errors"} for r in errors)
         rules = db.select("admin_standing_rules", select="id,version,scope,allowed_action_ids", enabled="eq.true",
                           expires_at=f"gt.{now.isoformat()}", order="id", limit="100")
         applied = 0

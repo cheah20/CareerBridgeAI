@@ -22,6 +22,7 @@ class Database:
         self.tables = {t: [] for t in ("company_members", "companies", "jobs", "applications", "resumes", "resume_analyses",
                                      "application_requests", "request_approvals", "application_status_history", "agent_runs", "agent_checkpoints", "seeker_profiles")}
         self.calls = []
+        self.audit = []
         self.contact_rule = True
         self.rule_notifications = 0
 
@@ -173,6 +174,14 @@ class Database:
 
     def send(self, method, path, **kw):
         self.calls.append((method, path, copy.deepcopy(kw)))
+        if path == "/rest/v1/admin_audit_events":
+            assert method == "POST"
+            row = kw["json"]
+            assert set(row) == {"id", "event"}
+            assert str(uuid.UUID(row["id"])) == row["id"]
+            assert row["event"] in {"request_failed", "request_refused"}
+            self.audit.append(copy.deepcopy(row))
+            return httpx.Response(201, json=[row])
         if path.startswith("/rest/v1/rpc/"):
             before = copy.deepcopy(self.tables)
             try:
@@ -263,7 +272,8 @@ def test_every_protected_route_refuses_wrong_role_and_disabled_user(journey):
             profiles[actors[good]]["account_status"] = "disabled"
             assert call(method, path, good, params={"company_id": c}, json={}).status_code == 403, path
             profiles[actors[good]]["account_status"] = "active"
-    assert not database.calls
+    assert database.audit
+    assert all(path == "/rest/v1/admin_audit_events" for _, path, _ in database.calls)
 
 
 JOB = {"title": "Data analyst", "description": "Review data", "work_type": "full_time", "work_mode": "remote", "experience_level": "entry"}
@@ -297,7 +307,9 @@ def test_every_recruiter_route_refuses_other_company_before_sensitive_work(journ
         for method in route.methods:
             response = call(method, path, "foreign", params={"company_id": c}, json=body_for(path, journey))
             assert response.status_code == 404, (path, response.text)
-    assert all(method == "GET" and path.startswith("/rest/v1/") for method, path, _ in database.calls)
+    assert all((method == "GET" and path.startswith("/rest/v1/")) or
+               (method == "POST" and path == "/rest/v1/admin_audit_events") for method, path, _ in database.calls)
+    assert database.audit
 
 
 def test_seeker_foreign_ids_are_hidden(journey):

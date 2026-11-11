@@ -66,6 +66,49 @@ void main() {
     client.close();
   });
 
+  testWidgets('docx clearly explains the layout download and extracted text', (
+    tester,
+  ) async {
+    final client = MockClient(
+      (request) async => http.Response(
+        jsonEncode({
+          'document': base64Encode(utf8.encode('synthetic document')),
+          'pages': [
+            {
+              'number': 1,
+              'text': 'Extracted SQL experience',
+              'image': null,
+              'confidence': null,
+              'boxes': [],
+            },
+          ],
+          'layout_problems': [],
+          'proofs': [],
+        }),
+        200,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          seekerApiProvider.overrideWithValue(SeekerApi(client, () => access)),
+        ],
+        child: const MaterialApp(home: XrayPage(entryId: 'sample')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Download uploaded document'), findsOneWidget);
+    expect(find.text('Extracted SQL experience'), findsOneWidget);
+    expect(
+      find.text(
+        'DOCX layout preview is unavailable. Read the extracted text below, or download your document to check its original layout.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Page 1'), findsNothing);
+    client.close();
+  });
+
   testWidgets('failed private request shows no stale resume and can retry', (
     tester,
   ) async {

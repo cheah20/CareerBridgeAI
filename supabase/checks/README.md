@@ -52,3 +52,9 @@ Request drafts in this round are entered by a recruiter. These functions do not 
 ### Recruiter backend
 
 `recruiter_backend_check.sql` adds checks for job close, reopen and deletion, private run checkpoints, stale writes, duplicate preparation, seeker-only job coverage, linked questions, current standing rules and revoked membership. Reopened jobs need another admin review. Model questions need an enabled, unexpired rule in the approval scope allowing `prepare_evidence_request`; recruiter approval of the exact question is still required before sharing. Candidate replies do not update reports until the recruiter explicitly continues preparation. Run this check on a disposable database after all migrations; its fixtures roll back.
+
+### Status actors and error records
+
+`jobs_applications_check.sql` also checks the actor on apply, every forward status change and withdrawal, and refuses backward changes and skipped stages. `rejection_reasons_check.sql` checks the recruiter actor on rejection.
+
+`review_fixes_check.sql` checks immutable structural error events, browser read and write isolation, and recent server-error alerts. Incident preparation requires a current enabled rule, the expected rule and source versions, and a source event within ten minutes. Refused requests are audited but do not count as server failures. Duplicate incident preparation is refused. All fixtures roll back.
