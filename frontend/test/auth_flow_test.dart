@@ -134,7 +134,7 @@ void main() {
     );
 
     expect(container.read(sessionProvider).role, UserRole.jobSeeker);
-    expect(find.text('Your career this week'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 
   testWidgets('sign-up sends the chosen role and asks to confirm the email', (
@@ -216,7 +216,7 @@ void main() {
       auth: accounts(savedToken: 'token:$seekerEmail'),
       profiles: roles,
     );
-    expect(find.text('Your career this week'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();

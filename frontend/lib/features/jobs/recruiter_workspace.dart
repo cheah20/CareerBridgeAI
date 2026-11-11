@@ -208,6 +208,29 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     });
   }
 
+  Future<void> uploadProof() async {
+    final selected = companyId;
+    if (selected == null) return;
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+    );
+    if (file == null || !mounted || companyId != selected) {
+      return;
+    }
+    await act(() async {
+      final bytes = await file.xFile.readAsBytes();
+      if (!mounted || companyId != selected) return;
+      await api.api.uploadProof(
+        selected,
+        bytes,
+        file.name.split('.').last.toLowerCase(),
+      );
+      if (mounted) setState(() => notice = 'Proof uploaded for Admin review.');
+      await refresh();
+    });
+  }
+
   Future<void> editCompany() async {
     final fields = {
       for (final k in [
@@ -364,9 +387,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       return;
     }
     if (d['sent'] == true) {
-      setState(
-        () => notice = 'An email about this change was already sent.',
-      );
+      setState(() => notice = 'An email about this change was already sent.');
       return;
     }
     final yes = await showDialog<bool>(
@@ -960,6 +981,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                       'rejection_reason',
                     ]),
                     button('Edit company', editCompany),
+                    button('Upload proof', uploadProof),
+                    const Text(
+                      'One PDF or image up to 10 MB. A new upload replaces the previous proof.',
+                    ),
                   ],
                 ),
                 'applicants' || 'interviews' => applicantList(),

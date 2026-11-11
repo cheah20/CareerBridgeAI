@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
@@ -16,6 +17,7 @@ class FakeSeekerApi extends SeekerApi {
     : super(MockClient((_) async => http.Response('', 500)), () => null);
   final writes = <Map<String, dynamic>>[];
   bool fail = false;
+  bool empty = false;
   final profile = <String, dynamic>{
     'headline': 'Graduate',
     'summary': '',
@@ -70,8 +72,30 @@ class FakeSeekerApi extends SeekerApi {
       }
       return {};
     }
+    if (path == '/logbook') {
+      return empty
+          ? []
+          : [
+              {'score': 73},
+            ];
+    }
+    if (path == '/jobs/recommended?limit=3') {
+      return empty
+          ? []
+          : [
+              {'id': 'job', 'title': 'Data analyst', 'location': 'Remote'},
+            ];
+    }
+    if (path == '/applications?limit=100&offset=0') {
+      return empty
+          ? []
+          : [
+              {'id': 'application'},
+            ];
+    }
     if (path == '/profile') return Map<String, dynamic>.from(profile);
     if (path == '/resumes') {
+      if (empty) return [];
       if (writes.any((w) => w['method'] == 'DELETE')) return [];
       return [
         {'id': 'resume', 'file_name': 'example.pdf'},
@@ -128,8 +152,45 @@ void main() {
     final api = FakeSeekerApi();
     await showPage(tester, api, const SeekerOverviewPage());
     expect(find.text('Saved resumes: 1'), findsOneWidget);
+    expect(find.text('Latest analysis score: 73'), findsOneWidget);
+    expect(find.text('Applications: 1'), findsOneWidget);
+    expect(find.text('Data analyst'), findsOneWidget);
+    expect(find.text('Upload a resume'), findsOneWidget);
+    expect(api.writes, isEmpty);
     expect(find.text('1 total steps'), findsOneWidget);
     expect(find.text('1 prepared skills'), findsOneWidget);
+  });
+
+  testWidgets('home shows honest empty and error states', (tester) async {
+    final api = FakeSeekerApi()..empty = true;
+    await showPage(tester, api, const SeekerOverviewPage());
+    expect(find.text('Applications: 0'), findsOneWidget);
+    expect(find.textContaining('No analysis yet.'), findsOneWidget);
+    expect(find.textContaining('No recommendations yet.'), findsOneWidget);
+    expect(find.text('Data analyst'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    api.fail = true;
+    await showPage(tester, api, const SeekerOverviewPage());
+    expect(find.textContaining('Please try again.'), findsWidgets);
+    expect(find.text('Applications: 0'), findsNothing);
+    expect(api.writes, isEmpty);
+  });
+
+  testWidgets('profile shows empty sections and read errors without saves', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi()..empty = true;
+    await showPage(tester, api, const ResumeProfilePage());
+    expect(find.text('No saved resumes yet.'), findsOneWidget);
+    expect(find.text('No education saved yet.'), findsOneWidget);
+    expect(find.text('No experience saved yet.'), findsOneWidget);
+    expect(api.writes, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    api.fail = true;
+    await showPage(tester, api, const ResumeProfilePage());
+    expect(find.textContaining('Please try again.'), findsWidgets);
+    expect(find.text('Save profile'), findsNothing);
+    expect(api.writes, isEmpty);
   });
 
   testWidgets('resume deletion needs confirmation and refreshes the list', (
@@ -213,6 +274,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Build a query'), findsOneWidget);
   });
+
+  test(
+    'proof adapter scopes multipart writes and refuses invalid files',
+    () async {
+      final seen = <http.Request>[];
+      final api = SeekerApi(
+        MockClient((request) async {
+          seen.add(request);
+          expect(request.url.path, '/recruiter/company/proof');
+          expect(request.url.queryParameters, {'company_id': 'company'});
+          expect(request.headers['Authorization'], isNotNull);
+          expect(
+            request.headers['content-type'],
+            contains('multipart/form-data'),
+          );
+          expect(request.body, contains('application/pdf'));
+          return http.Response('{}', 200);
+        }),
+        () => const String.fromEnvironment('TEST_ACCESS_TOKEN'),
+      );
+      await expectLater(
+        api.uploadProof('company', Uint8List.fromList([1]), 'html'),
+        throwsException,
+      );
+      expect(seen, isEmpty);
+      await api.uploadProof(
+        'company',
+        Uint8List.fromList(utf8.encode('%PDF-1.7')),
+        'pdf',
+      );
+      expect(seen, hasLength(1));
+    },
+  );
 
   test('HTTP adapter refuses guests before making a request', () async {
     var called = false;

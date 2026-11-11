@@ -1,7 +1,9 @@
-from typing import Annotated, Literal
-from uuid import UUID
+import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from typing import Annotated, Literal
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
 
 from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core import scope
@@ -321,3 +323,49 @@ def continue_report(application_id: UUID, run_id: UUID, company_id: CompanyId, b
 @admin.get("/rejection-trends")
 def rejection_trends():
     return db.rpc("rejection_trends", actor=store.uid())
+
+
+def proof_company(company_id: CompanyId):
+    store.membership(company_id)
+    return company_id
+
+
+@recruiter.post("/company/proof")
+async def upload_proof(company_id: Annotated[UUID, Depends(proof_company)], file: Annotated[UploadFile, File()]):
+    from app.services.resume_text import MAX_FILE_BYTES, UnsupportedFile, detect_kind
+
+    data = await file.read(MAX_FILE_BYTES + 1)
+    if not data or len(data) > MAX_FILE_BYTES:
+        raise HTTPException(400, "Choose a nonempty proof file up to 10 MB.")
+    try:
+        kind = detect_kind(data)
+    except UnsupportedFile:
+        raise HTTPException(400, "Choose a PDF, PNG, JPEG or WebP proof file.") from None
+    types = {"pdf": "application/pdf", "png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
+    if kind not in types or file.content_type != types[kind]:
+        raise HTTPException(400, "Choose a PDF, PNG, JPEG or WebP proof file.")
+    store.membership(company_id)
+    path = f"{company_id}/{uuid4()}.{kind}"
+    db.upload(path, data, types[kind], bucket="company-documents")
+    try:
+        previous = db.rpc("set_company_proof", actor=store.uid(), company=str(company_id), path=path)["previous"]
+    except db.Refused:
+        db.remove(path, bucket="company-documents")
+        raise
+    if previous and re.fullmatch(rf"{company_id}/[0-9a-f-]{{36}}\.(pdf|png|jpeg|webp)", previous):
+        db.remove(previous, bucket="company-documents")
+    return {"uploaded": True}
+
+
+@admin.get("/companies/{company_id}/proof", response_class=Response)
+def view_proof(company_id: UUID):
+    row = store.required(db.one("companies", id=eq(company_id), select="proof_document_path"))
+    path = row.get("proof_document_path")
+    types = {"pdf": "application/pdf", "png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
+    extension = (path or "").rsplit(".", 1)[-1]
+    if not path or not re.fullmatch(rf"{company_id}/[0-9a-f-]{{36}}\.(pdf|png|jpeg|webp)", path):
+        raise HTTPException(404, "Proof not found.")
+    content = db.download(path, bucket="company-documents")
+    db.rpc("record_company_proof_view", actor=store.uid(), company=str(company_id))
+    return Response(content, media_type=types[extension], headers={
+        "Cache-Control": "no-store", "Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff"})

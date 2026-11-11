@@ -103,6 +103,10 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CardHeader(title: labels[key]!),
+        if (rows.isEmpty)
+          Text(
+            'No ${key == "education" ? "education" : "experience"} saved yet.',
+          ),
         for (final (index, row) in rows.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),

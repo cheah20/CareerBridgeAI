@@ -71,7 +71,7 @@ void main() {
 
       await logIn(tester, seekerEmail, 'correct-password');
 
-      expect(find.text('Your career this week'), findsOneWidget);
+      expect(find.text('Welcome back'), findsOneWidget);
       expect(find.text('Server offline, retry'), findsOneWidget);
     },
   );

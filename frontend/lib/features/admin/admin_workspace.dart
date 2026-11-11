@@ -6,6 +6,7 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
+import '../jobs/resume_viewer.dart';
 
 class AdminWorkspace extends ConsumerStatefulWidget {
   const AdminWorkspace({super.key, required this.page, this.preview});
@@ -265,6 +266,48 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     );
   }
 
+  Future<void> _proof(Map row) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final response = await ref
+          .read(jobsApiProvider)
+          .api
+          .send('/admin/companies/${row['id']}/proof', absolute: true);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final mime = response.headers['content-type']!.split(';').first;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Company proof'),
+          content: SizedBox(
+            width: 850,
+            height: 600,
+            child: mime.startsWith('image/')
+                ? Image.memory(response.bodyBytes)
+                : ResumeViewer(bytes: response.bodyBytes, mime: mime),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Proof is unavailable. Please refresh and try again.',
+        );
+      }
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Future<void> _trace(Map row) async {
     setState(() => _busy = true);
     try {
@@ -348,6 +391,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         ],
       ],
       'companies' => [
+        TextButton(
+          onPressed: _busy ? null : () => _proof(row),
+          child: const Text('View proof'),
+        ),
         for (final decision in ['verified', 'rejected'])
           action(
             decision == 'verified'

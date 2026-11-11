@@ -84,17 +84,17 @@ def rpc(name: str, **args):
     return _send("POST", f"/rest/v1/rpc/{name}", json=args).json()
 
 
-def upload(path: str, data: bytes, mime: str) -> None:
-    _send("POST", f"/storage/v1/object/{BUCKET}/{path}", content=data,
+def upload(path: str, data: bytes, mime: str, bucket: str = BUCKET) -> None:
+    _send("POST", f"/storage/v1/object/{bucket}/{path}", content=data,
           headers={"Content-Type": mime, "x-upsert": "true"})
 
 
-def download(path: str) -> bytes:
-    return _send("GET", f"/storage/v1/object/{BUCKET}/{path}").content
+def download(path: str, bucket: str = BUCKET) -> bytes:
+    return _send("GET", f"/storage/v1/object/{bucket}/{path}").content
 
 
-def remove(path: str) -> None:
-    _send("DELETE", f"/storage/v1/object/{BUCKET}/{path}")
+def remove(path: str, bucket: str = BUCKET) -> None:
+    _send("DELETE", f"/storage/v1/object/{bucket}/{path}")
 
 
 def eq(value) -> str:

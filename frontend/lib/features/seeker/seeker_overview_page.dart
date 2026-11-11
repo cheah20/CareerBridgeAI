@@ -19,10 +19,69 @@ class SeekerOverviewPage extends ConsumerWidget {
       children: [
         const PageHeader(
           kicker: 'Your saved progress',
-          title: 'Your career this week',
+          title: 'Welcome back',
+          subtitle:
+              'Discover opportunities and keep track of your career progress.',
           trailing: ServerStatusChip(),
         ),
         const SizedBox(height: 20),
+        ref
+            .watch(latestAnalysesProvider)
+            .when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => RetryMessage(
+                '$e',
+                () => ref.invalidate(latestAnalysesProvider),
+              ),
+              data: (rows) => Text(
+                rows.isEmpty
+                    ? 'No analysis yet. Upload a resume to get started.'
+                    : 'Latest analysis score: ${rows.first['score']}',
+              ),
+            ),
+        ref
+            .watch(applicationCountProvider)
+            .when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => RetryMessage(
+                '$e',
+                () => ref.invalidate(applicationCountProvider),
+              ),
+              data: (count) => Text('Applications: $count'),
+            ),
+        FilledButton.icon(
+          onPressed: () => context.go('/seeker/analyse'),
+          icon: const Icon(Icons.upload_file),
+          label: const Text('Upload a resume'),
+        ),
+        const CardHeader(title: 'Top recommended jobs'),
+        ref
+            .watch(homeRecommendationsProvider)
+            .when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => RetryMessage(
+                '$e',
+                () => ref.invalidate(homeRecommendationsProvider),
+              ),
+              data: (rows) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (rows.isEmpty)
+                    const Text(
+                      'No recommendations yet. Review your resume profile or browse jobs.',
+                    ),
+                  for (final row in rows.take(3))
+                    ListTile(
+                      title: Text('${row['title']}'),
+                      subtitle: Text('${row['location'] ?? ''}'),
+                      trailing: TextButton(
+                        onPressed: () => context.go('/seeker/jobs'),
+                        child: const Text('Browse jobs'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         resumes.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>
@@ -60,6 +119,8 @@ class SeekerOverviewPage extends ConsumerWidget {
           },
         ),
         for (final link in {
+          '/seeker/applications': 'My applications',
+          '/seeker/jobs': 'Browse jobs',
           '/seeker/resume': 'Resume profile',
           '/seeker/roadmap': 'Learning roadmap',
           '/seeker/interview': 'Interview prep',
