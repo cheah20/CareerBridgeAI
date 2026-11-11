@@ -65,9 +65,9 @@ def kick() -> None:
 
 
 def run_tick() -> dict:
-    from app.agents import admin_patrol
+    from app.agents import admin_patrol, emails
 
     maintenance = db.rpc("admin_maintenance")
     notifications = db.rpc("deliver_recruiter_notifications")
     return {"tasks": run_due(), "maintenance": maintenance, "notifications": notifications,
-            "patrol": admin_patrol.run()}
+            "emails": emails.deliver(), "patrol": admin_patrol.run()}

@@ -94,6 +94,25 @@ def download(application_id, company):
     return db.download(resume["storage_path"]), resume["mime_type"]
 
 
+def email_draft(application_id, company):
+    from app.services import mail
+
+    a = application(application_id, company)
+    j = job(a["job_id"], company)
+    draft = {"available": mail.configured(), "history_id": None, "kind": None, "subject": None, "body": None, "sent": False}
+    latest = db.one("application_status_history", application_id=eq(a["id"]), select="id,to_status",
+                    order="changed_at.desc,id.desc")
+    if latest is None or latest["to_status"] in ("applied", "withdrawn"):
+        return draft
+    name = required(db.one("companies", id=eq(company), select="name"))["name"]
+    seeker = required(db.one("profiles", id=eq(a["seeker_id"]), select="full_name"))
+    kind = "interview_arranged" if latest["to_status"] == "interview" else "status_changed"
+    subject, body = mail.render(kind, name=seeker["full_name"], job=j["title"], company=name,
+                                status=latest["to_status"], interview=a)
+    sent = db.one("application_emails", history_id=eq(latest["id"]), select="id") is not None
+    return {**draft, "history_id": latest["id"], "kind": kind, "subject": subject, "body": body, "sent": sent}
+
+
 def entry_for_application(application_id, company):
     row = application(application_id, company)
     analysis = db.one("resume_analyses", resume_id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),

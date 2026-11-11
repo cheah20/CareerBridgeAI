@@ -155,6 +155,31 @@ def interview(application_id: UUID, company_id: CompanyId, body: s.Interview):
                   interview=body.model_dump(mode="json"))
 
 
+@recruiter.get("/applications/{application_id}/email", response_model=s.EmailDraft)
+def email_draft(application_id: UUID, company_id: CompanyId):
+    return store.email_draft(application_id, company_id)
+
+
+@recruiter.post("/applications/{application_id}/email", response_model=s.EmailQueued)
+def send_email(application_id: UUID, company_id: CompanyId, body: s.EmailSend):
+    draft = store.email_draft(application_id, company_id)
+    if not draft["available"]:
+        raise HTTPException(503, "Email is not set up on this server.")
+    # the recruiter approves the exact text they saw
+    if (draft["history_id"], draft["subject"], draft["body"]) != (body.history_id, body.subject, body.body):
+        raise HTTPException(409, "The email changed. Review it again before sending.")
+    try:
+        row = db.rpc("queue_application_email", actor=store.uid(), application=str(application_id), history=body.history_id,
+                     exact_subject=body.subject, exact_body=body.body)
+    except db.Refused as exc:
+        if exc.code == "email_already_sent":
+            raise HTTPException(409, "This email was already sent.") from None
+        if exc.code == "email_unavailable":
+            raise HTTPException(409, "There is no recent change to email about.") from None
+        raise
+    return {"id": row["id"], "kind": row["kind"], "state": row["state"]}
+
+
 @recruiter.get("/applications/{application_id}/resume", response_class=Response)
 def resume(application_id: UUID, company_id: CompanyId):
     content, mime = store.download(application_id, company_id)

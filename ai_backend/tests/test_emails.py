@@ -1,0 +1,119 @@
+import logging
+import smtplib
+
+import pytest
+
+from app.agents import emails
+from app.core.config import get_settings
+from app.db import supabase as db
+from app.services import mail
+from tests.test_jobs_api import journey  # noqa: F401  the shared fake database
+
+PRIVATE = {"name": "Aina Example", "job": "Data analyst", "company": "Synthetic Company"}
+
+
+@pytest.fixture
+def configured(monkeypatch):
+    monkeypatch.setattr(mail, "configured", lambda: True)
+
+
+def test_emails_link_to_the_app_and_never_carry_reasons_or_notes():
+    subject, body = mail.render("status_changed", status="rejected", **PRIVATE)
+    assert "Data analyst" in subject and "Aina" in body
+    for word in ("skills", "experience", "reason", "note"):
+        assert word not in body.lower()
+    subject, body = mail.render("interview_arranged", interview={
+        "interview_at": "2026-12-01T09:00:00Z", "interview_mode": "video", "interview_link": "https://example.test/room",
+        "interview_note": "Private recruiter note"}, **PRIVATE)
+    assert "2026-12-01T09:00:00Z" in body and "https://example.test/room" in body
+    assert "Private recruiter note" not in body
+    subject, body = mail.render("application_received", **PRIVATE)
+    assert subject.startswith("We received") and "Synthetic Company" in body
+    assert mail.render("status_changed", status="shortlisted", **PRIVATE)[1].count("shortlisted") == 1
+
+
+def test_delivery_sends_claimed_rows_and_reports_each_outcome(monkeypatch, configured, caplog):
+    calls, sent = [], []
+    rows = [{"id": "e1", "kind": "application_received", "subject": None, "body": None, "address": "a@example.test",
+             "status": "applied", "interview_at": None, "interview_mode": None, "interview_place": None, "interview_link": None, **PRIVATE},
+            {"id": "e2", "kind": "status_changed", "subject": "Approved subject", "body": "Approved body", "address": "b@example.test",
+             "status": "shortlisted", **PRIVATE}]
+
+    def rpc(name, **args):
+        calls.append((name, args))
+        return rows if name == "claim_application_emails" else True
+
+    def send(address, subject, body):
+        if address == "b@example.test":
+            raise smtplib.SMTPException("refused")
+        sent.append((address, subject, body))
+
+    monkeypatch.setattr(db, "rpc", rpc)
+    monkeypatch.setattr(mail, "send", send)
+    with caplog.at_level(logging.WARNING):
+        assert emails.deliver() == {"sent": 1, "failed": 1}
+    assert sent == [("a@example.test", *mail.render("application_received", **PRIVATE))]
+    assert calls[1:] == [("finish_application_email", {"email": "e1", "outcome": "sent"}),
+                         ("finish_application_email", {"email": "e2", "outcome": "failed"})]
+    assert "b@example.test" not in caplog.text and "Approved body" not in caplog.text
+
+
+def test_unconfigured_mail_sends_nothing_and_touches_no_storage(monkeypatch):
+    monkeypatch.setattr(db, "rpc", lambda *a, **kw: pytest.fail("storage was used"))
+    assert get_settings().mail_provider == ""
+    assert emails.deliver() == {"sent": 0, "failed": 0}
+    with pytest.raises(mail.MailUnavailable):
+        mail.send("a@example.test", "s", "b")
+
+
+def test_console_mail_logs_only_a_count(monkeypatch, caplog):
+    monkeypatch.setattr(mail, "get_settings", lambda: type("S", (), {"mail_provider": "console"})())
+    with caplog.at_level(logging.INFO):
+        mail.send("a@example.test", "Secret subject", "Secret body")
+    assert "email_sent count=1" in caplog.text
+    assert "a@example.test" not in caplog.text and "Secret" not in caplog.text
+
+
+def test_recruiter_approves_the_exact_email_once_per_change(journey, configured):  # noqa: F811
+    database, call, _, c, _, a, _, _, _ = journey
+    path = f"/recruiter/applications/{a}/email?company_id={c}"
+    draft = call("GET", path).json()
+    assert draft == {"available": True, "history_id": None, "kind": None, "subject": None, "body": None, "sent": False}
+    database.tables["application_status_history"].append({"id": 1, "application_id": a, "to_status": "applied", "changed_at": "2026-11-01T00:00:00Z"})
+    assert call("GET", path).json()["history_id"] is None
+    assert call("PUT", f"/recruiter/applications/{a}/status?company_id={c}", json={"status": "under_review"}).status_code == 200
+    draft = call("GET", path).json()
+    assert draft["kind"] == "status_changed" and draft["sent"] is False and "under review" in draft["body"]
+    assert "Aina" in draft["body"] and "Data analyst" in draft["subject"]
+    changed = {**draft, "body": draft["body"] + " and bring your IC"}
+    send = {key: changed[key] for key in ("history_id", "subject", "body")}
+    assert call("POST", path, json=send).status_code == 409
+    assert database.tables["application_emails"] == []
+    send["body"] = draft["body"]
+    queued = call("POST", path, json=send)
+    assert queued.status_code == 200 and queued.json()["kind"] == "status_changed"
+    row = database.tables["application_emails"][0]
+    assert row["approved_by"] == str(journey[2]["recruiter"]) and row["subject"] == draft["subject"]
+    assert call("POST", path, json=send).status_code == 409
+    assert call("GET", path).json()["sent"] is True
+    assert call("GET", path, "foreign").status_code == 404
+    assert call("POST", path, "foreign", json=send).status_code == 404
+    assert len(database.tables["application_emails"]) == 1
+
+
+def test_interview_email_needs_the_saved_details_and_no_server_mail_means_no_send(journey, monkeypatch):  # noqa: F811
+    database, call, _, c, _, a, _, _, _ = journey
+    path = f"/recruiter/applications/{a}/email?company_id={c}"
+    for step in ({"status": "under_review"}, {"status": "shortlisted"}):
+        response = call("PUT", f"/recruiter/applications/{a}/status?company_id={c}", json=step)
+        assert response.status_code == 200, response.text
+    body = {"interview_at": "2026-12-01T10:00:00Z", "interview_mode": "phone"}
+    response = call("PUT", f"/recruiter/applications/{a}/interview?company_id={c}", json=body)
+    assert response.status_code == 200, response.text
+    draft = call("GET", path).json()
+    assert draft["available"] is False and draft["kind"] == "interview_arranged" and "by phone" in draft["body"]
+    send = {key: draft[key] for key in ("history_id", "subject", "body")}
+    assert call("POST", path, json=send).status_code == 503
+    assert database.tables["application_emails"] == []
+    monkeypatch.setattr(mail, "configured", lambda: True)
+    assert call("POST", path, json=send).json()["kind"] == "interview_arranged"

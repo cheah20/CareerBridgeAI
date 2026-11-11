@@ -41,6 +41,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   String? selectedJob;
   String? status;
   String? error;
+  String? notice;
   bool busy = false;
   int offset = 0;
   int jobOffset = 0;
@@ -340,6 +341,69 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       );
       await refresh();
     });
+    if (mounted && detail != null) await emailCandidate();
+  }
+
+  // the recruiter sees the exact email and nothing goes out without their click
+  Future<void> emailCandidate() async {
+    Map? draft;
+    await act(() async {
+      draft = await call('/applications/${widget.id}/email') as Map;
+    });
+    final d = draft;
+    if (!mounted || d == null) return;
+    if (d['available'] != true) {
+      setState(
+        () => notice =
+            'Email is not set up on this server, so no email was sent.',
+      );
+      return;
+    }
+    if (d['history_id'] == null) {
+      setState(() => notice = 'There is no status change to email about yet.');
+      return;
+    }
+    if (d['sent'] == true) {
+      setState(
+        () => notice = 'An email about this change was already sent.',
+      );
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Send this email?'),
+        content: SizedBox(
+          width: 600,
+          child: SingleChildScrollView(
+            child: SelectableText('Subject: ${d['subject']}\n\n${d['body']}'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Do not send'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Send this email'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await act(() async {
+      await call(
+        '/applications/${widget.id}/email',
+        method: 'POST',
+        body: {
+          'history_id': d['history_id'],
+          'subject': d['subject'],
+          'body': d['body'],
+        },
+      );
+      if (mounted) setState(() => notice = 'The email is on its way.');
+    });
   }
 
   Future<void> interview() async {
@@ -376,6 +440,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       );
       await refresh();
     });
+    if (mounted && detail != null) await emailCandidate();
   }
 
   Future<void> resume() async {
@@ -734,8 +799,14 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                 () => changeStatus(s),
                 enabled: !ended && (s == 'rejected' || s == next),
               ),
+            button(
+              'Email candidate',
+              emailCandidate,
+              enabled: a['status'] != 'applied' && a['status'] != 'withdrawn',
+            ),
           ],
         ),
+        if (notice != null) Text(notice!),
         button('Prepare evidence report', prepare),
         if (report != null) ...[
           Text('${report!['marker']}'),

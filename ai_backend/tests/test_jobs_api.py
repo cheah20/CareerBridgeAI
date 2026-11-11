@@ -20,7 +20,8 @@ def uid():
 class Database:
     def __init__(self):
         self.tables = {t: [] for t in ("company_members", "companies", "jobs", "applications", "resumes", "resume_analyses",
-                                     "application_requests", "request_approvals", "application_status_history", "agent_runs", "agent_checkpoints", "seeker_profiles")}
+                                     "application_requests", "request_approvals", "application_status_history", "agent_runs", "agent_checkpoints", "seeker_profiles",
+                                     "profiles", "application_emails")}
         self.calls = []
         self.audit = []
         self.contact_rule = True
@@ -115,6 +116,16 @@ class Database:
                 row["rejection_reason"] = a["reason"]
             row.update(status=next_status, **a.get("interview", {}))
             return row
+        if name == "queue_application_email":
+            row = self.actor_application(a)
+            latest = max(self.tables["application_status_history"], key=lambda h: h["id"])
+            if latest["id"] != a["history"] or latest["to_status"] in ("applied", "withdrawn"):
+                raise db.Refused("email_unavailable")
+            if self.one("application_emails", history_id=a["history"]):
+                raise db.Refused("email_already_sent")
+            return self.add("application_emails", application_id=row["id"], recipient_id=row["seeker_id"], history_id=a["history"],
+                            kind="interview_arranged" if latest["to_status"] == "interview" else "status_changed",
+                            subject=a["exact_subject"], body=a["exact_body"], approved_by=a["actor"], state="queued")
         if name == "save_application_request":
             self.actor_application(a)
             if not a["request"]:
@@ -240,6 +251,7 @@ def journey(monkeypatch, profiles, client):
     database.add("resume_analyses", resume_id=resume["id"], owner_id=str(actors["job_seeker"]), state="completed",
                  result={"profile": {"skills": ["SQL"]}, "assessment": {}, "markdown": "SQL", "clean_markdown": "SQL"})
     database.add("seeker_profiles", user_id=str(actors["job_seeker"]), skills=["SQL"])
+    database.tables["profiles"].append({"id": str(actors["job_seeker"]), "full_name": "Aina Example"})
     request = database.add("application_requests", application_id=application["id"], draft="Please describe your SQL experience.", version=1, shared_at=None, reply=None)
     run_id = uid()
     tokens = {role: make_token(actor) for role, actor in actors.items()}
@@ -290,6 +302,8 @@ def body_for(path, j):
         return {"interview_at": "2026-12-01T10:00:00Z", "interview_mode": "phone"}
     if path.endswith("/status"):
         return {"status": "shortlisted"}
+    if path.endswith("/email"):
+        return {"history_id": 1, "subject": "Subject", "body": "Body"}
     if path.endswith("/approve"):
         return {"expected_version": 1, "exact_draft": "Please describe your SQL experience.", "expiry": (datetime.now(UTC) + timedelta(hours=1)).isoformat()}
     if path.endswith("/share"):

@@ -121,6 +121,27 @@ class Share(Input):
     approval_id: UUID
 
 
+class EmailDraft(BaseModel):
+    available: bool
+    history_id: int | None = None
+    kind: Literal["status_changed", "interview_arranged"] | None = None
+    subject: str | None = None
+    body: str | None = None
+    sent: bool = False
+
+
+class EmailSend(Input):
+    history_id: int = Field(ge=1)
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class EmailQueued(BaseModel):
+    id: UUID
+    kind: str
+    state: str
+
+
 class Reply(Input):
     response: str = Field(min_length=1, max_length=5000)
 

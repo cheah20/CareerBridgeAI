@@ -30,3 +30,13 @@ Configure these backend environment settings before enabling the scheduled workf
 - `TICK_OIDC_REF`: the allowed branch reference.
 
 Set the repository variables `AGENT_TICK_URL` to the HTTPS `/internal/tick` endpoint and `AGENT_TICK_AUDIENCE` to the same audience. The job skips while the URL is empty. It uses a short-lived GitHub identity with only identity-token permission; no additional repository secrets are needed.
+
+## Email
+
+Application emails go out from the scheduled tick. Leave `MAIL_PROVIDER` empty to send nothing; the recruiter pages then say that email is not set up.
+
+- `MAIL_PROVIDER`: `console` only logs that an email went out (for demos and tests), `smtp` sends it.
+- `MAIL_FROM`, `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_USER`, `MAIL_SMTP_PASSWORD`: the SMTP account, used only with `smtp`.
+- `APP_URL`: the public web address linked from every email.
+
+A seeker gets a receipt when they apply. Emails about a status change or an interview go out only after the recruiter reads the exact text and clicks "Send this email"; the text is kept until it is sent and then cleared. Seekers can switch off the status emails in their settings; interview details are always sent.

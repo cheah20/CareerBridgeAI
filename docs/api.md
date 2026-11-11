@@ -25,6 +25,9 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/admin/home` | `home.admin_home` |
 | GET | `/admin/jobs` | `jobs.review_jobs` |
 | POST | `/admin/jobs/{job_id}/review` | `jobs.review_job` |
+| GET | `/admin/models` | `admin.models` |
+| POST | `/admin/models/rollback` | `admin.rollback_model` |
+| POST | `/admin/models/{version}/deploy` | `admin.deploy_model` |
 | GET | `/admin/patrol` | `admin.patrol_status` |
 | POST | `/admin/patrol/run` | `admin.patrol_run` |
 | GET | `/admin/rejection-trends` | `jobs.rejection_trends` |
@@ -41,6 +44,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/jobs/{job_id}` | `jobs.published_detail` |
 | GET | `/me` | `users.read_me` |
 | GET | `/recruiter/applications/{application_id}` | `jobs.applicant` |
+| GET | `/recruiter/applications/{application_id}/email` | `jobs.email_draft` |
+| POST | `/recruiter/applications/{application_id}/email` | `jobs.send_email` |
 | PUT | `/recruiter/applications/{application_id}/interview` | `jobs.interview` |
 | POST | `/recruiter/applications/{application_id}/report` | `jobs.prepare_report` |
 | GET | `/recruiter/applications/{application_id}/report/{run_id}` | `jobs.report` |
@@ -96,6 +101,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/seeker/logbook/{entry_id}/xray` | `seeker.xray` |
 | GET | `/seeker/missions` | `seeker.missions` |
 | POST | `/seeker/missions/{mission_id}/steps/{n}/done` | `seeker.step_done` |
+| GET | `/seeker/emails` | `admin.email_settings` |
+| PUT | `/seeker/emails` | `admin.set_emails` |
 | GET | `/seeker/notifications` | `admin.notifications` |
 | POST | `/seeker/notifications/{notification}/read` | `admin.mark_read` |
 | GET | `/seeker/profile` | `seeker.profile` |

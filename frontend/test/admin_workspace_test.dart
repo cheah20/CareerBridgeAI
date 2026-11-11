@@ -98,6 +98,87 @@ void main() {
     expect(requests, 0);
   });
 
+  testWidgets('models page lists versions and changes the live one only after confirmation', (
+    tester,
+  ) async {
+    final calls = <http.Request>[];
+    var live = 'v2';
+    final client = MockClient((request) async {
+      calls.add(request);
+      if (request.method == 'POST') {
+        expect(request.url.path, '/admin/models/v1/deploy');
+        live = 'v1';
+      } else {
+        expect(request.url.path, '/admin/models');
+      }
+      return http.Response(
+        jsonEncode({
+          'deployed': live,
+          'rollback_to': live == 'v2' ? 'v1' : 'v2',
+          'versions': [
+            {
+              'version': 'v1',
+              'status': live == 'v1' ? 'deployed' : 'previous',
+              'algorithm': 'Random Forest',
+              'metrics': {'f1_macro': 0.66},
+            },
+            {
+              'version': 'v2',
+              'status': live == 'v2' ? 'deployed' : 'previous',
+              'algorithm': 'Linear SVM',
+              'metrics': {'f1_macro': 0.71},
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    await showPage(tester, const AdminWorkspace(page: 'models'), client);
+    expect(find.text('Live version: v2'), findsOneWidget);
+    expect(find.text('F1 score: 0.71'), findsOneWidget);
+    expect(find.text('Make this version live'), findsOneWidget);
+    expect(find.text('Roll back to v1'), findsOneWidget);
+    await tester.tap(find.text('Make this version live'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Selected: v1'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls.where((request) => request.method != 'GET'), isEmpty);
+    await tester.tap(find.text('Make this version live'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(calls.where((request) => request.method == 'POST').length, 1);
+    expect(find.text('Live version: v1'), findsOneWidget);
+  });
+
+  testWidgets('seekers switch application emails off from their settings', (
+    tester,
+  ) async {
+    final writes = <http.Request>[];
+    final client = MockClient((request) async {
+      expect(request.url.path, '/seeker/emails');
+      if (request.method == 'PUT') {
+        writes.add(request);
+        expect(jsonDecode(request.body), {'enabled': false});
+        return http.Response(jsonEncode({'application_emails': false}), 200);
+      }
+      return http.Response(jsonEncode({'application_emails': true}), 200);
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'settings'),
+      client,
+      role: UserRole.jobSeeker,
+    );
+    expect(find.text('Email me when an application changes'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(writes.length, 1);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+  });
+
   testWidgets('confirmation cancellation does not mutate selected user', (
     tester,
   ) async {

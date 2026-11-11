@@ -19,6 +19,7 @@ Tasks use bounded claims, expiry and fresh tokens. Completion checks source vers
 | `agent_runs` | `20261106100000_agents.sql` |
 | `agent_steps` | `20261106100000_agents.sql` |
 | `agent_tasks` | `20261109100000_seeker_storage.sql` |
+| `application_emails` | `20261111130000_models_emails.sql` |
 | `application_requests` | `20261110200000_jobs_applications.sql` |
 | `application_status_history` | `20261015220000_initial_schema.sql` |
 | `applications` | `20261015220000_initial_schema.sql` |

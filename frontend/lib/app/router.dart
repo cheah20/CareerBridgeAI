@@ -220,6 +220,7 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/admin/standing-rules' => const AdminWorkspace(page: 'standing-rules'),
     '/admin/reviews' => const AdminWorkspace(page: 'reviews'),
     '/admin/trace' => const AdminWorkspace(page: 'trace'),
+    '/admin/models' => const AdminWorkspace(page: 'models'),
     '/seeker/support' ||
     '/recruiter/support' => const AccountControls(page: 'support'),
     '/seeker/settings' ||

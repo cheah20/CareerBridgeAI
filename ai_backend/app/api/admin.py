@@ -1,13 +1,14 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.agents import admin_patrol
 from app.core.security import get_current_user, require_role
 from app.db import admin_store
 from app.db import supabase as db
+from app.ml import registry
 from app.schemas.user import CurrentUser, UserRole
 
 Admin = Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]
@@ -46,6 +47,13 @@ class RuleEdit(Input):
 class ReminderSettings(Input):
     enabled: bool
     daily_cap: int = Field(ge=0, le=20)
+
+
+class EmailSettings(Input):
+    enabled: bool
+
+
+Version = Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
 
 
 @router.get("/admin/dashboard")
@@ -141,6 +149,46 @@ def reminders(body: ReminderSettings, user: Seeker):
 def reminder_settings(user: Seeker):
     return db.one("user_agent_settings", user_id=db.eq(user.id), select="reminders_on,daily_alert_limit") or {
         "reminders_on": False, "daily_alert_limit": 3}
+
+
+@router.get("/seeker/emails")
+def email_settings(user: Seeker):
+    row = db.one("user_agent_settings", user_id=db.eq(user.id), select="application_emails")
+    return {"application_emails": True if row is None else row["application_emails"]}
+
+
+@router.put("/seeker/emails")
+def set_emails(body: EmailSettings, user: Seeker):
+    return db.rpc("seeker_email_settings", actor=str(user.id), enabled=body.enabled)
+
+
+@router.get("/admin/models")
+def models(user: Admin):
+    admin_store.read(user.id, "rules", 1)
+    return registry.summary()
+
+
+@router.post("/admin/models/{version}/deploy")
+def deploy_model(version: Version, user: Admin):
+    return _change_model("deploy", version, user)
+
+
+@router.post("/admin/models/rollback")
+def rollback_model(user: Admin):
+    return _change_model("rollback", None, user)
+
+
+def _change_model(action, version, user):
+    reg = registry.load()
+    target = version if action == "deploy" else registry.rollback_target(reg)
+    if target is None or not registry.has(reg, target):
+        raise HTTPException(404, "Model version not found.")
+    if target == reg["deployed"]:
+        raise HTTPException(409, "This version is already live.")
+    # the audit row is written before the live model changes
+    db.rpc("record_model_change", actor=str(user.id), action=action, version=target, previous=reg["deployed"])
+    registry.change(reg, action, target)
+    return registry.summary(reg)
 
 
 @router.get("/admin/patrol")

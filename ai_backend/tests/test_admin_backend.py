@@ -80,6 +80,15 @@ class Gateway:
         if name == "read_admin_agent_traces":
             self.active(actor, "admin")
             return [] if a["selected"] is None else {"run": {"id": a["selected"]}, "steps": []}
+        if name == "record_model_change":
+            self.active(actor, "admin")
+            assert a["action"] in ("deploy", "rollback")
+            self.audit.append((actor, a["version"], a["action"]))
+            return {"recorded": True}
+        if name == "seeker_email_settings":
+            self.active(actor, "job_seeker")
+            self.settings[actor] = {**self.settings.get(actor, {}), "application_emails": a["enabled"]}
+            return {"application_emails": a["enabled"]}
         if name in ("seeker_reminder_settings", "read_seeker_notifications", "read_recruiter_notifications"):
             self.active(actor, "recruiter" if name == "read_recruiter_notifications" else "job_seeker")
             if name == "seeker_reminder_settings":
@@ -99,7 +108,7 @@ class Gateway:
             assert method == "POST"
             return httpx.Response(200, json=self.rpc(path.rsplit("/", 1)[1], kwargs["json"]))
         if path == "/rest/v1/user_agent_settings":
-            assert method == "GET" and kwargs["params"]["select"] == "reminders_on,daily_alert_limit"
+            assert method == "GET" and kwargs["params"]["select"] in ("reminders_on,daily_alert_limit", "application_emails")
             actor = kwargs["params"]["user_id"][3:]
             return httpx.Response(200, json=[self.settings[actor]] if actor in self.settings else [])
         assert method == "GET" and path == "/rest/v1/bug_reports"
@@ -151,7 +160,8 @@ ADMIN_ROUTES = [
     ("PUT", f"/admin/standing-rules/{uid()}", {"expected_version": 0, "duty": "failed", "enabled": False}),
     ("GET", "/admin/reviews", None), ("GET", "/admin/audit", None),
     ("GET", "/admin/deletion-requests", None), ("GET", "/admin/patrol", None),
-    ("POST", "/admin/patrol/run", None),
+    ("POST", "/admin/patrol/run", None), ("GET", "/admin/models", None),
+    ("POST", "/admin/models/v1/deploy", None), ("POST", "/admin/models/rollback", None),
 ]
 
 
@@ -214,6 +224,7 @@ def test_any_signed_in_user_can_file_and_cancel_deletion(api, actor):
     ("POST", "/account/deletion-request", None), ("DELETE", "/account/deletion-request", None),
     ("GET", "/seeker/reminders", None), ("GET", "/seeker/notifications", None), ("POST", f"/seeker/notifications/{uid()}/read", None),
     ("PUT", "/seeker/reminders", {"enabled": True, "daily_cap": 2}),
+    ("GET", "/seeker/emails", None), ("PUT", "/seeker/emails", {"enabled": False}),
 ])
 def test_account_routes_require_login(api, method, path, body):
     assert api.request(method, path, json=body).status_code == 401
@@ -224,6 +235,7 @@ def test_account_routes_require_login(api, method, path, body):
 @pytest.mark.parametrize("method,path,body", [
     ("GET", "/seeker/reminders", None), ("GET", "/seeker/notifications", None), ("POST", f"/seeker/notifications/{uid()}/read", None),
     ("PUT", "/seeker/reminders", {"enabled": True, "daily_cap": 2}),
+    ("GET", "/seeker/emails", None), ("PUT", "/seeker/emails", {"enabled": False}),
 ])
 def test_seeker_controls_refuse_other_roles(api, actor, method, path, body):
     assert api.request(method, path, actor, json=body).status_code == 403
@@ -243,6 +255,50 @@ def test_notification_reads_and_settings_are_owned(api):
     assert api.request("GET", "/seeker/reminders", "other").json() == {"reminders_on": False, "daily_alert_limit": 3}
     assert api.ids["other"] not in api.db.settings
     assert api.request("PUT", "/seeker/reminders", "job_seeker", json={"enabled": True, "daily_cap": 21}).status_code == 422
+
+
+def test_seekers_choose_application_emails_and_default_to_on(api):
+    assert api.request("GET", "/seeker/emails", "job_seeker").json() == {"application_emails": True}
+    assert api.request("PUT", "/seeker/emails", "job_seeker", json={"enabled": False}).json() == {"application_emails": False}
+    assert api.request("GET", "/seeker/emails", "job_seeker").json() == {"application_emails": False}
+    assert api.request("GET", "/seeker/emails", "other").json() == {"application_emails": True}
+    assert api.request("PUT", "/seeker/emails", "job_seeker", json={"enabled": "maybe"}).status_code == 422
+
+
+@pytest.fixture
+def models(monkeypatch, tmp_path):
+    from app.ml import registry
+
+    monkeypatch.setattr(registry, "MODELS_DIR", tmp_path)
+    monkeypatch.setattr(registry, "REGISTRY_FILE", tmp_path / "registry.json")
+    monkeypatch.setattr(registry, "CHANGES_FILE", tmp_path / "deployments.jsonl")
+    registry.save({"deployed": "v2", "versions": [
+        {"version": "v1", "status": "previous", "algorithm": "Random Forest", "metrics": {"f1_macro": 0.66},
+         "dataset": {"name": "synthetic-a", "licence": "CC0"}, "file": "v1/model.joblib"},
+        {"version": "v2", "status": "deployed", "algorithm": "Linear SVM", "metrics": {"f1_macro": 0.71},
+         "dataset": {"name": "synthetic-a"}, "file": "v2/model.joblib"}]})
+    return registry
+
+
+def test_model_changes_are_explicit_admin_actions_with_audit(api, models):
+    listed = api.request("GET", "/admin/models", "admin").json()
+    assert listed["deployed"] == "v2" and listed["rollback_to"] == "v1"
+    assert [v["version"] for v in listed["versions"]] == ["v1", "v2"]
+    assert "file" not in listed["versions"][0] and listed["versions"][0]["dataset"] == "synthetic-a"
+    assert api.request("POST", "/admin/models/v9/deploy", "admin").status_code == 404
+    assert api.request("POST", "/admin/models/v2/deploy", "admin").status_code == 409
+    assert api.request("POST", "/admin/models/..%2F..%2Fetc/deploy", "admin").status_code in (404, 422)
+    assert api.db.audit == [] and models.load()["deployed"] == "v2"
+    changed = api.request("POST", "/admin/models/v1/deploy", "admin").json()
+    assert changed["deployed"] == "v1" and models.load()["deployed"] == "v1"
+    assert api.db.audit == [(api.ids["admin"], "v1", "deploy")]
+    rolled = api.request("POST", "/admin/models/rollback", "admin").json()
+    assert rolled["deployed"] == "v2" and rolled["rollback_to"] == "v1"
+    assert api.db.audit[-1] == (api.ids["admin"], "v2", "rollback")
+    assert len(models.CHANGES_FILE.read_text().splitlines()) == 2
+    api.db.users[api.ids["admin"]]["status"] = "disabled"
+    assert api.request("POST", "/admin/models/v1/deploy", "admin").status_code == 403
+    assert models.load()["deployed"] == "v2"
 
 
 def test_rule_edits_require_exact_version_and_forbid_l4(api):

@@ -92,6 +92,26 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             },
           ],
           'reviews' => {'companies': [], 'jobs': [], 'incidents': []},
+          'models' => {
+            'deployed': 'v2',
+            'rollback_to': 'v1',
+            'versions': [
+              {
+                'version': 'v1',
+                'status': 'previous',
+                'algorithm': 'Random Forest',
+                'dataset': 'sample-resumes',
+                'metrics': {'f1_macro': 0.66, 'accuracy': 0.72},
+              },
+              {
+                'version': 'v2',
+                'status': 'deployed',
+                'algorithm': 'Linear SVM',
+                'dataset': 'sample-resumes',
+                'metrics': {'f1_macro': 0.71, 'accuracy': 0.76},
+              },
+            ],
+          },
           _ => <dynamic>[],
         },
       );
@@ -159,7 +179,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       }
       body[widget.page == 'companies' ? 'reason' : 'note'] = text;
     }
-    final selected = row['name'] ?? row['title'] ?? row['id'];
+    final selected = row['name'] ?? row['title'] ?? row['version'] ?? row['id'];
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -283,6 +303,17 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     'ai_usage' => 'Preparation usage',
     'steps_count' => 'Steps completed',
     'receipt_marker' => 'Preparation method',
+    'deployed' => 'Live version',
+    'rollback_to' => 'Roll back would restore',
+    'versions' => 'Versions',
+    'algorithm' => 'Method',
+    'dataset' => 'Trained on',
+    'metrics' => 'Evaluation',
+    'f1_macro' => 'F1 score',
+    'accuracy' => 'Accuracy',
+    'precision_macro' => 'Precision',
+    'recall_macro' => 'Recall',
+    'top3_accuracy' => 'Top 3 accuracy',
     _ => key.replaceAll('_', ' '),
   };
 
@@ -345,6 +376,22 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             child: Text(enabled ? 'Enable or edit expiry' : 'Revoke'),
           ),
       ],
+      'models' => [
+        if (row['version'] != null && row['status'] != 'deployed')
+          action(
+            'Make this version live',
+            '/admin/models/${row['version']}/deploy',
+            {},
+          ),
+        if (row['status'] == 'deployed' &&
+            _data is Map &&
+            (_data as Map)['rollback_to'] != null)
+          action(
+            'Roll back to ${(_data as Map)['rollback_to']}',
+            '/admin/models/rollback',
+            {},
+          ),
+      ],
       _ => [],
     };
   }
@@ -405,11 +452,15 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       children: [
         PageHeader(
           kicker: 'Admin',
-          title: widget.page == 'trace'
-              ? 'Agent traces'
-              : widget.page.replaceAll('-', ' '),
+          title: switch (widget.page) {
+            'trace' => 'Agent traces',
+            'models' => 'AI models',
+            _ => widget.page.replaceAll('-', ' '),
+          },
           subtitle: session.isPreview
               ? 'Sample data'
+              : widget.page == 'models'
+              ? 'The live model changes only when you confirm it here.'
               : 'Review each change before confirming.',
         ),
         if (widget.page == 'companies')

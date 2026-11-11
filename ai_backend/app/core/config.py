@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -28,6 +29,16 @@ class Settings(BaseSettings):
     tick_oidc_repository: str = ""
     tick_oidc_workflow_ref: str = ""
     tick_oidc_ref: str = ""
+
+    # public web address, used in emails
+    app_url: str = ""
+    # empty sends nothing, console only logs that an email went out, smtp uses the settings below
+    mail_provider: Literal["", "console", "smtp"] = ""
+    mail_from: str = ""
+    mail_smtp_host: str = ""
+    mail_smtp_port: int = 587
+    mail_smtp_user: str = ""
+    mail_smtp_password: str = ""
 
     # Testing mode: analysis without login, saved locally. Keep off in production.
     testing_mode: bool = False

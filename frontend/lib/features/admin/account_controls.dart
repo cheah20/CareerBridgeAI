@@ -19,11 +19,49 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   List<dynamic> _rows = [];
   String? _message;
   bool _busy = false;
+  bool? _applicationEmails;
 
   @override
   void initState() {
     super.initState();
-    if (widget.page != 'settings') Future.microtask(_load);
+    Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
+  }
+
+  // only seekers receive application emails, so only they get the switch
+  bool get _seekerSettings =>
+      widget.page == 'settings' &&
+      ref.read(sessionProvider).role == UserRole.jobSeeker &&
+      !ref.read(sessionProvider).isPreview;
+
+  Future<void> _loadEmails() async {
+    if (!_seekerSettings) return;
+    try {
+      final data = await ref.read(jobsApiProvider).call('/seeker/emails') as Map;
+      if (mounted) {
+        setState(() => _applicationEmails = data['application_emails'] == true);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    }
+  }
+
+  Future<void> _setEmails(bool enabled) async {
+    setState(() => _busy = true);
+    try {
+      final data = await ref
+          .read(jobsApiProvider)
+          .call('/seeker/emails', method: 'PUT', body: {'enabled': enabled}) as Map;
+      if (mounted) {
+        setState(() {
+          _applicationEmails = data['application_emails'] == true;
+          _message = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -38,7 +76,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
     if (oldWidget.page != widget.page) {
       _rows = [];
       _message = null;
-      if (widget.page != 'settings') Future.microtask(_load);
+      _applicationEmails = null;
+      Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
     }
   }
 
@@ -140,6 +179,15 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
         if (widget.page == 'settings') ...[
+          if (_applicationEmails != null)
+            SwitchListTile(
+              value: _applicationEmails!,
+              onChanged: _busy ? null : _setEmails,
+              title: const Text('Email me when an application changes'),
+              subtitle: const Text(
+                'Interview invitations are always emailed.',
+              ),
+            ),
           TextButton(
             onPressed: _busy ? null : () => _deletion(false),
             child: const Text('Request account deletion'),
