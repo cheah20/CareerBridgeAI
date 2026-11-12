@@ -41,7 +41,7 @@ class Cluster:
             if not (self.data / "PG_VERSION").is_file():
                 raise RuntimeError("Unrecognized demo database directory.")
         else:
-            self.command(["initdb", "-D", str(self.data), "-U", "postgres", "-A", "trust", "--no-locale"])
+            self.command(["initdb", "-D", str(self.data), "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale"])
         self.command(["pg_ctl", "-D", str(self.data), "-l", str(self.state / "postgres.log"),
                       "-o", f"-F -k {self.socket} -p 55439 -c listen_addresses='' -c log_min_messages=panic -c log_min_error_statement=panic -c log_parameter_max_length_on_error=0", "-w", "start"])
         if fresh:
