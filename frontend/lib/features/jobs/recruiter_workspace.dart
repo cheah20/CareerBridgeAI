@@ -675,6 +675,9 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         ),
       if (check != null) ...[
         Text('Draft check: ${check!['job']}'),
+        const Text(
+          'Findings are for your company to review. They do not verify a job or remove it from view.',
+        ),
         if ((check!['findings'] as List).isEmpty)
           const Text('No issues found in this check.'),
         for (final f in check!['findings'] as List)

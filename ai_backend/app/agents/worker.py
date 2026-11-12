@@ -70,14 +70,16 @@ def kick() -> None:
 
 
 def run_tick() -> dict:
-    from app.agents import admin_patrol, auto_reports, emails
+    from app.agents import admin_patrol, auto_reports, emails, helper_digest
 
     maintenance = db.rpc("admin_maintenance")
     enqueued = scout.enqueue()
     drafts_queued = db.rpc("enqueue_helper_drafts", batch_size=100)
     tasks = run_due()
+    digest_counts = helper_digest.prepare()
     helper_notices = scout.deliver()
     notifications = db.rpc("deliver_recruiter_notifications")
     return {"tasks": tasks, "scout": {"enqueued": enqueued, "notices": helper_notices, "drafts": drafts_queued},
             "reports": auto_reports.run(), "maintenance": maintenance, "notifications": notifications,
-            "emails": emails.deliver(), "patrol": admin_patrol.run()}
+            "emails": emails.deliver(), "helper_digest": {**digest_counts, **helper_digest.deliver()},
+            "patrol": admin_patrol.run()}

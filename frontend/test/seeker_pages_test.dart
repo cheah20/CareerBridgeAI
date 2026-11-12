@@ -72,6 +72,17 @@ class FakeSeekerApi extends SeekerApi {
       }
       return {};
     }
+    if (path == '/today') {
+      return {
+        'marker': 'Prepared automatically',
+        'suggestions': [],
+        'drafts': [],
+        'steps': [],
+        'updates': [],
+        'advice': [],
+        'preferences': {'version': 1, 'ignored_skill_gaps': []},
+      };
+    }
     if (path == '/drafts') {
       if (empty || writes.any((w) => '${w['path']}'.endsWith('/dismiss'))) {
         return [];

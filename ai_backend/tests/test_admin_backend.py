@@ -394,6 +394,14 @@ def test_tick_runs_bounded_worker_and_maintenance(monkeypatch):
             assert kwargs["json"] == {"batch_size": 100}
             calls.append("drafts")
             return httpx.Response(200, json=0)
+        if name == "prepare_helper_digests":
+            assert kwargs["json"] == {"batch_size": 100}
+            calls.append("digests")
+            return httpx.Response(200, json=0)
+        if name == "prepare_helper_nudges":
+            assert kwargs["json"] == {}
+            calls.append("nudges")
+            return httpx.Response(200, json=0)
         if name == "pending_auto_reports":
             assert kwargs["json"] == {"batch_size": 5}
             calls.append("reports")
@@ -407,7 +415,8 @@ def test_tick_runs_bounded_worker_and_maintenance(monkeypatch):
     assert result["maintenance"] == {"disabled": 0, "reminders": 0}
     assert result["scout"] == {"enqueued": 0, "notices": 0, "drafts": 0}
     assert result["reports"] == 0
-    assert calls == ["maintenance", "enqueue", "drafts", "tasks", "helper_notices", "notifications", "reports", "patrol"]
+    assert result["helper_digest"] == {"digests": 0, "nudges": 0, "sent": 0, "unknown": 0}
+    assert calls == ["maintenance", "enqueue", "drafts", "tasks", "digests", "nudges", "helper_notices", "notifications", "reports", "patrol"]
 
 
 

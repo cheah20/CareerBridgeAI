@@ -30,7 +30,7 @@ def run():
             rows = db.select("agent_runs", select="id,version", status=db.eq(state),
                              order="updated_at,id", limit="100", **filters)
             findings.extend({"source": r["id"], "version": r["version"], "duty": duty} for r in rows)
-        tasks = db.select("agent_tasks", select="id,attempts", state="in.(pending,running)", next_at=f"lt.{cutoff}",
+        tasks = db.select("agent_tasks", select="id,attempts", state="in.(pending,running)", next_at=f"lt.{(now - timedelta(minutes=45)).isoformat()}",
                           order="next_at,id", limit="100")
         findings.extend({"source": r["id"], "version": r["attempts"], "duty": "prep_late"} for r in tasks)
         errors = db.select("admin_audit_events", select="id", event="eq.request_failed",

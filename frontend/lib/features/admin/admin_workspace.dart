@@ -7,6 +7,7 @@ import '../../core/widgets/page_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/resume_viewer.dart';
+import 'helper_oversight_card.dart';
 
 class AdminWorkspace extends ConsumerStatefulWidget {
   const AdminWorkspace({super.key, required this.page, this.preview});
@@ -546,6 +547,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           onPressed: _busy ? null : _load,
           child: const Text('Refresh or retry'),
         ),
+        if (widget.page == 'overview' && !ref.watch(sessionProvider).isPreview)
+          const HelperOversightCard(),
         if (_data != null) _value(_data),
         if (_data is List)
           Row(

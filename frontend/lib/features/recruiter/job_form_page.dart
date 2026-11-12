@@ -109,6 +109,9 @@ class _JobFormPageState extends State<JobFormPage> {
           const Text(
             'You requested a draft check. Rules checked the form and skill catalogue. No AI was used.',
           ),
+        const Text(
+          'These are draft findings for your company to review. They do not verify a job or remove it from view.',
+        ),
         if (findings.isEmpty) const Text('No problems found'),
         for (final level in ['fix', 'look'])
           if (findings.any((f) => f['level'] == level)) ...[

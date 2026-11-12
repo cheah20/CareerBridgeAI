@@ -10,6 +10,7 @@ from app.core.security import get_current_user, require_role
 from app.db import admin_store
 from app.db import supabase as db
 from app.ml import registry
+from app.services.rejection import ADVICE
 from app.schemas.user import CurrentUser, UserRole
 
 Admin = Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]
@@ -262,3 +263,48 @@ def dismiss_draft(draft: UUID, user: Seeker):
         if exc.code == "draft_missing":
             raise HTTPException(404, "Draft not found.") from None
         raise
+
+
+class HelperPreference(Input):
+    skill: str = Field(min_length=1, max_length=100)
+    expected_version: int = Field(ge=1)
+    confirmed: StrictBool
+
+
+@router.get("/seeker/today", dependencies=[Depends(signed_in_seeker)])
+def helper_today(user: Seeker):
+    result = db.rpc("read_helper_today", actor=str(user.id))
+    result["advice"] = [{"id": row["id"], "rejection_advice": ADVICE.get(row["reason"])}
+                        for row in result["advice"]]
+    return result
+
+
+@router.post("/seeker/helper-preferences", dependencies=[Depends(signed_in_seeker)])
+def helper_preference(body: HelperPreference, user: Seeker):
+    if not body.confirmed:
+        raise HTTPException(400, "Confirm the preference change before saving it.")
+    try:
+        return db.rpc("edit_helper_preference", actor=str(user.id), skill=body.skill,
+                      expected_version=body.expected_version, confirmed=body.confirmed)
+    except db.Refused as exc:
+        if exc.code == "stale_profile":
+            raise HTTPException(409, "Your preferences changed. Review them before trying again.") from exc
+        raise
+
+
+@router.post("/seeker/helper-preferences/{edit}/undo", dependencies=[Depends(signed_in_seeker)])
+def undo_helper_preference(edit: UUID, user: Seeker):
+    try:
+        return db.rpc("undo_helper_preference", actor=str(user.id), edit=str(edit))
+    except db.Refused as exc:
+        if exc.code == "edit_missing":
+            raise HTTPException(404, "This preference change is unavailable.") from exc
+        if exc.code == "stale_profile":
+            raise HTTPException(409, "Your preferences changed. Review them before trying again.") from exc
+        raise
+
+
+@router.get("/admin/helper-oversight")
+def helper_oversight(user: Admin):
+    result = db.rpc("helper_oversight", actor=str(user.id))
+    return {**result, "usage": admin_store.usage_this_month()}

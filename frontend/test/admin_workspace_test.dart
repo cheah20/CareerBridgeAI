@@ -59,11 +59,34 @@ void main() {
     final client = MockClient((request) async {
       reads.add(request.url.path);
       expect(request.method, 'GET');
+      if (request.url.path == '/admin/helper-oversight') {
+        return http.Response(
+          jsonEncode({
+            'queued': {'scout': 4},
+            'failed': 1,
+            'drafts': 2,
+            'digests': 3,
+            'usage': {
+              'available': true,
+              'requests': 5,
+              'prompt_tokens': 60,
+              'completion_tokens': 20,
+            },
+          }),
+          200,
+        );
+      }
       expect(request.url.path, '/admin/dashboard');
       return http.Response(jsonEncode({'users': 7, 'pending_jobs': 2}), 200);
     });
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
-    expect(reads, ['/admin/dashboard']);
+    expect(reads, containsAll(['/admin/dashboard', '/admin/helper-oversight']));
+    expect(reads.length, 2);
+    expect(find.text('scout: 4 waiting'), findsOneWidget);
+    expect(find.text('Failed in the last day: 1'), findsOneWidget);
+    expect(find.text('Drafts prepared in the last day: 2'), findsOneWidget);
+    expect(find.text('Summaries prepared in the last day: 3'), findsOneWidget);
+    expect(find.text('Input tokens: 60'), findsOneWidget);
     expect(find.text('users: 7'), findsOneWidget);
     expect(find.text('Sample data'), findsNothing);
   });

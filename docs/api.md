@@ -170,3 +170,12 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 Testing and demo handlers do not grant access to signed-in private files. There is no automatic application, external outreach transport, AI applicant ranking, automatic hiring or model switching endpoint.
 
 `GET /seeker/job-helper` returns `job_helper`, `helper_drafts` and `digest_email` as booleans, all false before an explicit edit. `PUT` requires all three booleans and rejects extra fields. Both routes require an active seeker and use the signed-in owner scope. Draft and digest email consent are stored for the following helper rounds.
+
+### Today and preparation oversight
+
+- `GET /seeker/today`: signed-in seeker only; their latest prepared summary, suggestion reasons, draft counts, steps due and application updates. Before the first summary, it returns current preparation. Recent rejection advice uses the existing fixed advice text and is returned once per rejected application. The response includes the current preference version.
+- `POST /seeker/helper-preferences`: requires `skill`, `expected_version` and an explicit boolean `confirmed: true`. It acknowledges a skill gap on the caller's own profile. A preview or cancellation makes no request. Jobs remain visible.
+- `POST /seeker/helper-preferences/{edit}/undo`: restores the caller's exact previous preference if no newer profile change intervened. Foreign or replayed edits return 404; changed profiles return 409.
+- `GET /admin/helper-oversight`: active admins only; queued task counts by action, failed tasks and prepared drafts and digests in the last day, plus monthly request and token counts. Usage availability is explicit.
+
+Helper digest mail contains only the summary-ready message and the signed-in app link. Delivery rechecks active status, helper and email switches, and a stored address. Between 15:00 UTC inclusive and 23:00 UTC exclusive it waits. A delivery claim records an unknown outcome before the send; only confirmed success becomes sent. Unknown outcomes are never retried for that digest. Switching off helper or digest email cancels queued mail. Preparation patrols act only after 45 minutes and still recheck the exact active standing-rule version in the database mutation.
