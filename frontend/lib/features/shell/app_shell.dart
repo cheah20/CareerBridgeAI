@@ -55,7 +55,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-                      child: widget.child,
+                      child: SelectionArea(child: widget.child),
                     ),
                   ),
                   MobileBottomNav(items: items, current: current),
@@ -84,7 +84,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 alignment: Alignment.topLeft,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1180),
-                  child: widget.child,
+                  child: SelectionArea(child: widget.child),
                 ),
               ),
             ),

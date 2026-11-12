@@ -1,5 +1,7 @@
-import secrets
 import json
+import secrets
+import shutil
+from pathlib import Path
 
 from app.demo.auth import Auth
 
@@ -18,4 +20,9 @@ def catalog(state):
             "field": "Information & Communication Technology", "aka": ["Fictional Python Workshop"],
             "postings": {"total": 0}, "skills": {"essential": ["Python", "SQL"],
                 "optional": [], "tools": [], "soft": [], "market_core": [], "market_common": []}}
+    source = Path(__file__).resolve().parents[2] / "data" / "catalog"
+    if (source / "roles.json").is_file() and (source / "roles_map.json").is_file():
+        shutil.copyfile(source / "roles.json", folder / "roles.json")
+        shutil.copyfile(source / "roles_map.json", folder / "roles_map.json")
+        return
     (folder / "roles.json").write_text(json.dumps({"roles": [role]}))
