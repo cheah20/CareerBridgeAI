@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables / ai_backend/.env."""
 
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -71,4 +72,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    if os.environ.get("DEMO_MODE"):
+        from app.demo.runtime import settings
+        return settings()
     return Settings()

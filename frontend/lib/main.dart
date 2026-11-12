@@ -7,6 +7,7 @@ import 'app/config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppConfig.validateDemo();
   if (AppConfig.isComplete) {
     // Restores a saved login before the first frame.
     await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabasePublishableKey);

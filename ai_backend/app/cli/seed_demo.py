@@ -10,6 +10,14 @@ from app.db import supabase as db
 
 
 def validate():
+    if os.environ.get("DEMO_MODE"):
+        from app.demo.runtime import configuration
+        from app.demo.guard import SHIM_URL, local_url
+        state, data = configuration()
+        local_url(os.environ.get("SUPABASE_URL", ""), SHIM_URL)
+        if (os.environ.get("SUPABASE_SECRET_KEY") != data["service"]
+                or os.environ.get("SUPABASE_PUBLISHABLE_KEY") != data["publishable"]):
+            raise ValueError("The seed requires this demo's generated credentials.")
     target = os.environ.get("SUPABASE_URL", "")
     parsed = urlsplit(target)
     passwords = [os.environ.get("DEMO_" + role.upper() + "_PASSWORD", "")
