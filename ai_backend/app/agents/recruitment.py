@@ -193,5 +193,8 @@ def _rules_report(run: dict) -> None:
             raise ValueError(summary)
         if tool.keep:
             run["context"][tool.keep] = result
-        store.save_run(run)
+        if name == "build_report" and "auto_report_version" in run["context"]:
+            run.update(status="done", finished_at=store.now(), reply="The evidence report is ready for recruiter review.")
+        else:
+            store.save_run(run)
     run.update(status="done", finished_at=store.now(), reply="The evidence report is ready for recruiter review.")

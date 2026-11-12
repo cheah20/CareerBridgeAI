@@ -45,6 +45,9 @@ class HelperOversightCard extends ConsumerWidget {
                   Text(
                     'Summaries prepared in the last day: ${data['digests']}',
                   ),
+                  Text(
+                    'Summary emails with an unknown outcome for over an hour: ${data['unknown_digest_mail'] ?? 0}',
+                  ),
                   if (usage['available'] == false)
                     const Text('Usage counts are unavailable.')
                   else ...[

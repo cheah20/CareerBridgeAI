@@ -21,7 +21,7 @@ def run(batch: int = 5) -> int:
             with scope.use(scope.Scope(row["actor"], "recruiter")):
                 if not allowed():
                     continue
-                recruiter_store.prepare_rules_report(row["application_id"], row["company_id"], allowed)
+                recruiter_store.prepare_rules_report(row["application_id"], row["company_id"], allowed, row["version"])
             done += 1
         except (db.Refused, HTTPException, StaleRun, ValueError):
             logger.warning("auto_report_failed count=1")

@@ -2473,6 +2473,9 @@ def test_writing_fallback_stays_short_without_skills():
 
 def _draft_entry(monkeypatch):
     from app.agents import writing
+    from app.services import resume_markdown
+
+    monkeypatch.setattr(resume_markdown, "_catalog_names", lambda: {"data analyst"})
 
     entry = dict(ENTRY, markdown="# Aina Example\n", role={"title": "Data Analyst"}, level="junior")
     entry["assessment"] = {"skills_detail": [{"name": "Python", "found": "work"}, {"name": "Tableau", "found": None}]}
@@ -2491,7 +2494,8 @@ def test_a_role_title_is_not_read_as_a_missing_skill(monkeypatch):
     from types import SimpleNamespace
 
     writing = _draft_entry(monkeypatch)
-    text = _honest_draft("Dear Hiring Manager, I am applying for the Junior Data Analyst role at Maju Data Sdn Bhd.")
+    text = ("I would like to apply for this role and discuss my experience with your team. " * 8 +
+            "I have used Python at work. [your name]")
     seen = []
 
     def chat(messages, **kw):
@@ -2504,6 +2508,17 @@ def test_a_role_title_is_not_read_as_a_missing_skill(monkeypatch):
     assert result["receipt"]["model_used"] is True
     # the model is told which skills to leave out
     assert '"skills_not_shown": ["Tableau"]' in seen[0][1]["content"]
+
+
+def test_writing_rejects_unverified_work_details(monkeypatch):
+    from types import SimpleNamespace
+
+    writing = _draft_entry(monkeypatch)
+    text = _honest_draft("I would like to apply for this role.")
+    result = writing.prepare(ENTRY["id"], job_title="Junior Data Analyst",
+                             chat=lambda m, **kw: SimpleNamespace(data={"draft": text, "skills_used": ["Python"]}))
+    assert result["receipt"]["model_used"] is False
+    assert "prepare weekly reports" not in result["draft"]
 
 
 def test_a_real_person_name_is_still_rejected(monkeypatch):

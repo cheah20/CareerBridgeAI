@@ -240,8 +240,11 @@ void main() {
         find.text('SQL: used at work in your resume analysis'),
         findsOneWidget,
       );
-      expect(find.textContaining('leaves it out: Python'), findsOneWidget);
-      expect(find.textContaining('Your profile changed'), findsOneWidget);
+      expect(
+        find.text('These skills are not claimed as experience: Python'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Your profile or the job changed'), findsOneWidget);
       expect(find.textContaining('Nothing is sent or applied'), findsOneWidget);
       expect(api.writes, isEmpty);
       await tester.ensureVisible(find.text('Dismiss'));

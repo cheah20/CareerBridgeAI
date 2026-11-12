@@ -41,6 +41,5 @@ def enqueue() -> int:
 
 def deliver(tick: str | None = None) -> int:
     tick = tick or str(uuid4())
-    rows = db.select("helper_notice_items", select="owner_id", state="eq.pending", order="owner_id,task_id", limit="100")
-    return sum(bool(db.rpc("publish_helper_notice", actor=owner, tick=tick))
-               for owner in sorted({row["owner_id"] for row in rows}))
+    rows = db.rpc("pending_helper_notice_owners", batch_size=100)
+    return sum(bool(db.rpc("publish_helper_notice", actor=row["owner_id"], tick=tick)) for row in rows)

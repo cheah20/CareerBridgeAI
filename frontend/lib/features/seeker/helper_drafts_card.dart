@@ -54,7 +54,7 @@ class HelperDraftsCard extends ConsumerWidget {
                         Text('${row['marker']}'),
                         if (row['state'] == 'stale')
                           const Text(
-                            'Your profile changed after this draft was written. Check it before you use it.',
+                            'Your profile or the job changed after this draft was written. Check it before you use it.',
                           ),
                         const SizedBox(height: 8),
                         SelectableText('${row['draft']}'),
@@ -66,7 +66,7 @@ class HelperDraftsCard extends ConsumerWidget {
                           ),
                         if ((row['missing_skills'] as List).isNotEmpty)
                           Text(
-                            'Not in your resume yet, so the draft leaves it out: ${(row['missing_skills'] as List).join(', ')}',
+                            'These skills are not claimed as experience: ${(row['missing_skills'] as List).join(', ')}',
                           ),
                         Wrap(
                           spacing: 8,

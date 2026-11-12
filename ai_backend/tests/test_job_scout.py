@@ -203,9 +203,9 @@ def test_enqueue_cursor_and_grouped_delivery_boundary(monkeypatch):
             assert kwargs["json"]["batch_size"] == 100 and kwargs["json"]["after_user"] is None
             assert kwargs["json"]["job"] in jobs
             return httpx.Response(200, json={"enqueued": 2})
-        if path.endswith("helper_notice_items"):
-            assert kwargs["params"]["state"] == "eq.pending" and kwargs["params"]["limit"] == "100"
-            return httpx.Response(200, json=[{"owner_id": owner} for owner in owners for _ in range(4)])
+        if path.endswith("pending_helper_notice_owners"):
+            assert kwargs["json"] == {"batch_size": 100}
+            return httpx.Response(200, json=[{"owner_id": owner} for owner in sorted(owners)])
         assert path.endswith("publish_helper_notice")
         ticks.append(kwargs["json"])
         return httpx.Response(200, json=kwargs["json"]["actor"] == owners[0])
@@ -216,3 +216,21 @@ def test_enqueue_cursor_and_grouped_delivery_boundary(monkeypatch):
     assert scout.deliver(tick) == 1
     assert sorted(ticks, key=lambda row: row["actor"]) == [{"actor": owner, "tick": tick} for owner in sorted(owners)]
     assert len(calls) == 7
+
+
+def test_notice_recipients_are_selected_in_the_database_before_the_bounded_delivery(monkeypatch):
+    later = str(uuid4())
+    calls = []
+
+    def send(method, path, **kwargs):
+        calls.append(path)
+        if path.endswith("pending_helper_notice_owners"):
+            assert kwargs["json"] == {"batch_size": 100}
+            return httpx.Response(200, json=[{"owner_id": later}])
+        assert path.endswith("publish_helper_notice")
+        assert kwargs["json"]["actor"] == later
+        return httpx.Response(200, json=True)
+
+    monkeypatch.setattr(db, "_send", send)
+    assert scout.deliver() == 1
+    assert len(calls) == 2

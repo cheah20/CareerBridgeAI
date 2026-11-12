@@ -384,12 +384,16 @@ def test_tick_runs_bounded_worker_and_maintenance(monkeypatch):
     monkeypatch.setattr(admin_patrol, "run", lambda: calls.append("patrol") or {})
     def send(method, path, **kwargs):
         if method == "GET":
-            assert path in ("/rest/v1/domain_events", "/rest/v1/helper_notice_items")
-            assert kwargs["params"]["limit"] in ("3", "100")
-            calls.append("enqueue" if path.endswith("domain_events") else "helper_notices")
+            assert path == "/rest/v1/domain_events"
+            assert kwargs["params"]["limit"] == "3"
+            calls.append("enqueue")
             return httpx.Response(200, json=[])
         assert method == "POST"
         name = path.rsplit("/", 1)[1]
+        if name == "pending_helper_notice_owners":
+            assert kwargs["json"] == {"batch_size": 100}
+            calls.append("helper_notices")
+            return httpx.Response(200, json=[])
         if name == "enqueue_helper_drafts":
             assert kwargs["json"] == {"batch_size": 100}
             calls.append("drafts")

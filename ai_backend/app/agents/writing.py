@@ -22,7 +22,26 @@ SYSTEM = (
 )
 
 
-def validate(data, skills, missing, names, role_title="", job_text=""):
+def unsupported_experience(draft):
+    return bool(re.search(
+        r"\b(?:years?|months?|weeks?|decades?|led|leadership|managed|supervised|employer|employed|worked|working|team of|teams of)\b"
+        r"|\b(?:employed|worked|working) (?:at|for)\b"
+        r"|\b(?:I|we) (?:lead|manage|supervise|built|developed|created|use|know|can use)\b",
+        draft, re.I))
+
+
+def unsupported_wording(draft, skills):
+    neutral = " ".join(fallback(skills, proven, missing)[0] for skills, proven, missing in
+                       (([], [], []), ([""], [""], []), ([""], [], []), ([], [], [""])))
+    vocabulary = set(re.findall(r"[a-z]+", neutral.lower() +
+        " used learned also at work tasks needs help with discuss my experience this role interested"))
+    scrubbed = draft
+    for skill in sorted(skills, key=len, reverse=True):
+        scrubbed = re.sub(r"(?<!\w)" + re.escape(skill) + r"(?!\w)", "", scrubbed, flags=re.I)
+    return bool(set(re.findall(r"[a-z]+", scrubbed.lower())) - vocabulary)
+
+
+def validate(data, skills, missing, names, role_title="", job_text="", proven=None):
     if not isinstance(data, dict) or set(data) != {"draft", "skills_used"}:
         raise ValueError("Invalid draft.")
     draft, used = data["draft"], data["skills_used"]
@@ -30,17 +49,38 @@ def validate(data, skills, missing, names, role_title="", job_text=""):
         raise ValueError("Invalid length.")
     if not isinstance(used, list) or len(used) > len(skills) or any(s not in skills for s in used):
         raise ValueError("Invalid skills.")
+    if unsupported_experience(draft):
+        raise ValueError("Unsupported experience.")
+    # accept only neutral sentences or exact skill clauses with verified evidence
+    split = r"(?<=[.!?])\s+|\n+"
+    neutral = re.split(split, fallback([], [], [])[0]) + [
+        "I would like to apply for this role.",
+        "I would like to apply for this role and discuss my experience with your team.",
+        "I am interested in the role and would like to discuss my experience with your team.",
+    ]
+    safe = {line.strip().rstrip(".!?").lower() for line in neutral}
+    clauses = []
+    for skill in skills:
+        clauses.extend(["I have learned " + skill, "I have also learned " + skill])
+        if proven is not None and skill in proven:
+            clauses.append("I have used " + skill + " at work")
+    ending = " and would welcome a conversation about the tasks your team needs help with"
+    safe.update(clause.lower() + suffix for clause in clauses for suffix in ("", ending))
+    if any(line.strip().rstrip(".!?").lower() not in safe for line in re.split(split, draft) if line.strip()):
+        raise ValueError("Unsupported claim.")
     grams = text_ngrams(draft)
     if any(strict_aliases(s) & grams for s in missing):
         raise ValueError("Missing skill claimed.")
+    if any(strict_aliases(s) & grams and s not in used for s in skills):
+        raise ValueError("Unrecorded claim.")
     if any(not strict_aliases(s) & grams for s in used):
         raise ValueError("Unused skill.")
     if (_CONTACT.search(draft) or clean_profile(draft, names) != draft
             or re.search(r"\b(certified|guaranteed|expert in)\b|\b(?:my name is|i am called)\b", draft, re.I)
             or re.search(r"\b(?:Dear|Sincerely|Regards)[, ]+(?!(?:Hiring|Recruitment|Team|Sir|Madam)\b)[A-Z][a-z]+", draft)):
         raise ValueError("Unsafe draft.")
-    # the job and company the seeker typed may be named; greetings like Hiring Manager are fine
-    allowed = text_ngrams(" ".join(skills) + " " + role_title + " " + job_text + " hiring manager hiring team")
+    # greetings may name the hiring team; source text does not verify an employer
+    allowed = text_ngrams(" ".join(skills) + " hiring manager hiring team")
     for name in re.findall(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+)+\b", draft):
         name = re.sub(r"^(?:Dear|Hi|Hello) ", "", name)
         if name.lower() not in allowed:
@@ -85,7 +125,7 @@ def prepare(entry_id, job_title="", job_notes="", user_id=None, chat=None):
     rows = clean_profile(entry.get("assessment", {}).get("skills_detail", []), names)
     evidence = [{"name": r["name"], "level": r.get("found") or "missing"} for r in rows]
     proven = [s for s in skills if any(r.get("found") == "work" and
-              strict_aliases(s) & strict_aliases(r["name"]) for r in rows)]
+              s.strip().lower() == str(r["name"]).strip().lower() for r in rows)]
     known = set().union(*(strict_aliases(s) for s in skills)) if skills else set()
     # a job title like Data Analyst is not the skill Data Analysis, so only the notes name skills
     titles = text_ngrams(entry["role"]["title"] + " " + job_title)
@@ -102,7 +142,7 @@ def prepare(entry_id, job_title="", job_notes="", user_id=None, chat=None):
                                     {"role": "user", "content": json.dumps(context)}],
                                    purpose="writing_draft", max_tokens=700, thinking=False, user_id=user_id)
         draft, used = validate(reply.data, skills, missing, names, context["role_title"],
-                               f"{context["job_title"]} {context["job_notes"]}")
+                               f"{context['job_title']} {context['job_notes']}", proven)
         used_model = True
     except (LLMUnavailable, ValueError, TypeError, KeyError, AttributeError):
         draft, used = fallback(skills, proven, missing)

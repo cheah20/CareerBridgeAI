@@ -107,6 +107,10 @@ begin
   perform pg_temp.record('uncertain send is not retried',
     (select state = 'unknown' from public.helper_digest_mail where digest_id = second_digest)
     and private.claim_helper_digest_mail(second_digest,at_time + interval '1 day') is null);
+  update public.helper_digest_mail set claimed_at = clock_timestamp() - interval '61 minutes' where digest_id = second_digest;
+  perform pg_temp.record('oversight counts older unknown mail', (public.helper_oversight(admin)->>'unknown_digest_mail')::integer = 1);
+  update public.helper_digest_mail set claimed_at = clock_timestamp() - interval '59 minutes' where digest_id = second_digest;
+  perform pg_temp.record('oversight excludes recent unknown mail', (public.helper_oversight(admin)->>'unknown_digest_mail')::integer = 0);
   perform public.set_job_helper_settings(a,false,false,false);
   perform pg_temp.record('paused helper cannot prepare', not private.prepare_helper_digest(a,at_time + interval '5 days 23 hours'));
   perform public.set_job_helper_settings(a,true,false,true);
@@ -193,7 +197,7 @@ begin
   perform pg_temp.record('recent rejection advice is surfaced once', jsonb_array_length(payload->'advice') = 1
     and public.read_helper_today(a)->'advice' = '[]'::jsonb);
   perform pg_temp.record('oversight refuses non admins', pg_temp.refused(format('select public.helper_oversight(%L)',a)));
-  perform pg_temp.record('oversight contains only structural counts', public.helper_oversight(admin) ?& array['queued','failed','drafts','digests']);
+  perform pg_temp.record('oversight contains only structural counts', public.helper_oversight(admin) ?& array['queued','failed','drafts','digests','unknown_digest_mail']);
 
   update public.agent_tasks set created_at = clock_timestamp() - interval '4 days' where id = task.id;
   update public.helper_notice_items set state = 'pending' where task_id = task.id;
@@ -233,6 +237,60 @@ begin
   perform pg_temp.record('helper tables have rls and no browser access',
     (select bool_and(relrowsecurity) from pg_class where oid in ('public.helper_digests'::regclass,'public.helper_digest_mail'::regclass))
     and not has_table_privilege('authenticated','public.helper_digests','select'));
+end;
+$$;
+do $$
+declare
+  actor uuid := gen_random_uuid(); member uuid := gen_random_uuid(); company uuid := gen_random_uuid();
+  job uuid; event uuid; task uuid; application uuid; digest uuid; payload jsonb; n integer; prepared boolean;
+  at_time timestamptz := date_trunc('day',clock_timestamp() at time zone 'UTC') at time zone 'UTC';
+begin
+  insert into auth.users(id,email,raw_user_meta_data) values
+    (actor,'polish-today@example.test','{}'), (member,'polish-digest-member@example.test','{"role":"recruiter"}');
+  insert into public.companies(id,name) values (company,'Synthetic catch up company');
+  insert into public.company_members(company_id,user_id) values (company,member);
+  update public.seeker_profiles set skills = array['sql'] where user_id = actor;
+  perform public.set_job_helper_settings(actor,true,false,false);
+  update public.user_agent_settings set daily_alert_limit = 2 where user_id = actor;
+  for n in 1..25 loop
+    insert into public.jobs(company_id,title,work_type,work_mode,experience_level,status,required_skills,scout_version)
+      values (company,'Synthetic catch up role ' || n,'full_time','remote','entry','published',array['sql'],1) returning id into job;
+    insert into public.domain_events(type,entity_id,scout_version) values ('job_published',job,1) returning id into event;
+    insert into public.agent_tasks(event_id,owner_id,action,source_version,job_id,state,finished_at,output)
+      values (event,actor,'scout',1,job,'completed',clock_timestamp(),private.scout_result(actor,job)) returning id into task;
+    insert into public.helper_notice_items(task_id,owner_id,job_id,source_version) values (task,actor,job,1);
+  end loop;
+  perform pg_temp.record('daytime scout uses the first of two slots',public.publish_helper_notice(actor,gen_random_uuid()));
+  perform pg_temp.record('announced useful suggestions stay in Today',jsonb_array_length(public.read_helper_today(actor)->'suggestions') = 25);
+  update public.helper_notice_items set state = 'pending' where owner_id = actor;
+  perform pg_temp.record('daytime scout reserves the last slot',not public.publish_helper_notice(actor,gen_random_uuid()));
+  perform pg_temp.record('evening digest still runs after daytime scout',private.prepare_helper_digest(actor,at_time + interval '23 hours'));
+  select id,content into digest,payload from public.helper_digests where owner_id = actor;
+  perform pg_temp.record('digest is capped with an honest remaining count',
+    jsonb_array_length(payload->'suggestions') = 20 and (payload->>'more')::integer = 5);
+  perform pg_temp.record('digest history does not cap Today',jsonb_array_length(public.read_helper_today(actor)->'suggestions') = 25);
+  update public.jobs set status = 'closed' where id = job;
+  perform pg_temp.record('closed jobs disappear from Today despite digest history',jsonb_array_length(public.read_helper_today(actor)->'suggestions') = 24);
+  perform public.set_job_helper_settings(actor,false,false,false);
+  perform pg_temp.record('helper off returns no Today content', public.read_helper_today(actor)->'suggestions' = '[]'::jsonb);
+  perform public.set_job_helper_settings(actor,true,false,false);
+  update public.user_agent_settings set daily_alert_limit = 1 where user_id = actor;
+  insert into public.notifications(user_id,kind,title,body,created_at)
+    values (actor,'job_helper','Synthetic daytime notice','Open the app.',at_time + interval '4 days 12 hours');
+  insert into public.applications(job_id,seeker_id) select id,actor from public.jobs
+    where company_id = company and status = 'published' limit 1 returning id into application;
+  set local session_replication_role = replica;
+  update public.application_status_history set changed_at = at_time + interval '2 days' where application_id = application;
+  set local session_replication_role = origin;
+  prepared := private.prepare_helper_digest(actor,at_time + interval '4 days 23 hours');
+  perform pg_temp.record('one slot digest replaces the daytime notice after a multi day gap',
+    prepared
+    and (select count(*) = 0 from public.notifications where user_id = actor and kind = 'job_helper'
+      and created_at >= at_time + interval '4 days'));
+  perform pg_temp.record('catch up includes updates older than one day',exists(
+    select 1 from public.helper_digests d,jsonb_array_elements(d.content->'updates') u
+      where d.owner_id = actor and d.day = (at_time at time zone 'UTC')::date + 4
+        and u->>'id' = application::text));
 end;
 $$;
 select case when bool_and(passed) then 'PASS' else 'FAIL' end as result from digest_results;

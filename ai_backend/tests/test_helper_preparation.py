@@ -26,8 +26,8 @@ def uid():
 
 @pytest.fixture
 def source(monkeypatch):
-    rows = {"jobs": {"title": "Data analyst", "description": "Build reports", "required_skills": ["SQL", "Python"]},
-            "resume_analyses": {"id": "analysis-1"}, "seeker_profiles": {"version": 4},
+    rows = {"jobs": {"title": "Data analyst", "description": "Build reports", "required_skills": ["SQL", "Python"], "draft_version": 2},
+            "resume_analyses": {"id": "analysis-1", "version": 1}, "seeker_profiles": {"version": 4},
             "draft": "Dear hiring team, I have used SQL at work and I have learned Excel."}
     seen = []
 
@@ -53,11 +53,13 @@ def test_a_draft_names_where_each_skill_came_from_and_is_honest_about_the_model(
     with scope.use(scope.Scope("seeker-1", "job_seeker")):
         result = drafts.run(task)
     assert result["analysis_id"] == "analysis-1"
+    assert result["job_version"] == 2
+    assert result["analysis_version"] == 1
     assert result["claims"] == [{"skill": "SQL", "evidence": "work", "source": "your resume analysis"},
                                 {"skill": "Excel", "evidence": "listed", "source": "your resume analysis"}]
     assert result["missing_skills"] == ["Python"]
     assert result["marker"] == "Prepared automatically"
-    assert ("jobs", {"id": "eq.job-1", "status": "eq.published", "select": "title,description,required_skills"}) in source.seen
+    assert ("jobs", {"id": "eq.job-1", "status": "eq.published", "select": "title,description,required_skills,draft_version"}) in source.seen
     # the profile and the analysis are always the owner's own
     assert source.seen[1][1]["user_id"] == "eq.seeker-1" and source.seen[2][1]["owner_id"] == "eq.seeker-1"
     source.rows["model"] = True
@@ -254,3 +256,102 @@ def test_a_report_left_half_done_is_finished_on_the_next_tick(journey, monkeypat
     database.pending_stale = True
     assert auto_reports.run() == 1
     assert len(database.tables["agent_runs"]) == 1 and database.tables["agent_runs"][0]["status"] == "done"
+
+
+@pytest.mark.parametrize("claim", [
+    "I have five years of experience with SQL.",
+    "I have not yet shown Python in my resume, but I use Kubernetes at work.",
+    "I have not yet shown Python in my resume and I have used Kubernetes at work.",
+    "I led a team of ten people.",
+    "I worked for Acme.",
+    "I have used Kubernetes at work.",
+])
+def test_real_validators_refuse_unsupported_claims(claim):
+    from app.agents import writing
+
+    text = ("I would like to apply for this role and discuss my experience with your team. " * 8
+            + claim + " [your name]")
+    with pytest.raises(ValueError):
+        writing.validate({"draft": text, "skills_used": []}, ["SQL"], ["Python"], [],
+                         job_text="Acme Kubernetes Python", proven=["SQL"])
+    assert drafts.unsupported(claim, ["SQL"], ["SQL", "Python", "Kubernetes"])
+
+
+def test_negation_exemption_is_only_the_exact_clause():
+    assert drafts.unsupported("I have not yet shown Python in my resume.", ["SQL"], ["Python"]) == []
+    assert drafts.unsupported("I have not yet shown Python in my resume, and I use Python.", ["SQL"], ["Python"])
+    assert drafts.unsupported("I have not yet shown Python at work.", ["SQL"], ["Python"])
+
+
+@pytest.mark.parametrize("claim", ["I have five years of SQL experience.", "I led a team of ten people.",
+                                  "I have used Kubernetes at work.", "I worked for Acme."])
+def test_real_preparation_falls_back_for_unsupported_model_claims(monkeypatch, claim):
+    from app.agents import writing
+
+    entry = dict(ENTRY, role={"title": "Analyst"}, level="junior", markdown="")
+    monkeypatch.setattr(writing.logbook, "get_entry", lambda _: entry)
+    monkeypatch.setattr(writing, "_skills", lambda: ["SQL", "Excel", "Kubernetes"])
+    text = ("I would like to apply for this role and discuss my experience with your team. " * 8 + claim)
+    result = writing.prepare("analysis", chat=lambda *a, **kw: SimpleNamespace(
+        data={"draft": text, "skills_used": ["SQL"]}))
+    assert result["receipt"]["model_used"] is False
+    assert "I have used SQL at work." in result["draft"]
+    assert claim not in result["draft"]
+
+
+def test_a_complete_report_left_running_is_finalized_on_recovery(journey, monkeypatch):
+    database, call, _, company, _, _, _, _, _ = journey
+    monkeypatch.setattr("app.agents.recruit_tools._skills", lambda: ["SQL"])
+    assert call("PUT", "/recruiter/company/auto-reports", params={"company_id": company},
+                json={"enabled": True}).status_code == 200
+    assert auto_reports.run() == 1
+    row = database.tables["agent_runs"][0]
+    report = row["context"]["ctx"]["report"]
+    row["status"] = "running"
+    database.pending_stale = True
+
+    def no_tools(run):
+        raise AssertionError("a complete report must be finalized without rerunning tools")
+
+    monkeypatch.setattr("app.agents.recruitment._rules_report", no_tools)
+    assert auto_reports.run() == 1
+    assert row["status"] == "done" and row["context"]["ctx"]["report"] == report
+
+
+def test_real_deterministic_text_passes_the_draft_guard():
+    from app.agents import writing
+
+    text, _ = writing.fallback(["SQL", "Excel"], ["SQL"], ["Python"])
+    assert drafts.unsupported(text, ["SQL", "Excel"], ["SQL", "Excel", "Python"]) == []
+
+
+def test_real_preparation_accepts_only_the_supported_skill_clause(monkeypatch):
+    from app.agents import writing
+
+    entry = dict(ENTRY, role={"title": "Analyst"}, level="junior", markdown="")
+    monkeypatch.setattr(writing.logbook, "get_entry", lambda _: entry)
+    monkeypatch.setattr(writing, "_skills", lambda: ["SQL", "Excel"])
+    text = ("I would like to apply for this role. I have used SQL at work and would welcome a conversation "
+            "about the tasks your team needs help with. " +
+            "I am interested in the role and would like to discuss my experience with your team. " * 6 + "[your name]")
+    result = writing.prepare("analysis", chat=lambda *a, **kw: SimpleNamespace(
+        data={"draft": text, "skills_used": ["SQL"]}))
+    assert result["receipt"]["model_used"] is True and result["draft"] == text
+
+
+def test_real_preparation_keeps_work_wording_tied_to_the_exact_claim_evidence(monkeypatch):
+    from app.agents import writing
+    from app.llm.client import LLMUnavailable
+
+    entry = {"profile": {"skills": ["Excel"]}, "role": {"title": "Analyst"}, "level": "junior",
+             "assessment": {"skills_detail": [{"name": "Microsoft Excel", "found": "work"}]}}
+    monkeypatch.setattr(writing.logbook, "get_entry", lambda _: entry)
+    monkeypatch.setattr(writing, "_skills", lambda: ["Excel"])
+
+    def unavailable(*args, **kwargs):
+        raise LLMUnavailable("unavailable")
+
+    result = writing.prepare("analysis", chat=unavailable)
+    assert drafts._evidence(entry, "Excel") == "listed"
+    assert "I have also learned Excel." in result["draft"]
+    assert "I have used Excel at work" not in result["draft"]

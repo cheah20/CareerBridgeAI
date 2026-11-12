@@ -180,16 +180,20 @@ def _reserve_run(application_id, company):
     return run, True
 
 
-def prepare_rules_report(application_id, company, allowed=lambda: True):
+def prepare_rules_report(application_id, company, allowed=lambda: True, setting_version=None):
     from app.agents import recruitment, store
 
     run, new = _reserve_run(application_id, company)
     # a finished report stays; one left half done by a crash is picked up again
-    if not new and (run["status"] not in ("preparing", "running") or run["context"].get("report")):
+    if not new and run["status"] not in ("preparing", "running"):
         return run
-    store.save_run(run)
-    # no model: the same tools in a fixed order, so every application gets a report
-    recruitment._rules_report(run)
+    run["context"].setdefault("auto_report_version", setting_version)
+    # the report is prepared in a fixed order without a model
+    if not run["context"].get("report"):
+        store.save_run(run)
+        recruitment._rules_report(run)
+    else:
+        run.update(status="done", finished_at=store.now())
     if allowed():
         run["receipt"] = {"kind": "automatic", "actor": "Recruitment helper", "trigger": "new application",
                           "finished_at": store.now(), "model_used": False, "next_decision": "Recruiter review"}

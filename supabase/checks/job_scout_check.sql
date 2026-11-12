@@ -138,6 +138,12 @@ begin
     and (select body like '%Synthetic engineer%' and body like '%Synthetic analyst%' and body like '%coverage%'
       and body like '%shared required skills%' and body like '%missing required skills%'
       from public.notifications where user_id = a and kind = 'job_helper'));
+  perform pg_temp.record('announced jobs remain available in Today',
+    jsonb_array_length(public.read_helper_today(a)->'suggestions') = 2);
+  update public.helper_notice_items set state = 'cancelled' where owner_id = a;
+  perform pg_temp.record('expired notice delivery does not hide useful suggestions',
+    jsonb_array_length(public.read_helper_today(a)->'suggestions') = 2);
+  update public.helper_notice_items set state = 'delivered' where owner_id = a;
   perform pg_temp.record('same tick and new tick cannot repeat delivery', not public.publish_helper_notice(a, tick)
     and not public.publish_helper_notice(a, gen_random_uuid())
     and (select count(*) = 1 from public.notifications where user_id = a and kind = 'job_helper'));
@@ -258,6 +264,44 @@ begin
   perform pg_temp.record('structural receipts cannot be changed by backend role',
     not has_table_privilege('service_role', 'public.helper_receipts', 'update')
     and not has_table_privilege('service_role', 'public.helper_receipts', 'delete'));
+end;
+$$;
+do $$
+declare
+  first_owner uuid := gen_random_uuid(); later_owner uuid := gen_random_uuid();
+  member uuid := gen_random_uuid(); company uuid := gen_random_uuid(); job uuid; event uuid; task uuid;
+  n integer; recipients jsonb; swap uuid;
+begin
+  if first_owner > later_owner then swap := first_owner; first_owner := later_owner; later_owner := swap; end if;
+  insert into auth.users(id,email,raw_user_meta_data) values
+    (first_owner,'polish-exhausted@example.test','{}'), (later_owner,'polish-eligible@example.test','{}'),
+    (member,'polish-notice-member@example.test','{"role":"recruiter"}');
+  insert into public.companies(id,name) values (company,'Synthetic notice company');
+  insert into public.company_members(company_id,user_id) values (company,member);
+  update public.seeker_profiles set skills = array['sql'] where user_id in (first_owner,later_owner);
+  perform public.set_job_helper_settings(first_owner,true,false,false);
+  perform public.set_job_helper_settings(later_owner,true,false,false);
+  update public.user_agent_settings set daily_alert_limit = 0 where user_id = first_owner;
+  update public.user_agent_settings set daily_alert_limit = 2 where user_id = later_owner;
+  for n in 1..101 loop
+    insert into public.jobs(company_id,title,work_type,work_mode,experience_level,status,required_skills,scout_version)
+      values (company,'Synthetic queue role ' || n,'full_time','remote','entry','published',array['sql'],1) returning id into job;
+    insert into public.domain_events(type,entity_id,scout_version) values ('job_published',job,1) returning id into event;
+    insert into public.agent_tasks(event_id,owner_id,action,source_version,job_id,state,finished_at,output)
+      values (event,first_owner,'scout',1,job,'completed',clock_timestamp(),private.scout_result(first_owner,job)) returning id into task;
+    insert into public.helper_notice_items(task_id,owner_id,job_id,source_version) values (task,first_owner,job,1);
+  end loop;
+  insert into public.agent_tasks(event_id,owner_id,action,source_version,job_id,state,finished_at,output)
+    values (event,later_owner,'scout',1,job,'completed',clock_timestamp(),private.scout_result(later_owner,job)) returning id into task;
+  insert into public.helper_notice_items(task_id,owner_id,job_id,source_version) values (task,later_owner,job,1);
+  recipients := public.pending_helper_notice_owners(100);
+  perform pg_temp.record('over one hundred exhausted items do not starve a later owner',
+    exists(select 1 from jsonb_array_elements(recipients) r where r->>'owner_id' = later_owner::text)
+    and not exists(select 1 from jsonb_array_elements(recipients) r where r->>'owner_id' = first_owner::text)
+    and public.publish_helper_notice(later_owner,gen_random_uuid()));
+  perform pg_temp.record('recipient selection is backend only',
+    not has_function_privilege('authenticated','public.pending_helper_notice_owners(integer)','execute')
+    and not has_function_privilege('anon','public.pending_helper_notice_owners(integer)','execute'));
 end;
 $$;
 select case when bool_and(passed) then 'PASS' else 'FAIL' end as result from scout_results;
