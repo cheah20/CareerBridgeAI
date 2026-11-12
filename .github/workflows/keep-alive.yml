@@ -1,10 +1,10 @@
 name: Supabase keep-alive
 
 # Free Supabase projects pause after a week with no activity.
-# This sends one small read every 3 days so the project stays awake.
+# This sends a few small requests every day so the project stays awake.
 on:
   schedule:
-    - cron: "0 1 */3 * *"
+    - cron: "0 1 * * *"
   workflow_dispatch:
 
 jobs:
@@ -21,4 +21,6 @@ jobs:
             exit 1
           fi
           curl -fsS "$URL/rest/v1/jobs?select=id&limit=1" -H "apikey: $KEY" -o /dev/null
+          curl -fsS "$URL/rest/v1/companies?select=id&limit=1" -H "apikey: $KEY" -o /dev/null
+          curl -fsS "$URL/auth/v1/health" -H "apikey: $KEY" -o /dev/null
           echo "Supabase answered."
