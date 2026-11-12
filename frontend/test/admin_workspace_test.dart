@@ -198,6 +198,17 @@ void main() {
   ) async {
     final writes = <http.Request>[];
     final client = MockClient((request) async {
+      if (request.url.path == '/seeker/job-helper') {
+        expect(request.method, 'GET');
+        return http.Response(
+          jsonEncode({
+            'job_helper': false,
+            'helper_drafts': false,
+            'digest_email': false,
+          }),
+          200,
+        );
+      }
       expect(request.url.path, '/seeker/emails');
       if (request.method == 'PUT') {
         writes.add(request);
@@ -213,17 +224,24 @@ void main() {
       role: UserRole.jobSeeker,
     );
     expect(find.text('Email me when an application changes'), findsOneWidget);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isTrue,
+    final applicationEmails = find.widgetWithText(
+      SwitchListTile,
+      'Email me when an application changes',
     );
-    await tester.tap(find.byType(SwitchListTile));
+    final helperSwitches = ['job_helper', 'helper_drafts', 'digest_email'];
+    expect(find.byType(SwitchListTile), findsNWidgets(4));
+    expect(writes, isEmpty);
+    expect(tester.widget<SwitchListTile>(applicationEmails).value, isTrue);
+    await tester.tap(applicationEmails);
     await tester.pumpAndSettle();
     expect(writes.length, 1);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(applicationEmails).value, isFalse);
+    for (final key in helperSwitches) {
+      expect(
+        tester.widget<SwitchListTile>(find.byKey(ValueKey(key))).value,
+        isFalse,
+      );
+    }
   });
 
   testWidgets('confirmation cancellation does not mutate selected user', (

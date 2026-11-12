@@ -40,3 +40,5 @@ Application emails go out from the scheduled tick. Leave `MAIL_PROVIDER` empty t
 - `APP_URL`: the public web address linked from every email.
 
 A seeker gets a receipt when they apply. Emails about a status change or an interview go out only after the recruiter reads the exact text and clicks "Send this email"; the text is kept until it is sent and then cleared. Seekers can switch off the status emails in their settings; interview details are always sent.
+
+The seeker settings page has three Job helper switches, all off by default. Apply `20261111150000_job_scout.sql` and replay `supabase/checks/job_scout_check.sql` before enabling the helper. The existing scheduled tick pages through publication events, prepares deterministic suggestions and groups notices after maintenance. It shares the reminder allowance and defers notices when that allowance is full. Draft preparation and digest email delivery belong to the following helper rounds; this round stores their consent only. No new environment settings are required.

@@ -28,6 +28,9 @@ Tasks use bounded claims, expiry and fresh tokens. Completion checks source vers
 | `companies` | `20261015220000_initial_schema.sql` |
 | `company_members` | `20261015220000_initial_schema.sql` |
 | `domain_events` | `20261106100000_agents.sql` |
+| `helper_notice_items` | `20261111150000_job_scout.sql` |
+| `helper_notice_batches` | `20261111150000_job_scout.sql` |
+| `helper_receipts` | `20261111150000_job_scout.sql` |
 | `jobs` | `20261015220000_initial_schema.sql` |
 | `mission_steps` | `20261106100000_agents.sql` |
 | `missions` | `20261106100000_agents.sql` |
@@ -40,3 +43,5 @@ Tasks use bounded claims, expiry and fresh tokens. Completion checks source vers
 | `user_agent_settings` | `20261106100000_agents.sql` |
 
 Later migrations alter these tables and replace functions. Replay all SQL checks, including foreign-user, foreign-company, stale-version, revoked-rule and approval-replay counterexamples. No SQL execution was possible in this round. Existing backup and recovery procedures are in [backup-and-recovery.md](backup-and-recovery.md).
+
+The job scout migration adds `scout` tasks with a job and publication version. Publication events carry a resumable seeker cursor. Helper notice items wait for grouped delivery through the shared daily notification allowance. Structural receipts allow inserts and reads only. `user_agent_settings.job_helper`, `helper_drafts` and `digest_email` default to false and change only through the backend seeker settings function. Pausing cancels unfinished scout tasks and pending helper notices.

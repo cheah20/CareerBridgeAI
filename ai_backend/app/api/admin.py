@@ -2,9 +2,10 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
 from app.agents import admin_patrol
+from app.api.seeker import signed_in_seeker
 from app.core.security import get_current_user, require_role
 from app.db import admin_store
 from app.db import supabase as db
@@ -226,3 +227,23 @@ def agent_traces(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int 
 @router.get("/admin/agent-traces/{run}")
 def agent_trace(run: UUID, user: Admin):
     return db.rpc("read_admin_agent_traces", actor=str(user.id), selected=str(run), page_size=50, page_offset=0)
+
+
+class JobHelperSettings(Input):
+    job_helper: StrictBool
+    helper_drafts: StrictBool
+    digest_email: StrictBool
+
+
+@router.get("/seeker/job-helper", dependencies=[Depends(signed_in_seeker)])
+def job_helper_settings(user: Seeker):
+    return db.one("user_agent_settings", user_id=db.eq(user.id),
+                  select="job_helper,helper_drafts,digest_email") or {
+                      "job_helper": False, "helper_drafts": False, "digest_email": False}
+
+
+@router.put("/seeker/job-helper", dependencies=[Depends(signed_in_seeker)])
+def set_job_helper(body: JobHelperSettings, user: Seeker):
+    result = db.rpc("set_job_helper_settings", actor=str(user.id), helper=body.job_helper,
+                    drafts=body.helper_drafts, digest_email=body.digest_email)
+    return {key: result[key] for key in ("job_helper", "helper_drafts", "digest_email")}

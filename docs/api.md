@@ -108,6 +108,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/seeker/profile` | `seeker.profile` |
 | PUT | `/seeker/profile` | `seeker.save_profile` |
 | GET | `/seeker/profile/diff` | `seeker.profile_diff` |
+| GET | `/seeker/job-helper` | `admin.job_helper_settings` |
+| PUT | `/seeker/job-helper` | `admin.set_job_helper` |
 | GET | `/seeker/reminders` | `admin.reminder_settings` |
 | PUT | `/seeker/reminders` | `admin.reminders` |
 | GET | `/seeker/resumes` | `seeker.resumes` |
@@ -162,3 +164,5 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/testing/usage` | `testing.usage` |
 
 Testing and demo handlers do not grant access to signed-in private files. There is no automatic application, external outreach transport, AI applicant ranking, automatic hiring or model switching endpoint.
+
+`GET /seeker/job-helper` returns `job_helper`, `helper_drafts` and `digest_email` as booleans, all false before an explicit edit. `PUT` requires all three booleans and rejects extra fields. Both routes require an active seeker and use the signed-in owner scope. Draft and digest email consent are stored for the following helper rounds.

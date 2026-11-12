@@ -295,7 +295,10 @@ class FakeSupabase:
                     if key in {"select", "order", "limit"}:
                         continue
                     op, target = value.split(".", 1)
-                    assert op in {"eq", "lte"}, value
+                    assert op in {"eq", "lte", "in"}, value
+                    if op == "in":
+                        rows = [r for r in rows if str(r.get(key)) in target.strip("()").split(",")]
+                        continue
                     rows = [r for r in rows if str(r.get(key)) == target] if op == "eq" else [
                         r for r in rows if r.get(key) is not None and str(r[key]) <= target]
                 if "order" in params:
@@ -1090,16 +1093,16 @@ def test_coach_session_alone_protects_resume(api):
 
 
 def test_worker_batch_orders_ties_and_recovers_expired_claims(api):
-    mission = api.db.add("missions", {"owner_id": api.a, "goal": "Learn SQL"})
     due = (now() - timedelta(seconds=1)).isoformat()
     future = (now() + timedelta(seconds=1)).isoformat()
     for n in [4, 2, 1, 3, 6, 5, 7, 8]:
+        mission = api.db.add("missions", {"owner_id": api.a, "goal": "Learn SQL", "status": "active"})
         api.db.add("agent_tasks", {"id": str(uuid.UUID(int=n)), "owner_id": api.a,
-            "mission_id": mission["id"], "action": "digest", "attempts": 0,
+            "mission_id": mission["id"], "action": "practice", "source_version": 1, "attempts": 0,
             "state": "pending" if n <= 4 or n == 7 else "running",
             "next_at": future if n == 7 else due,
             "claim_expiry": future if n == 8 else due, "claim_token": None})
-    api.monkeypatch.setattr(practice, "build", lambda *args, **kwargs: {})
+    api.monkeypatch.setattr(practice, "build", lambda *args, **kwargs: {"state": "ready", "skills": [], "receipt": {}})
     claimed = []
     original = api.db.mutate
 

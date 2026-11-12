@@ -383,13 +383,21 @@ def test_tick_runs_bounded_worker_and_maintenance(monkeypatch):
     monkeypatch.setattr(worker, "run_due", lambda: calls.append("tasks") or {"claimed": 0})
     monkeypatch.setattr(admin_patrol, "run", lambda: calls.append("patrol") or {})
     def send(method, path, **kwargs):
+        if method == "GET":
+            assert path in ("/rest/v1/domain_events", "/rest/v1/helper_notice_items")
+            assert kwargs["params"]["limit"] in ("3", "100")
+            calls.append("enqueue" if path.endswith("domain_events") else "helper_notices")
+            return httpx.Response(200, json=[])
         assert method == "POST" and kwargs["json"] == {}
         assert path in ("/rest/v1/rpc/admin_maintenance", "/rest/v1/rpc/deliver_recruiter_notifications")
         calls.append("maintenance" if path.endswith("admin_maintenance") else "notifications")
         return httpx.Response(200, json={"disabled": 0, "reminders": 0})
     monkeypatch.setattr(db, "_send", send)
-    assert worker.run_tick()["maintenance"] == {"disabled": 0, "reminders": 0}
-    assert calls == ["maintenance", "notifications", "tasks", "patrol"]
+    result = worker.run_tick()
+    assert result["maintenance"] == {"disabled": 0, "reminders": 0}
+    assert result["scout"] == {"enqueued": 0, "notices": 0}
+    assert calls == ["maintenance", "enqueue", "tasks", "helper_notices", "notifications", "patrol"]
+
 
 
 def test_recruiter_inbox_is_owner_only(api):
