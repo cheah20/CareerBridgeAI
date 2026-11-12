@@ -38,6 +38,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   Map? report;
   List requests = [];
   Map? check;
+  Map? autoReports;
   String? selectedJob;
   String? status;
   String? error;
@@ -120,7 +121,13 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   Future<void> refresh() async {
     final profile = await call('/company') as Map;
     if (widget.page == 'company') {
-      if (mounted) setState(() => company = profile);
+      final reports = await call('/company/auto-reports') as Map;
+      if (mounted) {
+        setState(() {
+          company = profile;
+          autoReports = reports;
+        });
+      }
       return;
     }
     if (widget.id != null && ['detail', 'manage'].contains(widget.page)) {
@@ -296,13 +303,36 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     );
     if (body == null || !mounted) return;
     await act(() async {
-      await call(
+      final saved = await call(
         job == null ? '/jobs' : '/jobs/${job['id']}',
         method: job == null ? 'POST' : 'PUT',
         body: body,
-      );
-      check = null;
+      ) as Map;
+      // every saved draft is checked right away; the findings are only shown here
+      final findings = await call('/jobs/${saved['id']}/check', method: 'POST');
+      check = {'job': saved['title'], ...findings as Map};
       await refresh();
+    });
+  }
+
+  Future<void> setAutoReports(bool enabled) async {
+    if (!await confirmJobAction(
+      context,
+      enabled ? 'Prepare reports automatically?' : 'Stop automatic reports?',
+      enabled
+          ? 'A rules-only evidence report is prepared for every new application, in arrival order, acting as you. It never ranks, filters or contacts anyone. Model help still needs you to open a report.'
+          : 'New applications will wait until someone prepares a report.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await act(() async {
+      final result = await call(
+        '/company/auto-reports',
+        method: 'PUT',
+        body: {'enabled': enabled},
+      );
+      if (mounted) setState(() => autoReports = result as Map);
     });
   }
 
@@ -982,6 +1012,21 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                     ]),
                     button('Edit company', editCompany),
                     button('Upload proof', uploadProof),
+                    SwitchListTile(
+                      value: autoReports?['enabled'] == true,
+                      onChanged: busy || autoReports == null
+                          ? null
+                          : setAutoReports,
+                      title: const Text(
+                        'Prepare evidence reports when applications arrive',
+                      ),
+                      subtitle: Text(
+                        autoReports?['enabled'] == true &&
+                                autoReports?['by_me'] != true
+                            ? 'Turned on by another member of your company.'
+                            : 'Rules only, every application, in arrival order.',
+                      ),
+                    ),
                     const Text(
                       'One PDF or image up to 10 MB. A new upload replaces the previous proof.',
                     ),

@@ -156,7 +156,7 @@ def test_worker_dispatch_and_concurrent_passes(monkeypatch):
     def send(method, path, **kwargs):
         calls.append((method, path, kwargs))
         if path == "/rest/v1/agent_tasks":
-            assert kwargs["params"]["action"] == "in.(practice,scout)"
+            assert kwargs["params"]["action"] == "in.(practice,scout,draft)"
             assert kwargs["params"]["limit"] == str(worker.BATCH)
             return httpx.Response(200, json=[{"id": task_id}] if kwargs["params"]["state"] == "eq.pending" else [])
         body = kwargs["json"]

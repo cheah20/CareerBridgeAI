@@ -247,3 +247,18 @@ def set_job_helper(body: JobHelperSettings, user: Seeker):
     result = db.rpc("set_job_helper_settings", actor=str(user.id), helper=body.job_helper,
                     drafts=body.helper_drafts, digest_email=body.digest_email)
     return {key: result[key] for key in ("job_helper", "helper_drafts", "digest_email")}
+
+
+@router.get("/seeker/drafts")
+def helper_drafts(user: Seeker):
+    return db.rpc("read_helper_drafts", actor=str(user.id), dismiss=None)
+
+
+@router.post("/seeker/drafts/{draft}/dismiss")
+def dismiss_draft(draft: UUID, user: Seeker):
+    try:
+        return db.rpc("read_helper_drafts", actor=str(user.id), dismiss=str(draft))
+    except db.Refused as exc:
+        if exc.code == "draft_missing":
+            raise HTTPException(404, "Draft not found.") from None
+        raise

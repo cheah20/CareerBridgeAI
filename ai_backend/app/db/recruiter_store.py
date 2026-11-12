@@ -163,25 +163,52 @@ def save_run(run):
         raise
 
 
-def start_preparation(application_id, company, **kw):
-    from app.agents import orchestrator, recruitment, store
-    from app.agents.recruit_tools import RECRUIT_TOOLS
+def _reserve_run(application_id, company):
+    from app.agents import orchestrator, store
 
     a = application(application_id, company)
     j = job(a["job_id"], company)
     entry_for_application(application_id, company)
     row = db.rpc("start_application_preparation", actor=uid(), application=str(application_id), purpose="Prepare skill evidence")
     if (row.get("context") or {}).get("ctx"):
-        run = required(get_run(row["id"]))
+        return required(get_run(row["id"])), False
+    run = store.new_run("recruitment", "Prepare skill evidence", uid(), {
+        "application_id": str(application_id), "company_id": str(company), "executor_id": EXECUTOR_ID,
+        "job": {"title": orchestrator.clean(j["title"]), "description": orchestrator.clean(j["description"]),
+                "skills": [orchestrator.clean(s) for s in j["required_skills"]]}})
+    run.update(id=row["id"], version=row["version"])
+    return run, True
+
+
+def prepare_rules_report(application_id, company, allowed=lambda: True):
+    from app.agents import recruitment, store
+
+    run, new = _reserve_run(application_id, company)
+    # a finished report stays; one left half done by a crash is picked up again
+    if not new and (run["status"] not in ("preparing", "running") or run["context"].get("report")):
+        return run
+    store.save_run(run)
+    # no model: the same tools in a fixed order, so every application gets a report
+    recruitment._rules_report(run)
+    if allowed():
+        run["receipt"] = {"kind": "automatic", "actor": "Recruitment helper", "trigger": "new application",
+                          "finished_at": store.now(), "model_used": False, "next_decision": "Recruiter review"}
+    else:
+        run.update(status="failed", reply="Automatic reports were turned off before this one finished.")
+        run["context"].pop("report", None)
+    store.save_run(run)
+    return run
+
+
+def start_preparation(application_id, company, **kw):
+    from app.agents import orchestrator, recruitment, store
+    from app.agents.recruit_tools import RECRUIT_TOOLS
+
+    run, new = _reserve_run(application_id, company)
+    if not new:
         if run["status"] not in ("preparing", "running") or run["context"].get("executor_id") == EXECUTOR_ID:
             return run
         run["context"]["executor_id"] = EXECUTOR_ID
-    else:
-        run = store.new_run("recruitment", "Prepare skill evidence", uid(), {
-            "application_id": str(application_id), "company_id": str(company), "executor_id": EXECUTOR_ID,
-            "job": {"title": orchestrator.clean(j["title"]), "description": orchestrator.clean(j["description"]),
-                    "skills": [orchestrator.clean(s) for s in j["required_skills"]]}})
-        run.update(id=row["id"], version=row["version"])
     store.save_run(run)
     tools = RECRUIT_TOOLS
     if not db.rpc("contact_preparation_allowed", actor=uid(), application=str(application_id)):

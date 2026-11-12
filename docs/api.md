@@ -59,6 +59,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/recruiter/applications/{application_id}/resume` | `jobs.resume` |
 | PUT | `/recruiter/applications/{application_id}/status` | `jobs.change_status` |
 | GET | `/recruiter/company` | `jobs.company` |
+| GET | `/recruiter/company/auto-reports` | `jobs.auto_reports` |
+| PUT | `/recruiter/company/auto-reports` | `jobs.set_auto_reports` |
 | PUT | `/recruiter/company` | `jobs.save_company` |
 | GET | `/recruiter/home` | `home.recruiter_home` |
 | GET | `/recruiter/jobs` | `jobs.company_jobs` |
@@ -101,6 +103,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/seeker/logbook/{entry_id}/xray` | `seeker.xray` |
 | GET | `/seeker/missions` | `seeker.missions` |
 | POST | `/seeker/missions/{mission_id}/steps/{n}/done` | `seeker.step_done` |
+| GET | `/seeker/drafts` | `admin.helper_drafts` |
+| POST | `/seeker/drafts/{draft}/dismiss` | `admin.dismiss_draft` |
 | GET | `/seeker/emails` | `admin.email_settings` |
 | PUT | `/seeker/emails` | `admin.set_emails` |
 | GET | `/seeker/notifications` | `admin.notifications` |

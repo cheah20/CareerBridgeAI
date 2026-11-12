@@ -25,6 +25,7 @@ class Database:
         self.calls = []
         self.audit = []
         self.contact_rule = True
+        self.pending_stale = False
         self.rule_notifications = 0
 
     def add(self, table, **fields):
@@ -116,6 +117,33 @@ class Database:
                 row["rejection_reason"] = a["reason"]
             row.update(status=next_status, **a.get("interview", {}))
             return row
+        if name in ("set_company_auto_reports", "read_company_auto_reports"):
+            self.require("company_members", user_id=a["actor"], company_id=a["company"])
+            company = self.require("companies", id=a["company"])
+            if name == "set_company_auto_reports":
+                company["auto_reports_by"] = a["actor"] if a["enabled"] else None
+                company["auto_reports_version"] = company.get("auto_reports_version", 0) + 1
+            return {"enabled": company.get("auto_reports_by") is not None,
+                    "by_me": company.get("auto_reports_by") == a["actor"], "version": company.get("auto_reports_version", 0)}
+        if name == "auto_report_allowed":
+            company = self.one("companies", id=a["company"])
+            return bool(company and company.get("auto_reports_by") == a["actor"]
+                        and self.one("company_members", user_id=a["actor"], company_id=a["company"]))
+        if name == "pending_auto_reports":
+            rows = []
+            for company in self.tables["companies"]:
+                actor = company.get("auto_reports_by")
+                if not actor or not self.one("company_members", user_id=actor, company_id=company["id"]):
+                    continue
+                for job in (j for j in self.tables["jobs"] if j["company_id"] == company["id"]):
+                    for row in self.tables["applications"]:
+                        existing = self.one("agent_runs", application_id=row["id"], owner_id=actor)
+                        # a half done run counts as waiting once it is old enough
+                        open_run = existing and existing["status"] in ("preparing", "running") and self.pending_stale
+                        if row["job_id"] == job["id"] and row["status"] not in ("withdrawn", "hired", "rejected") \
+                                and (not existing or open_run):
+                            rows.append({"application_id": row["id"], "company_id": company["id"], "actor": actor, "version": 1})
+            return rows[:a["batch_size"]]
         if name == "queue_application_email":
             row = self.actor_application(a)
             latest = max(self.tables["application_status_history"], key=lambda h: h["id"])
@@ -302,6 +330,8 @@ def body_for(path, j):
         return {"interview_at": "2026-12-01T10:00:00Z", "interview_mode": "phone"}
     if path.endswith("/status"):
         return {"status": "shortlisted"}
+    if path.endswith("/auto-reports"):
+        return {"enabled": True}
     if path.endswith("/email"):
         return {"history_id": 1, "subject": "Subject", "body": "Body"}
     if path.endswith("/approve"):

@@ -388,15 +388,26 @@ def test_tick_runs_bounded_worker_and_maintenance(monkeypatch):
             assert kwargs["params"]["limit"] in ("3", "100")
             calls.append("enqueue" if path.endswith("domain_events") else "helper_notices")
             return httpx.Response(200, json=[])
-        assert method == "POST" and kwargs["json"] == {}
-        assert path in ("/rest/v1/rpc/admin_maintenance", "/rest/v1/rpc/deliver_recruiter_notifications")
-        calls.append("maintenance" if path.endswith("admin_maintenance") else "notifications")
+        assert method == "POST"
+        name = path.rsplit("/", 1)[1]
+        if name == "enqueue_helper_drafts":
+            assert kwargs["json"] == {"batch_size": 100}
+            calls.append("drafts")
+            return httpx.Response(200, json=0)
+        if name == "pending_auto_reports":
+            assert kwargs["json"] == {"batch_size": 5}
+            calls.append("reports")
+            return httpx.Response(200, json=[])
+        assert kwargs["json"] == {}
+        assert name in ("admin_maintenance", "deliver_recruiter_notifications")
+        calls.append("maintenance" if name == "admin_maintenance" else "notifications")
         return httpx.Response(200, json={"disabled": 0, "reminders": 0})
     monkeypatch.setattr(db, "_send", send)
     result = worker.run_tick()
     assert result["maintenance"] == {"disabled": 0, "reminders": 0}
-    assert result["scout"] == {"enqueued": 0, "notices": 0}
-    assert calls == ["maintenance", "enqueue", "tasks", "helper_notices", "notifications", "patrol"]
+    assert result["scout"] == {"enqueued": 0, "notices": 0, "drafts": 0}
+    assert result["reports"] == 0
+    assert calls == ["maintenance", "enqueue", "drafts", "tasks", "helper_notices", "notifications", "reports", "patrol"]
 
 
 

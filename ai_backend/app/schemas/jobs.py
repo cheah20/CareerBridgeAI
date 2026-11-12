@@ -121,6 +121,10 @@ class Share(Input):
     approval_id: UUID
 
 
+class AutoReports(Input):
+    enabled: bool = Field(strict=True)
+
+
 class EmailDraft(BaseModel):
     available: bool
     history_id: int | None = None

@@ -70,6 +70,7 @@ class ContractServer {
   String? rejectionReason;
   String jobStatus = 'draft';
   int resumes = 1;
+  bool autoReports = false;
   bool emailConfigured = true;
   bool emailed = false;
   Map<String, dynamic> get emailDraft => {
@@ -77,7 +78,8 @@ class ContractServer {
     'history_id': status == 'applied' ? null : 7,
     'kind': status == 'interview' ? 'interview_arranged' : 'status_changed',
     'subject': 'An update on your application for Sample engineer',
-    'body': 'Hi Aina,\n\nYour application is now ${status.replaceAll('_', ' ')}.',
+    'body':
+        'Hi Aina,\n\nYour application is now ${status.replaceAll('_', ' ')}.',
     'sent': emailed,
   };
   Completer<http.Response>? pending;
@@ -222,6 +224,11 @@ class ContractServer {
       );
       status = 'interview';
       value = application(status: status);
+    } else if (path == '/recruiter/company/auto-reports') {
+      if (method == 'PUT') {
+        autoReports = (jsonDecode(request.body) as Map)['enabled'] as bool;
+      }
+      value = {'enabled': autoReports, 'by_me': autoReports, 'version': 1};
     } else if (path == '/recruiter/applications/$applicationId/email') {
       if (method == 'POST') {
         final draft = emailDraft;
@@ -591,9 +598,13 @@ void main() {
         'New draft',
       );
       await press(tester, 'Save changes');
-      expect(server.writes.single.method, 'POST');
-      await press(tester, 'Check draft');
+      // the saved draft is checked without another click
+      expect(server.writes.map((r) => r.url.path), [
+        '/recruiter/jobs',
+        '/recruiter/jobs/$jobId/check',
+      ]);
       expect(find.textContaining('Add a clear description.'), findsOneWidget);
+      expect(server.jobStatus, 'draft');
       await press(tester, 'Submit for review');
       await press(tester, 'Cancel');
       expect(server.jobStatus, 'draft');
@@ -776,30 +787,37 @@ void main() {
       );
     },
   );
-  testWidgets('a status change shows the exact email and sends it only on approval', (
-    tester,
-  ) async {
-    final server = ContractServer();
-    await pumpPage(tester, recruiter('manage'), server);
-    await press(tester, 'Set under review');
-    await press(tester, 'Confirm');
-    expect(server.status, 'under_review');
-    expect(find.text('Send this email?'), findsOneWidget);
-    expect(find.textContaining('Hi Aina'), findsOneWidget);
-    await press(tester, 'Do not send');
-    expect(server.writes.map((r) => r.method), ['PUT']);
-    expect(server.emailed, isFalse);
-    await press(tester, 'Email candidate');
-    await press(tester, 'Send this email');
-    expect(server.emailed, isTrue);
-    expect(server.writes.last.method, 'POST');
-    expect(server.writes.last.url.path, '/recruiter/applications/$applicationId/email');
-    expect(find.text('The email is on its way.'), findsOneWidget);
-    await press(tester, 'Email candidate');
-    expect(find.text('Send this email?'), findsNothing);
-    expect(find.text('An email about this change was already sent.'), findsOneWidget);
-    expect(server.writes.where((r) => r.method == 'POST').length, 1);
-  });
+  testWidgets(
+    'a status change shows the exact email and sends it only on approval',
+    (tester) async {
+      final server = ContractServer();
+      await pumpPage(tester, recruiter('manage'), server);
+      await press(tester, 'Set under review');
+      await press(tester, 'Confirm');
+      expect(server.status, 'under_review');
+      expect(find.text('Send this email?'), findsOneWidget);
+      expect(find.textContaining('Hi Aina'), findsOneWidget);
+      await press(tester, 'Do not send');
+      expect(server.writes.map((r) => r.method), ['PUT']);
+      expect(server.emailed, isFalse);
+      await press(tester, 'Email candidate');
+      await press(tester, 'Send this email');
+      expect(server.emailed, isTrue);
+      expect(server.writes.last.method, 'POST');
+      expect(
+        server.writes.last.url.path,
+        '/recruiter/applications/$applicationId/email',
+      );
+      expect(find.text('The email is on its way.'), findsOneWidget);
+      await press(tester, 'Email candidate');
+      expect(find.text('Send this email?'), findsNothing);
+      expect(
+        find.text('An email about this change was already sent.'),
+        findsOneWidget,
+      );
+      expect(server.writes.where((r) => r.method == 'POST').length, 1);
+    },
+  );
 
   testWidgets('without server email a status change sends nothing', (
     tester,
@@ -811,6 +829,29 @@ void main() {
     expect(find.text('Send this email?'), findsNothing);
     expect(find.textContaining('Email is not set up'), findsOneWidget);
     expect(server.writes.map((r) => r.method), ['PUT']);
+  });
+
+  testWidgets('a member turns on automatic reports only after confirming', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(tester, recruiter('company'), server);
+    final toggle = find.byType(SwitchListTile);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('never ranks, filters or contacts'),
+      findsOneWidget,
+    );
+    await press(tester, 'Cancel');
+    expect(server.writes, isEmpty);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await press(tester, 'Confirm');
+    expect(server.writes.single.method, 'PUT');
+    expect(server.autoReports, isTrue);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
   });
 
   testWidgets('interview form validates date and confirms before saving', (

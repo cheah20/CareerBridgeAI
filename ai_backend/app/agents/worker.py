@@ -2,7 +2,7 @@ import logging
 import threading
 from datetime import UTC, datetime
 
-from app.agents import practice, scout
+from app.agents import drafts, practice, scout
 from app.core import scope
 from app.db import seeker_store
 from app.db import supabase as db
@@ -17,7 +17,7 @@ def _practice(task: dict, chat=None):
     return practice.build(mission, task["attempts"], chat=chat) if mission else None
 
 
-_HANDLERS = {"practice": _practice, "scout": scout.run}
+_HANDLERS = {"practice": _practice, "scout": scout.run, "draft": drafts.run}
 
 
 def run_due(chat=None) -> dict:
@@ -26,9 +26,9 @@ def run_due(chat=None) -> dict:
         return counts
     try:
         now = datetime.now(UTC).isoformat()
-        due = db.select("agent_tasks", select="id", state="eq.pending", action="in.(practice,scout)",
+        due = db.select("agent_tasks", select="id", state="eq.pending", action="in.(practice,scout,draft)",
                         next_at=f"lte.{now}", order="next_at,id", limit=str(BATCH))
-        due += db.select("agent_tasks", select="id", state="eq.running", action="in.(practice,scout)", claim_expiry=f"lte.{now}",
+        due += db.select("agent_tasks", select="id", state="eq.running", action="in.(practice,scout,draft)", claim_expiry=f"lte.{now}",
                          order="claim_expiry,id", limit=str(BATCH))
         for row in due[:BATCH]:
             claimed = db.rpc("claim_agent_task", task=row["id"])
@@ -70,12 +70,14 @@ def kick() -> None:
 
 
 def run_tick() -> dict:
-    from app.agents import admin_patrol, emails
+    from app.agents import admin_patrol, auto_reports, emails
 
     maintenance = db.rpc("admin_maintenance")
     enqueued = scout.enqueue()
+    drafts_queued = db.rpc("enqueue_helper_drafts", batch_size=100)
     tasks = run_due()
     helper_notices = scout.deliver()
     notifications = db.rpc("deliver_recruiter_notifications")
-    return {"tasks": tasks, "scout": {"enqueued": enqueued, "notices": helper_notices}, "maintenance": maintenance, "notifications": notifications,
+    return {"tasks": tasks, "scout": {"enqueued": enqueued, "notices": helper_notices, "drafts": drafts_queued},
+            "reports": auto_reports.run(), "maintenance": maintenance, "notifications": notifications,
             "emails": emails.deliver(), "patrol": admin_patrol.run()}

@@ -72,6 +72,28 @@ class FakeSeekerApi extends SeekerApi {
       }
       return {};
     }
+    if (path == '/drafts') {
+      if (empty || writes.any((w) => '${w['path']}'.endsWith('/dismiss'))) {
+        return [];
+      }
+      return [
+        {
+          'id': 'draft',
+          'job_title': 'Junior reporting analyst',
+          'draft': 'Dear hiring team, I have used SQL at work.',
+          'claims': [
+            {
+              'skill': 'SQL',
+              'evidence': 'work',
+              'source': 'your resume analysis',
+            },
+          ],
+          'missing_skills': ['Python'],
+          'marker': 'Prepared automatically',
+          'state': 'stale',
+        },
+      ];
+    }
     if (path == '/logbook') {
       return empty
           ? []
@@ -192,6 +214,39 @@ void main() {
     expect(find.text('Save profile'), findsNothing);
     expect(api.writes, isEmpty);
   });
+
+  testWidgets(
+    'a prepared draft shows its sources and is only dismissed by the seeker',
+    (tester) async {
+      final api = FakeSeekerApi();
+      await showPage(tester, api, const SeekerOverviewPage());
+      expect(find.text('Drafts ready for you'), findsOneWidget);
+      expect(
+        find.text('Dear hiring team, I have used SQL at work.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('SQL: used at work in your resume analysis'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('leaves it out: Python'), findsOneWidget);
+      expect(find.textContaining('Your profile changed'), findsOneWidget);
+      expect(find.textContaining('Nothing is sent or applied'), findsOneWidget);
+      expect(api.writes, isEmpty);
+      await tester.ensureVisible(find.text('Dismiss'));
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+      expect(api.writes.single, {
+        'path': '/drafts/draft/dismiss',
+        'method': 'POST',
+        'body': null,
+      });
+      expect(
+        find.text('Dear hiring team, I have used SQL at work.'),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('resume deletion needs confirmation and refreshes the list', (
     tester,

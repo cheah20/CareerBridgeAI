@@ -60,6 +60,18 @@ def save_company(company_id: CompanyId, body: s.CompanyFields):
     return db.rpc("save_company_profile", actor=store.uid(), company=str(company_id), fields=body.model_dump(mode="json"))
 
 
+@recruiter.get("/company/auto-reports")
+def auto_reports(company_id: CompanyId):
+    store.membership(company_id)
+    return db.rpc("read_company_auto_reports", actor=store.uid(), company=str(company_id))
+
+
+@recruiter.put("/company/auto-reports")
+def set_auto_reports(company_id: CompanyId, body: s.AutoReports):
+    store.membership(company_id)
+    return db.rpc("set_company_auto_reports", actor=store.uid(), company=str(company_id), enabled=body.enabled)
+
+
 @recruiter.get("/jobs", response_model=list[s.Job])
 def company_jobs(company_id: CompanyId, limit: Limit = 20, offset: Offset = 0, status: s.JobStatus | None = None):
     store.membership(company_id)
