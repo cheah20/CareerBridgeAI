@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import jwt
 import pytest
 
 from app.agents import events, orchestrator, recruitment, store
@@ -258,7 +259,8 @@ class Database:
 
 
 @pytest.fixture
-def journey(monkeypatch, profiles, client):
+def journey(monkeypatch, profiles, client, request):
+    token_now = getattr(request, "param", datetime.now(UTC))
     database = Database()
     def no_network(*args, **kw):
         pytest.fail("network access is forbidden")
@@ -282,7 +284,14 @@ def journey(monkeypatch, profiles, client):
     database.tables["profiles"].append({"id": str(actors["job_seeker"]), "full_name": "Aina Example"})
     request = database.add("application_requests", application_id=application["id"], draft="Please describe your SQL experience.", version=1, shared_at=None, reply=None)
     run_id = uid()
-    tokens = {role: make_token(actor) for role, actor in actors.items()}
+    tokens = {role: make_token(actor, issued_at=int(token_now.timestamp())) for role, actor in actors.items()}
+
+    class TokenClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return token_now.astimezone(tz)
+
+    monkeypatch.setattr(jwt.api_jwt, "datetime", TokenClock)
     def call(method, path, role="recruiter", **kw):
         return client.request(method, path, headers={"Authorization": f"Bearer {tokens[role]}"}, **kw)
     def no_local(*a, **kw):
@@ -291,6 +300,24 @@ def journey(monkeypatch, profiles, client):
     monkeypatch.setattr(events, "_load", no_local)
     monkeypatch.setattr(recruitment.logbook, "get_entry", no_local)
     return database, call, actors, company["id"], job["id"], application["id"], request["id"], run_id, profiles
+
+
+@pytest.mark.parametrize("journey", [datetime(2020, 1, 1, tzinfo=UTC), datetime(2040, 1, 1, tzinfo=UTC)], indirect=True)
+def test_journey_token_clock_is_stable_and_rejects_invalid_times(journey, request):
+    from app.core.config import get_settings
+    from app.core.security import decode_access_token
+    from fastapi import HTTPException
+
+    actor = journey[2]["foreign"]
+    now = request.node.callspec.params["journey"]
+    issued_at = int(now.timestamp())
+    assert decode_access_token(make_token(actor, issued_at=issued_at), get_settings())["sub"] == str(actor)
+    with pytest.raises(HTTPException) as expired:
+        decode_access_token(make_token(actor, expires_in=-60, issued_at=issued_at), get_settings())
+    assert expired.value.status_code == 401
+    with pytest.raises(HTTPException) as future:
+        decode_access_token(make_token(actor, issued_at=issued_at + 300), get_settings())
+    assert future.value.status_code == 401
 
 
 def route_cases(j):

@@ -43,8 +43,9 @@ def make_token(
     audience: str = "authenticated",
     issuer: str = f"{TEST_SUPABASE_URL}/auth/v1",
     signed_by_other_key: bool = False,
+    issued_at: int | None = None,
 ) -> str:
-    now = int(time.time())
+    now = int(time.time()) if issued_at is None else issued_at
     claims = {
         "sub": str(user_id),
         "email": "user@example.test",
