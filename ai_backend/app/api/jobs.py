@@ -302,11 +302,23 @@ def candidate_reply(application_id: UUID, request_id: UUID, body: s.Reply):
     return db.rpc("reply_application_request", actor=store.uid(), request=str(request_id), response=body.response)
 
 
-@admin.get("/jobs", response_model=list[s.Job])
-def review_jobs(limit: Limit = 20, offset: Offset = 0):
-    rows = db.select("jobs", status="eq.pending_review", select=store.JOB_COLUMNS + ",companies(name)",
+@admin.get("/jobs", response_model=list[s.AdminJob])
+def review_jobs(limit: Limit = 20, offset: Offset = 0, status: Literal["pending_review", "all"] = "pending_review"):
+    from app.agents import job_check
+
+    filters = {} if status == "all" else {"status": "eq.pending_review"}
+    rows = db.select("jobs", **filters, select=store.JOB_COLUMNS + ",created_at,companies(name)",
                      order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
-    return [dict(row, company_name=(row.get("companies") or {}).get("name", "Company unavailable")) for row in rows]
+    result = []
+    for row in rows:
+        draft = job_check.JobDraft(
+            title=row["title"], description=row["description"], required_skills=row.get("required_skills", []),
+            location=row.get("location") or "", closing_date=row.get("application_deadline"), experience=row["experience_level"],
+            education=row.get("education_requirement") or "", work_mode=row["work_mode"],
+            work_type=row["work_type"], vacancies=row.get("vacancy_count", 1))
+        result.append(dict(row, company_name=(row.get("companies") or {}).get("name", "Company unavailable"),
+                           check_findings=job_check.check(draft)["findings"]))
+    return result
 
 
 @admin.post("/jobs/{job_id}/review", response_model=s.Job)
@@ -316,8 +328,9 @@ def review_job(job_id: UUID, body: s.JobReview):
 
 
 @admin.get("/companies", response_model=list[s.Company])
-def review_companies(limit: Limit = 20, offset: Offset = 0, status: Literal["pending", "re_review", "verified", "rejected"] = "pending"):
-    return db.select("companies", verification_status=eq(status), select=store.COMPANY_COLUMNS, order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
+def review_companies(limit: Limit = 20, offset: Offset = 0, status: Literal["pending", "re_review", "verified", "rejected", "all"] = "pending"):
+    filters = {} if status == "all" else {"verification_status": eq(status)}
+    return db.select("companies", **filters, select=store.COMPANY_COLUMNS + ",created_at", order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
 
 
 @admin.post("/companies/{company_id}/review", response_model=s.Company)

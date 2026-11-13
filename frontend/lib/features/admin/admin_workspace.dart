@@ -37,7 +37,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   bool _busy = false;
   int _generation = 0;
   int _offset = 0;
-  String _companyStatus = 'pending';
+  String _companyStatus = 'all';
+  String _search = '';
+  bool _sortFindings = false;
 
   String get _path => switch (widget.page) {
     'overview' || 'monitoring' => '/admin/dashboard',
@@ -48,7 +50,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   @override
   void initState() {
     super.initState();
-    _companyStatus = widget.reviewStatus ?? 'pending';
+    _companyStatus = widget.reviewStatus == 're_review'
+        ? 'pending'
+        : widget.reviewStatus ?? 'all';
     Future.microtask(_load);
   }
 
@@ -57,7 +61,11 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page != widget.page ||
         oldWidget.recordId != widget.recordId) {
-      _companyStatus = widget.reviewStatus ?? 'pending';
+      _companyStatus = widget.reviewStatus == 're_review'
+          ? 'pending'
+          : widget.reviewStatus ?? 'all';
+      _search = '';
+      _sortFindings = false;
       _data = null;
       _sources.clear();
       _sourceTimes.clear();
@@ -103,20 +111,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               'expires_at': null,
             },
           ],
-          'companies' => [
-            {
-              'id': 'sample company',
-              'name': 'Example company',
-              'verification_status': 'pending',
-            },
-          ],
-          'jobs' => [
-            {
-              'id': 'sample job',
-              'title': 'Example role',
-              'status': 'pending_review',
-            },
-          ],
+          'companies' || 'jobs' => <dynamic>[],
           'bug-reports' => [
             {
               'id': 'sample report',
@@ -192,13 +187,16 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       return;
     }
     try {
-      final path =
-          '$_path?limit=50&offset=$_offset${widget.page == 'companies' ? '&status=$_companyStatus' : ''}';
+      final path = '$_path?limit=50&offset=$_offset';
       final dynamic data;
-      if (widget.recordId != null &&
-          ['companies', 'jobs'].contains(widget.page)) {
-        final rows = await api.all(path);
-        data = rows.where((row) => row['id'] == widget.recordId).toList();
+      if (['companies', 'jobs'].contains(widget.page)) {
+        final rows = await api.all('$_path?status=all');
+        if (rows.length >= 10100) {
+          throw const FormatException(
+            'Too many records to load complete totals.',
+          );
+        }
+        data = rows;
       } else {
         data = await api.call(path);
       }
@@ -224,14 +222,37 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   }) async {
     if (body['decision'] == 'rejected') {
       final reason = TextEditingController();
+      var category = 'Registration documents';
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('What needs to change?'),
-          content: TextField(
-            controller: reason,
-            maxLength: 3000,
-            decoration: const InputDecoration(labelText: 'Reason'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.page == 'companies')
+                DropdownButtonFormField<String>(
+                  initialValue: category,
+                  items: [
+                    for (final value in [
+                      'Registration documents',
+                      'Company details mismatch',
+                      'Incomplete proof',
+                      'Business address',
+                    ])
+                      DropdownMenuItem(value: value, child: Text(value)),
+                  ],
+                  onChanged: (value) => category = value!,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason category',
+                  ),
+                ),
+              TextField(
+                controller: reason,
+                maxLength: widget.page == 'companies' ? 2900 : 3000,
+                decoration: const InputDecoration(labelText: 'Reason'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -255,7 +276,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         );
         return;
       }
-      body[widget.page == 'companies' ? 'reason' : 'note'] = text;
+      body[widget.page == 'companies' ? 'reason' : 'note'] =
+          widget.page == 'companies' ? '$category: $text' : text;
     }
     final selected =
         row['name'] ??
@@ -732,6 +754,280 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     );
   }
 
+  Widget _queue(List data) {
+    final companies = widget.page == 'companies';
+    int findings(Map row) => (row['check_findings'] as List? ?? []).length;
+    final now = DateTime.now();
+    bool today(dynamic value) {
+      final date = DateTime.tryParse('$value')?.toLocal();
+      return date != null &&
+          date.year == now.year &&
+          date.month == now.month &&
+          date.day == now.day;
+    }
+
+    final totals = companies
+        ? {
+            'Waiting review': data
+                .where(
+                  (r) => [
+                    'pending',
+                    're_review',
+                  ].contains(r['verification_status']),
+                )
+                .length,
+            'Approved': data
+                .where((r) => r['verification_status'] == 'verified')
+                .length,
+            'Rejected': data
+                .where((r) => r['verification_status'] == 'rejected')
+                .length,
+            'Total': data.length,
+          }
+        : {
+            'Pending review': data
+                .where((r) => r['status'] == 'pending_review')
+                .length,
+            'Approved today': data
+                .where((r) => today(r['published_at']))
+                .length,
+            'Check findings': data.fold<int>(0, (n, r) => n + findings(r)),
+          };
+    final query = _search.trim().toLowerCase();
+    final rows = data.where((r) {
+      final status = r['verification_status'];
+      final matches =
+          _companyStatus == 'all' ||
+          status == _companyStatus ||
+          (_companyStatus == 'pending' && status == 're_review');
+      return (widget.recordId == null || r['id'] == widget.recordId) &&
+          (!companies || matches) &&
+          '${r[companies ? 'name' : 'title'] ?? ''} ${r[companies ? 'registration_no' : 'company_name'] ?? ''}'
+              .toLowerCase()
+              .contains(query);
+    }).toList();
+    if (!companies && _sortFindings) {
+      final arrival = {for (var i = 0; i < data.length; i++) data[i]['id']: i};
+      rows.sort((a, b) {
+        final count = findings(b).compareTo(findings(a));
+        return count != 0
+            ? count
+            : arrival[a['id']]!.compareTo(arrival[b['id']]!);
+      });
+    }
+    Widget cell(String? value) =>
+        SizedBox(width: 180, child: Text(value ?? 'Not provided'));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final entry in totals.entries)
+              SizedBox(
+                width: 210,
+                child: GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(entry.key),
+                      Text(
+                        '${entry.value}',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (companies)
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final entry in {
+                'all': 'All',
+                'pending': 'Waiting review',
+                'verified': 'Approved',
+                'rejected': 'Rejected',
+              }.entries)
+                ChoiceChip(
+                  label: Text(entry.value),
+                  selected: _companyStatus == entry.key,
+                  onSelected: (_) => setState(() => _companyStatus = entry.key),
+                ),
+            ],
+          ),
+        Text(
+          companies ? 'Verification queue' : 'Job posting queue',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        TextField(
+          key: ValueKey(widget.page),
+          decoration: InputDecoration(
+            labelText: companies
+                ? 'Search company or registration number'
+                : 'Search title or company',
+          ),
+          onChanged: (value) => setState(() => _search = value),
+        ),
+        if (!companies) ...[
+          const Text('Prepared automatically'),
+          const Text('Zero findings means no implemented check triggered.'),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: () => setState(() => _sortFindings = true),
+                child: const Text('Sort by check findings'),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _sortFindings = false),
+                child: const Text('Reset to arrival order'),
+              ),
+            ],
+          ),
+          Text(_sortFindings ? 'Sorted by check findings' : 'Arrival order'),
+        ],
+        if (rows.isEmpty)
+          const JobEmptyState(
+            title: 'Nothing to review.',
+            message: 'No records match this view.',
+          )
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: [
+                DataColumn(
+                  label: Text(companies ? 'Company' : 'Job title and company'),
+                ),
+                DataColumn(
+                  label: Text(
+                    companies
+                        ? 'Registration number'
+                        : 'Location and work mode',
+                  ),
+                ),
+                DataColumn(
+                  label: Text(companies ? 'Proof documents' : 'Check findings'),
+                ),
+                const DataColumn(label: Text('Submitted')),
+                const DataColumn(label: Text('Status')),
+                const DataColumn(label: Text('Actions')),
+              ],
+              dataRowMinHeight: 90,
+              dataRowMaxHeight: double.infinity,
+              rows: [
+                for (final row in rows)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        SizedBox(
+                          width: 230,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_text(row[companies ? 'name' : 'title'])),
+                                ExpansionTile(
+                                  title: const Text('Record reference'),
+                                  children: [SelectableText(_text(row['id']))],
+                                ),
+                                if (companies) ...[
+                                  Text(_text(row['industry'])),
+                                  Text(_text(row['location'])),
+                                  if (row['verification_status'] ==
+                                          'rejected' &&
+                                      row['rejection_reason'] != null)
+                                    Text(
+                                      'Rejection reason: ${row['rejection_reason']}',
+                                    ),
+                                ] else
+                                  Text(_text(row['company_name'])),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        companies
+                            ? cell(row['registration_no'])
+                            : cell(
+                                '${_text(row['location'])}\n${words(row['work_mode'])}',
+                              ),
+                      ),
+                      DataCell(
+                        companies
+                            ? TextButton(
+                                onPressed: _busy ? null : () => _proof(row),
+                                child: const Text('View proof'),
+                              )
+                            : SizedBox(
+                                width: 300,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text('Check findings: ${findings(row)}'),
+                                      Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        children: [
+                                          for (final finding
+                                              in row['check_findings']
+                                                      as List? ??
+                                                  [])
+                                            Tooltip(
+                                              message: '${finding['why']}',
+                                              child: Chip(
+                                                label: SizedBox(
+                                                  width: 250,
+                                                  child: Text(
+                                                    '${finding['text']}',
+                                                    softWrap: true,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                      ),
+                      DataCell(cell(displayDate(row['created_at']))),
+                      DataCell(
+                        statusChip(
+                          row[companies ? 'verification_status' : 'status'],
+                        ),
+                      ),
+                      DataCell(
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: _actions(row)
+                              .skip(companies ? 1 : 0)
+                              .toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _value(dynamic value) {
     if (value is List) {
       if (value.isEmpty) return const Text('Nothing to review.');
@@ -962,6 +1258,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             ],
           ),
           title: switch (widget.page) {
+            'companies' => 'Company verification',
+            'jobs' => 'Job review',
             'trace' => 'Agent traces',
             'models' => 'AI models & datasets',
             'overview' => 'Admin overview',
@@ -980,31 +1278,6 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               ? 'Open a company check, job review or recorded patrol notice.'
               : 'View current records and choose the next action.',
         ),
-        if (widget.page == 'companies')
-          DropdownButton<String>(
-            value: _companyStatus,
-            items: [
-              for (final status in [
-                'pending',
-                're_review',
-                'verified',
-                'rejected',
-              ])
-                DropdownMenuItem(
-                  value: status,
-                  child: Text(status.replaceAll('_', ' ')),
-                ),
-            ],
-            onChanged: _busy
-                ? null
-                : (value) {
-                    setState(() {
-                      _companyStatus = value!;
-                      _offset = 0;
-                    });
-                    _load();
-                  },
-          ),
         if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text('$_error Not refreshed.'),
         if (_refreshed != null)
@@ -1037,8 +1310,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         if (_data != null && !['overview', 'monitoring'].contains(widget.page))
           widget.page == 'reviews' && _data is Map
               ? _reviews(_data as Map)
+              : ['companies', 'jobs'].contains(widget.page)
+              ? _queue(_data as List)
               : _value(_data),
-        if (_data is List)
+        if (_data is List && !['companies', 'jobs'].contains(widget.page))
           Row(
             children: [
               TextButton(

@@ -30,3 +30,10 @@ Widget coverage is in `recruiter_pages_test.dart` for all seven recruiter submis
 The seeker home combines Fathiyah's welcome, analysis summary, application count, resume upload entry and recommended jobs with the existing saved plan summary. Application counts read every available page and report an error if the endpoint's pagination ceiling is reached. The existing resume profile retains education, experience and skill editing plus comparison of extracted and saved values. Only the seeker can confirm selected changes. Languages are outside the existing saved profile contract.
 
 Company proof uses `POST /recruiter/company/proof?company_id={id}` and `GET /admin/companies/{id}/proof`. Files are limited to 10 MB and detected PDF, PNG, JPEG or WebP content with matching content type. The backend chooses the private storage path and replaces the company pointer through a membership-checked function. Admin views return no-store and require an immutable minimal view event before bytes are returned. Browser storage access is denied, including Admin access.
+
+| Page | Teammate | Flutter file | Route | Back end used | What is still sample data |
+|---|---|---|---|---|---|
+| 54 Company verification | Ong | `admin/admin_workspace.dart` | `/admin/companies` | Admin company list, review and protected proof viewer | None when signed in |
+| 55 Job review | Ong | `admin/admin_workspace.dart` | `/admin/jobs` | Admin job list with deterministic check findings and explicit review | None when signed in |
+
+Ong's company summary cards, tabs, search and queue layout use stored submissions. Rejection categories are included in the existing reason text with a mandatory note. Submitted dates use stored creation times. Contact fields and salary are omitted because the records do not provide them. Job findings show the automatic preparation marker, never a model score. Arrival order is the default; an explicit findings sort has an arrival order reset. Approved today counts stored publication timestamps on the Admin's local calendar date. Complete lists are loaded before totals are shown; a pagination ceiling produces an error instead of partial totals.

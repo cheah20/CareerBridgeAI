@@ -37,6 +37,7 @@ class Company(CompanyFields):
     id: UUID
     verification_status: str
     rejection_reason: str | None = None
+    created_at: datetime | None = None
 
 
 class JobFields(Input):
@@ -61,6 +62,11 @@ class Job(JobFields):
     published_at: datetime | None = None
     coverage: float | None = None
     company_name: str | None = None
+
+
+class AdminJob(Job):
+    created_at: datetime | None = None
+    check_findings: list[dict] = Field(default_factory=list)
 
 
 class Apply(Input):
@@ -183,10 +189,22 @@ class JobReview(Input):
     decision: Literal["published", "rejected"]
     note: str | None = Field(default=None, max_length=3000)
 
+    @model_validator(mode="after")
+    def rejection_note(self):
+        if self.decision == "rejected" and not self.note:
+            raise ValueError("Add a note before rejecting a job.")
+        return self
+
 
 class CompanyReview(Input):
     decision: Literal["verified", "rejected"]
     reason: str | None = Field(default=None, max_length=3000)
+
+    @model_validator(mode="after")
+    def rejection_note(self):
+        if self.decision == "rejected" and not self.reason:
+            raise ValueError("Add a note before rejecting a company.")
+        return self
 
 
 class SkillEvidence(BaseModel):

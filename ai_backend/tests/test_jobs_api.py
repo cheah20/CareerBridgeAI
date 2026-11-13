@@ -863,3 +863,47 @@ def test_admin_job_review_has_company_name_and_role_guard(journey):
         assert call("GET", "/admin/jobs", role).status_code == 403
     database.tables["companies"].clear()
     assert call("GET", "/admin/jobs", "admin").json()[0]["company_name"] == "Company unavailable"
+
+
+def test_admin_queues_all_statuses_dates_findings_and_role_counterexamples(journey):
+    database, call, actors, company, job, *_ = journey
+    row = database.require("jobs", id=job)
+    row["created_at"] = "2026-11-01T00:00:00Z"
+    row["published_at"] = "2026-11-02T00:00:00Z"
+    company_row = database.require("companies", id=company)
+    company_row.update(verification_status="rejected", rejection_reason="Incomplete proof: Add the missing page.",
+                       created_at="2026-10-01T00:00:00Z")
+    assert call("GET", "/admin/jobs", "admin").json() == []
+    response = call("GET", "/admin/jobs?status=all", "admin")
+    assert response.status_code == 200
+    result = response.json()[0]
+    assert result["created_at"].startswith("2026-11-01")
+    assert result["published_at"].startswith("2026-11-02")
+    assert any(f["field"] == "description" for f in result["check_findings"])
+    params = next(q["params"] for m, path, q in reversed(database.calls) if path == "/rest/v1/jobs")
+    assert params["order"] == "created_at.asc,id.asc"
+    assert "status" not in params
+    assert call("GET", "/admin/companies", "admin").json() == []
+    result = call("GET", "/admin/companies?status=all", "admin").json()[0]
+    assert result["rejection_reason"] == company_row["rejection_reason"]
+    assert result["created_at"].startswith("2026-10-01")
+    for role in ("recruiter", "job_seeker", "foreign", "other"):
+        for path in ("/admin/jobs?status=all", "/admin/companies?status=all"):
+            assert call("GET", path, role).status_code == 403
+    for path in (f"/admin/jobs/{job}/review", f"/admin/companies/{company}/review"):
+        assert call("POST", path, "admin", json={"decision": "rejected"}).status_code == 422
+
+
+def test_admin_job_check_returns_zero_without_an_assurance_label(journey):
+    database, call, _, _, job, *_ = journey
+    row = database.require("jobs", id=job)
+    row.update(description=" ".join(["Review records and prepare reports for the team."] * 5),
+               application_deadline="2099-12-31")
+    response = call("GET", "/admin/jobs?status=all", "admin")
+    assert response.status_code == 200
+    assert response.json()[0]["check_findings"] == []
+    assert "safe" not in response.json()[0]
+    assert "risk" not in response.json()[0]
+    for path, field in ((f"/admin/jobs/{job}/review", "note"),
+                        (f"/admin/companies/{row['company_id']}/review", "reason")):
+        assert call("POST", path, "admin", json={"decision": "rejected", field: "   "}).status_code == 422
