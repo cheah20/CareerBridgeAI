@@ -200,7 +200,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       }
       body[widget.page == 'companies' ? 'reason' : 'note'] = text;
     }
-    final selected = row['name'] ?? row['title'] ?? row['version'] ?? row['id'];
+    final selected =
+        row['name'] ??
+        row['title'] ??
+        row['full_name'] ??
+        row['version'] ??
+        row['id'];
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -521,7 +526,42 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _value(row),
+                  if (row is Map &&
+                      [
+                        'companies',
+                        'jobs',
+                        'users',
+                        'deletion-requests',
+                      ].contains(widget.page)) ...[
+                    Text(
+                      '${row[widget.page == 'companies'
+                              ? 'name'
+                              : widget.page == 'jobs'
+                              ? 'title'
+                              : 'full_name'] ?? 'Name unavailable'}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (widget.page == 'jobs')
+                      Text('${row['company_name'] ?? 'Company unavailable'}'),
+                  ],
+                  if (row is Map && widget.page == 'companies') ...[
+                    statusChip(row['verification_status']),
+                    FactsCard(
+                      facts: {
+                        'Registration': row['registration_no'],
+                        'Industry': row['industry'],
+                        'Location': row['location'],
+                      },
+                    ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: ExpansionTile(
+                        title: const Text('Record reference'),
+                        children: [SelectableText('${row['id']}')],
+                      ),
+                    ),
+                  ] else
+                    _value(row),
                   if (row is Map) Wrap(children: _actions(row)),
                 ],
               ),
@@ -566,6 +606,20 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       children: [
         PageHeader(
           kicker: 'Admin',
+          trailing: Wrap(
+            spacing: 8,
+            children: [
+              if (widget.page == 'reviews')
+                OutlinedButton(
+                  onPressed: () => context.go('/admin/trace'),
+                  child: const Text('View agent traces'),
+                ),
+              OutlinedButton(
+                onPressed: _busy ? null : _load,
+                child: const Text('Refresh or retry'),
+              ),
+            ],
+          ),
           title: switch (widget.page) {
             'trace' => 'Agent traces',
             'models' => 'AI models',
@@ -605,17 +659,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                     _load();
                   },
           ),
-        if (widget.page == 'reviews')
-          TextButton(
-            onPressed: () => context.go('/admin/trace'),
-            child: const Text('View agent traces'),
-          ),
         if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text(_error!),
-        TextButton(
-          onPressed: _busy ? null : _load,
-          child: const Text('Refresh or retry'),
-        ),
         if (widget.page == 'overview' && !ref.watch(sessionProvider).isPreview)
           const HelperOversightCard(),
         if (_data != null)

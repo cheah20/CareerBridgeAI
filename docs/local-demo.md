@@ -38,7 +38,7 @@ PYTHONPATH=ai_backend conda run -n pgtest python -B -m app.demo.run stop --root 
 PYTHONPATH=ai_backend conda run -n pgtest python -B -m app.demo.run reset --root .
 ```
 
-`credentials` lists account emails; passwords appear on the explicit local demo banner. `tick` runs one existing worker pass with no cloud schedule. `stop` keeps data. `reset` stops the local services, removes only verified private demo state, rotates credentials, rebuilds and reseeds. Restart Flutter after reset so its generated configuration matches the new accounts. Signing keys rotate on every service restart, invalidating earlier access tokens.
+`credentials` lists account emails; account buttons fill passwords without displaying them. `tick` runs one existing worker pass with no cloud schedule. `stop` keeps data. `reset` stops the local services, removes only verified private demo state, rotates credentials, rebuilds and reseeds. Restart Flutter after reset so its generated configuration matches the new accounts. Signing keys rotate on every service restart, invalidating earlier access tokens.
 
 State lives at `~/.cache/careerbridge-demo` with private permissions. Postgres listens only on a private Unix socket. The shim uses `127.0.0.1:54321`; the backend uses `127.0.0.1:8000`. Occupied ports cause startup refusal. Demo startup ignores inherited application credentials and does not read settings files. Flutter rejects altered or remote demo URLs before initializing its auth SDK.
 

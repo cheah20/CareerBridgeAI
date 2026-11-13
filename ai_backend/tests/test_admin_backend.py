@@ -44,6 +44,12 @@ class Gateway:
         if name in ("admin_read", "admin_change_user", "triage_bug_report", "edit_admin_rule"):
             self.active(actor, "admin")
         if name == "admin_read":
+            if a["view_name"] in ("users", "deletions"):
+                return [{"id": key, "full_name": row.get("full_name"), "role": row["role"],
+                         "account_status": row["status"], "deletion_requested_at": row.get("deletion_requested_at"),
+                         "disable_after": row.get("disable_after")}
+                        for key, row in self.users.items()
+                        if a["view_name"] == "users" or row.get("deletion_requested_at")]
             if a["view_name"] == "reviews":
                 return {"companies": [], "jobs": [], "incidents": []}
             if a["view_name"] == "stats":
@@ -498,3 +504,19 @@ def test_review_response_keeps_business_names_and_structural_notices():
     assert "company_name" not in response["incidents"][0]
     with pytest.raises(ValidationError):
         ReviewList.model_validate({"companies": [{"id": company}], "jobs": [], "incidents": []})
+
+
+def test_admin_names_are_projected_only_for_admin(api):
+    row = api.db.users[api.ids["job_seeker"]]
+    row.update(full_name="Synthetic Rowan", deletion_requested_at="2026-11-13T00:00:00Z",
+               disable_after="2026-12-13T00:00:00Z", private_field="excluded")
+    for path in ("/admin/users", "/admin/deletion-requests"):
+        response = api.request("GET", path, "admin")
+        assert response.status_code == 200
+        named = next(item for item in response.json() if item["id"] == api.ids["job_seeker"])
+        assert named["full_name"] == "Synthetic Rowan"
+        assert "private_field" not in named
+        for role in ("job_seeker", "recruiter", "other"):
+            denied = api.request("GET", path, role)
+            assert denied.status_code == 403
+            assert "Synthetic Rowan" not in denied.text

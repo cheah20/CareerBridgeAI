@@ -58,3 +58,5 @@ Request drafts in this round are entered by a recruiter. These functions do not 
 `jobs_applications_check.sql` also checks the actor on apply, every forward status change and withdrawal, and refuses backward changes and skipped stages. `rejection_reasons_check.sql` checks the recruiter actor on rejection.
 
 `review_fixes_check.sql` checks immutable structural error events, browser read and write isolation, and recent server-error alerts. Incident preparation requires a current enabled rule, the expected rule and source versions, and a source event within ten minutes. Refused requests are audited but do not count as server failures. Duplicate incident preparation is refused. All fixtures roll back.
+
+`remaining_names_check.sql` checks the company-scoped applicant-name projection, Admin user and deletion names, role refusals, direct RLS isolation and refused client impersonation. Replay it only on the disposable database.

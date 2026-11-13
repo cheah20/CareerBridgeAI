@@ -39,6 +39,22 @@ def application_names(row):
                 company_name=company["name"] if company else "Company unavailable")
 
 
+def applicant_names(rows, company):
+    if not rows:
+        return []
+    names = db.rpc("read_applicant_names", actor=uid(), company=str(company),
+                   selected=[str(row["id"]) for row in rows])
+    names = {row["id"]: row for row in names}
+    result = []
+    for row in rows:
+        row = dict(row)
+        row.pop("jobs", None)
+        name = names.get(str(row["id"]), {})
+        result.append(dict(row, applicant_name=name.get("applicant_name", "Applicant unavailable"),
+                           job_title=name.get("job_title", "Job unavailable")))
+    return result
+
+
 def company_profile(company):
     membership(company)
     return required(db.one("companies", id=eq(company), select=COMPANY_COLUMNS))
@@ -64,7 +80,7 @@ def application(application_id, company=None):
     membership(company)
     row = required(db.one("applications", id=eq(application_id), **{"jobs.company_id": eq(company)},
                           select=APPLICATION_COLUMNS + ",jobs!inner(company_id)"))
-    return row
+    return applicant_names([row], company)[0]
 
 
 def applicants(job_id, company, status, limit, offset):
@@ -74,7 +90,7 @@ def applicants(job_id, company, status, limit, offset):
                "order": "applied_at.asc,id.asc", "limit": str(limit), "offset": str(offset)}
     if status:
         filters["status"] = eq(status)
-    return db.select("applications", **filters)
+    return applicant_names(db.select("applications", **filters), company)
 
 
 def request(request_id, application_id, company=None):

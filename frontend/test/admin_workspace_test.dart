@@ -52,12 +52,69 @@ Future<void> showPage(
 }
 
 void main() {
+  for (final page in ['users', 'deletion-requests']) {
+    testWidgets('$page displays the account name', (tester) async {
+      await showPage(
+        tester,
+        AdminWorkspace(page: page),
+        MockClient((request) async {
+          expectSync(request.url.path, '/admin/$page');
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'account',
+                'full_name': 'Synthetic Rowan',
+                'role': 'job_seeker',
+                'account_status': 'active',
+              },
+            ]),
+            200,
+          );
+        }),
+      );
+      expect(find.text('Synthetic Rowan'), findsOneWidget);
+    });
+  }
+  testWidgets(
+    'help report dates use shared formatting and refresh is in the header',
+    (tester) async {
+      const timestamp = '2026-11-13T15:03:02.995033+08:00';
+      await showPage(
+        tester,
+        const AccountControls(page: 'support'),
+        MockClient((request) async {
+          expectSync(request.url.path, '/bug-reports');
+          return http.Response(
+            jsonEncode([
+              {
+                'description': 'Synthetic report',
+                'created_at': timestamp,
+                'status': 'open',
+              },
+            ]),
+            200,
+          );
+        }),
+      );
+      expect(find.textContaining(timestamp), findsNothing);
+      expect(find.textContaining('13 Nov 2026'), findsOneWidget);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Refresh or retry'),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.text('Refresh or retry')).dy,
+        lessThan(tester.getTopLeft(find.text('Synthetic report')).dy),
+      );
+    },
+  );
+
   testWidgets('review navigation selects only the requested current record', (
     tester,
   ) async {
     final client = MockClient((request) async {
-      expect(request.url.path, '/admin/companies');
-      expect(request.method, 'GET');
+      expectSync(request.url.path, '/admin/companies');
+      expectSync(request.method, 'GET');
       return http.Response(
         jsonEncode([
           {
@@ -79,17 +136,23 @@ void main() {
       const AdminWorkspace(page: 'companies', recordId: 'wanted'),
       client,
     );
-    expect(find.text('name: Selected company'), findsOneWidget);
+    expect(find.text('Selected company'), findsOneWidget);
     expect(find.textContaining('Other company'), findsNothing);
     expect(find.text('Verify company'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Record reference'));
+    await tester.pumpAndSettle();
+    expect(find.text('wanted'), findsOneWidget);
+    expect(find.text('other'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
     'review list names records and keeps unavailable relations without decision buttons',
     (tester) async {
       final client = MockClient((request) async {
-        expect(request.method, 'GET');
-        expect(request.url.path, '/admin/reviews');
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/reviews');
         return http.Response(
           jsonEncode({
             'companies': [
@@ -135,7 +198,7 @@ void main() {
     final reads = <String>[];
     final client = MockClient((request) async {
       reads.add(request.url.path);
-      expect(request.method, 'GET');
+      expectSync(request.method, 'GET');
       if (request.url.path == '/admin/helper-oversight') {
         return http.Response(
           jsonEncode({
@@ -153,7 +216,7 @@ void main() {
           200,
         );
       }
-      expect(request.url.path, '/admin/dashboard');
+      expectSync(request.url.path, '/admin/dashboard');
       return http.Response(jsonEncode({'users': 7, 'pending_jobs': 2}), 200);
     });
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
@@ -183,8 +246,8 @@ void main() {
           200,
         );
       }
-      expect(request.url.path, '/admin/companies/company/proof');
-      expect(request.headers['Authorization'], isNotNull);
+      expectSync(request.url.path, '/admin/companies/company/proof');
+      expectSync(request.headers['Authorization'], isNotNull);
       return refused
           ? http.Response('{}', 403)
           : http.Response(
@@ -246,10 +309,10 @@ void main() {
       final client = MockClient((request) async {
         calls.add(request);
         if (request.method == 'POST') {
-          expect(request.url.path, '/admin/models/v1/deploy');
+          expectSync(request.url.path, '/admin/models/v1/deploy');
           live = 'v1';
         } else {
-          expect(request.url.path, '/admin/models');
+          expectSync(request.url.path, '/admin/models');
         }
         return http.Response(
           jsonEncode({
@@ -299,7 +362,7 @@ void main() {
     final writes = <http.Request>[];
     final client = MockClient((request) async {
       if (request.url.path == '/seeker/job-helper') {
-        expect(request.method, 'GET');
+        expectSync(request.method, 'GET');
         return http.Response(
           jsonEncode({
             'job_helper': false,
@@ -309,7 +372,7 @@ void main() {
           200,
         );
       }
-      expect(request.url.path, '/seeker/emails');
+      expectSync(request.url.path, '/seeker/emails');
       if (request.method == 'PUT') {
         writes.add(request);
         expect(jsonDecode(request.body), {'enabled': false});
@@ -499,7 +562,10 @@ void main() {
     final reads = <String>[];
     final client = MockClient((request) async {
       reads.add(request.url.path);
-      expect(request.url.path.startsWith('/recruiter/notifications'), isTrue);
+      expectSync(
+        request.url.path.startsWith('/recruiter/notifications'),
+        isTrue,
+      );
       return http.Response(
         jsonEncode([
           {'id': 'notice', 'title': 'Your job was approved'},
@@ -535,8 +601,8 @@ void main() {
           200,
         );
       }
-      expect(request.url.path, '/admin/agent-traces/run');
-      expect(request.method, 'GET');
+      expectSync(request.url.path, '/admin/agent-traces/run');
+      expectSync(request.method, 'GET');
       return detail.future;
     });
     await showPage(tester, const AdminWorkspace(page: 'trace'), client);

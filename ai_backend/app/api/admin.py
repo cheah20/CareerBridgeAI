@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -59,13 +60,30 @@ class EmailSettings(Input):
 Version = Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
 
 
+class AdminUser(BaseModel):
+    id: UUID
+    full_name: str | None = None
+    role: UserRole
+    account_status: str
+    deletion_requested_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+class DeletionRequest(BaseModel):
+    id: UUID
+    full_name: str | None = None
+    account_status: str
+    deletion_requested_at: datetime
+    disable_after: datetime
+
+
 @router.get("/admin/dashboard")
 def dashboard(user: Admin):
     result = admin_store.read(user.id, "stats")
     return {**result, "ai_usage": admin_store.usage_this_month()}
 
 
-@router.get("/admin/users")
+@router.get("/admin/users", response_model=list[AdminUser])
 def users(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "users", limit, offset)
 
@@ -118,7 +136,7 @@ def audit(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query
     return admin_store.read(user.id, "audit", limit, offset)
 
 
-@router.get("/admin/deletion-requests")
+@router.get("/admin/deletion-requests", response_model=list[DeletionRequest])
 def deletions(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "deletions", limit, offset)
 

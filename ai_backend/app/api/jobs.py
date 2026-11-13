@@ -304,7 +304,9 @@ def candidate_reply(application_id: UUID, request_id: UUID, body: s.Reply):
 
 @admin.get("/jobs", response_model=list[s.Job])
 def review_jobs(limit: Limit = 20, offset: Offset = 0):
-    return db.select("jobs", status="eq.pending_review", select=store.JOB_COLUMNS, order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
+    rows = db.select("jobs", status="eq.pending_review", select=store.JOB_COLUMNS + ",companies(name)",
+                     order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
+    return [dict(row, company_name=(row.get("companies") or {}).get("name", "Company unavailable")) for row in rows]
 
 
 @admin.post("/jobs/{job_id}/review", response_model=s.Job)

@@ -60,6 +60,7 @@ class Job(JobFields):
     status: JobStatus
     published_at: datetime | None = None
     coverage: float | None = None
+    company_name: str | None = None
 
 
 class Apply(Input):
@@ -69,6 +70,7 @@ class Apply(Input):
 
 
 class Application(BaseModel):
+    applicant_name: str | None = None
     job_title: str | None = None
     company_name: str | None = None
     id: UUID

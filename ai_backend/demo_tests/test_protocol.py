@@ -121,7 +121,8 @@ def test_write_refusals(catalog, method, table, params, body):
 def test_rpc_allowlist_does_not_expand(name):
     catalog = RpcCatalog.__new__(RpcCatalog)
     catalog.functions = {}
-    assert len(RPCS) == 72
+    assert len(RPCS) == 73
+    assert "read_applicant_names" in RPCS
     with pytest.raises(Refused):
         catalog.query(name, {})
 
@@ -327,7 +328,12 @@ def test_named_embeddings_are_left_joins_and_table_scoped(catalog):
     query = select_query(catalog, "company_members", {"select": "companies(id,name,verification_status)", "user_id": "eq.synthetic"})
     assert "left join public.companies" in query.sql
     assert query.values == ("synthetic",)
-    for table, projection in (("jobs", "jobs(title,companies(name))"), ("applications", "companies(id,name,verification_status)"),
+    catalog.columns["jobs"].add("company_id")
+    job = select_query(catalog, "jobs", {"select": "id,companies(name)", "id": "eq.synthetic"})
+    assert "left join public.companies" in job.sql
+    assert "jsonb_build_object('name', c.name)" in job.sql
+    assert job.values == ("synthetic",)
+    for table, projection in (("profiles", "companies(name)"), ("jobs", "jobs(title,companies(name))"), ("applications", "companies(id,name,verification_status)"),
                               ("applications", "jobs(title,companies(*))")):
         with pytest.raises(Refused):
             select_query(catalog, table, {"select": projection})

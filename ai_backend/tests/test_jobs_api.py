@@ -50,6 +50,16 @@ class Database:
         return row
 
     def rpc(self, name, a):
+        if name == "read_applicant_names":
+            self.require("company_members", company_id=a["company"], user_id=a["actor"])
+            result = []
+            for row in self.tables["applications"]:
+                job = self.require("jobs", id=row["job_id"])
+                if row["id"] in a["selected"] and job["company_id"] == a["company"]:
+                    profile = self.one("profiles", id=row["seeker_id"]) or {}
+                    result.append({"id": row["id"], "applicant_name": profile.get("full_name") or "Applicant unavailable",
+                                   "job_title": job["title"]})
+            return result
         if name == "contact_preparation_allowed":
             self.actor_application(a)
             if not self.contact_rule:
@@ -258,6 +268,9 @@ class Database:
         projection = filters.get("select", "")
         if table == "company_members" and "companies(" in projection:
             rows = [{"companies": copy.deepcopy(self.one("companies", id=row["company_id"]))} for row in rows]
+        if table == "jobs" and "companies(name)" in projection:
+            for row in rows:
+                row["companies"] = self.one("companies", id=row["company_id"])
         if table == "applications" and "jobs(title,companies(name))" in projection:
             for row in rows:
                 job = self.one("jobs", id=row["job_id"])
@@ -423,7 +436,10 @@ def test_applicants_always_arrive_in_order_without_scores(journey):
     assert response.status_code == 200
     assert [r["id"] for r in response.json()] == [a, second["id"]]
     assert all("match_score" not in r for r in response.json())
-    params = database.calls[-1][2]["params"]
+    queries = [kw["params"] for method, path, kw in database.calls
+               if method == "GET" and path == "/rest/v1/applications"]
+    assert len(queries) == 1
+    params = queries[0]
     assert params["order"] == "applied_at.asc,id.asc"
     assert "match_score" not in params["select"]
     assert call("GET", f"/recruiter/jobs/{job}/applicants", params={"company_id": c, "status": "high_score"}).status_code == 422
@@ -812,3 +828,38 @@ def test_read_projections_keep_rows_and_names_without_extra_queries(monkeypatch)
         with pytest.raises(HTTPException) as refused:
             recruiter_store.application(application["id"])
         assert refused.value.status_code == 404
+
+
+def test_recruiter_names_are_scoped_and_missing_profile_keeps_application(journey):
+    database, call, actors, c, job, application, request, run, profiles = journey
+    database.require("profiles", id=str(actors["job_seeker"]))["full_name"] = "Synthetic Rowan"
+    paths = (f"/recruiter/jobs/{job}/applicants", f"/recruiter/applications/{application}")
+    for path in paths:
+        response = call("GET", path, params={"company_id": c})
+        assert response.status_code == 200
+        payload = response.json()
+        row = payload[0] if isinstance(payload, list) else payload["application"]
+        assert row["applicant_name"] == "Synthetic Rowan"
+        assert row["job_title"] == database.require("jobs", id=job)["title"]
+        assert call("GET", path, "foreign", params={"company_id": c}).status_code == 404
+        assert call("GET", path, "job_seeker", params={"company_id": c}).status_code == 403
+    foreign_company = database.add("companies", name="Foreign company")
+    database.add("company_members", company_id=foreign_company["id"], user_id=str(actors["recruiter"]))
+    for path in paths:
+        assert call("GET", path, params={"company_id": foreign_company["id"]}).status_code == 404
+    database.tables["profiles"].clear()
+    payload = call("GET", paths[0], params={"company_id": c}).json()
+    assert payload[0]["id"] == application
+    assert payload[0]["applicant_name"] == "Applicant unavailable"
+
+
+def test_admin_job_review_has_company_name_and_role_guard(journey):
+    database, call, actors, c, job, application, request, run, profiles = journey
+    database.require("jobs", id=job)["status"] = "pending_review"
+    response = call("GET", "/admin/jobs", "admin")
+    assert response.status_code == 200
+    assert response.json()[0]["company_name"] == database.require("companies", id=c)["name"]
+    for role in ("recruiter", "job_seeker", "other"):
+        assert call("GET", "/admin/jobs", role).status_code == 403
+    database.tables["companies"].clear()
+    assert call("GET", "/admin/jobs", "admin").json()[0]["company_name"] == "Company unavailable"

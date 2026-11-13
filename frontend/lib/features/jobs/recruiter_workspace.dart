@@ -612,11 +612,20 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     });
   }
 
-  Widget button(String text, VoidCallback action, {bool enabled = true}) =>
-      TextButton(
-        onPressed: busy || !enabled ? null : action,
-        child: Text(text),
-      );
+  Widget button(
+    String text,
+    VoidCallback action, {
+    bool enabled = true,
+    bool primary = false,
+  }) => primary
+      ? FilledButton(
+          onPressed: busy || !enabled ? null : action,
+          child: Text(text),
+        )
+      : TextButton(
+          onPressed: busy || !enabled ? null : action,
+          child: Text(text),
+        );
 
   Widget jobList() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -639,47 +648,61 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                 statusChip(row['status']),
                 Wrap(
                   children: [
-                    button(
-                      'Edit job',
-                      () => editJob(row as Map),
-                      enabled: ['draft', 'rejected'].contains(row['status']),
-                    ),
-                    button(
-                      'Check draft',
-                      () => act(() async {
-                        final data = await call(
-                          '/jobs/${row['id']}/check',
-                          method: 'POST',
-                        );
-                        if (mounted) {
-                          setState(
-                            () => check = {'job': row['title'], ...data as Map},
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Edit job',
+                        () => editJob(row as Map),
+                        enabled: ['draft', 'rejected'].contains(row['status']),
+                      ),
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Check draft',
+                        () => act(() async {
+                          final data = await call(
+                            '/jobs/${row['id']}/check',
+                            method: 'POST',
                           );
-                        }
-                      }),
-                    ),
-                    button(
-                      'Submit for review',
-                      () => jobAction(row as Map, 'submit'),
-                      enabled: ['draft', 'rejected'].contains(row['status']),
-                    ),
-                    button(
-                      'Close job',
-                      () => jobAction(row as Map, 'close'),
-                      enabled: row['status'] == 'published',
-                    ),
-                    button(
-                      'Reopen job',
-                      () => jobAction(row as Map, 'reopen'),
-                      enabled: row['status'] == 'closed',
-                    ),
-                    button(
-                      'Delete draft',
-                      () => jobAction(row as Map, 'delete'),
-                      enabled: row['status'] == 'draft',
-                    ),
+                          if (mounted) {
+                            setState(
+                              () =>
+                                  check = {'job': row['title'], ...data as Map},
+                            );
+                          }
+                        }),
+                      ),
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Submit for review',
+                        primary: true,
+                        () => jobAction(row as Map, 'submit'),
+                        enabled: ['draft', 'rejected'].contains(row['status']),
+                      ),
+                    if (row['status'] == 'published')
+                      button(
+                        'Close job',
+                        () => jobAction(row as Map, 'close'),
+                        enabled: row['status'] == 'published',
+                      ),
+                    if (row['status'] == 'closed')
+                      button(
+                        'Reopen job',
+                        primary: true,
+                        () => jobAction(row as Map, 'reopen'),
+                        enabled: row['status'] == 'closed',
+                      ),
+                    if (row['status'] == 'draft')
+                      button(
+                        'Delete draft',
+                        () => jobAction(row as Map, 'delete'),
+                        enabled: row['status'] == 'draft',
+                      ),
                     button(
                       'Applicants',
+                      primary: ![
+                        'draft',
+                        'rejected',
+                        'closed',
+                      ].contains(row['status']),
                       () =>
                           context.go('/recruiter/applicants?job=${row['id']}'),
                     ),
@@ -771,10 +794,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         ),
       for (final a in applicants)
         ListTile(
-          title: Text('Application ${a['id']}'),
+          title: Text('${a['applicant_name'] ?? 'Applicant unavailable'}'),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('${a['job_title'] ?? 'Job unavailable'}'),
               Text('${displayDate(a['applied_at'])} · ${words(a['status'])}'),
               if (widget.page == 'interviews')
                 recordText(a['interview'] as Map, [
@@ -837,6 +861,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          '${a['applicant_name'] ?? 'Applicant unavailable'}',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        Text('${a['job_title'] ?? 'Job unavailable'}'),
         recordText(a, [
           'id',
           'status',
@@ -1014,7 +1043,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               _ => 'Job posts',
             },
           ),
-          if (widget.page == 'home') const ServerStatusChip(),
+          if (widget.page == 'home')
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: ServerStatusChip(),
+            ),
           if (membershipsLoaded && memberships.isEmpty && error == null)
             const Text(
               'Your account is not linked to a company yet. Ask your administrator.',
@@ -1038,7 +1071,8 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                     },
             ),
           if (selection != null) ...[
-            Text('${company?['name'] ?? 'Company workspace'}'),
+            if (widget.page != 'home')
+              Text('${company?['name'] ?? 'Company workspace'}'),
             if (company != null) statusChip(company!['verification_status']),
             if (widget.page == 'home' && company != null)
               FactsCard(

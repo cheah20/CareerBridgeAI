@@ -74,6 +74,8 @@ void main() {
     await tester.pumpAndSettle();
     for (final account in accounts) {
       final button = find.byKey(Key('demo-${account.role}'));
+      expect(tester.widget(button), isA<OutlinedButton>());
+      expect(find.textContaining(account.password), findsNothing);
       await tester.ensureVisible(button);
       await tester.tap(button);
       await tester.pump();
@@ -186,7 +188,8 @@ void main() {
       await tester.tap(find.byKey(Key('demo-${account.role}')));
       await tester.pump();
       expect(selected, same(account));
-      expect(find.textContaining(account.password), findsOneWidget);
+      // the button fills the password, the page never prints it
+      expect(find.textContaining(account.password), findsNothing);
     }
   });
 }

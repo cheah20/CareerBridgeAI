@@ -20,7 +20,7 @@ set_company_auto_reports save_company_job manage_company_job submit_company_job 
 reject_application queue_application_email save_application_request approve_application_request
 contact_preparation_allowed share_application_request review_company_job review_company
  draft_preparation_request rejection_trends set_company_proof record_company_proof_view
-save_recruitment_run start_application_preparation record_model_change admin_read admin_change_user
+save_recruitment_run start_application_preparation record_model_change read_applicant_names admin_read admin_change_user
 file_bug_report triage_bug_report edit_admin_rule request_account_deletion read_seeker_notifications
 seeker_reminder_settings seeker_email_settings read_recruiter_notifications read_admin_agent_traces
 set_job_helper_settings read_helper_drafts read_helper_today edit_helper_preference undo_helper_preference
@@ -126,12 +126,15 @@ def select_query(catalog, table, params):
     membership_labels = "companies(id,name,verification_status)"
     labels = application_labels in projection_text
     memberships = membership_labels in projection_text
+    job_company = "companies(name)" in projection_text and not labels
+    if job_company and table != "jobs":
+        raise Refused("unsupported_embedding")
     if labels and (table != "applications" or not catalog.embedding):
         raise Refused("unsupported_embedding")
     if memberships and table != "company_members":
         raise Refused("unsupported_embedding")
     projection = projection_text.replace(application_labels, "application_labels").replace(
-        membership_labels, "membership_labels").split(",")
+        membership_labels, "membership_labels").replace("companies(name)", "job_company").split(",")
     embedded = "jobs!inner(company_id)" in projection
     if embedded and labels:
         raise Refused("unsupported_embedding")
@@ -144,6 +147,8 @@ def select_query(catalog, table, params):
         elif name == "application_labels" and labels:
             selected.append("case when j.id is null then null else jsonb_build_object('title', j.title, "
                             "'companies', case when c.id is null then null else jsonb_build_object('name', c.name) end) end as jobs")
+        elif name == "job_company" and job_company:
+            selected.append("case when c.id is null then null else jsonb_build_object('name', c.name) end as companies")
         elif name == "membership_labels" and memberships:
             selected.append("case when c.id is null then null else jsonb_build_object('id', c.id, 'name', c.name, "
                             "'verification_status', c.verification_status) end as companies")
@@ -154,7 +159,7 @@ def select_query(catalog, table, params):
     source = "public." + identifier(table) + " a"
     if labels:
         source += " left join public.jobs j on j.id = a.job_id left join public.companies c on c.id = j.company_id"
-    if memberships:
+    if memberships or job_company:
         source += " left join public.companies c on c.id = a.company_id"
     if embedded:
         source += " inner join public.jobs j on j.id = a.job_id"

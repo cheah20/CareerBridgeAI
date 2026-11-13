@@ -144,18 +144,22 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             ],
           ),
         ] else ...[
-          TextButton(
-            onPressed: busy
-                ? null
-                : () {
-                    setState(() {
-                      selected = null;
-                      history = [];
-                      requests = [];
-                    });
-                    load();
-                  },
-            child: const Text('Back to applications'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: busy
+                  ? null
+                  : () {
+                      setState(() {
+                        selected = null;
+                        history = [];
+                        requests = [];
+                      });
+                      load();
+                    },
+              label: const Text('Back to applications'),
+            ),
           ),
           Text(
             '${selected!['job_title'] ?? 'Job unavailable'}',
@@ -166,59 +170,77 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
           FactsCard(
             facts: {
               'Applied': displayDate(selected!['applied_at']),
-              'Interview': displayDate(selected!['interview_at']),
-              'Interview mode': selected!['interview_mode'],
-              'Interview place': selected!['interview_place'],
-              'Interview link': selected!['interview_link'],
-              'Interview note': selected!['interview_note'],
+              if (selected!['interview_at'] != null) ...{
+                'Interview': displayDate(selected!['interview_at']),
+                'Interview mode': selected!['interview_mode'],
+                'Interview place': selected!['interview_place'],
+                'Interview link': selected!['interview_link'],
+                'Interview note': selected!['interview_note'],
+              },
             },
           ),
-          OutlinedButton(
-            onPressed:
-                busy ||
-                    [
-                      'withdrawn',
-                      'rejected',
-                      'hired',
-                    ].contains(selected!['status'])
-                ? null
-                : () async {
-                    if (!await confirmJobAction(
-                      context,
-                      'Withdraw application?',
-                      'This withdraws your application from this job.',
-                    )) {
-                      return;
-                    }
-                    if (!mounted) return;
-                    await act(() async {
-                      final row = await ref
-                          .read(jobsApiProvider)
-                          .call(
-                            '/seeker/applications/${selected!['id']}/withdraw',
-                            method: 'POST',
-                          );
-                      if (mounted) setState(() => selected = row as Map);
-                    });
-                    if (mounted && error == null) await open(selected!);
-                  },
-            child: const Text('Withdraw application'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              onPressed:
+                  busy ||
+                      [
+                        'withdrawn',
+                        'rejected',
+                        'hired',
+                      ].contains(selected!['status'])
+                  ? null
+                  : () async {
+                      if (!await confirmJobAction(
+                        context,
+                        'Withdraw application?',
+                        'This withdraws your application from this job.',
+                      )) {
+                        return;
+                      }
+                      if (!mounted) return;
+                      await act(() async {
+                        final row = await ref
+                            .read(jobsApiProvider)
+                            .call(
+                              '/seeker/applications/${selected!['id']}/withdraw',
+                              method: 'POST',
+                            );
+                        if (mounted) setState(() => selected = row as Map);
+                      });
+                      if (mounted && error == null) await open(selected!);
+                    },
+              child: const Text('Withdraw application'),
+            ),
           ),
           if (selected!['status'] == 'rejected' &&
               selected!['rejection_advice'] != null)
             Text('${selected!['rejection_advice']}'),
           const Text('Status history'),
           for (final row in history)
-            Text(
-              '${words(row['to_status'])} · ${displayDate(row['changed_at'])}',
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  statusChip(row['to_status']),
+                  const SizedBox(width: 8),
+                  Text(displayDate(row['changed_at'])),
+                ],
+              ),
             ),
           const Text('Evidence requests'),
           if (requests.isEmpty) const Text('No evidence requests.'),
           for (final r in requests)
             ListTile(
               title: Text('${r['draft']}'),
-              subtitle: Text('${r['reply'] ?? 'Awaiting your response'}'),
-              trailing: TextButton(
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Shared: ${displayDate(r['shared_at'])}'),
+                  Text('${r['reply'] ?? 'Awaiting your response'}'),
+                ],
+              ),
+              trailing: OutlinedButton(
                 onPressed:
                     busy || r['replied_at'] != null || r['shared_at'] == null
                     ? null

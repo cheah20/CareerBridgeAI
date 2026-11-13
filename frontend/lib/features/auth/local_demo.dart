@@ -70,11 +70,15 @@ class LocalDemoBanner extends ConsumerWidget {
           ),
           const Text('Fictional accounts. Choose one, then use Log in.'),
           for (final account in accounts)
-            TextButton(
+            OutlinedButton(
               key: Key('demo-${account.role}'),
               onPressed: () => onSelect(account),
               child: Text(
-                '${account.role}: ${account.email}\nPassword: ${account.password}',
+                '${switch (account.role) {
+                  'seeker' => 'Job seeker',
+                  'recruiter' => 'Recruiter',
+                  _ => 'Admin',
+                }}: ${account.email}',
               ),
             ),
         ],

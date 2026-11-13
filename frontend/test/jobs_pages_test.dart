@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/jobs/applications_page.dart';
 import 'package:careerbridge_ai/features/jobs/job_browse_page.dart';
@@ -52,6 +55,7 @@ Map<String, dynamic> job({String status = 'published'}) => {
 Map<String, dynamic> application({String status = 'applied'}) => {
   'id': applicationId,
   'job_id': jobId,
+  'applicant_name': 'Synthetic Rowan',
   'job_title': 'Sample engineer',
   'company_name': 'Example company',
   'status': status,
@@ -99,7 +103,10 @@ class ContractServer {
     final path = request.url.path;
     final method = request.method;
     expectSync(request.url.toString().contains('Bearer'), isFalse);
-    expectSync(request.url.queryParameters.containsKey('access_token'), isFalse);
+    expectSync(
+      request.url.queryParameters.containsKey('access_token'),
+      isFalse,
+    );
     if (!path.startsWith('/jobs')) {
       expectSync(request.headers['Authorization'], isNotEmpty);
     }
@@ -132,7 +139,7 @@ class ContractServer {
       ];
     } else if (path == '/seeker/applications') {
       if (method == 'POST') {
-        expect(jsonDecode(request.body), {
+        expectSync(jsonDecode(request.body), {
           'job_id': jobId,
           'resume_id': resumeId,
         });
@@ -145,6 +152,10 @@ class ContractServer {
     } else if (path == '/seeker/applications/$applicationId') {
       value = {
         ...application(status: status),
+        if (status == 'interview') ...{
+          'interview_at': '2026-12-01T09:00:00Z',
+          'interview_mode': 'video',
+        },
         if (rejectionReason != null)
           'rejection_advice':
               'Try a short project showing the requested skills.',
@@ -154,14 +165,14 @@ class ContractServer {
         {'to_status': status, 'changed_at': '2026-11-10T08:00:00Z'},
       ];
     } else if (path == '/seeker/applications/$applicationId/withdraw') {
-      expect(method, 'POST');
+      expectSync(method, 'POST');
       status = 'withdrawn';
       value = application(status: status);
     } else if (path == '/seeker/applications/$applicationId/requests') {
       value = [question(shared: true)];
     } else if (path ==
         '/seeker/applications/$applicationId/requests/$requestId/reply') {
-      expect(jsonDecode(request.body), {'response': 'Built a sample app.'});
+      expectSync(jsonDecode(request.body), {'response': 'Built a sample app.'});
       value = question(shared: true);
     } else if (path == '/recruiter/company') {
       value = {
@@ -172,7 +183,7 @@ class ContractServer {
       };
     } else if (path == '/recruiter/jobs') {
       if (method == 'POST') {
-        expect(jsonDecode(request.body)['title'], 'New draft');
+        expectSync(jsonDecode(request.body)['title'], 'New draft');
         value = job(status: 'draft');
       } else {
         value = empty ? [] : [job(status: jobStatus)];
@@ -201,6 +212,7 @@ class ContractServer {
               {
                 ...application(status: status),
                 'id': secondApplicationId,
+                'applicant_name': 'Synthetic Willow',
                 'applied_at': '2026-11-10T09:00:00Z',
               },
             ];
@@ -228,15 +240,15 @@ class ContractServer {
       final body = jsonDecode(request.body) as Map;
       status = body['status'] as String;
       if (status == 'rejected') {
-        expect(body.keys.toSet(), {'status', 'rejection_reason'});
-        expect(body['rejection_reason'], 'skills');
+        expectSync(body.keys.toSet(), {'status', 'rejection_reason'});
+        expectSync(body['rejection_reason'], 'skills');
         rejectionReason = body['rejection_reason'] as String;
       }
       value = application(status: status);
     } else if (path == '/recruiter/applications/$applicationId/interview') {
       final body = jsonDecode(request.body);
-      expect(body['interview_mode'], 'video');
-      expect(
+      expectSync(body['interview_mode'], 'video');
+      expectSync(
         DateTime.parse(body['interview_at']),
         DateTime.utc(2026, 12, 1, 9),
       );
@@ -250,7 +262,7 @@ class ContractServer {
     } else if (path == '/recruiter/applications/$applicationId/email') {
       if (method == 'POST') {
         final draft = emailDraft;
-        expect(jsonDecode(request.body), {
+        expectSync(jsonDecode(request.body), {
           'history_id': draft['history_id'],
           'subject': draft['subject'],
           'body': draft['body'],
@@ -285,16 +297,16 @@ class ContractServer {
     } else if (path ==
         '/recruiter/applications/$applicationId/requests/$requestId/approve') {
       final body = jsonDecode(request.body);
-      expect(body['expected_version'], 3);
-      expect(body['exact_draft'], question()['draft']);
-      expect(
+      expectSync(body['expected_version'], 3);
+      expectSync(body['exact_draft'], question()['draft']);
+      expectSync(
         DateTime.parse(body['expiry']).isAfter(DateTime.now().toUtc()),
         isTrue,
       );
       value = {'id': requestId, 'version': 3};
     } else if (path ==
         '/recruiter/applications/$applicationId/requests/$requestId/share') {
-      expect(jsonDecode(request.body), {'approval_id': requestId});
+      expectSync(jsonDecode(request.body), {'approval_id': requestId});
       shared = true;
       value = question(shared: true);
     } else {
@@ -337,6 +349,7 @@ Future<ProviderContainer> pumpPage(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        theme: buildAppTheme(GlassTokens.paper),
         home: Scaffold(body: SingleChildScrollView(child: page)),
       ),
     ),
@@ -367,6 +380,70 @@ Widget recruiter(String page) => RecruiterWorkspace(
 );
 
 void main() {
+  for (final state in [
+    'draft',
+    'rejected',
+    'pending_review',
+    'published',
+    'closed',
+  ]) {
+    testWidgets('job actions match $state without invalid disabled actions', (
+      tester,
+    ) async {
+      final server = ContractServer()..jobStatus = state;
+      await pumpPage(tester, recruiter('jobs'), server);
+      final expected = {
+        'Edit job': ['draft', 'rejected'].contains(state),
+        'Check draft': ['draft', 'rejected'].contains(state),
+        'Submit for review': ['draft', 'rejected'].contains(state),
+        'Delete draft': state == 'draft',
+        'Close job': state == 'published',
+        'Reopen job': state == 'closed',
+      };
+      for (final entry in expected.entries) {
+        expect(
+          find.text(entry.key),
+          entry.value ? findsOneWidget : findsNothing,
+        );
+      }
+      final card = find
+          .ancestor(
+            of: find.text('Sample engineer'),
+            matching: find.byType(Card),
+          )
+          .first;
+      expect(
+        find.descendant(of: card, matching: find.byType(FilledButton)),
+        findsOneWidget,
+      );
+      expect(server.writes, isEmpty);
+    });
+  }
+  testWidgets(
+    'interview facts are absent until scheduled and history uses chips',
+    (tester) async {
+      final server = ContractServer();
+      await pumpPage(tester, const ApplicationsPage(), server);
+      await tester.tap(find.text('Sample engineer'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Interview mode:'), findsNothing);
+      expect(find.textContaining('Interview: Not recorded'), findsNothing);
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Withdraw application'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(OutlinedButton, 'Answer'), findsOneWidget);
+      expect(find.textContaining('applied ·'), findsNothing);
+      expect(find.widgetWithText(GlassChip, 'Applied'), findsNWidgets(2));
+      await press(tester, 'Back to applications');
+      server.status = 'interview';
+      await tester.tap(find.text('Sample engineer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Interview mode: video'), findsOneWidget);
+    },
+  );
+
   testWidgets('changing accounts clears company selection and old data', (
     tester,
   ) async {
@@ -446,7 +523,7 @@ void main() {
       find.text('interview at: ${displayDate('2026-12-01T09:00:00Z')}'),
       findsOneWidget,
     );
-    expect(find.text('Application $applicationId'), findsOneWidget);
+    expect(find.text('Synthetic Rowan'), findsOneWidget);
     final reads = server.seen.where(
       (r) => r.url.path == '/recruiter/jobs/$jobId/applicants',
     );
@@ -461,7 +538,7 @@ void main() {
     final server = ContractServer();
     await pumpPage(tester, recruiter('interviews'), server, company: false);
     expect(find.text('Company ID'), findsNothing);
-    expect(find.text('Application $applicationId'), findsOneWidget);
+    expect(find.text('Synthetic Rowan'), findsOneWidget);
     expect(server.seen.first.url.path, '/recruiter/companies');
     expect(find.text('Preview sample'), findsNothing);
   });
@@ -472,13 +549,13 @@ void main() {
     ) async {
       final server = ContractServer()..status = 'interview';
       await pumpPage(tester, recruiter('interviews'), server);
-      expect(find.text('Application $applicationId'), findsOneWidget);
+      expect(find.text('Synthetic Rowan'), findsOneWidget);
       server.failPath = '/recruiter/jobs/$jobId/applicants';
       server.failCode = code;
       // a fresh page reloads through the refused path
       await tester.pumpWidget(const SizedBox());
       await pumpPage(tester, recruiter('interviews'), server);
-      expect(find.text('Application $applicationId'), findsNothing);
+      expect(find.text('Synthetic Rowan'), findsNothing);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Preview sample'), findsNothing);
       expect(server.writes, isEmpty);
@@ -669,12 +746,7 @@ void main() {
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, recruiter('jobs'), server);
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Close job'))
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Close job'), findsNothing);
       await press(tester, 'Post a job');
       await press(tester, 'Save changes');
       expect(find.text('Please complete this field.'), findsOneWidget);
@@ -697,14 +769,7 @@ void main() {
       await press(tester, 'Submit for review');
       await press(tester, 'Confirm');
       expect(server.jobStatus, 'pending_review');
-      expect(
-        tester
-            .widget<TextButton>(
-              find.widgetWithText(TextButton, 'Submit for review'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Submit for review'), findsNothing);
     },
   );
   testWidgets(
@@ -713,13 +778,11 @@ void main() {
       final server = ContractServer();
       await pumpPage(tester, recruiter('applicants'), server);
       expect(find.text('Dart: missing'), findsOneWidget);
-      expect(find.text('Application $applicationId'), findsOneWidget);
+      expect(find.text('Synthetic Rowan'), findsOneWidget);
       expect(find.text('Dart: documented'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Application $applicationId')).dy,
-        lessThan(
-          tester.getTopLeft(find.text('Application $secondApplicationId')).dy,
-        ),
+        tester.getTopLeft(find.text('Synthetic Rowan')).dy,
+        lessThan(tester.getTopLeft(find.text('Synthetic Willow')).dy),
       );
       expect(find.text('Skill'), findsNothing);
       expect(find.textContaining('coverage'), findsNothing);
