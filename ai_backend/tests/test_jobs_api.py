@@ -429,6 +429,20 @@ def test_resume_download_rechecks_membership_and_hides_storage(journey):
     assert not any("/storage/" in p for _, p, _ in database.calls)
 
 
+def test_an_application_whose_resume_was_deleted_still_opens(journey):
+    database, call, actors, c, _, a, _, _, _ = journey
+    row = next(r for r in database.tables["applications"] if r["id"] == a)
+    row["resume_id"] = None
+    database.calls.clear()
+    response = call("GET", f"/recruiter/applications/{a}?company_id={c}")
+    assert response.status_code == 200, response.text
+    assert all(skill["evidence_level"] == "missing" for skill in response.json()["skills"])
+    # no lookup is sent with an empty resume id
+    assert not any("eq.None" in str(kw.get("params")) for _, _, kw in database.calls)
+    assert call("GET", f"/recruiter/applications/{a}/resume?company_id={c}").status_code == 404
+    assert not any("/storage/" in p for _, p, _ in database.calls)
+
+
 def test_applicants_always_arrive_in_order_without_scores(journey):
     database, call, actors, c, job, a, _, _, _ = journey
     second = database.add("applications", job_id=job, seeker_id=str(actors["other"]), status="applied", applied_at="2026-11-02T00:00:00Z", match_score=0)

@@ -118,6 +118,8 @@ def history(application_id, limit, offset):
 
 def download(application_id, company):
     row = application(application_id, company)
+    if row.get("resume_id") is None:
+        raise HTTPException(404, "Resume file was removed after applying.")
     resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
                              upload_state="eq.completed", select="id,storage_path,mime_type,parsed_data"))
     membership(company)
@@ -147,14 +149,18 @@ def email_draft(application_id, company):
 
 def entry_for_application(application_id, company):
     row = application(application_id, company)
-    analysis = db.one("resume_analyses", resume_id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
-                               state="eq.completed", order="created_at.desc,id.desc", select="result")
-    if analysis:
-        entry = dict(analysis["result"])
+    # the resume can be deleted after applying; the application stays with no evidence
+    if row.get("resume_id") is None:
+        entry = {"markdown": ""}
     else:
-        resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
-                                 upload_state="eq.completed", select="parsed_markdown"))
-        entry = {"markdown": resume.get("parsed_markdown") or ""}
+        analysis = db.one("resume_analyses", resume_id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                          state="eq.completed", order="created_at.desc,id.desc", select="result")
+        if analysis:
+            entry = dict(analysis["result"])
+        else:
+            resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                                     upload_state="eq.completed", select="parsed_markdown"))
+            entry = {"markdown": resume.get("parsed_markdown") or ""}
     if not entry.get("profile"):
         entry["profile"] = {"skills": []}
     entry.setdefault("assessment", {})
