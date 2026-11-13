@@ -116,9 +116,12 @@ def test_real_sql_rpc_shapes_and_one_evaluation(cluster):
             assert isinstance(connection.execute(query.sql, query.values).fetchone()[0], dict)
 
 
-def test_fixture_replay_and_standing_rule_counterexamples(cluster):
+def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch):
     from app.demo.auth import Auth
     from app.demo.fixtures import extra_seekers
+    from app.agents import job_check
+
+    monkeypatch.setattr(job_check, "_skills", lambda: ["Python", "SQL"])
     auth = Auth()
     with cluster.connect() as connection:
         users = {}
@@ -150,6 +153,25 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster):
           (select count(*) from public.applications), (select count(*) from public.helper_drafts),
           (select count(*) from public.helper_digests)""").fetchone()
         assert counts == (2, 8, 3, 6, 1, 1)
+        companies = connection.execute(
+            "select registration_no, industry, location, website from public.companies order by registration_no"
+        ).fetchall()
+        assert [row[0] for row in companies] == ["FICT-0001", "FICT-0002"]
+        assert all(all(value and value.strip() for value in row) for row in companies)
+        assert all(row[3].endswith(".example.test") for row in companies)
+        jobs = connection.execute(
+            "select description, location, work_mode, application_deadline >= current_date from public.jobs"
+        ).fetchall()
+        assert all(description and location and mode and open_date for description, location, mode, open_date in jobs)
+        drafts = connection.execute(
+            "select title, description, location, work_mode, required_skills, application_deadline from public.jobs"
+        ).fetchall()
+        checks = [job_check.check(job_check.JobDraft(
+            title=title, description=description, location=location, work_mode=mode,
+            required_skills=skills, closing_date=deadline,
+        ))["findings"] for title, description, location, mode, skills, deadline in drafts]
+        assert sum(not findings for findings in checks) == 6
+        assert sum([finding["field"] for finding in findings] == ["description"] for findings in checks) == 2
         assert connection.execute("select count(*) from public.application_requests where shared_at is null").fetchone()[0] == 1
         assert connection.execute("select count(*) from public.application_requests where shared_at is not null").fetchone()[0] == 1
         rule = connection.execute("select id from public.admin_standing_rules where scope='approval'").fetchone()[0]
@@ -174,7 +196,7 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster):
         connection.commit()
         with identity(connection, "authenticated", users["recruiter"]):
             names = {row["companies"]["name"] for row in connection.execute(memberships.sql, memberships.values).fetchone()[0]}
-            assert names == {"Fictional Baseline", "Fictional Juniper Studio"}
+            assert names == {"Fictional Lantern Workshop", "Fictional Juniper Studio"}
             assert "Fictional Cloudberry Studio" not in names
         with identity(connection, "authenticated", users["seeker"]):
             assert connection.execute(memberships.sql, memberships.values).fetchone()[0] == []

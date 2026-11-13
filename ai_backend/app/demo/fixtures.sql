@@ -16,17 +16,28 @@ begin
   if seeker is null or recruiter is null or admin_id is null or company is null or resume is null then
     raise exception 'baseline_required';
   end if;
-  update public.companies set verification_status='verified', verified_by=admin_id, verified_at=now() where id=company;
-  insert into public.companies(name, description, verification_status)
-    values ('Fictional Cloudberry Studio', 'Fictional isolation scenario.', 'pending') returning id into other_company;
-  update public.jobs set title='Fictional Python Workshop', status='published', published_at=now()
+  update public.companies set name='Fictional Lantern Workshop', registration_no='FICT-0001',
+    industry='Fictional software training', location='Fictional Lantern District',
+    website='https://lantern.example.test',
+    description='Synthetic workshop company for local practice. No real business.',
+    verification_status='verified', verified_by=admin_id, verified_at=now() where id=company;
+  insert into public.companies(name, description, registration_no, industry, location, website, verification_status)
+    values ('Fictional Cloudberry Studio', 'Synthetic studio for local review practice. No real business.',
+      'FICT-0002', 'Fictional learning tools', 'Fictional Cloudberry Quarter',
+      'https://cloudberry.example.test', 'pending') returning id into other_company;
+  update public.jobs set title='Fictional Python Workshop', description='This fictional practice role builds small Python tools and SQL exercises for a synthetic workshop. A typical day includes reviewing sample requirements, writing tests, documenting results and discussing practice projects with the workshop team. No real vacancy is offered.',
+    location='Fictional Lantern District', work_mode='remote', required_skills=array['Python','SQL'],
+    application_deadline=current_date+30, status='published', published_at=now()
     where company_id=company;
   for n in 2..8 loop
     insert into public.jobs(company_id, created_by, title, description, required_skills,
-      work_type, work_mode, experience_level, status, published_at)
+      location, work_type, work_mode, experience_level, application_deadline, status, published_at)
     values (case when n=8 then other_company else company end, recruiter,
-      'Fictional Workshop ' || n, 'Synthetic practice role. No real vacancy.', array['Python','SQL'],
-      'full_time','remote','entry',
+      'Fictional Workshop ' || n,
+      case when n in (3,7) then 'Synthetic practice role. No real vacancy.'
+        else 'This fictional practice role builds small Python tools and SQL exercises for a synthetic workshop. A typical day includes reviewing sample requirements, writing tests, documenting results and discussing practice projects with the workshop team. No real vacancy is offered.' end, array['Python','SQL'],
+      case when n=8 then 'Fictional Cloudberry Quarter' else 'Fictional Lantern District' end,
+      'full_time',(case when n=8 then 'hybrid' else 'remote' end)::public.work_mode,'entry',current_date+30,
       (case when n<=6 then 'published' when n=7 then 'pending_review' else 'draft' end)::public.job_status,
       case when n<=6 then now() else null end);
   end loop;

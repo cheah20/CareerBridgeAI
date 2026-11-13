@@ -273,8 +273,9 @@ void main() {
     expect(find.textContaining('Other company'), findsNothing);
     expect(find.text('Verify company'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Record reference'));
+    await tester.tap(find.widgetWithText(TextButton, 'Reference'));
     await tester.pumpAndSettle();
+    expect(find.text('Record reference'), findsOneWidget);
     expect(find.text('wanted'), findsOneWidget);
     expect(find.text('other'), findsNothing);
     expect(tester.takeException(), isNull);

@@ -28,6 +28,14 @@ class AdminWorkspace extends ConsumerStatefulWidget {
 }
 
 class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
+  final _queueScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _queueScroll.dispose();
+    super.dispose();
+  }
+
   dynamic _data;
   DateTime? _refreshed;
   final Map<String, dynamic> _sources = {};
@@ -815,8 +823,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             : arrival[a['id']]!.compareTo(arrival[b['id']]!);
       });
     }
-    Widget cell(String? value) =>
-        SizedBox(width: 180, child: Text(value ?? 'Not provided'));
+    Widget cell(String? value) => Text(value ?? 'Not provided');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -896,132 +903,246 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             message: 'No records match this view.',
           )
         else
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              columns: [
-                DataColumn(
-                  label: Text(companies ? 'Company' : 'Job title and company'),
-                ),
-                DataColumn(
-                  label: Text(
-                    companies
-                        ? 'Registration number'
-                        : 'Location and work mode',
-                  ),
-                ),
-                DataColumn(
-                  label: Text(companies ? 'Proof documents' : 'Check findings'),
-                ),
-                const DataColumn(label: Text('Submitted')),
-                const DataColumn(label: Text('Status')),
-                const DataColumn(label: Text('Actions')),
-              ],
-              dataRowMinHeight: 90,
-              dataRowMaxHeight: double.infinity,
-              rows: [
-                for (final row in rows)
-                  DataRow(
-                    cells: [
-                      DataCell(
-                        SizedBox(
-                          width: 230,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(_text(row[companies ? 'name' : 'title'])),
-                                ExpansionTile(
-                                  title: const Text('Record reference'),
-                                  children: [SelectableText(_text(row['id']))],
-                                ),
-                                if (companies) ...[
-                                  Text(_text(row['industry'])),
-                                  Text(_text(row['location'])),
-                                  if (row['verification_status'] ==
-                                          'rejected' &&
-                                      row['rejection_reason'] != null)
-                                    Text(
-                                      'Rejection reason: ${row['rejection_reason']}',
-                                    ),
-                                ] else
-                                  Text(_text(row['company_name'])),
-                              ],
+          GlassCard(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth < 900
+                    ? 900.0
+                    : constraints.maxWidth;
+                final content = width - 120;
+                final widths = companies
+                    ? [0.24, 0.16, 0.13, 0.14, 0.13, 0.20]
+                    : [0.22, 0.14, 0.24, 0.13, 0.12, 0.15];
+                Widget column(int index, Widget child) =>
+                    SizedBox(width: content * widths[index], child: child);
+                return Scrollbar(
+                  controller: _queueScroll,
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: _queueScroll,
+                    padding: const EdgeInsets.only(bottom: 14),
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: width,
+                      child: DataTable(
+                        horizontalMargin: 10,
+                        columnSpacing: 20,
+                        columns: [
+                          for (final entry in [
+                            companies ? 'Company' : 'Job title and company',
+                            companies
+                                ? 'Registration number'
+                                : 'Location and work mode',
+                            companies ? 'Proof documents' : 'Check findings',
+                            'Submitted',
+                            'Status',
+                            'Actions',
+                          ].asMap().entries)
+                            DataColumn(
+                              label: column(entry.key, Text(entry.value)),
                             ),
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        companies
-                            ? cell(row['registration_no'])
-                            : cell(
-                                '${_text(row['location'])}\n${words(row['work_mode'])}',
-                              ),
-                      ),
-                      DataCell(
-                        companies
-                            ? TextButton(
-                                onPressed: _busy ? null : () => _proof(row),
-                                child: const Text('View proof'),
-                              )
-                            : SizedBox(
-                                width: 300,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text('Check findings: ${findings(row)}'),
-                                      Wrap(
-                                        spacing: 4,
-                                        runSpacing: 4,
+                        ],
+                        dataRowMinHeight: 90,
+                        dataRowMaxHeight: double.infinity,
+                        rows: [
+                          for (final row in rows)
+                            DataRow(
+                              cells: [
+                                DataCell(
+                                  SizedBox(
+                                    width: content * widths[0],
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          for (final finding
-                                              in row['check_findings']
-                                                      as List? ??
-                                                  [])
-                                            Tooltip(
-                                              message: '${finding['why']}',
-                                              child: Chip(
-                                                label: SizedBox(
-                                                  width: 250,
-                                                  child: Text(
-                                                    '${finding['text']}',
-                                                    softWrap: true,
-                                                  ),
+                                          Text(
+                                            _text(
+                                              row[companies ? 'name' : 'title'],
+                                            ),
+                                          ),
+                                          if (companies) ...[
+                                            for (final field in [
+                                              'industry',
+                                              'location',
+                                            ])
+                                              if ('${row[field] ?? ''}'
+                                                  .trim()
+                                                  .isNotEmpty)
+                                                Text(
+                                                  "${field == 'industry' ? 'Industry' : 'Location'}: ${row[field]}",
                                                 ),
+                                            if (row['verification_status'] ==
+                                                    'rejected' &&
+                                                row['rejection_reason'] != null)
+                                              Text(
+                                                'Rejection reason: ${row['rejection_reason']}',
+                                              ),
+                                          ] else
+                                            Text(_text(row['company_name'])),
+                                          TextButton(
+                                            style: TextButton.styleFrom(
+                                              padding: EdgeInsets.zero,
+                                              minimumSize: Size.zero,
+                                              tapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                            ),
+                                            onPressed: () => showDialog<void>(
+                                              context: context,
+                                              builder: (context) => AlertDialog(
+                                                title: const Text(
+                                                  'Record reference',
+                                                ),
+                                                content: SelectableText(
+                                                  _text(row['id']),
+                                                ),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.pop(context),
+                                                    child: const Text('Close'),
+                                                  ),
+                                                ],
                                               ),
                                             ),
+                                            child: const Text(
+                                              'Reference',
+                                              style: TextStyle(fontSize: 12),
+                                            ),
+                                          ),
                                         ],
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
+                                DataCell(
+                                  companies
+                                      ? column(1, cell(row['registration_no']))
+                                      : column(
+                                          1,
+                                          cell(
+                                            '${_text(row['location'])}\n${words(row['work_mode'])}',
+                                          ),
+                                        ),
+                                ),
+                                DataCell(
+                                  companies
+                                      ? column(
+                                          2,
+                                          TextButton(
+                                            onPressed: _busy
+                                                ? null
+                                                : () => _proof(row),
+                                            child: const Text('View proof'),
+                                          ),
+                                        )
+                                      : SizedBox(
+                                          width: content * widths[2],
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 12,
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  'Check findings: ${findings(row)}',
+                                                ),
+                                                Wrap(
+                                                  spacing: 4,
+                                                  runSpacing: 4,
+                                                  children: [
+                                                    for (final finding
+                                                        in row['check_findings']
+                                                                as List? ??
+                                                            [])
+                                                      Tooltip(
+                                                        message:
+                                                            '${finding['text']}\n${finding['why']}',
+                                                        child: Chip(
+                                                          label: SizedBox(
+                                                            width:
+                                                                content *
+                                                                    widths[2] -
+                                                                36,
+                                                            child: Text(
+                                                              '${finding['text']}',
+                                                              softWrap: true,
+                                                              maxLines: 2,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                                DataCell(
+                                  column(
+                                    3,
+                                    cell(displayDate(row['created_at'])),
+                                  ),
+                                ),
+                                DataCell(
+                                  column(
+                                    4,
+                                    Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color: Theme.of(context).dividerColor,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(switch (row[companies
+                                          ? 'verification_status'
+                                          : 'status']) {
+                                        'pending' ||
+                                        'pending_review' => 'Awaiting review',
+                                        're_review' =>
+                                          'Awaiting another review',
+                                        'verified' => 'Verified',
+                                        'published' => 'Published',
+                                        'rejected' => 'Rejected',
+                                        'draft' => 'Draft',
+                                        'closed' => 'Closed',
+                                        final value => words(value),
+                                      }),
+                                    ),
+                                  ),
+                                ),
+                                DataCell(
+                                  column(
+                                    5,
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: _actions(row)
+                                          .skip(companies ? 1 : 0)
+                                          .toList(),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
                       ),
-                      DataCell(cell(displayDate(row['created_at']))),
-                      DataCell(
-                        statusChip(
-                          row[companies ? 'verification_status' : 'status'],
-                        ),
-                      ),
-                      DataCell(
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: _actions(row)
-                              .skip(companies ? 1 : 0)
-                              .toList(),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-              ],
+                );
+              },
             ),
           ),
       ],
@@ -1270,13 +1391,25 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             _ =>
               '${widget.page[0].toUpperCase()}${widget.page.substring(1).replaceAll('-', ' ')}',
           },
-          subtitle: session.isPreview
-              ? 'Sample data'
-              : widget.page == 'models'
-              ? 'The live model changes only when you confirm it here.'
-              : widget.page == 'reviews'
-              ? 'Open a company check, job review or recorded patrol notice.'
-              : 'View current records and choose the next action.',
+          subtitle: switch (widget.page) {
+            'companies' => "Check each company's details and proof before recruiters can post jobs.",
+            'jobs' => 'Read job details and check findings before deciding whether to publish.',
+            'trace' =>
+              'Inspect recorded steps and outcomes for each preparation run.',
+            'models' => 'The live model changes only when you confirm it here.',
+            'overview' =>
+              'Check pending reviews, service status and recent activity.',
+            'monitoring' =>
+              'Check service alerts and monthly preparation usage.',
+            'standing-rules' =>
+              'Review the permissions and expiry of each standing rule.',
+            'bug-reports' =>
+              'Read reported problems and update their progress.',
+            'reviews' =>
+              'Open a company check, job review or recorded patrol notice.',
+            'users' => 'Find an account and review its role and access.',
+            _ => 'Review the records for this admin area.',
+          },
         ),
         if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text('$_error Not refreshed.'),

@@ -139,6 +139,150 @@ void main() {
     },
   );
 
+  for (final width in [1280.0, 1440.0]) {
+    for (final page in ['companies', 'jobs']) {
+      testWidgets('$page actions fit at $width desktop width', (tester) async {
+        const finding = 'Add the main duties and a typical working day.';
+        const reason = 'The description is too short to explain the work.';
+        final client = MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/$page');
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'fictional-review',
+                'name':
+                    'Fictional Cloudberry Learning Workshop with a long name',
+                'title': 'Fictional Python Workshop with a long role title',
+                'company_name': 'Fictional Cloudberry Studio',
+                'registration_no': 'FICT-0002',
+                'industry': 'Fictional learning tools',
+                'location': 'Fictional Cloudberry Quarter',
+                'work_mode': 'remote',
+                'created_at': '2026-11-13T08:00:00Z',
+                'verification_status': 'pending',
+                'status': 'pending_review',
+                'check_findings': [
+                  {'text': finding, 'why': reason},
+                ],
+              },
+            ]),
+            200,
+          );
+        });
+        await showPage(
+          tester,
+          Padding(
+            padding: const EdgeInsets.only(left: 280, top: 88, right: 40),
+            child: AdminWorkspace(page: page),
+          ),
+          client,
+        );
+        tester.view.physicalSize = Size(width, 800);
+        await tester.pumpAndSettle();
+        final approve = find.widgetWithText(
+          TextButton,
+          page == 'companies' ? 'Verify company' : 'Approve job',
+        );
+        final reject = find.widgetWithText(
+          TextButton,
+          page == 'companies'
+              ? 'Request company changes'
+              : 'Request job changes',
+        );
+        await tester.ensureVisible(approve);
+        await tester.pumpAndSettle();
+        for (final action in [approve, reject]) {
+          expect(action.hitTestable(), findsOneWidget);
+          final rect = tester.getRect(action);
+          expect(rect.left, greaterThanOrEqualTo(280));
+          expect(rect.right, lessThanOrEqualTo(width - 40));
+          expect(rect.top, greaterThanOrEqualTo(0));
+          expect(rect.bottom, lessThanOrEqualTo(800));
+        }
+        final tableScroll = find.ancestor(
+          of: find.byType(DataTable),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is SingleChildScrollView &&
+                widget.scrollDirection == Axis.horizontal,
+          ),
+        );
+        expect(tableScroll, findsOneWidget);
+        final horizontal = tester.state<ScrollableState>(
+          find.descendant(of: tableScroll, matching: find.byType(Scrollable)),
+        );
+        expect(horizontal.axisDirection, AxisDirection.right);
+        expect(horizontal.position.maxScrollExtent, closeTo(0, 0.01));
+        expect(find.text('Reference'), findsOneWidget);
+        expect(
+          find.text('View current records and choose the next action.'),
+          findsNothing,
+        );
+        expect(
+          find.text(
+            page == 'companies'
+                ? "Check each company's details and proof before recruiters can post jobs."
+                : 'Read job details and check findings before deciding whether to publish.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(ExpansionTile), findsNothing);
+        if (page == 'jobs') {
+          final tooltip = find.byWidgetPredicate(
+            (widget) =>
+                widget is Tooltip && widget.message == '$finding\n$reason',
+          );
+          expect(tooltip, findsOneWidget);
+          await tester.ensureVisible(tooltip);
+          await tester.longPress(tooltip);
+          await tester.pumpAndSettle();
+          expect(find.text('$finding\n$reason'), findsOneWidget);
+        } else {
+          expect(
+            find.text('Industry: Fictional learning tools'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Location: Fictional Cloudberry Quarter'),
+            findsOneWidget,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('empty company fields are omitted instead of repeated', (
+    tester,
+  ) async {
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'companies'),
+      MockClient((request) async {
+        expectSync(request.url.path, '/admin/companies');
+        expectSync(request.method, 'GET');
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'empty',
+              'name': 'Fictional empty company',
+              'registration_no': 'FICT-0003',
+              'industry': ' ',
+              'location': null,
+              'verification_status': 'pending',
+            },
+          ]),
+          200,
+        );
+      }),
+    );
+    expect(find.text('Not provided'), findsNothing);
+    expect(find.textContaining('Industry:'), findsNothing);
+    expect(find.textContaining('Location:'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final role in [UserRole.jobSeeker, UserRole.recruiter]) {
     for (final page in ['companies', 'jobs']) {
       testWidgets('$role cannot open $page', (tester) async {
