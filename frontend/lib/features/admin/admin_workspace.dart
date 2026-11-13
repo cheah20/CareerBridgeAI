@@ -6,12 +6,21 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
+import '../jobs/job_widgets.dart';
 import '../jobs/resume_viewer.dart';
 import 'helper_oversight_card.dart';
 
 class AdminWorkspace extends ConsumerStatefulWidget {
-  const AdminWorkspace({super.key, required this.page, this.preview});
+  const AdminWorkspace({
+    super.key,
+    required this.page,
+    this.preview,
+    this.recordId,
+    this.reviewStatus,
+  });
   final String page;
+  final String? recordId;
+  final String? reviewStatus;
   final Widget? preview;
 
   @override
@@ -34,13 +43,16 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   @override
   void initState() {
     super.initState();
+    _companyStatus = widget.reviewStatus ?? 'pending';
     Future.microtask(_load);
   }
 
   @override
   void didUpdateWidget(covariant AdminWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.page != widget.page) {
+    if (oldWidget.page != widget.page ||
+        oldWidget.recordId != widget.recordId) {
+      _companyStatus = widget.reviewStatus ?? 'pending';
       _data = null;
       _offset = 0;
       Future.microtask(_load);
@@ -125,9 +137,16 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     });
     try {
       final api = ref.read(jobsApiProvider);
-      final data = await api.call(
-        '$_path?limit=50&offset=$_offset${widget.page == 'companies' ? '&status=$_companyStatus' : ''}',
-      );
+      final path =
+          '$_path?limit=50&offset=$_offset${widget.page == 'companies' ? '&status=$_companyStatus' : ''}';
+      final dynamic data;
+      if (widget.recordId != null &&
+          ['companies', 'jobs'].contains(widget.page)) {
+        final rows = await api.all(path);
+        data = rows.where((row) => row['id'] == widget.recordId).toList();
+      } else {
+        data = await api.call(path);
+      }
       if (widget.page == 'monitoring' && data is Map) {
         data['alerts'] = await api.call('/admin/patrol');
       }
@@ -444,6 +463,53 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     };
   }
 
+  Widget _reviews(Map data) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final section in ['companies', 'jobs', 'incidents']) ...[
+        Text(switch (section) {
+          'companies' => 'Company checks',
+          'jobs' => 'Job reviews',
+          _ => 'Patrol notices',
+        }, style: Theme.of(context).textTheme.headlineSmall),
+        if ((data[section] as List? ?? []).isEmpty)
+          const JobEmptyState(
+            title: 'No records awaiting review.',
+            message: 'New records appear here when they are ready for review.',
+          ),
+        for (final row in data[section] as List? ?? [])
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (section == 'incidents') ...[
+                  const Text('Standing rule used'),
+                  Text('Rule version: ${row['rule_version'] ?? 'Unavailable'}'),
+                ] else ...[
+                  if (section == 'jobs')
+                    Text('${row['job_title'] ?? 'Job unavailable'}'),
+                  Text('${row['company_name'] ?? 'Company unavailable'}'),
+                  statusChip(row['verification_status'] ?? row['status']),
+                ],
+                Text(
+                  '${section == 'incidents' ? 'Recorded' : 'Submitted'}: ${displayDate(row['created_at'])}',
+                ),
+                if (section != 'incidents')
+                  TextButton(
+                    onPressed: () => context.go(
+                      '/admin/$section?record=${row['id']}&status=${row['verification_status'] ?? 'pending'}',
+                    ),
+                    child: Text(
+                      section == 'companies' ? 'Review company' : 'Review job',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ],
+  );
+
   Widget _value(dynamic value) {
     if (value is List) {
       return Column(
@@ -503,13 +569,16 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           title: switch (widget.page) {
             'trace' => 'Agent traces',
             'models' => 'AI models',
+            'reviews' => 'Review list',
             _ => widget.page.replaceAll('-', ' '),
           },
           subtitle: session.isPreview
               ? 'Sample data'
               : widget.page == 'models'
               ? 'The live model changes only when you confirm it here.'
-              : 'Review each change before confirming.',
+              : widget.page == 'reviews'
+              ? 'Open a company check, job review or recorded patrol notice.'
+              : 'View current records and choose the next action.',
         ),
         if (widget.page == 'companies')
           DropdownButton<String>(
@@ -549,7 +618,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         ),
         if (widget.page == 'overview' && !ref.watch(sessionProvider).isPreview)
           const HelperOversightCard(),
-        if (_data != null) _value(_data),
+        if (_data != null)
+          widget.page == 'reviews' && _data is Map
+              ? _reviews(_data as Map)
+              : _value(_data),
         if (_data is List)
           Row(
             children: [

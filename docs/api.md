@@ -181,3 +181,11 @@ Testing and demo handlers do not grant access to signed-in private files. There 
 Helper digest mail contains only the summary-ready message and the signed-in app link. Delivery rechecks active status, helper and email switches, and a stored address. Between 15:00 UTC inclusive and 23:00 UTC exclusive it waits. A delivery claim records an unknown outcome before the send; only confirmed success becomes sent. Unknown outcomes are never retried for that digest. Switching off helper or digest email cancels queued mail. Preparation patrols act only after 45 minutes and still recheck the exact active standing-rule version in the database mutation.
 
 Today is assembled from current ready drafts, due steps, still-published useful suggestions and recent application updates. Digest history does not supply this response. Job helper off returns empty content. Announced suggestions remain visible while useful. Draft completion carries the worker's analysis id, analysis version and job version; a changed source is refused as `stale_source`. Model drafts with unsupported wording fall back to deterministic preparation with the automatic marker.
+
+### Recruiter company discovery and review labels
+
+`GET /recruiter/companies` requires a recruiter session. It returns only the caller's memberships as `id`, `name` and `verification_status`, ordered by name and then id. No memberships returns an empty list. Company reads and actions still require membership for the supplied `company_id`.
+
+`GET /seeker/applications` and `GET /seeker/applications/{id}` include `job_title` and `company_name` from the owned application's related records. Missing related records retain the application with `Job unavailable` or `Company unavailable`. Closed jobs retain their names. These labels are business display fields and are excluded from structural telemetry.
+
+`GET /admin/reviews` keeps its `companies`, `jobs` and `incidents` groups and pagination. Company rows include `company_name`; job rows include `job_title` and `company_name`. Missing company relations retain the job row. Incident fields remain structural.

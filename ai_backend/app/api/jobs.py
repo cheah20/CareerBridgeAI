@@ -49,6 +49,11 @@ def published_detail(job_id: UUID):
     return store.job(job_id, public=True)
 
 
+@recruiter.get("/companies", response_model=list[s.CompanyMembership])
+def companies():
+    return store.companies()
+
+
 @recruiter.get("/company", response_model=s.Company)
 def company(company_id: CompanyId):
     return store.company_profile(company_id)
@@ -256,11 +261,11 @@ def recommended(limit: Limit = 20, offset: Offset = 0):
 
 @seeker.get("/applications", response_model=list[s.Application])
 def applications(limit: Limit = 20, offset: Offset = 0, status: s.ApplicationStatus | None = None):
-    filters = {"seeker_id": eq(store.uid()), "select": store.APPLICATION_COLUMNS, "order": "applied_at.desc,id.asc",
+    filters = {"seeker_id": eq(store.uid()), "select": store.APPLICATION_COLUMNS + ",jobs(title,companies(name))", "order": "applied_at.desc,id.asc",
                "limit": str(limit), "offset": str(offset)}
     if status:
         filters["status"] = eq(status)
-    return db.select("applications", **filters)
+    return [store.application_names(row) for row in db.select("applications", **filters)]
 
 
 @seeker.post("/applications", response_model=s.Application)

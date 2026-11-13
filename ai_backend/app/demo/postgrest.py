@@ -121,19 +121,41 @@ def filters(params, columns, embedded=False):
 
 def select_query(catalog, table, params):
     columns = catalog.table(table)
-    projection = params.get("select", "*").split(",")
+    projection_text = params.get("select", "*")
+    application_labels = "jobs(title,companies(name))"
+    membership_labels = "companies(id,name,verification_status)"
+    labels = application_labels in projection_text
+    memberships = membership_labels in projection_text
+    if labels and (table != "applications" or not catalog.embedding):
+        raise Refused("unsupported_embedding")
+    if memberships and table != "company_members":
+        raise Refused("unsupported_embedding")
+    projection = projection_text.replace(application_labels, "application_labels").replace(
+        membership_labels, "membership_labels").split(",")
     embedded = "jobs!inner(company_id)" in projection
+    if embedded and labels:
+        raise Refused("unsupported_embedding")
     if embedded and (table != "applications" or not catalog.embedding or "jobs.company_id" not in params):
         raise Refused("unsupported_embedding")
     selected = []
     for name in projection:
         if name == "*":
             selected.append("a.*")
+        elif name == "application_labels" and labels:
+            selected.append("case when j.id is null then null else jsonb_build_object('title', j.title, "
+                            "'companies', case when c.id is null then null else jsonb_build_object('name', c.name) end) end as jobs")
+        elif name == "membership_labels" and memberships:
+            selected.append("case when c.id is null then null else jsonb_build_object('id', c.id, 'name', c.name, "
+                            "'verification_status', c.verification_status) end as companies")
         elif name == "jobs!inner(company_id)":
             selected.append("jsonb_build_object('company_id', j.company_id) as jobs")
         else:
             selected.append(column(name, columns))
     source = "public." + identifier(table) + " a"
+    if labels:
+        source += " left join public.jobs j on j.id = a.job_id left join public.companies c on c.id = j.company_id"
+    if memberships:
+        source += " left join public.companies c on c.id = a.company_id"
     if embedded:
         source += " inner join public.jobs j on j.id = a.job_id"
     where, values = filters(params, columns, embedded)

@@ -9,6 +9,7 @@ import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../auth/session.dart';
 import 'analysis_result_view.dart';
 import 'testing_api.dart';
 import 'photo_picker.dart';
@@ -353,11 +354,21 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
           )
         else
-          const PageHeader(
-            kicker: 'Testing mode',
+          PageHeader(
+            kicker:
+                ref.watch(sessionProvider).isLoggedIn &&
+                    !ref.watch(sessionProvider).isPreview
+                ? 'Job seeker'
+                : 'Testing mode',
             title: 'Resume analysis',
             subtitle: 'Upload a resume, choose the job you are aiming for, and see how it fits.',
-            trailing: GlassChip(label: 'Local logbook'),
+            trailing: GlassChip(
+              label:
+                  ref.watch(sessionProvider).isLoggedIn &&
+                      !ref.watch(sessionProvider).isPreview
+                  ? 'Your logbook'
+                  : 'Local logbook',
+            ),
           ),
         const SizedBox(height: Gaps.section),
         LayoutBuilder(
@@ -365,7 +376,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(width: 340, child: form),
+                    SizedBox(width: 400, child: form),
                     const SizedBox(width: Gaps.block),
                     Expanded(child: results),
                   ],
@@ -373,7 +384,13 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    form,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 400),
+                        child: form,
+                      ),
+                    ),
                     const SizedBox(height: Gaps.block),
                     results,
                   ],

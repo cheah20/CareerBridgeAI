@@ -49,7 +49,7 @@ void main() {
       expect(find.text('Hiring at a glance'), findsOneWidget);
       expect(find.text('Server connected'), findsNothing);
       expect(find.text('Server offline, retry'), findsOneWidget);
-      expect(find.text('Open company'), findsOneWidget);
+      expect(find.text('Open company'), findsNothing);
       await tester.tap(find.text('Server offline, retry'));
       await tester.pumpAndSettle();
       expect(home.calls, [UserRole.recruiter, UserRole.recruiter]);

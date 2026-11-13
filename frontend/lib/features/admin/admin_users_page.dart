@@ -170,6 +170,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   SizedBox(
                     width: 220,
                     child: DropdownButtonFormField<_Role?>(
+                      isExpanded: true,
                       initialValue: _roleFilter,
                       decoration: const InputDecoration(labelText: 'Role'),
                       items: [

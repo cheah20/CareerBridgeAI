@@ -24,6 +24,21 @@ def membership(company):
     return str(company)
 
 
+def companies():
+    rows = db.select("company_members", user_id=eq(uid()),
+                     select="companies(id,name,verification_status)", order="company_id.asc")
+    return sorted((row["companies"] for row in rows if row.get("companies")),
+                  key=lambda company: (company["name"].casefold(), str(company["id"])))
+
+
+def application_names(row):
+    row = dict(row)
+    job = row.pop("jobs", None)
+    company = job.get("companies") if job else None
+    return dict(row, job_title=job["title"] if job else "Job unavailable",
+                company_name=company["name"] if company else "Company unavailable")
+
+
 def company_profile(company):
     membership(company)
     return required(db.one("companies", id=eq(company), select=COMPANY_COLUMNS))
@@ -42,9 +57,10 @@ def application(application_id, company=None):
     if company is None:
         from app.services.rejection import ADVICE
 
-        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()), select=APPLICATION_COLUMNS)))
+        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()),
+                                  select=APPLICATION_COLUMNS + ",jobs(title,companies(name))")))
         row["rejection_advice"] = ADVICE.get(row.get("rejection_reason")) if row["status"] == "rejected" else None
-        return row
+        return application_names(row)
     membership(company)
     row = required(db.one("applications", id=eq(application_id), **{"jobs.company_id": eq(company)},
                           select=APPLICATION_COLUMNS + ",jobs!inner(company_id)"))

@@ -47,8 +47,8 @@ void main() {
     await logIn(tester, recruiterEmail, 'correct-password');
 
     expect(find.text('Hiring at a glance'), findsOneWidget);
-    expect(find.text('Company ID'), findsOneWidget);
-    expect(find.text('Open company'), findsOneWidget);
+    expect(find.text('Company ID'), findsNothing);
+    expect(find.text('Open company'), findsNothing);
     expect(find.text('Sample data'), findsNothing);
     expect(find.text('Aina Example'), findsNothing);
     expect(container.read(sessionProvider).role, UserRole.recruiter);

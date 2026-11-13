@@ -5,6 +5,7 @@ import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/jobs/applications_page.dart';
 import 'package:careerbridge_ai/features/jobs/job_browse_page.dart';
 import 'package:careerbridge_ai/features/jobs/jobs_api.dart';
+import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/features/jobs/recruiter_workspace.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,11 @@ const requestId = '50000000-0000-4000-8000-000000000001';
 const runId = '60000000-0000-4000-8000-000000000001';
 
 class SignedSession extends SessionNotifier {
+  void changeAccount() => state = const Session(
+    status: SessionStatus.signedIn,
+    role: UserRole.recruiter,
+    email: 'another@example.test',
+  );
   @override
   Session build() =>
       const Session(status: SessionStatus.signedIn, role: UserRole.recruiter);
@@ -46,6 +52,8 @@ Map<String, dynamic> job({String status = 'published'}) => {
 Map<String, dynamic> application({String status = 'applied'}) => {
   'id': applicationId,
   'job_id': jobId,
+  'job_title': 'Sample engineer',
+  'company_name': 'Example company',
   'status': status,
   'applied_at': '2026-11-10T08:00:00Z',
 };
@@ -61,6 +69,7 @@ Map<String, dynamic> question({bool shared = false}) => {
 
 class ContractServer {
   final seen = <http.Request>[];
+  int memberships = 1;
   bool fail = false;
   String? failPath;
   int failCode = 403;
@@ -89,17 +98,26 @@ class ContractServer {
     if (fail) return http.Response('unavailable', 503);
     final path = request.url.path;
     final method = request.method;
-    expect(request.url.toString().contains('Bearer'), isFalse);
-    expect(request.url.queryParameters.containsKey('access_token'), isFalse);
+    expectSync(request.url.toString().contains('Bearer'), isFalse);
+    expectSync(request.url.queryParameters.containsKey('access_token'), isFalse);
     if (!path.startsWith('/jobs')) {
-      expect(request.headers['Authorization'], isNotEmpty);
+      expectSync(request.headers['Authorization'], isNotEmpty);
     }
     if (path == failPath) return http.Response('{}', failCode);
     dynamic value;
-    if (path.startsWith('/recruiter/')) {
-      expect(request.url.queryParameters['company_id'], companyId);
+    if (path.startsWith('/recruiter/') && path != '/recruiter/companies') {
+      expectSync(request.url.queryParameters['company_id'], companyId);
     }
-    if (path == '/jobs' || path == '/seeker/jobs/recommended') {
+    if (path == '/recruiter/companies') {
+      value = [
+        for (var i = 0; i < memberships; i++)
+          {
+            'id': i == 0 ? companyId : secondApplicationId,
+            'name': i == 0 ? 'Example company' : 'Second company',
+            'verification_status': 'pending',
+          },
+      ];
+    } else if (path == '/jobs' || path == '/seeker/jobs/recommended') {
       value = empty ? [] : [job()];
     } else if (path == '/jobs/$jobId') {
       value = job();
@@ -292,7 +310,7 @@ class ContractServer {
   Iterable<http.Request> get writes => seen.where((r) => r.method != 'GET');
 }
 
-Future<void> pumpPage(
+Future<ProviderContainer> pumpPage(
   WidgetTester tester,
   Widget page,
   ContractServer server, {
@@ -324,11 +342,14 @@ Future<void> pumpPage(
     ),
   );
   await tester.pumpAndSettle();
+  return container;
 }
 
 Future<void> press(WidgetTester tester, String text) async {
   final finder = find.widgetWithText(TextButton, text).evaluate().isNotEmpty
       ? find.widgetWithText(TextButton, text).last
+      : find.widgetWithText(OutlinedButton, text).evaluate().isNotEmpty
+      ? find.widgetWithText(OutlinedButton, text).last
       : find.widgetWithText(FilledButton, text).last;
   await tester.ensureVisible(finder);
   await tester.tap(finder);
@@ -346,13 +367,85 @@ Widget recruiter(String page) => RecruiterWorkspace(
 );
 
 void main() {
+  testWidgets('changing accounts clears company selection and old data', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    final container = await pumpPage(
+      tester,
+      recruiter('home'),
+      server,
+      company: false,
+    );
+    expect(container.read(companySelectionProvider), companyId);
+    server.memberships = 0;
+    (container.read(sessionProvider.notifier) as SignedSession).changeAccount();
+    await tester.pumpAndSettle();
+    expect(container.read(companySelectionProvider), isNull);
+    expect(find.text('Sample engineer'), findsNothing);
+    expect(
+      find.text(
+        'Your account is not linked to a company yet. Ask your administrator.',
+      ),
+      findsOneWidget,
+    );
+    expect(server.writes, isEmpty);
+  });
+
+  testWidgets('zero memberships shows guidance without company reads', (
+    tester,
+  ) async {
+    final server = ContractServer()..memberships = 0;
+    await pumpPage(tester, recruiter('home'), server, company: false);
+    expect(
+      find.text(
+        'Your account is not linked to a company yet. Ask your administrator.',
+      ),
+      findsOneWidget,
+    );
+    expect(server.seen.map((request) => request.url.path), [
+      '/recruiter/companies',
+    ]);
+    expect(find.byType(TextField), findsNothing);
+  });
+  testWidgets('several memberships show names and wait for a choice', (
+    tester,
+  ) async {
+    final server = ContractServer()..memberships = 2;
+    await pumpPage(tester, recruiter('home'), server, company: false);
+    expect(server.seen, hasLength(1));
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('Second company'), findsWidgets);
+    await tester.tap(find.text('Example company').last);
+    await tester.pumpAndSettle();
+    expect(
+      server.seen.any((request) => request.url.path == '/recruiter/company'),
+      isTrue,
+    );
+    expect(find.text('Company ID'), findsNothing);
+  });
+  testWidgets('membership load failure is distinct from no memberships', (
+    tester,
+  ) async {
+    final server = ContractServer()..failPath = '/recruiter/companies';
+    await pumpPage(tester, recruiter('home'), server, company: false);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.textContaining('not linked'), findsNothing);
+    expect(server.writes, isEmpty);
+  });
+
   testWidgets('interviews load company applicants with interview status only', (
     tester,
   ) async {
     final server = ContractServer()..status = 'interview';
     await pumpPage(tester, recruiter('interviews'), server);
     expect(find.text('Interviews'), findsOneWidget);
-    expect(find.text('interview at: 2026-12-01T09:00:00Z'), findsOneWidget);
+    expect(
+      find.text('interview at: ${displayDate('2026-12-01T09:00:00Z')}'),
+      findsOneWidget,
+    );
     expect(find.text('Application $applicationId'), findsOneWidget);
     final reads = server.seen.where(
       (r) => r.url.path == '/recruiter/jobs/$jobId/applicants',
@@ -364,13 +457,12 @@ void main() {
     expect(find.text('Preview sample'), findsNothing);
   });
 
-  testWidgets('interviews require company selection before any read', (
-    tester,
-  ) async {
+  testWidgets('one membership opens without typing an ID', (tester) async {
     final server = ContractServer();
     await pumpPage(tester, recruiter('interviews'), server, company: false);
-    expect(find.text('Open company'), findsOneWidget);
-    expect(server.seen, isEmpty);
+    expect(find.text('Company ID'), findsNothing);
+    expect(find.text('Application $applicationId'), findsOneWidget);
+    expect(server.seen.first.url.path, '/recruiter/companies');
     expect(find.text('Preview sample'), findsNothing);
   });
 
@@ -383,9 +475,9 @@ void main() {
       expect(find.text('Application $applicationId'), findsOneWidget);
       server.failPath = '/recruiter/jobs/$jobId/applicants';
       server.failCode = code;
-      await press(tester, 'Change company');
-      await tester.enterText(find.byType(TextField), companyId);
-      await press(tester, 'Open company');
+      // a fresh page reloads through the refused path
+      await tester.pumpWidget(const SizedBox());
+      await pumpPage(tester, recruiter('interviews'), server);
       expect(find.text('Application $applicationId'), findsNothing);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Preview sample'), findsNothing);
@@ -417,7 +509,7 @@ void main() {
   ) async {
     final server = ContractServer()..status = 'rejected';
     await pumpPage(tester, const ApplicationsPage(), server, company: false);
-    await tester.tap(find.text('Job $jobId'));
+    await tester.tap(find.text('Sample engineer'));
     await tester.pumpAndSettle();
     expect(
       find.text('Try a short project showing the requested skills.'),
@@ -425,7 +517,7 @@ void main() {
     );
     server.rejectionReason = 'skills';
     await press(tester, 'Back to applications');
-    await tester.tap(find.text('Job $jobId'));
+    await tester.tap(find.text('Sample engineer'));
     await tester.pumpAndSettle();
     expect(
       find.text('Try a short project showing the requested skills.'),
@@ -520,7 +612,7 @@ void main() {
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, const ApplicationsPage(), server);
-      await tester.tap(find.text('Job $jobId'));
+      await tester.tap(find.text('Sample engineer'));
       await tester.pumpAndSettle();
       expect(find.text('Status history'), findsOneWidget);
       await press(tester, 'Answer');
@@ -544,40 +636,34 @@ void main() {
       expect(server.status, 'withdrawn');
       expect(
         tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Withdraw application'),
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Withdraw application'),
             )
             .onPressed,
         isNull,
       );
     },
   );
-  testWidgets('company access validates ID and profile edits use scoped API', (
-    tester,
-  ) async {
-    final server = ContractServer();
-    await pumpPage(tester, recruiter('company'), server, company: false);
-    await press(tester, 'Open company');
-    expect(server.seen, isEmpty);
-    expect(find.textContaining('Enter the company ID supplied'), findsWidgets);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Company ID'),
-      companyId,
-    );
-    await press(tester, 'Open company');
-    expect(find.text('name: Example company'), findsOneWidget);
-    await press(tester, 'Edit company');
-    await tester.enterText(find.widgetWithText(TextFormField, 'name'), '');
-    await press(tester, 'Save changes');
-    expect(find.text('Please complete this field.'), findsOneWidget);
-    expect(server.writes, isEmpty);
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'name'),
-      'Example company updated',
-    );
-    await press(tester, 'Save changes');
-    expect(server.writes.single.method, 'PUT');
-  });
+  testWidgets(
+    'company opens from membership and profile edits use scoped API',
+    (tester) async {
+      final server = ContractServer();
+      await pumpPage(tester, recruiter('company'), server, company: false);
+      expect(find.text('Company ID'), findsNothing);
+      expect(find.text('name: Example company'), findsOneWidget);
+      await press(tester, 'Edit company');
+      await tester.enterText(find.widgetWithText(TextFormField, 'name'), '');
+      await press(tester, 'Save changes');
+      expect(find.text('Please complete this field.'), findsOneWidget);
+      expect(server.writes, isEmpty);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'name'),
+        'Example company updated',
+      );
+      await press(tester, 'Save changes');
+      expect(server.writes.single.method, 'PUT');
+    },
+  );
   testWidgets(
     'job form saves draft, checks it and submits only on confirmation',
     (tester) async {
@@ -1000,7 +1086,7 @@ void main() {
     server.fail = false;
     server.empty = false;
     await press(tester, 'Try again');
-    expect(find.text('Job $jobId'), findsOneWidget);
+    expect(find.text('Sample engineer'), findsOneWidget);
   });
   for (final page in ['jobs', 'applicants']) {
     testWidgets('$page has an empty state', (tester) async {

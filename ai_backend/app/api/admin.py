@@ -11,6 +11,7 @@ from app.db import admin_store
 from app.db import supabase as db
 from app.ml import registry
 from app.services.rejection import ADVICE
+from app.schemas.jobs import ReviewList
 from app.schemas.user import CurrentUser, UserRole
 
 Admin = Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]
@@ -107,7 +108,7 @@ def edit_rule(rule: UUID, body: RuleEdit, user: Admin):
                   expiry=body.expires_at.isoformat() if body.expires_at else None)
 
 
-@router.get("/admin/reviews")
+@router.get("/admin/reviews", response_model=ReviewList)
 def reviews(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "reviews", limit, offset)
 

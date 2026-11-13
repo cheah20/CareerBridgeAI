@@ -315,3 +315,19 @@ def test_demo_seed_refuses_foreign_credentials_and_nonnumeric_urls(tmp_path, mon
         monkeypatch.setenv("SUPABASE_URL", address)
         with pytest.raises(ValueError):
             validate()
+
+
+def test_named_embeddings_are_left_joins_and_table_scoped(catalog):
+    application = select_query(catalog, "applications", {"select": "id,jobs(title,companies(name))", "seeker_id": "eq.synthetic"})
+    assert "left join public.jobs" in application.sql
+    assert "left join public.companies" in application.sql
+    assert "inner join" not in application.sql
+    assert application.values == ("synthetic",)
+    catalog.columns["company_members"] = {"user_id", "company_id"}
+    query = select_query(catalog, "company_members", {"select": "companies(id,name,verification_status)", "user_id": "eq.synthetic"})
+    assert "left join public.companies" in query.sql
+    assert query.values == ("synthetic",)
+    for table, projection in (("jobs", "jobs(title,companies(name))"), ("applications", "companies(id,name,verification_status)"),
+                              ("applications", "jobs(title,companies(*))")):
+        with pytest.raises(Refused):
+            select_query(catalog, table, {"select": projection})

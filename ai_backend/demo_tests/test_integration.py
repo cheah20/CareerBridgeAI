@@ -166,8 +166,20 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster):
         with pytest.raises(Exception, match="rule_required"):
             with connection.transaction():
                 connection.execute("select private.current_contact_rule()")
+        # a second membership proves the recruiter list shows only their own companies
+        picker = connection.execute("insert into public.companies(name, verification_status) values ('Fictional Juniper Studio', 'pending') returning id").fetchone()[0]
+        connection.execute("insert into public.company_members(company_id, user_id) values (%s, %s)", (picker, users["recruiter"]))
+        memberships = select_query(Catalog(connection), "company_members", {
+            "select": "companies(id,name,verification_status)", "user_id": "eq." + users["recruiter"]})
+        connection.commit()
+        with identity(connection, "authenticated", users["recruiter"]):
+            names = {row["companies"]["name"] for row in connection.execute(memberships.sql, memberships.values).fetchone()[0]}
+            assert names == {"Fictional Baseline", "Fictional Juniper Studio"}
+            assert "Fictional Cloudberry Studio" not in names
+        with identity(connection, "authenticated", users["seeker"]):
+            assert connection.execute(memberships.sql, memberships.values).fetchone()[0] == []
         # foreign organization embedding remains empty under recruiter rls
-        other_company = str(connection.execute("select id from public.companies where id<>%s", (company,)).fetchone()[0])
+        other_company = str(connection.execute("select id from public.companies where name=%s", ("Fictional Cloudberry Studio",)).fetchone()[0])
         foreign_job = connection.execute("select id from public.jobs where company_id=%s", (other_company,)).fetchone()[0]
         foreign_seeker = connection.execute("select id from auth.users where email='fictional-maple@example.test'").fetchone()[0]
         connection.execute("insert into public.applications(job_id,seeker_id) values (%s,%s)", (foreign_job, foreign_seeker))

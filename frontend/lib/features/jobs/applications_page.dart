@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/page_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
 
@@ -93,14 +95,30 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Applications', style: Theme.of(context).textTheme.headlineMedium),
+        const PageHeader(
+          kicker: 'Job seeker',
+          title: 'Applications',
+          subtitle:
+              'View your applications and reply to shared evidence requests.',
+        ),
         if (selected == null) ...[
           if (!busy && rows.isEmpty && error == null)
-            const Text('You have no applications yet.'),
+            JobEmptyState(
+              title: 'You have no applications yet.',
+              message:
+                  'Browse jobs and choose a role you would like to apply for.',
+              action: TextButton(
+                onPressed: () => context.go('/seeker/jobs'),
+                child: const Text('Browse jobs'),
+              ),
+            ),
           for (final row in rows)
             ListTile(
-              title: Text('Job ${row['job_id']}'),
-              subtitle: Text(words(row['status'])),
+              title: Text('${row['job_title'] ?? 'Job unavailable'}'),
+              subtitle: Text(
+                '${row['company_name'] ?? 'Company unavailable'} · ${displayDate(row['applied_at'])}',
+              ),
+              trailing: statusChip(row['status']),
               onTap: busy ? null : () => open(row as Map),
             ),
           Row(
@@ -139,17 +157,23 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                   },
             child: const Text('Back to applications'),
           ),
-          recordText(selected!, [
-            'job_id',
-            'status',
-            'applied_at',
-            'interview_at',
-            'interview_mode',
-            'interview_place',
-            'interview_link',
-            'interview_note',
-          ]),
-          FilledButton(
+          Text(
+            '${selected!['job_title'] ?? 'Job unavailable'}',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          Text('${selected!['company_name'] ?? 'Company unavailable'}'),
+          statusChip(selected!['status']),
+          FactsCard(
+            facts: {
+              'Applied': displayDate(selected!['applied_at']),
+              'Interview': displayDate(selected!['interview_at']),
+              'Interview mode': selected!['interview_mode'],
+              'Interview place': selected!['interview_place'],
+              'Interview link': selected!['interview_link'],
+              'Interview note': selected!['interview_note'],
+            },
+          ),
+          OutlinedButton(
             onPressed:
                 busy ||
                     [
@@ -185,7 +209,9 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             Text('${selected!['rejection_advice']}'),
           const Text('Status history'),
           for (final row in history)
-            Text('${words(row['to_status'])} · ${row['changed_at']}'),
+            Text(
+              '${words(row['to_status'])} · ${displayDate(row['changed_at'])}',
+            ),
           const Text('Evidence requests'),
           if (requests.isEmpty) const Text('No evidence requests.'),
           for (final r in requests)

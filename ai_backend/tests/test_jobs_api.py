@@ -255,6 +255,14 @@ class Database:
                 rows.sort(key=lambda r: str(r.get(field, "")), reverse=direction == "desc")
         offset = int(filters.get("offset", 0))
         rows = rows[offset:offset + int(filters.get("limit", 100))]
+        projection = filters.get("select", "")
+        if table == "company_members" and "companies(" in projection:
+            rows = [{"companies": copy.deepcopy(self.one("companies", id=row["company_id"]))} for row in rows]
+        if table == "applications" and "jobs(title,companies(name))" in projection:
+            for row in rows:
+                job = self.one("jobs", id=row["job_id"])
+                company = self.one("companies", id=job["company_id"]) if job else None
+                row["jobs"] = {"title": job["title"], "companies": {"name": company["name"]} if company else None} if job else None
         return httpx.Response(200, json=rows)
 
 
@@ -377,7 +385,10 @@ def test_every_recruiter_route_refuses_other_company_before_sensitive_work(journ
             continue
         for method in route.methods:
             response = call(method, path, "foreign", params={"company_id": c}, json=body_for(path, journey))
-            assert response.status_code == 404, (path, response.text)
+            if path == "/recruiter/companies":
+                assert response.status_code == 200 and response.json() == []
+            else:
+                assert response.status_code == 404, (path, response.text)
     assert all((method == "GET" and path.startswith("/rest/v1/")) or
                (method == "POST" and path == "/rest/v1/admin_audit_events") for method, path, _ in database.calls)
     assert database.audit
@@ -707,3 +718,97 @@ def test_trends_uses_admin_only_backend_function(journey, monkeypatch):
     response = call("GET", "/admin/rejection-trends", "admin")
     assert response.status_code == 200
     assert response.json() == [{"month": "2026-11", "reason": "skills", "count": "fewer than 3"}]
+
+
+def test_memberships_only_and_role_refusal(journey):
+    database, call, actors, company, job, application, *_ = journey
+    foreign = database.add("companies", name="Foreign Company", verification_status="verified")
+    database.add("company_members", user_id=str(actors["foreign"]), company_id=foreign["id"])
+    response = call("GET", "/recruiter/companies")
+    assert response.status_code == 200
+    assert response.json() == [{"id": company, "name": "Synthetic Company", "verification_status": "pending"}]
+    assert call("GET", "/recruiter/companies", "job_seeker").status_code == 403
+    assert call("GET", "/recruiter/company?company_id=" + foreign["id"]).status_code == 404
+    database.tables["company_members"] = []
+    assert call("GET", "/recruiter/companies").json() == []
+    for row in (foreign, database.tables["companies"][0]):
+        database.add("company_members", user_id=str(actors["recruiter"]), company_id=row["id"])
+    assert [row["name"] for row in call("GET", "/recruiter/companies").json()] == ["Foreign Company", "Synthetic Company"]
+    # refused reads leave only structural audit rows, never names
+    assert all(set(row) == {"id", "event"} and row["event"] == "request_refused" for row in database.audit)
+
+
+def test_owned_application_names_preserve_missing_relations(journey):
+    database, call, actors, company, job, application, *_ = journey
+    for path in ("/seeker/applications", "/seeker/applications/" + application):
+        response = call("GET", path, "job_seeker")
+        assert response.status_code == 200
+        row = response.json()[0] if isinstance(response.json(), list) else response.json()
+        assert row["job_title"] == "Data analyst"
+        assert row["company_name"] == "Synthetic Company"
+    assert call("GET", "/seeker/applications/" + application, "other").status_code == 404
+    assert call("GET", "/seeker/applications", "recruiter").status_code == 403
+    database.tables["companies"] = []
+    row = call("GET", "/seeker/applications/" + application, "job_seeker").json()
+    assert row["company_name"] == "Company unavailable"
+    assert row["job_title"] == "Data analyst"
+    database.tables["jobs"] = []
+    row = call("GET", "/seeker/applications", "job_seeker").json()[0]
+    assert row["id"] == application
+    assert row["job_title"] == "Job unavailable"
+    assert row["company_name"] == "Company unavailable"
+    # refused reads leave only structural audit rows, never names
+    assert all(set(row) == {"id", "event"} and row["event"] == "request_refused" for row in database.audit)
+
+
+def test_two_owned_applications_keep_distinct_closed_job_labels(journey):
+    database, call, actors, company, job, application, *_ = journey
+    second_company = database.add("companies", name="Synthetic Cedar", verification_status="verified")
+    second_job = database.add("jobs", title="Closed designer", company_id=second_company["id"], status="closed")
+    second = database.add("applications", job_id=second_job["id"], seeker_id=str(actors["job_seeker"]),
+                          status="applied", applied_at="2026-11-02T00:00:00Z")
+    response = call("GET", "/seeker/applications", "job_seeker")
+    assert response.status_code == 200
+    labels = {row["id"]: (row["job_title"], row["company_name"]) for row in response.json()}
+    assert labels[application] == ("Data analyst", "Synthetic Company")
+    assert labels[second["id"]] == ("Closed designer", "Synthetic Cedar")
+    assert call("GET", "/seeker/applications/" + second["id"], "other").status_code == 404
+    # refused reads leave only structural audit rows, never names
+    assert all(set(row) == {"id", "event"} and row["event"] == "request_refused" for row in database.audit)
+
+
+def test_read_projections_keep_rows_and_names_without_extra_queries(monkeypatch):
+    from fastapi import HTTPException
+    from app.core import scope
+    from app.db import recruiter_store
+    from app.schemas.jobs import Application, CompanyMembership
+    from app.schemas.user import UserRole
+
+    database = Database()
+    monkeypatch.setattr(db, "_send", database.send)
+    actor = uid()
+    company = database.add("companies", name="Synthetic Birch", verification_status="pending")
+    foreign = database.add("companies", name="Synthetic Foreign", verification_status="verified")
+    database.add("company_members", user_id=actor, company_id=company["id"])
+    database.add("company_members", user_id=uid(), company_id=foreign["id"])
+    job = database.add("jobs", title="Closed role", company_id=company["id"], status="closed")
+    application = database.add("applications", job_id=job["id"], seeker_id=actor, status="applied", applied_at="2026-11-12T00:00:00Z")
+    with scope.use(scope.Scope(actor, UserRole.RECRUITER)):
+        rows = recruiter_store.companies()
+        assert [CompanyMembership.model_validate(row).name for row in rows] == ["Synthetic Birch"]
+        assert len(database.calls) == 1
+    database.calls.clear()
+    with scope.use(scope.Scope(actor, UserRole.JOB_SEEKER)):
+        row = recruiter_store.application(application["id"])
+        result = Application.model_validate(row).model_dump()
+        assert result["job_title"] == "Closed role"
+        assert result["company_name"] == "Synthetic Birch"
+        assert len(database.calls) == 1
+        database.tables["jobs"] = []
+        result = Application.model_validate(recruiter_store.application(application["id"])).model_dump()
+        assert result["id"].hex == application["id"].replace("-", "")
+        assert result["job_title"] == "Job unavailable"
+    with scope.use(scope.Scope(uid(), UserRole.JOB_SEEKER)):
+        with pytest.raises(HTTPException) as refused:
+            recruiter_store.application(application["id"])
+        assert refused.value.status_code == 404

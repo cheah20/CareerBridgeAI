@@ -52,6 +52,83 @@ Future<void> showPage(
 }
 
 void main() {
+  testWidgets('review navigation selects only the requested current record', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/admin/companies');
+      expect(request.method, 'GET');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'wanted',
+            'name': 'Selected company',
+            'verification_status': 'pending',
+          },
+          {
+            'id': 'other',
+            'name': 'Other company',
+            'verification_status': 'pending',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'companies', recordId: 'wanted'),
+      client,
+    );
+    expect(find.text('name: Selected company'), findsOneWidget);
+    expect(find.textContaining('Other company'), findsNothing);
+    expect(find.text('Verify company'), findsOneWidget);
+  });
+
+  testWidgets(
+    'review list names records and keeps unavailable relations without decision buttons',
+    (tester) async {
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/admin/reviews');
+        return http.Response(
+          jsonEncode({
+            'companies': [
+              {
+                'id': 'company',
+                'company_name': 'Synthetic Birch',
+                'verification_status': 'pending',
+                'created_at': null,
+              },
+            ],
+            'jobs': [
+              {
+                'id': 'job',
+                'job_title': 'Analyst',
+                'company_name': 'Company unavailable',
+                'status': 'unknown',
+                'created_at': 'invalid',
+              },
+            ],
+            'incidents': [
+              {'id': 'notice', 'rule_version': 3, 'created_at': null},
+            ],
+          }),
+          200,
+        );
+      });
+      await showPage(tester, const AdminWorkspace(page: 'reviews'), client);
+      expect(find.text('Review list'), findsOneWidget);
+      expect(find.text('Synthetic Birch'), findsOneWidget);
+      expect(find.text('Analyst'), findsOneWidget);
+      expect(find.text('Company unavailable'), findsOneWidget);
+      expect(find.text('Status unavailable'), findsOneWidget);
+      expect(find.text('Submitted: Date unavailable'), findsOneWidget);
+      expect(find.text('Review job'), findsOneWidget);
+      expect(find.text('Approve job'), findsNothing);
+      expect(find.text('Verify company'), findsNothing);
+    },
+  );
+
   testWidgets('dashboard reads saved totals without sample fallback', (
     tester,
   ) async {
