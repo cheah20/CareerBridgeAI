@@ -198,7 +198,7 @@ def test_a_tool_that_hangs_times_out_retries_once_then_hands_over(monkeypatch):
     from app.agents.tools import NoArgs, Tool
 
     monkeypatch.setattr(orchestrator, "TOOL_TIMEOUT", 0.05)
-    slow = Tool("slow_tool", "Hangs.", NoArgs, lambda ctx, a: (_time.sleep(0.3), ({}, ""))[1])
+    slow = Tool("slow_tool", "Hangs.", NoArgs, lambda ctx, a: (_time.sleep(2), ({}, ""))[1])
     run = store.new_run("career_coach", "x", "tester", {"entry_id": ENTRY["id"]})
     run = orchestrator.advance(run, [slow], "sys", chat=Script([call("slow_tool")], "Done."))
     step = run["steps"][0]

@@ -209,7 +209,7 @@ def main():
                 Cluster(STATE).stop()
             shutil.rmtree(STATE)
             CONFIG.unlink(missing_ok=True)
-            print("Demo state removed. Restart Flutter after startup to load new credentials.")
+            print("Demo state removed. Rebuilding and starting local services. Restart Flutter when ready.")
         prerequisites()
         import psycopg
         import importlib.util

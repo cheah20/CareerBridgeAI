@@ -26,14 +26,15 @@ const requestId = '50000000-0000-4000-8000-000000000001';
 const runId = '60000000-0000-4000-8000-000000000001';
 
 class SignedSession extends SessionNotifier {
+  SignedSession([this.role = UserRole.recruiter]);
+  final UserRole role;
   void changeAccount() => state = const Session(
     status: SessionStatus.signedIn,
     role: UserRole.recruiter,
     email: 'another@example.test',
   );
   @override
-  Session build() =>
-      const Session(status: SessionStatus.signedIn, role: UserRole.recruiter);
+  Session build() => Session(status: SessionStatus.signedIn, role: role);
 }
 
 Map<String, dynamic> job({String status = 'published'}) => {
@@ -327,6 +328,8 @@ Future<ProviderContainer> pumpPage(
   Widget page,
   ContractServer server, {
   bool company = true,
+  double textScale = 1,
+  UserRole role = UserRole.recruiter,
 }) async {
   tester.view.physicalSize = const Size(1400, 1800);
   tester.view.devicePixelRatio = 1;
@@ -335,7 +338,7 @@ Future<ProviderContainer> pumpPage(
   addTearDown(client.close);
   final container = ProviderContainer(
     overrides: [
-      sessionProvider.overrideWith(SignedSession.new),
+      sessionProvider.overrideWith(() => SignedSession(role)),
       jobsApiProvider.overrideWithValue(
         JobsApi(SeekerApi(client, () => UniqueKey().toString())),
       ),
@@ -350,6 +353,11 @@ Future<ProviderContainer> pumpPage(
       container: container,
       child: MaterialApp(
         theme: buildAppTheme(GlassTokens.paper),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: Scaffold(body: SingleChildScrollView(child: page)),
       ),
     ),
@@ -380,6 +388,32 @@ Widget recruiter(String page) => RecruiterWorkspace(
 );
 
 void main() {
+  for (final role in [UserRole.jobSeeker, UserRole.recruiter]) {
+    testWidgets('$role desktop page supports enlarged text', (tester) async {
+      final server = ContractServer()..status = 'interview';
+      await pumpPage(
+        tester,
+        role == UserRole.recruiter
+            ? recruiter('applicants')
+            : const ApplicationsPage(),
+        server,
+        textScale: 2,
+        role: role,
+      );
+      expect(tester.takeException(), isNull);
+      if (role == UserRole.recruiter) {
+        expect(
+          find.widgetWithText(OutlinedButton, 'View evidence'),
+          findsWidgets,
+        );
+        expect(find.text('Interview'), findsWidgets);
+        expect(find.text('Applicant pages'), findsOneWidget);
+        expect(find.text('Job pages'), findsOneWidget);
+      }
+      expect(server.writes, isEmpty);
+    });
+  }
+
   for (final state in [
     'draft',
     'rejected',
@@ -520,7 +554,7 @@ void main() {
     await pumpPage(tester, recruiter('interviews'), server);
     expect(find.text('Interviews'), findsOneWidget);
     expect(
-      find.text('interview at: ${displayDate('2026-12-01T09:00:00Z')}'),
+      find.text('Interview at: ${displayDate('2026-12-01T09:00:00Z')}'),
       findsOneWidget,
     );
     expect(find.text('Synthetic Rowan'), findsOneWidget);
@@ -727,7 +761,7 @@ void main() {
       final server = ContractServer();
       await pumpPage(tester, recruiter('company'), server, company: false);
       expect(find.text('Company ID'), findsNothing);
-      expect(find.text('name: Example company'), findsOneWidget);
+      expect(find.text('Name: Example company'), findsOneWidget);
       await press(tester, 'Edit company');
       await tester.enterText(find.widgetWithText(TextFormField, 'name'), '');
       await press(tester, 'Save changes');

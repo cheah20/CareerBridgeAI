@@ -337,3 +337,45 @@ def test_named_embeddings_are_left_joins_and_table_scoped(catalog):
                               ("applications", "jobs(title,companies(*))")):
         with pytest.raises(Refused):
             select_query(catalog, table, {"select": projection})
+
+
+def test_reset_rebuilds_configuration_and_starts_services(tmp_path, monkeypatch):
+    from app.demo import run
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    config = tmp_path / "frontend.json"
+    previous = run.generated()
+    run.save(state / "runtime.json", previous)
+    (state / "old-record").write_text("discard")
+    config.write_text("discard")
+    monkeypatch.setattr(run, "STATE", state)
+    monkeypatch.setattr(run, "CONFIG", config)
+    monkeypatch.setattr(run.sys, "argv", ["demo", "reset"])
+    monkeypatch.setattr(run, "prerequisites", lambda: None)
+    monkeypatch.setattr(run.shutil, "which", lambda name: "/usr/bin/" + name)
+    ports = []
+    monkeypatch.setattr(run, "available", ports.append)
+    launches = []
+
+    class Process:
+        def poll(self):
+            return None
+
+    def launch(command, **kwargs):
+        launches.append((command, kwargs))
+        return Process()
+
+    monkeypatch.setattr(run.subprocess, "Popen", launch)
+    monkeypatch.setattr(run, "control", lambda command: "running")
+    checks = []
+    monkeypatch.setattr(run, "ready", lambda: checks.append(True))
+    assert run.main() == 0
+    assert not (state / "old-record").exists()
+    current = run.validate_data(run.private_json(state / "runtime.json"))
+    assert current != previous
+    assert json.loads(config.read_text())["DEMO_MODE"] == "true"
+    assert ports == [54321, 8000]
+    assert len(launches) == 1
+    assert launches[0][0][-3:] == ["-m", "app.demo.run", "serve"]
+    assert launches[0][1]["env"]["DEMO_STATE"] == str(state)
+    assert checks == [True]

@@ -29,8 +29,13 @@ class AdminWorkspace extends ConsumerStatefulWidget {
 
 class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   dynamic _data;
+  DateTime? _refreshed;
+  final Map<String, dynamic> _sources = {};
+  final Map<String, DateTime> _sourceTimes = {};
+  final Set<String> _failedSources = {};
   String? _error;
   bool _busy = false;
+  int _generation = 0;
   int _offset = 0;
   String _companyStatus = 'pending';
 
@@ -54,12 +59,26 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         oldWidget.recordId != widget.recordId) {
       _companyStatus = widget.reviewStatus ?? 'pending';
       _data = null;
+      _sources.clear();
+      _sourceTimes.clear();
+      _failedSources.clear();
+      _refreshed = null;
       _offset = 0;
       Future.microtask(_load);
     }
   }
 
   Future<void> _load() async {
+    final generation = ++_generation;
+    if (widget.page == 'overview' &&
+        (_sourceTimes.isNotEmpty || _failedSources.isNotEmpty)) {
+      ref.invalidate(helperOversightProvider);
+    }
+    final session = ref.read(sessionProvider);
+    bool current() =>
+        mounted &&
+        generation == _generation &&
+        ref.read(sessionProvider) == session;
     if (ref.read(sessionProvider).role != UserRole.admin) return;
     if (ref.read(sessionProvider).isPreview) {
       setState(
@@ -135,8 +154,44 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       _busy = true;
       _error = null;
     });
+    final api = ref.read(jobsApiProvider);
+    if (widget.page == 'overview' || widget.page == 'monitoring') {
+      for (final entry
+          in {
+            'reviews': '/admin/dashboard',
+            'patrol': '/admin/patrol',
+            'trace': '/admin/agent-traces?limit=5&offset=0',
+            'rules': '/admin/standing-rules?limit=50&offset=0',
+            'models': '/admin/models',
+            'usage': '/admin/dashboard',
+          }.entries.where(
+            (entry) => widget.page == 'overview'
+                ? entry.key != 'usage'
+                : ['reviews', 'patrol', 'usage'].contains(entry.key),
+          )) {
+        try {
+          final result = await api.call(entry.value);
+          final listSource = ['trace', 'rules'].contains(entry.key);
+          if (listSource
+              ? result is! List || result.any((row) => row is! Map)
+              : result is! Map) {
+            throw const FormatException('Source unavailable');
+          }
+          if (!current()) return;
+          setState(() {
+            _sources[entry.key] = result;
+            _sourceTimes[entry.key] = DateTime.now();
+            _failedSources.remove(entry.key);
+          });
+        } catch (_) {
+          if (!current()) return;
+          setState(() => _failedSources.add(entry.key));
+        }
+      }
+      if (current()) setState(() => _busy = false);
+      return;
+    }
     try {
-      final api = ref.read(jobsApiProvider);
       final path =
           '$_path?limit=50&offset=$_offset${widget.page == 'companies' ? '&status=$_companyStatus' : ''}';
       final dynamic data;
@@ -147,14 +202,16 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       } else {
         data = await api.call(path);
       }
-      if (widget.page == 'monitoring' && data is Map) {
-        data['alerts'] = await api.call('/admin/patrol');
+      if (current()) {
+        setState(() {
+          _data = data;
+          _refreshed = DateTime.now();
+        });
       }
-      if (mounted) setState(() => _data = data);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (current()) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (current()) setState(() => _busy = false);
     }
   }
 
@@ -211,7 +268,13 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       builder: (context) => AlertDialog(
         title: Text('$label?'),
         content: Text(
-          'Selected: $selected\n${body.entries.map((e) => '${e.key.replaceAll('_', ' ')}: ${e.value}').join('\n')}',
+          'Selected: $selected\n${body.entries.map((e) => '${_sentence(e.key)}: ${e.key == 'expires_at'
+              ? displayDate(e.value)
+              : e.value is bool
+              ? (e.value == true ? 'Yes' : 'No')
+              : e.value is List
+              ? (e.value as List).map(words).join(', ')
+              : words(e.value)}').join('\n')}',
         ),
         actions: [
           TextButton(
@@ -347,7 +410,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           title: const Text('Run steps'),
           content: SizedBox(
             width: 600,
-            child: SingleChildScrollView(child: _value(data)),
+            child: SingleChildScrollView(child: _steps(data as Map)),
           ),
           actions: [
             TextButton(
@@ -439,7 +502,11 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       ],
       'bug-reports' => [
         for (final status in ['open', 'investigating', 'resolved', 'closed'])
-          action(status, '/admin/bug-reports/$id/triage', {'status': status}),
+          action(
+            '${status[0].toUpperCase()}${status.substring(1)}',
+            '/admin/bug-reports/$id/triage',
+            {'status': status},
+          ),
       ],
       'standing-rules' => [
         for (final enabled in [true, false])
@@ -515,84 +582,358 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     ],
   );
 
+  String _sentence(dynamic value) {
+    final text = words(value);
+    return text.isEmpty
+        ? 'Not provided'
+        : '${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
+  String _text(dynamic value) => value == null ? 'Not provided' : '$value';
+
+  Widget _facts(Map<String, dynamic> values) => FactsCard(facts: values);
+
+  Widget _evaluation(Map version) {
+    final metrics = version['metrics'];
+    if (metrics is! Map || metrics.isEmpty) {
+      return const Text('Evaluation unavailable.');
+    }
+    return _facts({
+      for (final metric in [
+        'f1_macro',
+        'accuracy',
+        'precision_macro',
+        'recall_macro',
+        'top3_accuracy',
+      ])
+        if (metrics[metric] != null) _label(metric): metrics[metric],
+    });
+  }
+
+  Widget _steps(Map data) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Rule and model references are not recorded in this view.'),
+      for (final step in data['steps'] as List? ?? [])
+        _facts({
+          'Step': step['n'],
+          'Tool': _sentence(step['tool']),
+          'Status': _sentence(step['status']),
+          'Result': step['result'],
+        }),
+      if ((data['steps'] as List? ?? []).isEmpty)
+        const Text('No steps recorded.'),
+    ],
+  );
+
+  bool _expired(Map row) {
+    final expiry = DateTime.tryParse('${row['expires_at']}');
+    return expiry == null || !expiry.isAfter(DateTime.now());
+  }
+
+  Widget _record(Map row) {
+    final page = widget.page;
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (page == 'trace') ...[
+            Text(
+              words(row['kind']),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            statusChip(row['status']),
+            Text(
+              row['receipt_marker'] == 'AI-assisted preparation'
+                  ? 'AI-assisted preparation'
+                  : 'Prepared automatically',
+            ),
+            _facts({
+              'Steps completed': row['steps_count'],
+              'Started': displayDate(row['started_at']),
+              'Updated': displayDate(row['updated_at']),
+              'Finished': displayDate(row['finished_at']),
+            }),
+            const Text('No recorded rule or model link is available.'),
+          ] else if (page == 'standing-rules') ...[
+            Text('Rule purpose: ${words(row['scope'])}'),
+            _facts({
+              'Version': row['version'],
+              'Scope': words(row['scope']),
+              'Enabled': row['enabled'] == true ? 'Yes' : 'No',
+              'Expiry': displayDate(row['expires_at']),
+            }),
+            Text(
+              _expired(row)
+                  ? 'Expired or expiry unavailable'
+                  : row['enabled'] == true
+                  ? 'Enabled until expiry'
+                  : 'Revoked or disabled',
+            ),
+            Text(
+              'Configured actions: ${(row['allowed_action_ids'] as List? ?? []).map(words).join(', ')}',
+            ),
+          ] else if (page == 'models') ...[
+            Text('Version ${_text(row['version'])}'),
+            Text('Registry state: ${_sentence(row['status'])}'),
+            Text('Recorded: ${displayDate(row['created_at'])}'),
+            _facts({'Method': row['algorithm'], 'Trained on': row['dataset']}),
+            for (final metric in [
+              'f1_macro',
+              'accuracy',
+              'precision_macro',
+              'recall_macro',
+              'top3_accuracy',
+            ])
+              if (row['metrics'] is Map && row['metrics'][metric] != null)
+                Text('${_label(metric)}: ${row['metrics'][metric]}'),
+          ] else if (page == 'bug-reports') ...[
+            const Text('Reported issue'),
+            SelectableText(_text(row['description'])),
+            statusChip(row['status']),
+            Text('Reported: ${displayDate(row['created_at'])}'),
+          ] else ...[
+            Text(
+              _text(
+                row[page == 'companies'
+                    ? 'name'
+                    : page == 'jobs'
+                    ? 'title'
+                    : 'full_name'],
+              ),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (page == 'jobs') Text(_text(row['company_name'])),
+            statusChip(
+              row['verification_status'] ??
+                  row['status'] ??
+                  row['account_status'],
+            ),
+            _facts(
+              page == 'companies'
+                  ? {
+                      'Registration': row['registration_no'],
+                      'Industry': row['industry'],
+                      'Location': row['location'],
+                    }
+                  : {
+                      'Role': words(row['role']),
+                      'Created': displayDate(row['created_at']),
+                    },
+            ),
+          ],
+          ExpansionTile(
+            title: const Text('Record reference'),
+            children: [SelectableText(_text(row['id'] ?? row['version']))],
+          ),
+          Wrap(spacing: 8, runSpacing: 8, children: _actions(row)),
+        ],
+      ),
+    );
+  }
+
   Widget _value(dynamic value) {
     if (value is List) {
+      if (value.isEmpty) return const Text('Nothing to review.');
+      if (widget.page == 'standing-rules') {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Current rules'),
+            for (final row in value.where((row) => !_expired(row as Map)))
+              _record(row as Map),
+            const Text('Expired or expiry unavailable'),
+            for (final row in value.where((row) => _expired(row as Map)))
+              _record(row as Map),
+          ],
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (value.isEmpty) const Text('Nothing to review.'),
           for (final row in value)
-            GlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (row is Map &&
-                      [
-                        'companies',
-                        'jobs',
-                        'users',
-                        'deletion-requests',
-                      ].contains(widget.page)) ...[
-                    Text(
-                      '${row[widget.page == 'companies'
-                              ? 'name'
-                              : widget.page == 'jobs'
-                              ? 'title'
-                              : 'full_name'] ?? 'Name unavailable'}',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    if (widget.page == 'jobs')
-                      Text('${row['company_name'] ?? 'Company unavailable'}'),
-                  ],
-                  if (row is Map && widget.page == 'companies') ...[
-                    statusChip(row['verification_status']),
-                    FactsCard(
-                      facts: {
-                        'Registration': row['registration_no'],
-                        'Industry': row['industry'],
-                        'Location': row['location'],
-                      },
-                    ),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: ExpansionTile(
-                        title: const Text('Record reference'),
-                        children: [SelectableText('${row['id']}')],
-                      ),
-                    ),
-                  ] else
-                    _value(row),
-                  if (row is Map) Wrap(children: _actions(row)),
-                ],
-              ),
-            ),
+            if (row is Map) _record(row),
         ],
       );
     }
-    if (value is Map) {
+    if (value is Map && widget.page == 'models') {
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final entry in value.entries)
-            Padding(
-              padding: const EdgeInsets.all(4),
-              child: entry.value is Map || entry.value is List
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_label(entry.key.toString())),
-                        _value(entry.value),
-                      ],
-                    )
-                  : Text(
-                      '${_label(entry.key.toString())}: ${entry.value ?? 'Unavailable'}',
-                    ),
-            ),
+          Text('Live version: ${value['deployed'] ?? 'Model unavailable'}'),
+          const Text(
+            'Registry state does not establish which model a run used.',
+          ),
+          _value(value['versions'] ?? []),
         ],
       );
     }
-    return Text('$value');
+    return const Text('Records unavailable.');
   }
+
+  Widget _source(
+    String key,
+    String title,
+    Widget Function(dynamic) content,
+  ) => GlassCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          'Last successful refresh: ${displayDate(_sourceTimes[key]?.toIso8601String())}',
+        ),
+        if (_failedSources.contains(key))
+          const Text('Not refreshed. Source unavailable.'),
+        if (!_sources.containsKey(key))
+          Text(
+            _busy && !_failedSources.contains(key)
+                ? 'Loading source...'
+                : 'Source unavailable.',
+          )
+        else
+          content(_sources[key]),
+      ],
+    ),
+  );
+
+  Widget _connected() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _source(
+        'reviews',
+        'What needs attention?',
+        (data) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Company checks: ${data['pending_companies'] ?? 'Unavailable'}',
+            ),
+            Text('Job reviews: ${data['pending_jobs'] ?? 'Unavailable'}'),
+            TextButton(
+              onPressed: () => context.go('/admin/reviews'),
+              child: const Text('Open review list'),
+            ),
+          ],
+        ),
+      ),
+      _source('patrol', 'Last patrol check', (data) {
+        final pass = data['last_pass'];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Checked: ${displayDate(pass is Map ? pass['at'] : null)}'),
+            Text(
+              pass is Map && pass['findings'] is List
+                  ? 'Recorded findings: ${(pass['findings'] as List).length}'
+                  : 'Patrol findings unavailable.',
+            ),
+            const Text('Findings reset when the server restarts.'),
+          ],
+        );
+      }),
+      if (widget.page == 'overview') ...[
+        _source(
+          'trace',
+          'What was prepared?',
+          (data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if ((data as List).isEmpty)
+                const Text(
+                  'No records in this view. Preparation elsewhere is not covered.',
+                ),
+              for (final row in data) ...[
+                Text(_sentence(row['kind'])),
+                statusChip(row['status']),
+                Text(
+                  'Recorded: ${displayDate(row['updated_at'] ?? row['started_at'])}',
+                ),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _trace(row),
+                  child: const Text('View recorded steps'),
+                ),
+                Text(
+                  row['receipt_marker'] == 'AI-assisted preparation'
+                      ? 'AI-assisted preparation'
+                      : 'Prepared automatically',
+                ),
+              ],
+              TextButton(
+                onPressed: () => context.go('/admin/trace'),
+                child: const Text('Open agent traces'),
+              ),
+            ],
+          ),
+        ),
+        _source(
+          'rules',
+          'What is allowed?',
+          (data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Permissions require a current version check before each action.',
+              ),
+              if (_failedSources.contains('rules'))
+                const Text('Current permissions unavailable.')
+              else
+                for (final row in data as List)
+                  if (row['enabled'] == true && !_expired(row)) ...[
+                    Text(
+                      'Purpose: ${words(row['scope'])}; version ${row['version']}',
+                    ),
+                    Text(
+                      'Configured actions: ${(row['allowed_action_ids'] as List? ?? []).map(words).join(', ')}',
+                    ),
+                    Text('Expiry: ${displayDate(row['expires_at'])}'),
+                  ],
+              TextButton(
+                onPressed: () => context.go('/admin/standing-rules'),
+                child: const Text('Open standing rules'),
+              ),
+            ],
+          ),
+        ),
+        _source(
+          'models',
+          'Which model is live?',
+          (data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Live version: ${data['deployed'] ?? 'Model unavailable'}'),
+              if (data['deployed'] == null)
+                const Text('Evaluation unavailable.')
+              else if (data['versions'] is List)
+                for (final version in data['versions'])
+                  if (version is Map && version['version'] == data['deployed'])
+                    _evaluation(version),
+              const Text(
+                'A registry entry does not establish model use in a run.',
+              ),
+              TextButton(
+                onPressed: () => context.go('/admin/models'),
+                child: const Text('Open models and datasets'),
+              ),
+            ],
+          ),
+        ),
+      ] else
+        _source('usage', 'Preparation usage', (data) {
+          final usage = data['ai_usage'];
+          if (usage is! Map || usage['available'] != true) {
+            return const Text('Usage unavailable');
+          }
+          return _facts({
+            'Period': usage['month'],
+            'Requests': usage['requests'],
+            'Errors': usage['errors'],
+            'Input tokens': usage['prompt_tokens'],
+            'Output tokens': usage['completion_tokens'],
+          });
+        }),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -622,9 +963,14 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
           title: switch (widget.page) {
             'trace' => 'Agent traces',
-            'models' => 'AI models',
+            'models' => 'AI models & datasets',
+            'overview' => 'Admin overview',
+            'monitoring' => 'Alerts & API usage',
+            'standing-rules' => 'Standing rules',
+            'bug-reports' => 'Bug reports',
             'reviews' => 'Review list',
-            _ => widget.page.replaceAll('-', ' '),
+            _ =>
+              '${widget.page[0].toUpperCase()}${widget.page.substring(1).replaceAll('-', ' ')}',
           },
           subtitle: session.isPreview
               ? 'Sample data'
@@ -660,10 +1006,35 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                   },
           ),
         if (_busy) const LinearProgressIndicator(),
-        if (_error != null) Text(_error!),
+        if (_error != null) Text('$_error Not refreshed.'),
+        if (_refreshed != null)
+          Text(
+            'Last successful refresh: ${displayDate(_refreshed!.toIso8601String())}',
+          ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            for (final link in {
+              'overview': 'Admin overview',
+              'trace': 'Agent traces',
+              'standing-rules': 'Standing rules',
+              'models': 'Models & datasets',
+              'monitoring': 'Alerts & API usage',
+              'bug-reports': 'Bug reports',
+            }.entries)
+              if (link.key != widget.page)
+                TextButton(
+                  onPressed: () => context.go('/admin/${link.key}'),
+                  child: Text(link.value),
+                ),
+          ],
+        ),
+        if (widget.page == 'overview' || widget.page == 'monitoring')
+          _connected(),
         if (widget.page == 'overview' && !ref.watch(sessionProvider).isPreview)
           const HelperOversightCard(),
-        if (_data != null)
+        if (_data != null && !['overview', 'monitoring'].contains(widget.page))
           widget.page == 'reviews' && _data is Map
               ? _reviews(_data as Map)
               : _value(_data),

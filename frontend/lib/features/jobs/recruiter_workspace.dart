@@ -614,7 +614,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
 
   Widget button(
     String text,
-    VoidCallback action, {
+    void Function() action, {
     bool enabled = true,
     bool primary = false,
   }) => primary
@@ -630,7 +630,6 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   Widget jobList() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (widget.page != 'edit') button('Post a job', () => editJob()),
       if (jobs.isEmpty && !busy && error == null)
         const JobEmptyState(
           title: 'No jobs yet.',
@@ -722,6 +721,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         for (final f in check!['findings'] as List)
           Text('${f['level']}: ${f['text']} ${f['why']}'),
       ],
+      const Text('Job pages'),
       Row(
         children: [
           button('Previous jobs', () {
@@ -745,6 +745,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         const Text(
           'Open an application to review or schedule an interview. Saving a schedule does not send an invitation.',
         ),
+      const SizedBox(height: 20),
       DropdownButtonFormField<String>(
         key: ValueKey(selectedJob),
         initialValue: selectedJob,
@@ -761,6 +762,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                 load();
               },
       ),
+      const SizedBox(height: 20),
       DropdownButtonFormField<String>(
         initialValue: status,
         decoration: const InputDecoration(labelText: 'Status'),
@@ -793,29 +795,38 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               'Choose another job or status, or return when someone applies.',
         ),
       for (final a in applicants)
-        ListTile(
-          title: Text('${a['applicant_name'] ?? 'Applicant unavailable'}'),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${a['job_title'] ?? 'Job unavailable'}'),
-              Text('${displayDate(a['applied_at'])} · ${words(a['status'])}'),
-              if (widget.page == 'interviews')
-                recordText(a['interview'] as Map, [
-                  'interview_at',
-                  'interview_mode',
-                  'interview_place',
-                  'interview_link',
-                ]),
-              for (final skill in a['skills'] as List)
-                Text('${skill['skill']}: ${words(skill['evidence_level'])}'),
-            ],
+        Card(
+          child: ListTile(
+            title: Text('${a['applicant_name'] ?? 'Applicant unavailable'}'),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${a['job_title'] ?? 'Job unavailable'}'),
+                Text('Applied: ${displayDate(a['applied_at'])}'),
+                statusChip(a['status']),
+                if (widget.page == 'interviews')
+                  recordText(a['interview'] as Map, [
+                    'interview_at',
+                    'interview_mode',
+                    'interview_place',
+                    'interview_link',
+                  ]),
+                for (final skill in a['skills'] as List)
+                  Text('${skill['skill']}: ${words(skill['evidence_level'])}'),
+              ],
+            ),
+            trailing: OutlinedButton(
+              onPressed: busy
+                  ? null
+                  : () => context.go('/recruiter/applicants/${a['id']}'),
+              child: const Text('View evidence'),
+            ),
+            onTap: busy
+                ? null
+                : () => context.go('/recruiter/applicants/${a['id']}'),
           ),
-          trailing: const Text('View evidence'),
-          onTap: busy
-              ? null
-              : () => context.go('/recruiter/applicants/${a['id']}'),
         ),
+      const Text('Applicant pages'),
       Row(
         children: [
           button('Previous applicants', () {
@@ -828,6 +839,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
           }, enabled: applicants.length == 20),
         ],
       ),
+      const Text('Job pages'),
       Row(
         children: [
           button('Previous jobs', () {
@@ -1026,11 +1038,20 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       loading: busy,
       error: error,
       retry: !membershipsLoaded || selection == null ? discoverCompanies : load,
-      child: Column(
+      header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(
             kicker: 'Recruiter',
+            trailing:
+                ['home', 'jobs'].contains(widget.page) && selection != null
+                ? button(
+                    'Post a job',
+                    () => editJob(),
+                    enabled: error == null,
+                    primary: true,
+                  )
+                : null,
             subtitle: 'Review your company’s jobs and applications.',
             title: switch (widget.page) {
               'home' => 'Hiring at a glance',
@@ -1048,6 +1069,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               alignment: Alignment.centerLeft,
               child: ServerStatusChip(),
             ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           if (membershipsLoaded && memberships.isEmpty && error == null)
             const Text(
               'Your account is not linked to a company yet. Ask your administrator.',

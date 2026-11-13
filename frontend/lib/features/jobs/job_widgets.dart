@@ -26,45 +26,85 @@ Future<bool> confirmJobAction(
     ) ??
     false;
 
-class JobDataView extends StatelessWidget {
+class JobDataView extends StatefulWidget {
   const JobDataView({
     super.key,
     required this.loading,
     this.error,
+    this.header,
     required this.retry,
     required this.child,
   });
   final bool loading;
   final String? error;
+  final Widget? header;
   final VoidCallback retry;
   final Widget child;
+  @override
+  State<JobDataView> createState() => _JobDataViewState();
+}
+
+class _JobDataViewState extends State<JobDataView> {
+  DateTime? _loadedAt;
+
+  @override
+  void didUpdateWidget(covariant JobDataView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.loading && !widget.loading && widget.error == null) {
+      _loadedAt = DateTime.now();
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (loading) const LinearProgressIndicator(),
-      if (error != null) ...[
-        Text(error!),
+      if (widget.header != null) widget.header!,
+      if (widget.loading) const LinearProgressIndicator(),
+      if (widget.error != null) ...[
+        Text(widget.error!),
+        const Text('Not refreshed.'),
+        if (_loadedAt != null)
+          Text(
+            'Last successful refresh: ${displayDate(_loadedAt!.toIso8601String())}',
+          ),
         TextButton(
-          onPressed: loading ? null : retry,
+          onPressed: widget.loading ? null : widget.retry,
           child: const Text('Try again'),
         ),
       ],
-      AbsorbPointer(absorbing: loading, child: child),
+      if (widget.error == null || _loadedAt != null)
+        ExcludeFocus(
+          excluding: widget.loading || widget.error != null,
+          child: AbsorbPointer(
+            absorbing: widget.loading || widget.error != null,
+            child: widget.child,
+          ),
+        ),
     ],
   );
 }
 
 String words(dynamic value) => '${value ?? ''}'.replaceAll('_', ' ');
 
+String fieldLabel(String key) {
+  if (key == 'id') return 'Record reference';
+  final label = words(key);
+  return label.isEmpty
+      ? 'Not provided'
+      : '${label[0].toUpperCase()}${label.substring(1)}';
+}
+
 Widget recordText(Map row, Iterable<String> fields) => Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
     for (final key in fields)
       if (row[key] != null)
-        SelectableText(
-          '${words(key)}: ${key.endsWith('_at') || key.endsWith('_deadline') ? displayDate(row[key]) : words(row[key])}',
-        ),
+        key == 'status' || key == 'verification_status'
+            ? statusChip(row[key])
+            : SelectableText(
+                '${fieldLabel(key)}: ${key.endsWith('_at') || key.endsWith('_deadline') ? displayDate(row[key]) : words(row[key])}',
+              ),
   ],
 );
 
@@ -75,7 +115,7 @@ Widget reportText(dynamic value) {
       children: [
         for (final entry in value.entries) ...[
           Text(
-            words(entry.key),
+            fieldLabel('${entry.key}'),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           reportText(entry.value),
@@ -149,6 +189,17 @@ class FactsCard extends StatelessWidget {
 
 Widget statusChip(dynamic status) {
   const labels = {
+    'open': 'Open',
+    'investigating': 'Investigating',
+    'resolved': 'Resolved',
+    'active': 'Active',
+    'disabled': 'Disabled',
+    'completed': 'Completed',
+    'running': 'Running',
+    'failed': 'Failed',
+    'paused_for_approval': 'Waiting for approval',
+    'paused': 'Paused',
+    'ok': 'Completed',
     'applied': 'Applied',
     'under_review': 'Under review',
     'shortlisted': 'Shortlisted',
