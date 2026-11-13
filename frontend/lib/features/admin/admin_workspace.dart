@@ -513,22 +513,25 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           onPressed: _busy ? null : () => _proof(row),
           child: const Text('View proof'),
         ),
-        for (final decision in ['verified', 'rejected'])
-          action(
-            decision == 'verified'
-                ? 'Verify company'
-                : 'Request company changes',
-            '/admin/companies/$id/review',
-            {'decision': decision},
-          ),
+        if (row['verification_status'] == 'pending' ||
+            row['verification_status'] == 're_review')
+          for (final decision in ['verified', 'rejected'])
+            action(
+              decision == 'verified'
+                  ? 'Verify company'
+                  : 'Request company changes',
+              '/admin/companies/$id/review',
+              {'decision': decision},
+            ),
       ],
       'jobs' => [
-        for (final decision in ['published', 'rejected'])
-          action(
-            decision == 'published' ? 'Approve job' : 'Request job changes',
-            '/admin/jobs/$id/review',
-            {'decision': decision},
-          ),
+        if (row['status'] == 'pending_review')
+          for (final decision in ['published', 'rejected'])
+            action(
+              decision == 'published' ? 'Approve job' : 'Request job changes',
+              '/admin/jobs/$id/review',
+              {'decision': decision},
+            ),
       ],
       'bug-reports' => [
         for (final status in ['open', 'investigating', 'resolved', 'closed'])
@@ -1099,28 +1102,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                                 DataCell(
                                   column(
                                     4,
-                                    Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                          color: Theme.of(context).dividerColor,
-                                        ),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(switch (row[companies
+                                    statusChip(
+                                      row[companies
                                           ? 'verification_status'
-                                          : 'status']) {
-                                        'pending' ||
-                                        'pending_review' => 'Awaiting review',
-                                        're_review' =>
-                                          'Awaiting another review',
-                                        'verified' => 'Verified',
-                                        'published' => 'Published',
-                                        'rejected' => 'Rejected',
-                                        'draft' => 'Draft',
-                                        'closed' => 'Closed',
-                                        final value => words(value),
-                                      }),
+                                          : 'status'],
                                     ),
                                   ),
                                 ),

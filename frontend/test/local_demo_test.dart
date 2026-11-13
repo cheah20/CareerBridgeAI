@@ -147,6 +147,7 @@ void main() {
       ProviderScope(
         overrides: [demoAccountsProvider.overrideWithValue(const [])],
         child: MaterialApp(
+          theme: buildAppTheme(GlassTokens.paper),
           home: Scaffold(
             body: LocalDemoBanner(
               onSelect: (_) => fail('Unexpected selection'),
@@ -176,6 +177,7 @@ void main() {
       ProviderScope(
         overrides: [demoAccountsProvider.overrideWithValue(accounts)],
         child: MaterialApp(
+          theme: buildAppTheme(GlassTokens.paper),
           home: Scaffold(
             body: LocalDemoBanner(onSelect: (account) => selected = account),
           ),
@@ -183,6 +185,10 @@ void main() {
       ),
     );
     expect(find.text('Local demo'), findsOneWidget);
+    expect(
+      find.text('All people and companies here are fictional.'),
+      findsOneWidget,
+    );
     expect(selected, isNull);
     for (final account in accounts) {
       await tester.tap(find.byKey(Key('demo-${account.role}')));

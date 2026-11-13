@@ -221,7 +221,22 @@ Widget statusChip(dynamic status) {
     children: [
       const Icon(Icons.info_outline, size: 16),
       const SizedBox(width: 4),
-      GlassChip(label: labels[status] ?? 'Status unavailable'),
+      Flexible(
+        child: GlassChip(
+          label: labels[status] ?? 'Status unavailable',
+          color: switch (status) {
+            'verified' ||
+            'published' ||
+            'hired' ||
+            'completed' => Colors.green.shade800,
+            'rejected' || 'failed' || 'disabled' => Colors.red.shade800,
+            'pending' ||
+            'pending_review' ||
+            're_review' => Colors.orange.shade900,
+            _ => null,
+          },
+        ),
+      ),
     ],
   );
 }

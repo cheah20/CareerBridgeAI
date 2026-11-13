@@ -68,6 +68,7 @@ class LocalDemoBanner extends ConsumerWidget {
             'Local demo',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
+          const Text('All people and companies here are fictional.'),
           const Text('Fictional accounts. Choose one, then use Log in.'),
           for (final account in accounts)
             OutlinedButton(

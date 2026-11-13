@@ -80,10 +80,12 @@ def seed(cluster, data):
                             cwd=ROOT / "ai_backend", env=environment, capture_output=True)
     if result.returncode:
         raise RuntimeError("Demo baseline seed failed. Reset before retrying.")
-    from app.demo.fixtures import extra_seekers
+    from app.demo.fixtures import extra_seekers, proofs
     with cluster.connect() as connection:
         extra_seekers(connection)
     cluster.sql_file(Path(__file__).with_name("fixtures.sql"))
+    with cluster.connect() as connection:
+        proofs(connection)
 
 
 def serve():
@@ -98,7 +100,7 @@ def serve():
         available(port)
     cluster = Cluster(STATE)
     fresh = cluster.start()
-    from app.demo.fixtures import catalog
+    from app.demo.fixtures import catalog, models
     catalog(STATE)
     servers = []
     threads = []
@@ -116,6 +118,7 @@ def serve():
                 raise RuntimeError("Demo shim did not start.")
             time.sleep(0.05)
         if fresh:
+            models(STATE)
             seed(cluster, data)
             save(STATE / "seeded.json", {"complete": True})
         elif not (STATE / "seeded.json").exists():
@@ -157,6 +160,8 @@ def main():
     parser.add_argument("command", choices=("start", "stop", "status", "reset", "credentials", "tick", "serve"))
     parser.add_argument("--root", default=str(ROOT))
     args = parser.parse_args()
+    phase = "validate local configuration"
+    process = None
     try:
         if Path(args.root).resolve() != ROOT:
             raise ValueError("The demo root must be this clean export.")
@@ -185,6 +190,7 @@ def main():
             print("Local demo tick completed. No external mail is enabled.")
             return 0
         if args.command == "reset":
+            phase = "check database prerequisites"
             prerequisites()
             import psycopg
             private_directory(STATE)
@@ -210,12 +216,14 @@ def main():
             shutil.rmtree(STATE)
             CONFIG.unlink(missing_ok=True)
             print("Demo state removed. Rebuilding and starting local services. Restart Flutter when ready.")
+        phase = "check application prerequisites"
         prerequisites()
         import psycopg
         import importlib.util
         if not shutil.which("flutter") or any(importlib.util.find_spec(name) is None for name in
-                                              ("uvicorn", "fastapi", "jwt", "docx", "pydantic_settings", "httpx")):
-            raise RuntimeError("Missing local demo application prerequisites.")
+                                              ("uvicorn", "fastapi", "jwt", "docx", "pydantic_settings", "httpx", "sklearn", "joblib")):
+            raise RuntimeError("Missing local demo application prerequisites. Install the demo requirements in this Python environment and make Flutter available.")
+        phase = "check local ports"
         for port in (54321, 8000):
             available(port)
         private_directory(STATE, create=True)
@@ -224,6 +232,7 @@ def main():
         save(path, data)
         frontend_config(data)
         environment = child_environment(STATE)
+        phase = "start and check local services"
         process = subprocess.Popen([sys.executable, "-m", "app.demo.run", "serve"], cwd=ROOT / "ai_backend",
                          env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
@@ -241,8 +250,13 @@ def main():
                 time.sleep(0.2)
         print("Local demo ready. Start Flutter separately, then open " + APP_URL)
         return 0
-    except (ValueError, RuntimeError, OSError, ImportError):
-        print("Local demo command failed. Check prerequisites and private local state.", file=sys.stderr)
+    except (ValueError, RuntimeError, OSError, ImportError) as error:
+        if process is not None:
+            if process.poll() is None:
+                process.terminate()
+            CONFIG.unlink(missing_ok=True)
+        reason = str(error) if isinstance(error, RuntimeError) else "Check prerequisites and private local state."
+        print("Local demo could not " + phase + ". " + reason, file=sys.stderr)
         return 1
 
 

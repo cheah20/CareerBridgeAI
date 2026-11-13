@@ -379,3 +379,71 @@ def test_reset_rebuilds_configuration_and_starts_services(tmp_path, monkeypatch)
     assert launches[0][0][-3:] == ["-m", "app.demo.run", "serve"]
     assert launches[0][1]["env"]["DEMO_STATE"] == str(state)
     assert checks == [True]
+
+
+def test_reset_reports_startup_failure_and_removes_unusable_config(tmp_path, monkeypatch, capsys):
+    from app.demo import run
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    run.save(state / "runtime.json", run.generated())
+    config = tmp_path / "frontend.json"
+    monkeypatch.setattr(run, "STATE", state)
+    monkeypatch.setattr(run, "CONFIG", config)
+    monkeypatch.setattr(run.sys, "argv", ["demo", "reset"])
+    monkeypatch.setattr(run, "prerequisites", lambda: None)
+    monkeypatch.setattr(run.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(run, "available", lambda port: None)
+    monkeypatch.setattr(run, "control", lambda command: pytest.fail("A stopped child cannot be ready."))
+    monkeypatch.setattr(run, "ready", lambda: pytest.fail("A stopped child cannot be ready."))
+
+    class FailedProcess:
+        def poll(self):
+            return 1
+
+    monkeypatch.setattr(run.subprocess, "Popen", lambda *args, **kwargs: FailedProcess())
+    assert run.main() == 1
+    assert not config.exists()
+    output = capsys.readouterr()
+    assert "start and check local services" in output.err
+    assert "Local demo ready" not in output.out
+
+
+def test_clean_catalog_and_working_synthetic_models(tmp_path, monkeypatch):
+    from app.demo.fixtures import catalog, models, ROLES
+    import joblib
+    from pathlib import Path
+
+    original = Path.open
+
+    def clean_only(path, *args, **kwargs):
+        assert "ai_backend/data/" not in str(path)
+        assert not path.name.startswith(".env")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", clean_only)
+    catalog(tmp_path)
+    first = (tmp_path / "runtime/catalog/roles.json").read_text()
+    catalog(tmp_path)
+    assert (tmp_path / "runtime/catalog/roles.json").read_text() == first
+    roles = json.loads(first)["roles"]
+    assert {role["title"] for role in roles} == {row[0] for row in ROLES}
+    assert all(isinstance(skill, dict) and skill["name"] for role in roles for skill in role["skills"]["essential"])
+    from app.agents import recruit_tools
+    from app.matching import roles as role_catalog
+    monkeypatch.setattr(role_catalog, "CATALOG_FILE", tmp_path / "runtime/catalog/roles.json")
+    monkeypatch.setattr(recruit_tools, "_catalog_skills", [])
+    role_catalog.load_roles.cache_clear()
+    try:
+        assert set(recruit_tools._skills()) == {skill for _, _, skills, _ in ROLES for skill in skills}
+    finally:
+        role_catalog.load_roles.cache_clear()
+    models(tmp_path)
+    registry = json.loads((tmp_path / "models/registry.json").read_text())
+    assert registry["deployed"] == "v2"
+    assert [entry["status"] for entry in registry["versions"]] == ["previous", "deployed"]
+    for entry in registry["versions"]:
+        model = joblib.load(tmp_path / "models" / entry["version"] / "model.joblib")
+        probabilities = model.predict_proba(["Python SQL projects"])[0]
+        assert len(probabilities) == len(model.classes_)
+        assert sum(probabilities) == pytest.approx(1)
+        assert model.classes_[probabilities.argmax()] == "INFORMATION-TECHNOLOGY"

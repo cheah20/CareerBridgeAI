@@ -59,9 +59,10 @@ def seed():
     db.update("seeker_profiles", {"headline": "Demo developer", "skills": ["Python", "SQL"]},
               user_id=db.eq(accounts["seeker"]))
     document = Document()
-    document.add_heading("Demo Seeker", 0)
+    document.add_heading("Aina Lestari", 0)
     document.add_paragraph("seeker@example.test")
     document.add_paragraph("Fictional resume. Built a practice Python and SQL project.")
+    document.add_paragraph("Completed a diploma at Fictional Meranti Learning College. Practised writing tests, checking SQL reports and documenting a small team project.")
     output = BytesIO()
     document.save(output)
     data = output.getvalue()

@@ -139,6 +139,81 @@ void main() {
     },
   );
 
+  for (final page in ['companies', 'jobs']) {
+    testWidgets('$page decisions appear only while waiting for review', (
+      tester,
+    ) async {
+      final states = page == 'companies'
+          ? ['pending', 're_review', 'verified', 'rejected']
+          : ['pending_review', 'published', 'rejected', 'draft', 'closed'];
+      final client = MockClient((request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/$page');
+        return http.Response(
+          jsonEncode([
+            for (final state in states)
+              {
+                'id': state,
+                'name': 'Company $state',
+                'title': 'Job $state',
+                'verification_status': state,
+                'status': state,
+                'check_findings': [],
+              },
+          ]),
+          200,
+        );
+      });
+      await showPage(tester, AdminWorkspace(page: page), client);
+      final waiting = page == 'companies' ? 2 : 1;
+      expect(
+        find.widgetWithText(
+          TextButton,
+          page == 'companies' ? 'Verify company' : 'Approve job',
+        ),
+        findsNWidgets(waiting),
+      );
+      expect(
+        find.widgetWithText(
+          TextButton,
+          page == 'companies'
+              ? 'Request company changes'
+              : 'Request job changes',
+        ),
+        findsNWidgets(waiting),
+      );
+      final table = tester.widget<DataTable>(find.byType(DataTable));
+      for (var index = 0; index < states.length; index++) {
+        final actions = find.byWidget(table.rows[index].cells.last.child);
+        final decisions = find.descendant(
+          of: actions,
+          matching: find.widgetWithText(
+            TextButton,
+            page == 'companies' ? 'Verify company' : 'Approve job',
+          ),
+        );
+        expect(decisions, index < waiting ? findsOneWidget : findsNothing);
+      }
+      final chips = tester.widgetList<GlassChip>(find.byType(GlassChip));
+      expect(
+        chips.where((chip) => chip.label == 'Rejected').single.color,
+        isNotNull,
+      );
+      expect(
+        chips
+            .where(
+              (chip) =>
+                  chip.label ==
+                  (page == 'companies' ? 'Verified' : 'Published'),
+            )
+            .single
+            .color,
+        isNotNull,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final width in [1280.0, 1440.0]) {
     for (final page in ['companies', 'jobs']) {
       testWidgets('$page actions fit at $width desktop width', (tester) async {

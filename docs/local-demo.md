@@ -26,7 +26,7 @@ On the login page, the Local demo banner has three account buttons. Each fills t
 | `recruiter@example.test` | Open Company and Jobs, then Applications. Inspect a shared request and a private request. Edit and approve an exact draft yourself before sharing new contact. |
 | `admin@example.test` | Open company and job reviews, bug reports and standing rules. Inspect an approved active rule and an expired rule. Enable, change or revoke rules only through explicit actions. |
 
-The fixtures also contain two other fictional seekers, a second company, eight jobs in mixed states, notifications and application status history. All fixture history is synthetic. Login does not create applications, approve requests, contact applicants or save plans.
+The reset creates 8 fictional companies, 6 recruiters, 30 seekers, 35 jobs and 90 applications across a month of activity. It includes company proofs, completed practice resumes and analyses, a due mission, helper drafts and a digest, review queues, standing rules, bug reports and historical preparation traces. The local model registry contains two small classifiers trained only on the synthetic role examples, with no evaluation claims. All fixture history is synthetic. Names and content repeat after reset; dates follow the reset day and credentials rotate. Login does not create applications, approve requests, contact applicants or save plans.
 
 Management commands, from the repository root:
 

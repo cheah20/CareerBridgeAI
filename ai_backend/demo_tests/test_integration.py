@@ -116,12 +116,22 @@ def test_real_sql_rpc_shapes_and_one_evaluation(cluster):
             assert isinstance(connection.execute(query.sql, query.values).fetchone()[0], dict)
 
 
-def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch):
-    from app.demo.auth import Auth
-    from app.demo.fixtures import extra_seekers
-    from app.agents import job_check
+def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch, request):
+    from psycopg.errors import InsufficientPrivilege
 
-    monkeypatch.setattr(job_check, "_skills", lambda: ["Python", "SQL"])
+    from app.demo.auth import Auth
+    from app.demo.fixtures import extra_seekers, proofs, catalog as seed_catalog
+    from app.agents import job_check
+    from docx import Document
+    from io import BytesIO
+
+    from app.matching import roles
+    from app.agents import recruit_tools
+    seed_catalog(cluster.state)
+    monkeypatch.setattr(roles, "CATALOG_FILE", cluster.state / "runtime/catalog/roles.json")
+    monkeypatch.setattr(recruit_tools, "_catalog_skills", [])
+    roles.load_roles.cache_clear()
+    request.addfinalizer(roles.load_roles.cache_clear)
     auth = Auth()
     with cluster.connect() as connection:
         users = {}
@@ -135,11 +145,17 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch):
         connection.execute("""insert into public.jobs(company_id,created_by,title,work_type,work_mode,experience_level)
                               values (%s,%s,'Fictional Baseline','full_time','remote','entry')""", (company, users["recruiter"]))
         catalog = RpcCatalog(connection)
-        query = catalog.query("reserve_resume", {"actor": users["seeker"], "filename": "fictional.pdf", "mime": "application/pdf", "size_bytes": 3})
+        document = Document()
+        document.add_paragraph("Synthetic Python and SQL practice resume.")
+        output = BytesIO()
+        document.save(output)
+        content = output.getvalue()
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        query = catalog.query("reserve_resume", {"actor": users["seeker"], "filename": "fictional.docx", "mime": mime, "size_bytes": len(content)})
         connection.commit()
         with identity(connection, "service_role"):
             resume = connection.execute(query.sql, query.values).fetchone()[0]
-        storage.upload(connection, "resumes", resume["storage_path"], b"pdf", "application/pdf", False)
+        storage.upload(connection, "resumes", resume["storage_path"], content, mime, False)
         connection.commit()
         query = catalog.query("complete_resume_upload", {"actor": users["seeker"], "resume": resume["id"]})
         with identity(connection, "service_role"):
@@ -147,16 +163,17 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch):
         extra_seekers(connection)
     cluster.sql_file(Path(__file__).parents[1] / "app" / "demo" / "fixtures.sql")
     with cluster.connect() as connection:
+        proofs(connection)
         counts = connection.execute("""select
           (select count(*) from public.companies), (select count(*) from public.jobs),
           (select count(*) from public.profiles where role='job_seeker'),
           (select count(*) from public.applications), (select count(*) from public.helper_drafts),
           (select count(*) from public.helper_digests)""").fetchone()
-        assert counts == (2, 8, 3, 6, 1, 1)
+        assert counts == (8, 35, 30, 90, 1, 1)
         companies = connection.execute(
             "select registration_no, industry, location, website from public.companies order by registration_no"
         ).fetchall()
-        assert [row[0] for row in companies] == ["FICT-0001", "FICT-0002"]
+        assert [row[0] for row in companies] == [f"DEMO-202401-{n:04}" for n in range(1, 9)]
         assert all(all(value and value.strip() for value in row) for row in companies)
         assert all(row[3].endswith(".example.test") for row in companies)
         jobs = connection.execute(
@@ -170,10 +187,65 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch):
             title=title, description=description, location=location, work_mode=mode,
             required_skills=skills, closing_date=deadline,
         ))["findings"] for title, description, location, mode, skills, deadline in drafts]
-        assert sum(not findings for findings in checks) == 6
-        assert sum([finding["field"] for finding in findings] == ["description"] for findings in checks) == 2
-        assert connection.execute("select count(*) from public.application_requests where shared_at is null").fetchone()[0] == 1
-        assert connection.execute("select count(*) from public.application_requests where shared_at is not null").fetchone()[0] == 1
+        assert sum(not findings for findings in checks) == 32
+        assert sum([finding["field"] for finding in findings] == ["description"] for findings in checks) == 3
+        assert connection.execute("select count(*) from public.application_requests where shared_at is null").fetchone()[0] == 2
+        assert connection.execute("select count(*) from public.application_requests where shared_at is not null").fetchone()[0] == 5
+        assert connection.execute("select count(*) from public.profiles where role='recruiter'").fetchone()[0] == 6
+        assert connection.execute("select count(*) from auth.users where email not like '%@example.test'").fetchone()[0] == 0
+        assert connection.execute("select count(*) from public.profiles where email not like '%@example.test'").fetchone()[0] == 0
+        assert dict(connection.execute("select status::text,count(*) from public.jobs group by status").fetchall()) == {
+            "published": 23, "pending_review": 4, "draft": 3, "closed": 4, "rejected": 1}
+        assert dict(connection.execute("select verification_status::text,count(*) from public.companies group by verification_status").fetchall()) == {
+            "verified": 5, "pending": 2, "rejected": 1}
+        for (path,) in connection.execute("select proof_document_path from public.companies where verification_status='pending'").fetchall():
+            content, mime = storage.download(connection, "company-documents", path)
+            assert content.startswith(b"%PDF") and mime == "application/pdf"
+        assert connection.execute("select count(distinct status) from public.applications").fetchone()[0] == 7
+        assert connection.execute("select count(distinct applied_at::date) from public.applications").fetchone()[0] == 30
+        assert connection.execute("select count(distinct arrivals) from (select count(*) arrivals from public.applications group by applied_at::date) days").fetchone()[0] > 1
+        assert connection.execute("select count(*) from public.applications where status='interview' and (interview_at is null or interview_mode is null or interview_link is null)").fetchone()[0] == 0
+        assert connection.execute("select count(*) from public.applications where status='rejected' and rejection_reason is null").fetchone()[0] == 0
+        assert connection.execute("select count(*) from public.application_requests where reply is not null and shared_at is null").fetchone()[0] == 0
+        assert connection.execute("select count(*) from public.applications a where not exists (select 1 from public.application_status_history h where h.application_id=a.id and h.to_status=a.status)").fetchone()[0] == 0
+        assert connection.execute("select count(*) from public.application_status_history where changed_at > now()").fetchone()[0] == 0
+        assert connection.execute("select tgenabled from pg_trigger where tgrelid='public.applications'::regclass and tgname='log_application_status'").fetchone()[0] == "O"
+        with pytest.raises(Exception, match="history_immutable"):
+            with connection.transaction():
+                connection.execute("update public.application_status_history set changed_at=now()")
+        assert connection.execute("select count(*) from public.resume_analyses").fetchone()[0] == 4
+        for (path,) in connection.execute("select storage_path from public.resumes").fetchall():
+            content, mime = storage.download(connection, "resumes", path)
+            assert mime.endswith("wordprocessingml.document")
+            assert "ynthetic" in " ".join(paragraph.text for paragraph in Document(BytesIO(content)).paragraphs)
+        assert connection.execute("select count(*) from public.agent_steps").fetchone()[0] == 3
+        assert connection.execute("select bool_and(private.draft_still_wanted(owner_id,job_id)) from public.helper_drafts").fetchone()[0] is True
+        assert connection.execute("select jsonb_array_length(content->'drafts') from public.helper_digests").fetchone()[0] == 1
+        assert connection.execute("select jsonb_array_length(content->'suggestions') from public.helper_digests").fetchone()[0] == 1
+        connection.commit()
+        for role in ("seeker", "recruiter", "admin"):
+            with identity(connection, "authenticated", users[role]):
+                if role == "seeker":
+                    assert connection.execute("select count(*) from public.applications").fetchone()[0] == 3
+                    assert connection.execute("select count(*) from public.missions").fetchone()[0] == 1
+                    assert connection.execute("select count(*) from public.helper_drafts").fetchone()[0] == 1
+                elif role == "recruiter":
+                    assert connection.execute("select count(*) from public.applications").fetchone()[0] > 3
+                    assert connection.execute("select count(*) from public.applications a join public.jobs j on j.id=a.job_id where j.company_id<>%s", (company,)).fetchone()[0] == 0
+                else:
+                    assert connection.execute("select count(*) from public.companies where verification_status='pending'").fetchone()[0] == 2
+                    assert connection.execute("select count(*) from public.jobs where status='pending_review'").fetchone()[0] == 4
+                assert connection.execute("select count(*) from public.notifications").fetchone()[0] > 0
+                with pytest.raises(InsufficientPrivilege):
+                    with connection.transaction():
+                        connection.execute("select count(*) from public.helper_digests")
+        with identity(connection, "service_role"):
+            today = connection.execute("select public.read_helper_today(%s)", (users["seeker"],)).fetchone()[0]
+            assert len(today["drafts"]) == 1
+            assert len(today["suggestions"]) == 1
+        traces = connection.execute("select public.read_admin_agent_traces(%s)", (users["admin"],)).fetchone()[0]
+        assert len(traces) == 3
+        assert all(row["receipt_marker"] == "Prepared automatically" for row in traces)
         rule = connection.execute("select id from public.admin_standing_rules where scope='approval'").fetchone()[0]
         assert connection.execute("select (private.current_contact_rule()).id").fetchone()[0] == rule
         connection.execute("update public.admin_standing_rules set expires_at=now()-interval '1 second' where id=%s", (rule,))
@@ -184,7 +256,7 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch):
         with pytest.raises(Exception, match="rule_required"):
             with connection.transaction():
                 connection.execute("select private.current_contact_rule()")
-        connection.execute("delete from public.admin_standing_rules where id=%s", (rule,))
+        connection.execute("update public.admin_standing_rules set scope='candidate' where id=%s", (rule,))
         with pytest.raises(Exception, match="rule_required"):
             with connection.transaction():
                 connection.execute("select private.current_contact_rule()")
@@ -196,19 +268,19 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch):
         connection.commit()
         with identity(connection, "authenticated", users["recruiter"]):
             names = {row["companies"]["name"] for row in connection.execute(memberships.sql, memberships.values).fetchone()[0]}
-            assert names == {"Fictional Lantern Workshop", "Fictional Juniper Studio"}
-            assert "Fictional Cloudberry Studio" not in names
+            assert names == {"Senjapucuk Byte Studio Sdn Bhd", "Fictional Juniper Studio"}
+            assert "Embunranting Analytics Sdn Bhd" not in names
         with identity(connection, "authenticated", users["seeker"]):
             assert connection.execute(memberships.sql, memberships.values).fetchone()[0] == []
         # foreign organization embedding remains empty under recruiter rls
-        other_company = str(connection.execute("select id from public.companies where name=%s", ("Fictional Cloudberry Studio",)).fetchone()[0])
-        foreign_job = connection.execute("select id from public.jobs where company_id=%s", (other_company,)).fetchone()[0]
+        other_company = str(connection.execute("select id from public.companies where name=%s", ("Embunranting Analytics Sdn Bhd",)).fetchone()[0])
         foreign_seeker = connection.execute("select id from auth.users where email='fictional-maple@example.test'").fetchone()[0]
+        foreign_job = connection.execute("select j.id from public.jobs j where company_id=%s and not exists (select 1 from public.applications a where a.job_id=j.id and a.seeker_id=%s) limit 1", (other_company, foreign_seeker)).fetchone()[0]
         connection.execute("insert into public.applications(job_id,seeker_id) values (%s,%s)", (foreign_job, foreign_seeker))
         query = select_query(Catalog(connection), "applications", {"select": "id,jobs!inner(company_id)", "jobs.company_id": "eq." + other_company})
         connection.commit()
         with identity(connection, "service_role"):
-            assert len(connection.execute(query.sql, query.values).fetchone()[0]) == 1
+            assert len(connection.execute(query.sql, query.values).fetchone()[0]) > 0
         with identity(connection, "authenticated", users["recruiter"]):
             assert connection.execute(query.sql, query.values).fetchone()[0] == []
 
