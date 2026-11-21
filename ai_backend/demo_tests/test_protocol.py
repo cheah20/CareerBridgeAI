@@ -333,6 +333,8 @@ def test_named_embeddings_are_left_joins_and_table_scoped(catalog):
     assert "left join public.companies" in job.sql
     assert "jsonb_build_object('name', c.name)" in job.sql
     assert job.values == ("synthetic",)
+    checked_job = select_query(catalog, "jobs", {"select": "id,companies(name,verification_status)"})
+    assert "c.verification_status" in checked_job.sql
     for table, projection in (("profiles", "companies(name)"), ("jobs", "jobs(title,companies(name))"), ("applications", "companies(id,name,verification_status)"),
                               ("applications", "jobs(title,companies(*))")):
         with pytest.raises(Refused):
