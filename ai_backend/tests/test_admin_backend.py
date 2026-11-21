@@ -160,6 +160,8 @@ def api(monkeypatch, tmp_path):
 
 
 ADMIN_ROUTES = [
+    ("GET", "/admin/notifications", None),
+    ("POST", f"/admin/notifications/{uid()}/read", None),
     ("GET", "/admin/dashboard", None), ("GET", "/admin/users", None),
     ("POST", f"/admin/users/{uid()}/change", {"action": "disable"}),
     ("GET", "/admin/bug-reports", None),
@@ -520,3 +522,41 @@ def test_admin_names_are_projected_only_for_admin(api):
             denied = api.request("GET", path, role)
             assert denied.status_code == 403
             assert "Synthetic Rowan" not in denied.text
+
+
+def test_admin_notifications_are_owner_scoped_and_foreign_ids_fail(api, monkeypatch):
+    mine, foreign = uid(), uid()
+    rows = [
+        {"id": mine, "user_id": api.ids["admin"], "read_at": None, "title": "System update"},
+        {"id": foreign, "user_id": api.ids["other"], "read_at": None, "title": "Private update"},
+    ]
+    calls = []
+
+    def send(method, path, **kw):
+        calls.append((method, path, kw))
+        assert path == "/rest/v1/notifications"
+        params = kw["params"]
+        assert params["user_id"] == db.eq(api.ids["admin"])
+        selected = [row for row in rows if db.eq(row["user_id"]) == params["user_id"]]
+        if "id" in params:
+            selected = [row for row in selected if db.eq(row["id"]) == params["id"]]
+        if method == "PATCH":
+            assert params["id"] == db.eq(mine)
+            assert params["read_at"] == "is.null"
+            for row in selected:
+                row.update(kw["json"])
+        else:
+            assert method == "GET"
+        return httpx.Response(200, json=selected)
+
+    monkeypatch.setattr(db, "_send", send)
+    response = api.request("GET", "/admin/notifications", "admin")
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [mine]
+    assert api.request("POST", f"/admin/notifications/{foreign}/read", "admin").status_code == 404
+    assert rows[1]["read_at"] is None
+    assert api.request("POST", f"/admin/notifications/{mine}/read", "admin").status_code == 200
+    assert rows[0]["read_at"] is not None
+    assert sum(method == "PATCH" for method, _, _ in calls) == 1
+    assert api.request("POST", f"/admin/notifications/{mine}/read", "admin").status_code == 200
+    assert sum(method == "PATCH" for method, _, _ in calls) == 1

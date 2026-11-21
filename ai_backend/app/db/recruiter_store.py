@@ -110,8 +110,8 @@ def requests(application_id, company, limit, offset):
     return db.select("application_requests", **filters)
 
 
-def history(application_id, limit, offset):
-    application(application_id)
+def history(application_id, limit, offset, company=None):
+    application(application_id, company)
     return db.select("application_status_history", application_id=eq(application_id),
                      select="id,application_id,from_status,to_status,changed_at", order="changed_at.asc,id.asc", limit=str(limit), offset=str(offset))
 

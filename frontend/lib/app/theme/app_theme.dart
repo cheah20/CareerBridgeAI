@@ -55,7 +55,7 @@ ThemeData buildAppTheme(GlassTokens t) {
   );
 
   final pillShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(10),
   );
   const buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
   const buttonText = TextStyle(
@@ -80,18 +80,26 @@ ThemeData buildAppTheme(GlassTokens t) {
       ),
       titleMedium: text.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
-        fontSize: 17,
+        fontSize: 20,
       ),
       bodyLarge: text.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
       bodyMedium: text.bodyMedium?.copyWith(
         color: t.textSub,
-        fontSize: 15,
+        fontSize: 16,
         height: 1.5,
       ),
       labelSmall: text.labelSmall?.copyWith(
         color: t.textFaint,
         fontSize: 13,
         letterSpacing: 0,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: t.card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: t.cardEdge),
       ),
     ),
     iconTheme: IconThemeData(color: t.textSub, size: 20),
@@ -102,16 +110,18 @@ ThemeData buildAppTheme(GlassTokens t) {
         foregroundColor: t.inkText,
         shape: pillShape,
         padding: buttonPadding,
+        minimumSize: const Size(0, 44),
         textStyle: buttonText,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: t.text,
-        backgroundColor: t.row,
-        side: BorderSide(color: t.cardEdge),
+        backgroundColor: t.card,
+        side: const BorderSide(color: Color(0xFFCBD2DC)),
         shape: pillShape,
         padding: buttonPadding,
+        minimumSize: const Size(0, 44),
         textStyle: buttonText,
       ),
     ),
@@ -128,22 +138,22 @@ ThemeData buildAppTheme(GlassTokens t) {
       hintStyle: TextStyle(color: t.textFaint),
       labelStyle: TextStyle(color: t.textSub),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: t.cardEdge),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: t.cardEdge),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: t.accent, width: 1.5),
       ),
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: t.focusCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
       ),
       textStyle: TextStyle(
         inherit: false,

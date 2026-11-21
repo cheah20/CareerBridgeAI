@@ -11,9 +11,9 @@ import '../../core/widgets/glass.dart';
 import '../../mobile_ui/mobile_bottom_nav.dart';
 import '../auth/session.dart';
 import 'nav_items.dart';
+import 'notification_count.dart';
 
-const _railNarrow = 72.0;
-const _railWide = 240.0;
+const _railWide = 232.0;
 const _barHeight = 60.0;
 
 /// Layout around every signed-in page: side menu, glass top bar, scrolling content.
@@ -28,8 +28,6 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   // The menu opens while the mouse is on it, or stays open when pinned.
-  bool _hover = false;
-  bool _pinned = false;
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +65,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       );
     }
 
-    final inset = _pinned ? _railWide : _railNarrow;
-    final open = _pinned || _hover;
+    const inset = _railWide;
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -101,18 +98,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             left: 0,
             top: 0,
             bottom: 0,
-            child: MouseRegion(
-              onEnter: (_) => setState(() => _hover = true),
-              onExit: (_) => setState(() => _hover = false),
-              child: _Rail(
-                items: items,
-                current: current,
-                open: open,
-                floating: open && !_pinned,
-                pinned: _pinned,
-                onPin: () => setState(() => _pinned = !_pinned),
-              ),
-            ),
+            child: _Rail(items: items, current: current),
           ),
         ],
       ),
@@ -143,7 +129,7 @@ class _Logo extends StatelessWidget {
       height: 32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: t.ink,
+        color: t.focusCard,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -158,236 +144,118 @@ class _Logo extends StatelessWidget {
   }
 }
 
-/// Side menu: icons only until the mouse moves onto it.
-class _Rail extends StatelessWidget {
-  const _Rail({
-    required this.items,
-    required this.current,
-    required this.open,
-    required this.floating,
-    required this.pinned,
-    required this.onPin,
-  });
-
+class _Rail extends ConsumerWidget {
+  const _Rail({required this.items, required this.current});
   final List<NavItem> items;
   final NavItem current;
-  final bool open;
-
-  /// Open over the page (not pinned), so it gets glass and a shadow.
-  final bool floating;
-  final bool pinned;
-  final VoidCallback onPin;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = GlassTokens.of(context);
-    final children = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 0, 18),
-        child: Row(
-          children: [
-            const _Logo(),
-            Expanded(
-              child: _Fade(
-                open: open,
-                gap: 12,
+    final unread = ref.watch(unreadNotificationCountProvider).asData?.value;
+    return Container(
+      width: _railWide,
+      decoration: BoxDecoration(
+        color: t.shell,
+        border: Border(right: BorderSide(color: t.shellEdge)),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 24),
+            child: Row(
+              children: [
+                const _Logo(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'CareerBridge',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: t.text,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final (index, item) in items.indexed) ...[
+            if (index == 0 || item.group != items[index - 1].group)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
                 child: Text(
-                  'CareerBridge',
+                  item.group,
                   style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 17,
-                    color: t.text,
+                    fontSize: 12,
+                    color: t.textFaint,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Material(
+                color: item == current ? t.selected : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => context.go(item.path),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.label,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: item == current
+                                  ? const Color(0xFF1F4FA8)
+                                  : t.textSub,
+                              fontWeight: item == current
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                        if (item.label == 'Notifications' &&
+                            unread != null &&
+                            unread > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: t.accent,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '$unread',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ],
-        ),
-      ),
-    ];
-    String? group;
-    for (final item in items) {
-      if (item.group != group) {
-        group = item.group;
-        children.add(
-          SizedBox(
-            height: 32,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 10, 12, 4),
-              child: open
-                  ? _Fade(
-                      open: open,
-                      child: Text(
-                        group,
-                        style: TextStyle(fontSize: 13, color: t.textFaint),
-                      ),
-                    )
-                  : Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: 24,
-                        child: Divider(color: t.cardEdge),
-                      ),
-                    ),
-            ),
-          ),
-        );
-      }
-      children.add(
-        _RailTile(item: item, selected: item == current, open: open),
-      );
-    }
-
-    final menu = AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOut,
-      width: open ? _railWide : _railNarrow,
-      decoration: BoxDecoration(
-        color: floating ? Colors.transparent : t.shell,
-        border: Border(right: BorderSide(color: t.shellEdge)),
-      ),
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(padding: EdgeInsets.zero, children: children),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 0, 14),
-            child: Row(
-              children: [
-                IconButton(
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 40,
-                  ),
-                  padding: EdgeInsets.zero,
-                  tooltip: pinned ? 'Let the menu hide' : 'Keep the menu open',
-                  onPressed: onPin,
-                  icon: Icon(
-                    pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                    size: 18,
-                    color: t.textSub,
-                  ),
-                ),
-                Expanded(
-                  child: _Fade(
-                    open: open,
-                    child: Text(
-                      pinned ? 'Menu pinned' : 'Pin menu',
-                      style: TextStyle(fontSize: 13, color: t.textFaint),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
-    if (!floating) return menu;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x29172033),
-            blurRadius: 32,
-            offset: Offset(8, 0),
-          ),
-        ],
-      ),
-      child: GlassBar(child: menu),
-    );
-  }
-}
-
-/// Label that fades in with the menu, so no half-cut letters show while it opens.
-class _Fade extends StatelessWidget {
-  const _Fade({required this.open, required this.child, this.gap = 0});
-
-  final bool open;
-  final Widget child;
-
-  /// Space before the label, collapsed with it.
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      duration: Duration(milliseconds: open ? 220 : 80),
-      opacity: open ? 1 : 0,
-      child: Padding(
-        padding: EdgeInsets.only(left: gap),
-        child: DefaultTextStyle.merge(
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.clip,
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-class _RailTile extends StatelessWidget {
-  const _RailTile({
-    required this.item,
-    required this.selected,
-    required this.open,
-  });
-
-  final NavItem item;
-  final bool selected;
-  final bool open;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    final tile = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => context.go(item.path),
-          child: Container(
-            height: 42,
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            decoration: BoxDecoration(
-              color: selected ? t.selected : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Icon(item.icon, size: 20, color: selected ? t.text : t.textSub),
-                Expanded(
-                  child: _Fade(
-                    open: open,
-                    gap: 12,
-                    child: Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: selected ? t.text : t.textSub,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return open
-        ? tile
-        : Tooltip(
-            message: item.label,
-            waitDuration: const Duration(milliseconds: 400),
-            child: tile,
-          );
   }
 }
 
@@ -437,14 +305,13 @@ class _TopBar extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (role == UserRole.jobSeeker || role == UserRole.recruiter)
-                NotificationsBell(
-                  onPressed: () => context.go(
-                    role == UserRole.recruiter
-                        ? '/recruiter/notifications'
-                        : '/seeker/notifications',
-                  ),
+              NotificationsBell(
+                onPressed: () => context.go(
+                  role == UserRole.jobSeeker
+                      ? '/seeker/notifications'
+                      : '/${role.apiValue}/notifications',
                 ),
+              ),
               IconButton(
                 tooltip: style == GlassStyle.night
                     ? 'Switch to light'

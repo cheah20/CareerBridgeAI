@@ -1,5 +1,11 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/widgets/glass.dart';
+import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -36,7 +42,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   Map? company;
   List jobs = [];
   List applicants = [];
+  List arrivals = [];
+  Map? selectedApplicant;
   Map? detail;
+  List history = [];
   Map? report;
   List requests = [];
   Map? check;
@@ -137,6 +146,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     }
     if (widget.id != null && ['detail', 'manage'].contains(widget.page)) {
       final data = await call('/applications/${widget.id}') as Map;
+      final changes = await api.all(
+        '/recruiter/applications/${widget.id}/history',
+        company: companyId,
+      );
       final questions = await api.all(
         '/recruiter/applications/${widget.id}/requests',
         company: companyId,
@@ -149,6 +162,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         setState(() {
           company = profile;
           detail = data;
+          history = changes;
           requests = questions;
           if (restored != null) report = restored;
         });
@@ -167,11 +181,18 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     selectedJob ??= rows.isEmpty ? null : '${rows.first['id']}';
     if (['applicants', 'interviews'].contains(widget.page) &&
         selectedJob != null) {
-      final arrivals = await call(
-        '/jobs/$selectedJob/applicants?offset=$offset${status == null ? '' : '&status=$status'}',
-      ) as List;
+      final all = await api.all(
+        '/recruiter/jobs/$selectedJob/applicants',
+        company: companyId,
+      );
+      arrivals = all;
+      final page = all
+          .where((a) => status == null || a['status'] == status)
+          .skip(offset)
+          .take(6)
+          .toList();
       people = await Future.wait(
-        arrivals.map((a) async {
+        page.map((a) async {
           final evidence = await call('/applications/${a['id']}') as Map;
           return {
             ...a as Map,
@@ -186,6 +207,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         company = profile;
         jobs = rows;
         applicants = people;
+        selectedApplicant = people.isEmpty ? null : people.first as Map;
       });
     }
   }
@@ -365,7 +387,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     });
   }
 
-  Future<void> changeStatus(String next) async {
+  Future<void> changeStatus(String next, {bool confirmed = false}) async {
     String? reason;
     if (next == "rejected") {
       reason = await showDialog<String>(
@@ -389,11 +411,12 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       );
       if (reason == null || !mounted) return;
     }
-    if (!await confirmJobAction(
-      context,
-      'Change application status?',
-      'Set status to ${words(next)}?',
-    )) {
+    if (!confirmed &&
+        !await confirmJobAction(
+          context,
+          'Change application status?',
+          'Set status to ${words(next)}?',
+        )) {
       return;
     }
     if (!mounted) return;
@@ -617,15 +640,12 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     void Function() action, {
     bool enabled = true,
     bool primary = false,
-  }) => primary
-      ? FilledButton(
-          onPressed: busy || !enabled ? null : action,
-          child: Text(text),
-        )
-      : TextButton(
-          onPressed: busy || !enabled ? null : action,
-          child: Text(text),
-        );
+  }) => AvailableAction(
+    label: text,
+    onPressed: busy || !enabled ? null : action,
+    primary: primary,
+    destructive: text.startsWith('Reject'),
+  );
 
   Widget jobList() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -737,125 +757,228 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     ],
   );
 
-  Widget applicantList() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const Text('Applicants in arrival order. Filter by status.'),
-      if (widget.page == 'interviews')
-        const Text(
-          'Open an application to review or schedule an interview. Saving a schedule does not send an invitation.',
-        ),
-      const SizedBox(height: 20),
-      DropdownButtonFormField<String>(
-        key: ValueKey(selectedJob),
-        initialValue: selectedJob,
-        decoration: const InputDecoration(labelText: 'Job'),
-        items: [
-          for (final j in jobs)
-            DropdownMenuItem(value: '${j['id']}', child: Text('${j['title']}')),
-        ],
-        onChanged: busy
-            ? null
-            : (v) {
-                selectedJob = v;
-                offset = 0;
-                load();
-              },
-      ),
-      const SizedBox(height: 20),
-      DropdownButtonFormField<String>(
-        initialValue: status,
-        decoration: const InputDecoration(labelText: 'Status'),
-        items: [
-          const DropdownMenuItem(value: null, child: Text('All statuses')),
-          for (final s in [
-            'applied',
-            'under_review',
-            'shortlisted',
-            'interview',
-            'offer',
-            'hired',
-            'rejected',
-            'withdrawn',
-          ])
-            DropdownMenuItem(value: s, child: Text(words(s))),
-        ],
-        onChanged: busy
-            ? null
-            : (v) {
-                status = v;
-                offset = 0;
-                load();
-              },
-      ),
-      if (!busy && applicants.isEmpty && error == null)
-        const JobEmptyState(
-          title: 'No applicants for this selection.',
-          message:
-              'Choose another job or status, or return when someone applies.',
-        ),
-      for (final a in applicants)
-        Card(
-          child: ListTile(
-            title: Text('${a['applicant_name'] ?? 'Applicant unavailable'}'),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${a['job_title'] ?? 'Job unavailable'}'),
-                Text('Applied: ${displayDate(a['applied_at'])}'),
-                statusChip(a['status']),
-                if (widget.page == 'interviews')
-                  recordText(a['interview'] as Map, [
-                    'interview_at',
-                    'interview_mode',
-                    'interview_place',
-                    'interview_link',
-                  ]),
-                for (final skill in a['skills'] as List)
-                  Text('${skill['skill']}: ${words(skill['evidence_level'])}'),
+  int evidenceShown(Map a) => (a['skills'] as List? ?? [])
+      .where(
+        (skill) => [
+          'verified',
+          'documented',
+          'self_reported',
+        ].contains(skill['evidence_level']),
+      )
+      .length;
+
+  Widget applicantList() {
+    final filtered = arrivals
+        .where((a) => status == null || a['status'] == status)
+        .length;
+    final selected = selectedApplicant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        Align(
+          alignment: Alignment.centerRight,
+          child: SizedBox(
+            width: 320,
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(selectedJob),
+              initialValue: selectedJob,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Job'),
+              items: [
+                for (final j in jobs)
+                  DropdownMenuItem(
+                    value: '${j['id']}',
+                    child: Text(
+                      '${j['title']}${j['id'] == selectedJob ? ' · ${arrivals.length} applicants' : ''}',
+                    ),
+                  ),
               ],
-            ),
-            trailing: OutlinedButton(
-              onPressed: busy
+              onChanged: busy
                   ? null
-                  : () => context.go('/recruiter/applicants/${a['id']}'),
-              child: const Text('View evidence'),
+                  : (v) {
+                      selectedJob = v;
+                      offset = 0;
+                      load();
+                    },
             ),
-            onTap: busy
-                ? null
-                : () => context.go('/recruiter/applicants/${a['id']}'),
           ),
         ),
-      const Text('Applicant pages'),
-      Row(
-        children: [
-          button('Previous applicants', () {
-            offset -= 20;
-            load();
-          }, enabled: offset > 0),
-          button('Next applicants', () {
-            offset += 20;
-            load();
-          }, enabled: applicants.length == 20),
-        ],
-      ),
-      const Text('Job pages'),
-      Row(
-        children: [
-          button('Previous jobs', () {
-            jobOffset -= 20;
-            selectedJob = null;
-            load();
-          }, enabled: jobOffset > 0),
-          button('Next jobs', () {
-            jobOffset += 20;
-            selectedJob = null;
-            load();
-          }, enabled: jobs.length == 20),
-        ],
-      ),
-    ],
-  );
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final stage in [
+              null,
+              'applied',
+              'under_review',
+              'shortlisted',
+              'interview',
+              'offer',
+              'hired',
+              'rejected',
+              'withdrawn',
+            ])
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: status == stage
+                      ? const Color(0xFF111827)
+                      : Colors.white,
+                  foregroundColor: status == stage
+                      ? Colors.white
+                      : const Color(0xFF111827),
+                ),
+                onPressed: busy
+                    ? null
+                    : () {
+                        status = stage;
+                        offset = 0;
+                        load();
+                      },
+                child: Text(
+                  '${stage == null ? 'All' : fieldLabel(stage)} ${stage == null ? arrivals.length : arrivals.where((a) => a['status'] == stage).length}',
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'Applicants in arrival order. Nothing is ranked or hidden by a score.',
+        ),
+        if (widget.page == 'interviews')
+          const Text(
+            'Open an application to review or schedule an interview. Saving a schedule does not send an invitation.',
+          ),
+        const SizedBox(height: 16),
+        TwoPane(
+          main: ReviewDataTable(
+            headings: const [
+              'Applicant',
+              'Applied date',
+              'Stage',
+              'Skill evidence',
+            ],
+            total: filtered,
+            start: offset,
+            onPrevious: !busy && offset > 0
+                ? () {
+                    offset -= 6;
+                    load();
+                  }
+                : null,
+            onNext: !busy && offset + applicants.length < filtered
+                ? () {
+                    offset += 6;
+                    load();
+                  }
+                : null,
+            rows: [
+              for (final a in applicants)
+                [
+                  SizedBox(
+                    width: 180,
+                    child: InkWell(
+                      onTap: () => setState(() => selectedApplicant = a as Map),
+                      child: NameCell(
+                        name:
+                            '${a['applicant_name'] ?? 'Applicant unavailable'}',
+                        subtitle: '${a['location'] ?? ''}',
+                      ),
+                    ),
+                  ),
+                  Text(displayDate(a['applied_at'])),
+                  statusChip(a['status']),
+                  SizedBox(
+                    width: 150,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${evidenceShown(a as Map)} of ${(a['skills'] as List? ?? []).length} skills shown',
+                        ),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                          minHeight: 3,
+                          value: (a['skills'] as List? ?? []).isEmpty
+                              ? 0
+                              : evidenceShown(a) / (a['skills'] as List).length,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+            ],
+          ),
+          side: selected == null
+              ? const Text('Choose an applicant to preview.')
+              : GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InitialsAvatar(
+                        name:
+                            '${selected['applicant_name'] ?? 'Applicant unavailable'}',
+                        size: 64,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        '${selected['applicant_name'] ?? 'Applicant unavailable'}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      statusChip(selected['status']),
+                      for (final skill in selected['skills'] as List? ?? [])
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(
+                            '${skill['skill']}: ${fieldLabel('${skill['evidence_level']}')}',
+                          ),
+                        ),
+                      Text('Applied ${displayDate(selected['applied_at'])}'),
+                      if (widget.page == 'interviews')
+                        recordText(selected['interview'] as Map, [
+                          'interview_at',
+                          'interview_mode',
+                          'interview_place',
+                          'interview_link',
+                        ]),
+                      const SizedBox(height: 16),
+                      button(
+                        'Open application',
+                        () => context.go(
+                          '/recruiter/applicants/${selected['id']}',
+                        ),
+                        primary: true,
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+        if (!busy && applicants.isEmpty && error == null)
+          const JobEmptyState(
+            title: 'No applicants for this selection.',
+            message:
+                'Choose another job or status, or return when someone applies.',
+          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            button('Previous jobs', () {
+              jobOffset -= 20;
+              selectedJob = null;
+              load();
+            }, enabled: jobOffset > 0),
+            button('Next jobs', () {
+              jobOffset += 20;
+              selectedJob = null;
+              load();
+            }, enabled: jobs.length == 20),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget applicationDetail() {
     if (detail == null) {
@@ -873,147 +996,378 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '${a['applicant_name'] ?? 'Applicant unavailable'}',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        Text('${a['job_title'] ?? 'Job unavailable'}'),
-        recordText(a, [
-          'id',
-          'status',
-          'applied_at',
-          'cover_note',
-          'interview_at',
-          'interview_mode',
-          'interview_place',
-          'interview_link',
-          'interview_note',
-        ]),
-        const Text('Skill evidence'),
-        for (final skill in detail!['skills'] as List)
-          Text(
-            '${skill['skill']}: ${words(skill['evidence_level'])}${skill['proof'] == null ? '' : ' · ${skill['proof']}'}',
-          ),
-        Wrap(
-          children: [
-            button('View resume', resume),
-            button(
-              'Schedule interview',
-              interview,
-              enabled: next == 'interview',
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () =>
+                context.go('/recruiter/applicants?job=${a['job_id']}'),
+            child: Text(
+              'Back to applicants for ${a['job_title'] ?? 'this job'}',
             ),
-            for (final s in [
-              'under_review',
-              'shortlisted',
-              'offer',
-              'hired',
-              'rejected',
-            ])
-              button(
-                'Set ${words(s)}',
-                () => changeStatus(s),
-                enabled: !ended && (s == 'rejected' || s == next),
+          ),
+        ),
+        Row(
+          children: [
+            InitialsAvatar(
+              name: '${a['applicant_name'] ?? 'Applicant unavailable'}',
+              size: 64,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: PageHeader(
+                kicker:
+                    '${a['job_title'] ?? 'Job unavailable'} · applied ${displayDate(a['applied_at'])}',
+                title: '${a['applicant_name'] ?? 'Applicant unavailable'}',
               ),
-            button(
-              'Email candidate',
-              emailCandidate,
-              enabled: a['status'] != 'applied' && a['status'] != 'withdrawn',
             ),
           ],
         ),
-        if (notice != null) Text(notice!),
-        button('Prepare evidence report', prepare),
-        if (report != null) ...[
-          Text('${report!['marker']}'),
-          Text('Report status: ${words(report!['status'])}'),
-          if (report!['report'] != null) reportText(report!['report']),
-          if (report!['draft'] != null) reportText(report!['draft']),
-          button(
-            'Refresh report',
-            () => act(() async {
-              final data = await call(
-                '/applications/${widget.id}/report/${report!['id']}',
-              );
-              if (mounted) setState(() => report = data as Map);
-            }),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 10,
+          children: [
+            button('View resume', resume),
+            button('Reject…', () => changeStatus('rejected'), enabled: !ended),
+          ],
+        ),
+        StageStepper(
+          current: fieldLabel('${a['status']}'),
+          next: next == null ? null : fieldLabel(next),
+          enabled: !ended && !busy,
+          onMove: (label) => next == 'interview'
+              ? interview()
+              : changeStatus(next!, confirmed: true),
+        ),
+        const Text(
+          'The next stage is highlighted. Moving a stage asks you to confirm and is recorded in the history.',
+        ),
+        const SizedBox(height: 24),
+        TwoPane(
+          main: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CardHeader(title: 'Skill evidence'),
+              ReviewDataTable(
+                headings: const [
+                  'Required skill',
+                  'Evidence',
+                  'Where it was found',
+                ],
+                total: (detail!['skills'] as List).length,
+                rows: [
+                  for (final skill in detail!['skills'] as List)
+                    [
+                      Text('${skill['skill']}'),
+                      StatusChip(
+                        label: fieldLabel('${skill['evidence_level']}'),
+                      ),
+                      SizedBox(
+                        width: 200,
+                        child: Text(
+                          '${skill['proof'] ?? 'Not in the resume or profile'}',
+                        ),
+                      ),
+                    ],
+                ],
+              ),
+              const Text(
+                'Prepared automatically from the submitted evidence. It never ranks or hides applicants.',
+              ),
+              const SizedBox(height: 20),
+              GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CardHeader(title: 'Cover note'),
+                    Text('${a['cover_note'] ?? 'No cover note provided.'}'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CardHeader(title: 'History'),
+                    if (history.isEmpty)
+                      Text('Applied · ${displayDate(a['applied_at'])}'),
+                    for (final h in history)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          '● ${fieldLabel('${h['to_status'] ?? h['status'] ?? ''}')} · ${displayDate(h['changed_at'])}',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              recordText(a, [
+                'interview_at',
+                'interview_mode',
+                'interview_place',
+                'interview_link',
+                'interview_note',
+              ]),
+            ],
           ),
-          button(
-            'Prepare request from report',
-            () => act(() async {
-              await call(
-                '/applications/${widget.id}/report/${report!['id']}/request',
-                method: 'POST',
-                body: {'expected_version': report!['version']},
-              );
-              await refresh();
-            }),
-            enabled: report!['draft'] != null && !ended,
+          side: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (next != null && !ended)
+                NextStepCard(
+                  sentence: next == 'interview'
+                      ? 'Arrange an interview with this applicant.'
+                      : 'Continue reviewing this application.',
+                  action: next == 'interview'
+                      ? 'Schedule interview'
+                      : 'Move to ${fieldLabel(next)}',
+                  onPressed: busy
+                      ? null
+                      : () => next == 'interview'
+                            ? interview()
+                            : changeStatus(next),
+                ),
+              const SizedBox(height: 20),
+              GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const CardHeader(title: 'Help from the assistant'),
+                    const Text(
+                      'Nothing is sent until you read the exact text and approve it.',
+                    ),
+                    button(
+                      'Email candidate',
+                      emailCandidate,
+                      enabled:
+                          a['status'] != 'applied' &&
+                          a['status'] != 'withdrawn',
+                    ),
+                    if (notice != null) Text(notice!),
+                    button('Prepare evidence report', prepare),
+                    if (report != null) ...[
+                      Text('${report!['marker']}'),
+                      Text('Report status: ${words(report!['status'])}'),
+                      if (report!['report'] != null)
+                        reportText(report!['report']),
+                      if (report!['draft'] != null)
+                        reportText(report!['draft']),
+                      button(
+                        'Refresh report',
+                        () => act(() async {
+                          final data = await call(
+                            '/applications/${widget.id}/report/${report!['id']}',
+                          );
+                          if (mounted) setState(() => report = data as Map);
+                        }),
+                      ),
+                      button(
+                        'Prepare request from report',
+                        () => act(() async {
+                          await call(
+                            '/applications/${widget.id}/report/${report!['id']}/request',
+                            method: 'POST',
+                            body: {'expected_version': report!['version']},
+                          );
+                          await refresh();
+                        }),
+                        enabled: report!['draft'] != null && !ended,
+                      ),
+                    ],
+                    button(
+                      'Draft evidence request',
+                      () => draftRequest(),
+                      enabled: !ended,
+                    ),
+                    for (final r in requests)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${r['draft']}'),
+                              Text('Version ${r['version']}'),
+                              Text(
+                                r['shared_at'] == null
+                                    ? 'Private draft'
+                                    : 'Shared with candidate',
+                              ),
+                              if (r['reply'] != null)
+                                Text('Candidate response: ${r['reply']}'),
+                              Wrap(
+                                children: [
+                                  if (r['run_id'] != null)
+                                    button(
+                                      'Open preparation report',
+                                      () => act(() async {
+                                        final data = await call(
+                                          '/applications/${widget.id}/report/${r['run_id']}',
+                                        );
+                                        if (mounted) {
+                                          setState(() => report = data as Map);
+                                        }
+                                      }),
+                                    ),
+                                  button(
+                                    'Edit request',
+                                    () => draftRequest(r as Map),
+                                    enabled: !ended && r['shared_at'] == null,
+                                  ),
+                                  button(
+                                    'Approve and share',
+                                    () => approve(r as Map),
+                                    enabled: !ended && r['shared_at'] == null,
+                                  ),
+                                  if (report != null &&
+                                      r['run_id'] == report!['id'])
+                                    button(
+                                      'Continue report with response',
+                                      () => act(() async {
+                                        final data = await call(
+                                          '/applications/${widget.id}/report/${report!['id']}/continue',
+                                          method: 'POST',
+                                          body: {
+                                            'request_id': r['id'],
+                                            'expected_version':
+                                                report!['version'],
+                                          },
+                                        );
+                                        if (mounted) {
+                                          setState(() => report = data as Map);
+                                        }
+                                      }),
+                                      enabled: r['replied_at'] != null,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              GlassCard(
+                child: Row(
+                  children: [
+                    const Expanded(child: Text('Reference')),
+                    OutlinedButton(
+                      onPressed: () =>
+                          Clipboard.setData(ClipboardData(text: '${a['id']}')),
+                      child: const Text('Copy'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-        button('Draft evidence request', () => draftRequest(), enabled: !ended),
-        for (final r in requests)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
+        ),
+      ],
+    );
+  }
+
+  Widget companyProfile() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      GlassCard(
+        radius: 20,
+        padding: const EdgeInsets.all(28),
+        child: Row(
+          children: [
+            InitialsAvatar(name: '${company!['name']}', size: 80, tile: true),
+            const SizedBox(width: 20),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${r['draft']}'),
-                  Text('Version ${r['version']}'),
                   Text(
-                    r['shared_at'] == null
-                        ? 'Private draft'
-                        : 'Shared with candidate',
+                    '${company!['name']}',
+                    style: Theme.of(context).textTheme.displaySmall
+                        ?.copyWith(fontSize: 30),
                   ),
-                  if (r['reply'] != null)
-                    Text('Candidate response: ${r['reply']}'),
-                  Wrap(
-                    children: [
-                      if (r['run_id'] != null)
-                        button(
-                          'Open preparation report',
-                          () => act(() async {
-                            final data = await call(
-                              '/applications/${widget.id}/report/${r['run_id']}',
-                            );
-                            if (mounted) setState(() => report = data as Map);
-                          }),
-                        ),
-                      button(
-                        'Edit request',
-                        () => draftRequest(r as Map),
-                        enabled: !ended && r['shared_at'] == null,
-                      ),
-                      button(
-                        'Approve and share',
-                        () => approve(r as Map),
-                        enabled: !ended && r['shared_at'] == null,
-                      ),
-                      if (report != null && r['run_id'] == report!['id'])
-                        button(
-                          'Continue report with response',
-                          () => act(() async {
-                            final data = await call(
-                              '/applications/${widget.id}/report/${report!['id']}/continue',
-                              method: 'POST',
-                              body: {
-                                'request_id': r['id'],
-                                'expected_version': report!['version'],
-                              },
-                            );
-                            if (mounted) setState(() => report = data as Map);
-                          }),
-                          enabled: r['replied_at'] != null,
-                        ),
-                    ],
+                  statusChip(company!['verification_status']),
+                  Text(
+                    [
+                          company!['industry'],
+                          company!['location'],
+                          company!['website'],
+                        ]
+                        .where((value) => value != null && '$value'.isNotEmpty)
+                        .join(' · '),
                   ),
                 ],
               ),
             ),
+            button('Edit company', editCompany, primary: true),
+          ],
+        ),
+      ),
+      const SizedBox(height: 24),
+      TwoPane(
+        main: GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CardHeader(title: 'About'),
+              Text('${company!['description'] ?? ''}'),
+              const SizedBox(height: 20),
+              KeyFactsGrid(
+                facts: {
+                  'Industry': company!['industry'],
+                  'Location': company!['location'],
+                  'Registration': company!['registration_no'],
+                },
+              ),
+            ],
           ),
-      ],
-    );
-  }
+        ),
+        side: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CardHeader(title: 'Proof of registration'),
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.insert_drive_file_outlined),
+                    title: Text('Proof details unavailable'),
+                  ),
+                  statusChip(company!['verification_status']),
+                  if (company!['rejection_reason'] != null)
+                    Text('${company!['rejection_reason']}'),
+                  button('Replace proof', uploadProof),
+                  const Text(
+                    'One PDF or image up to 10 MB. A new upload replaces the previous proof.',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            GlassCard(
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: autoReports?['enabled'] == true,
+                onChanged: busy || autoReports == null ? null : setAutoReports,
+                title: const Text(
+                  'Prepare evidence reports when applications arrive',
+                ),
+                subtitle: Text(
+                  autoReports?['enabled'] == true &&
+                          autoReports?['by_me'] != true
+                      ? 'Turned on by another member of your company.'
+                      : 'Rules only, every application, in arrival order. Nothing is sent to candidates.',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1041,29 +1395,38 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHeader(
-            kicker: 'Recruiter',
-            trailing:
-                ['home', 'jobs'].contains(widget.page) && selection != null
-                ? button(
-                    'Post a job',
-                    () => editJob(),
-                    enabled: error == null,
-                    primary: true,
-                  )
-                : null,
-            subtitle: 'Review your company’s jobs and applications.',
-            title: switch (widget.page) {
-              'home' => 'Hiring at a glance',
-              'company' => 'Company profile',
-              'new' => 'Post a job',
-              'edit' => 'Edit job',
-              'applicants' => 'Applicants',
-              'interviews' => 'Interviews',
-              'detail' || 'manage' => 'Application review',
-              _ => 'Job posts',
-            },
-          ),
+          if (company == null ||
+              !['company', 'detail', 'manage'].contains(widget.page))
+            PageHeader(
+              kicker: '${company?['name'] ?? 'Recruiter'}',
+              trailing:
+                  ['home', 'jobs'].contains(widget.page) && selection != null
+                  ? button(
+                      'Post a job',
+                      () => editJob(),
+                      enabled: error == null,
+                      primary: true,
+                    )
+                  : null,
+              subtitle: switch (widget.page) {
+                'applicants' => 'Review applications in arrival order.',
+                'company' =>
+                  'Manage the details job seekers see about your company.',
+                'detail' ||
+                'manage' => 'Review the evidence and choose the next step.',
+                _ => 'Manage your jobs and review applications.',
+              },
+              title: switch (widget.page) {
+                'home' => 'Hiring at a glance',
+                'company' => 'Company profile',
+                'new' => 'Post a job',
+                'edit' => 'Edit job',
+                'applicants' => 'Applicants',
+                'interviews' => 'Interviews',
+                'detail' || 'manage' => 'Application review',
+                _ => 'Job posts',
+              },
+            ),
           if (widget.page == 'home')
             const Align(
               alignment: Alignment.centerLeft,
@@ -1097,9 +1460,9 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                     },
             ),
           if (selection != null) ...[
-            if (widget.page != 'home')
-              Text('${company?['name'] ?? 'Company workspace'}'),
-            if (company != null) statusChip(company!['verification_status']),
+            if (company != null &&
+                !['company', 'detail', 'manage'].contains(widget.page))
+              statusChip(company!['verification_status']),
             if (widget.page == 'home' && company != null)
               FactsCard(
                 facts: {
@@ -1110,40 +1473,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               ),
             if (company != null)
               switch (widget.page) {
-                'company' => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    recordText(company!, [
-                      'name',
-                      'industry',
-                      'website',
-                      'description',
-                      'location',
-                      'verification_status',
-                      'rejection_reason',
-                    ]),
-                    button('Edit company', editCompany),
-                    button('Upload proof', uploadProof),
-                    SwitchListTile(
-                      value: autoReports?['enabled'] == true,
-                      onChanged: busy || autoReports == null
-                          ? null
-                          : setAutoReports,
-                      title: const Text(
-                        'Prepare evidence reports when applications arrive',
-                      ),
-                      subtitle: Text(
-                        autoReports?['enabled'] == true &&
-                                autoReports?['by_me'] != true
-                            ? 'Turned on by another member of your company.'
-                            : 'Rules only, every application, in arrival order.',
-                      ),
-                    ),
-                    const Text(
-                      'One PDF or image up to 10 MB. A new upload replaces the previous proof.',
-                    ),
-                  ],
-                ),
+                'company' => companyProfile(),
                 'applicants' || 'interviews' => applicantList(),
                 'detail' || 'manage' => applicationDetail(),
                 _ => jobList(),

@@ -29,8 +29,9 @@ Future<void> showPage(
   MockClient client, {
   UserRole role = UserRole.admin,
   double textScale = 1,
+  bool desktopLayout = false,
 }) async {
-  tester.view.physicalSize = const Size(1440, 1400);
+  tester.view.physicalSize = Size(desktopLayout ? 1280 : 1440, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -51,7 +52,16 @@ Future<void> showPage(
               .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        home: Scaffold(body: SingleChildScrollView(child: page)),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: desktopLayout
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(272, 28, 40, 48),
+                    child: page,
+                  )
+                : page,
+          ),
+        ),
       ),
     ),
   );
@@ -59,6 +69,94 @@ Future<void> showPage(
 }
 
 void main() {
+  testWidgets(
+    'models fit beside the sidebar and never invent missing evaluations',
+    (tester) async {
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'models'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/models');
+          return http.Response(
+            jsonEncode({
+              'deployed': 'v2',
+              'versions': [
+                {
+                  'version': 'v2',
+                  'status': 'deployed',
+                  'algorithm': 'Classifier',
+                  'dataset': 'Fictional examples',
+                  'metrics': {},
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+        desktopLayout: true,
+      );
+      expect(find.textContaining('Not recorded'), findsWidgets);
+      expect(find.textContaining('0.71'), findsNothing);
+      expect(find.textContaining('%'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final role in UserRole.values) {
+    testWidgets(
+      '$role notifications group real dates and mark only unread rows on explicit action',
+      (tester) async {
+        final requests = <http.Request>[];
+        final now = DateTime.now().toUtc().toIso8601String();
+        final rows = <Map<String, dynamic>>[
+          {
+            'id': 'today-notice',
+            'title': 'Evidence report ready',
+            'created_at': now,
+            'read_at': null,
+          },
+          {
+            'id': 'earlier-notice',
+            'title': 'Job update',
+            'created_at': '2020-01-01T12:00:00Z',
+            'read_at': '2020-01-01T13:00:00Z',
+          },
+        ];
+        final base =
+            '/${role == UserRole.jobSeeker ? 'seeker' : role.apiValue}/notifications';
+        await showPage(
+          tester,
+          const AccountControls(page: 'notifications'),
+          MockClient((request) async {
+            requests.add(request);
+            if (request.method == 'POST') {
+              expectSync(request.url.path, '$base/today-notice/read');
+              rows.first['read_at'] = now;
+            } else {
+              expectSync(request.method, 'GET');
+              expectSync(request.url.path, base);
+            }
+            return http.Response(jsonEncode(rows), 200);
+          }),
+          role: role,
+          desktopLayout: true,
+        );
+        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Earlier'), findsOneWidget);
+        expect(requests.every((request) => request.method == 'GET'), isTrue);
+        await tester.tap(find.text('Mark all as read'));
+        await tester.pumpAndSettle();
+        expect(
+          requests.where((request) => request.method == 'POST'),
+          hasLength(1),
+        );
+        expect(find.text('Mark all as read'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Admin traces support enlarged text without inventing a model marker',
     (tester) async {
@@ -721,7 +819,7 @@ void main() {
       role: UserRole.recruiter,
     );
     expect(find.text('Your job was approved'), findsOneWidget);
-    await tester.tap(find.text('Mark read'));
+    await tester.tap(find.text('Mark all as read'));
     await tester.pumpAndSettle();
     expect(reads, contains('/recruiter/notifications/notice/read'));
     expect(reads.any((path) => path.startsWith('/seeker')), isFalse);

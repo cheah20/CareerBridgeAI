@@ -5,7 +5,13 @@ import 'glass.dart';
 
 /// Small context line, big title and one supporting sentence.
 class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.kicker, required this.title, this.subtitle, this.trailing});
+  const PageHeader({
+    super.key,
+    required this.kicker,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
 
   final String kicker;
   final String title;
@@ -16,24 +22,29 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = GlassTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: 24,
+      runSpacing: 16,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(kicker, style: TextStyle(fontSize: 15, color: t.textSub))),
-            ?trailing,
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(title, style: theme.textTheme.displaySmall?.copyWith(color: t.text)),
-        if (subtitle != null) ...[
-          const SizedBox(height: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Text(subtitle!, style: theme.textTheme.bodyMedium),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: trailing == null ? 640 : 540),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (kicker.isNotEmpty)
+                Text(kicker, style: TextStyle(fontSize: 14, color: t.textSub)),
+              const SizedBox(height: 6),
+              Text(title, style: theme.textTheme.displaySmall),
+              if (subtitle != null) ...[
+                const SizedBox(height: 6),
+                Text(subtitle!, style: theme.textTheme.bodyMedium),
+              ],
+            ],
           ),
-        ],
+        ),
+        ?trailing,
       ],
     );
   }
@@ -71,8 +82,12 @@ class StatStrip extends StatelessWidget {
                   // Thin dividers between columns and rows.
                   decoration: BoxDecoration(
                     border: Border(
-                      left: index % columns == 0 ? BorderSide.none : BorderSide(color: t.cardEdge),
-                      top: index < columns ? BorderSide.none : BorderSide(color: t.cardEdge),
+                      left: index % columns == 0
+                          ? BorderSide.none
+                          : BorderSide(color: t.cardEdge),
+                      top: index < columns
+                          ? BorderSide.none
+                          : BorderSide(color: t.cardEdge),
                     ),
                   ),
                   child: Padding(
@@ -80,7 +95,12 @@ class StatStrip extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(item.label, style: TextStyle(fontSize: 14, color: t.textSub), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          item.label,
+                          style: TextStyle(fontSize: 14, color: t.textSub),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 2),
                         Text(
                           item.value,
@@ -91,7 +111,14 @@ class StatStrip extends StatelessWidget {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                        Text(item.caption, style: theme.textTheme.bodySmall?.copyWith(color: t.textSub), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          item.caption,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: t.textSub,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
@@ -118,8 +145,15 @@ class CardHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: t.text))),
-          if (trailing != null) Text(trailing!, style: TextStyle(fontSize: 12, color: t.textFaint)),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: t.text),
+            ),
+          ),
+          if (trailing != null)
+            Text(trailing!, style: TextStyle(fontSize: 12, color: t.textFaint)),
         ],
       ),
     );
@@ -128,7 +162,12 @@ class CardHeader extends StatelessWidget {
 
 /// Placeholder for a feature that a later phase will build.
 class ComingSoonPage extends StatelessWidget {
-  const ComingSoonPage({super.key, required this.title, required this.description, required this.phase});
+  const ComingSoonPage({
+    super.key,
+    required this.title,
+    required this.description,
+    required this.phase,
+  });
 
   final String title;
   final String description;
@@ -140,7 +179,11 @@ class ComingSoonPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageHeader(kicker: 'Coming in $phase', title: title, subtitle: description),
+        PageHeader(
+          kicker: 'Coming in $phase',
+          title: title,
+          subtitle: description,
+        ),
         const SizedBox(height: 20),
         GlassCard(
           child: Row(

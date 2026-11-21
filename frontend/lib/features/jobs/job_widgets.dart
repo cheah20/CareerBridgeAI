@@ -216,29 +216,7 @@ Widget statusChip(dynamic status) {
     'published': 'Published',
     'closed': 'Closed',
   };
-  return Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const Icon(Icons.info_outline, size: 16),
-      const SizedBox(width: 4),
-      Flexible(
-        child: GlassChip(
-          label: labels[status] ?? 'Status unavailable',
-          color: switch (status) {
-            'verified' ||
-            'published' ||
-            'hired' ||
-            'completed' => Colors.green.shade800,
-            'rejected' || 'failed' || 'disabled' => Colors.red.shade800,
-            'pending' ||
-            'pending_review' ||
-            're_review' => Colors.orange.shade900,
-            _ => null,
-          },
-        ),
-      ),
-    ],
-  );
+  return GlassChip(label: labels[status] ?? 'Status unavailable');
 }
 
 class JobEmptyState extends StatelessWidget {

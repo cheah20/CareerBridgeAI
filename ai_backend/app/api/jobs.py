@@ -159,6 +159,11 @@ def applicant(application_id: UUID, company_id: CompanyId):
     return {"application": a, "skills": skills}
 
 
+@recruiter.get("/applications/{application_id}/history", response_model=list[s.History])
+def recruiter_history(application_id: UUID, company_id: CompanyId, limit: Limit = 20, offset: Offset = 0):
+    return store.history(application_id, limit, offset, company_id)
+
+
 @recruiter.put("/applications/{application_id}/status", response_model=s.Application)
 def change_status(application_id: UUID, company_id: CompanyId, body: s.StatusChange):
     store.application(application_id, company_id)

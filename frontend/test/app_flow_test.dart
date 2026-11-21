@@ -53,6 +53,53 @@ void main() {
     expect(find.byKey(const Key('bottom-nav')), findsNothing);
   });
 
+  testWidgets('sidebar brand fits its row at normal and enlarged text sizes', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester, const Size(1280, 860));
+    container.read(routerProvider).go('/login');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('preview-recruiter')));
+    await tester.tap(find.byKey(const Key('preview-recruiter')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final brand = find.text('CareerBridge');
+    final row = find.ancestor(of: brand, matching: find.byType(Row)).first;
+    final brandRow = tester.widget<Row>(row);
+    final width = tester.getSize(row).width;
+    final theme = Theme.of(tester.element(brand));
+
+    for (final scale in [1.0, 2.0]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(width: width, child: brandRow),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final rowBounds = tester.getRect(find.byWidget(brandRow));
+      final brandBox = tester.renderObject<RenderBox>(
+        find.text('CareerBridge'),
+      );
+      final brandBounds = Rect.fromPoints(
+        brandBox.localToGlobal(Offset.zero),
+        brandBox.localToGlobal(brandBox.size.bottomRight(Offset.zero)),
+      );
+      expect(brandBounds.left, greaterThanOrEqualTo(rowBounds.left));
+      expect(brandBounds.right, lessThanOrEqualTo(rowBounds.right + 0.01));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('theme toggle switches between the light page and dark glass', (
     tester,
   ) async {

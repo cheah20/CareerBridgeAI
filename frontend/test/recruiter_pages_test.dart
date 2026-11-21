@@ -1,4 +1,5 @@
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/features/recruiter/applicant_detail_page.dart';
 import 'package:careerbridge_ai/features/recruiter/applicant_manage_page.dart';
 import 'package:careerbridge_ai/features/recruiter/applicants_page.dart';
@@ -88,7 +89,7 @@ Future<RecruiterSample> pumpAt(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     MaterialApp.router(
-      theme: ThemeData(extensions: const [GlassTokens.paper]),
+      theme: buildAppTheme(GlassTokens.paper),
       routerConfig: router,
     ),
   );
@@ -128,8 +129,8 @@ void main() {
     ];
     for (var i = 1; i < names.length; i++) {
       expect(
-        tester.getTopLeft(find.text(names[i - 1])).dy,
-        lessThan(tester.getTopLeft(find.text(names[i])).dy),
+        tester.getTopLeft(find.text(names[i - 1]).first).dy,
+        lessThan(tester.getTopLeft(find.text(names[i]).first).dy),
       );
     }
     expect(find.text('Match'), findsNothing);
@@ -137,22 +138,15 @@ void main() {
     expect(find.textContaining('%'), findsNothing);
     expect(find.textContaining('Ranked'), findsNothing);
     expect(find.text('Education'), findsNothing);
-    // the status filter and the table column
-    expect(find.text('Status'), findsNWidgets(2));
-    expect(find.text('Flutter: Proven at work'), findsOneWidget);
-    expect(find.text('Dart: Listed only'), findsOneWidget);
-    expect(find.text('Dart: Not shown'), findsNWidgets(3));
-
+    expect(find.text('Stage'), findsOneWidget);
+    expect(find.textContaining('skills shown'), findsWidgets);
     expect(find.byKey(const Key('skill-filter')), findsNothing);
     expect(find.text('Skill'), findsNothing);
-
-    await tester.tap(find.byType(DropdownButtonFormField<AppStatus?>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Applied').last);
+    await tester.tap(find.text('Applied 2'));
     await tester.pumpAndSettle();
     expect(find.text('2 applicants'), findsOneWidget);
-    expect(find.text('Danial Example'), findsOneWidget);
-    expect(find.text('Hafiz Example'), findsOneWidget);
+    expect(find.text('Danial Example'), findsWidgets);
+    expect(find.text('Hafiz Example'), findsWidgets);
   });
 
   testWidgets('weaker evidence never hides or moves an earlier application', (
@@ -171,21 +165,24 @@ void main() {
     expect(s.applicantsFor(1).map((a) => a.id), [4, 1, 3, 2]);
     expect(find.text('4 applicants'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Hafiz Example')).dy,
-      lessThan(tester.getTopLeft(find.text('Aina Example')).dy),
+      tester.getTopLeft(find.text('Hafiz Example').first).dy,
+      lessThan(tester.getTopLeft(find.text('Aina Example').first).dy),
     );
-    expect(find.widgetWithText(TextButton, 'Interview'), findsNWidgets(4));
-    expect(find.widgetWithText(TextButton, 'Reject'), findsNWidgets(4));
+    expect(find.text('Showing 1–4 of 4'), findsOneWidget);
+    expect(
+      find.widgetWithText(FilledButton, 'Open application'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('skill-filter')), findsNothing);
     expect(find.text('4 applicants'), findsOneWidget);
-    expect(find.text('Hafiz Example'), findsOneWidget);
+    expect(find.text('Hafiz Example'), findsWidgets);
   });
 
   testWidgets(
     'detail shows each required skill with checkable evidence and no rank',
     (tester) async {
       await pumpAt(tester, '/recruiter/applicants/1');
-      expect(find.text('Required skill evidence'), findsOneWidget);
+      expect(find.text('Skill evidence'), findsOneWidget);
       for (final skill in ['Flutter', 'Dart', 'REST API', 'Git', 'Firebase']) {
         expect(find.text(skill), findsOneWidget);
       }
@@ -307,7 +304,7 @@ void main() {
 
   testWidgets('company profile edits are saved', (tester) async {
     final s = await pumpAt(tester, '/recruiter/company');
-    await tester.tap(find.text('Edit profile'));
+    await tester.tap(find.text('Edit company'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('company-name')),
@@ -316,6 +313,6 @@ void main() {
     await tester.tap(find.text('Save profile'));
     await tester.pumpAndSettle();
     expect(s.company.name, 'Example Logistics Sdn Bhd');
-    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.text('Edit company'), findsOneWidget);
   });
 }

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/glass.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
 import 'job_helper_settings.dart';
+import '../shell/notification_count.dart';
 
 class AccountControls extends ConsumerStatefulWidget {
   const AccountControls({super.key, required this.page});
@@ -91,7 +94,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   }
 
   String get _path => widget.page == 'notifications'
-      ? '/${ref.read(sessionProvider).role == UserRole.recruiter ? 'recruiter' : 'seeker'}/notifications'
+      ? '/${ref.read(sessionProvider).role!.apiValue == 'job_seeker' ? 'seeker' : ref.read(sessionProvider).role!.apiValue}/notifications'
       : '/bug-reports';
 
   Future<void> _load() async {
@@ -124,6 +127,9 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         await ref.read(jobsApiProvider).call(path, method: method, body: body);
       }
       if (widget.page != 'settings') await _load();
+      if (widget.page == 'notifications') {
+        ref.invalidate(unreadNotificationCountProvider);
+      }
       if (mounted) {
         setState(() {
           _message = 'Your request was received.';
@@ -168,6 +174,78 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
     }
   }
 
+  Future<void> _markAll() async {
+    setState(() => _busy = true);
+    try {
+      for (final row in _rows.where((row) => row['read_at'] == null)) {
+        if (!mounted) return;
+        if (!ref.read(sessionProvider).isPreview) {
+          await ref
+              .read(jobsApiProvider)
+              .call('$_path/${row['id']}/read', method: 'POST');
+        }
+      }
+      await _load();
+      ref.invalidate(unreadNotificationCountProvider);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _message =
+              'Some notifications could not be marked as read. Try again.';
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  bool _today(dynamic row) {
+    final date = DateTime.tryParse('${row['created_at']}')?.toLocal();
+    final now = DateTime.now();
+    return date != null &&
+        date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+  }
+
+  Widget _notifications() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final today in [true, false])
+        if (_rows.any((row) => _today(row) == today)) ...[
+          const SizedBox(height: 24),
+          Text(
+            today ? 'Today' : 'Earlier',
+            style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+          ),
+          const SizedBox(height: 10),
+          GlassCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final row in _rows.where((row) => _today(row) == today))
+                  NotificationListItem(
+                    title: '${row['title'] ?? 'Notification'}',
+                    body: '${row['body'] ?? ''}',
+                    time: displayDate(row['created_at']),
+                    kind: '${row['kind']}'.contains('interview')
+                        ? 'INT'
+                        : '${row['kind']}'.contains('report')
+                        ? 'REP'
+                        : '${row['kind']}'.contains('job')
+                        ? 'JOB'
+                        : 'NEW',
+                    unread: row['read_at'] == null,
+                    onTap: _busy || row['read_at'] != null
+                        ? null
+                        : () => _send('$_path/${row['id']}/read'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
@@ -181,13 +259,23 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
             'notifications' => 'Notifications',
             _ => 'Help and bug reports',
           },
-          trailing: widget.page == 'settings'
+          trailing: widget.page == 'notifications'
+              ? AvailableAction(
+                  label: 'Mark all as read',
+                  onPressed:
+                      !_busy && _rows.any((row) => row['read_at'] == null)
+                      ? _markAll
+                      : null,
+                )
+              : widget.page == 'settings'
               ? null
               : OutlinedButton(
                   onPressed: _busy ? null : _load,
                   child: const Text('Refresh or retry'),
                 ),
-          subtitle: session.isPreview
+          subtitle: widget.page == 'notifications'
+              ? '${_rows.where((row) => row['read_at'] == null).length} unread. Choose which ones you get in Settings.'
+              : session.isPreview
               ? 'Sample data'
               : 'You choose what to send.',
         ),
@@ -253,7 +341,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
             ),
           ],
           if (!_busy && _rows.isEmpty) const Text('Nothing here yet.'),
-          for (final row in _rows)
+          if (widget.page == 'notifications') _notifications(),
+          for (final row in widget.page == 'notifications' ? [] : _rows)
             ListTile(
               title: Text(
                 '${row['description'] ?? row['title'] ?? row['kind'] ?? 'Notification'}',

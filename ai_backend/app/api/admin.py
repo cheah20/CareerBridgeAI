@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
 from app.agents import admin_patrol
-from app.api.seeker import signed_in_seeker
+from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core.security import get_current_user, require_role
 from app.db import admin_store
 from app.db import supabase as db
@@ -149,6 +149,22 @@ def request_deletion(user: User):
 @router.delete("/account/deletion-request")
 def cancel_deletion(user: User):
     return db.rpc("request_account_deletion", actor=str(user.id), cancel=True)
+
+
+@router.get("/admin/notifications", dependencies=[Depends(signed_in_admin)])
+def admin_notifications(user: Admin):
+    return db.select("notifications", user_id=db.eq(user.id),
+                     select="id,kind,title,body,link,read_at,created_at", order="created_at.desc,id.asc", limit="100")
+
+
+@router.post("/admin/notifications/{notification}/read", dependencies=[Depends(signed_in_admin)])
+def admin_mark_read(notification: UUID, user: Admin):
+    row = db.one("notifications", id=db.eq(notification), user_id=db.eq(user.id), select="id,read_at")
+    if row is None:
+        raise HTTPException(404, "Notification not found.")
+    if row["read_at"] is None:
+        db.update("notifications", {"read_at": datetime.now(UTC).isoformat()}, id=db.eq(notification), user_id=db.eq(user.id), read_at="is.null")
+    return {"read": True}
 
 
 @router.get("/seeker/notifications")

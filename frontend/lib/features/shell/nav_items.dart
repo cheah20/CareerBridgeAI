@@ -27,11 +27,20 @@ class NavItem {
 }
 
 /// Items shown in the sidebar: the Testing and Developer groups exist in debug builds only.
-List<NavItem> navItemsFor(UserRole role) => [
-  for (final item in navItemsByRole[role]!)
-    if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer'))
-      item,
-];
+List<NavItem> navItemsFor(UserRole role) {
+  final items = <NavItem>[
+    for (final item in navItemsByRole[role]!)
+      if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer'))
+        item,
+  ];
+  if (role == UserRole.admin) {
+    const groups = ['Admin', 'Reviews', 'AI', 'System'];
+    return [
+      for (final group in groups) ...items.where((item) => item.group == group),
+    ];
+  }
+  return items;
+}
 
 /// Navigation for each role.
 const Map<UserRole, List<NavItem>> navItemsByRole = {
@@ -178,22 +187,28 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
   ],
   UserRole.admin: [
     NavItem(
+      path: '/admin/notifications',
+      label: 'Notifications',
+      icon: Icons.notifications_outlined,
+      group: 'System',
+    ),
+    NavItem(
       path: '/admin/standing-rules',
       label: 'Standing rules',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'AI',
     ),
     NavItem(
       path: '/admin/reviews',
       label: 'Review list',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'Reviews',
     ),
     NavItem(
       path: '/admin/trace',
       label: 'Agent trace',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'AI',
     ),
     NavItem(
       path: '/admin',
@@ -213,7 +228,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       path: '/admin/companies',
       label: 'Company verification',
       icon: Icons.verified_outlined,
-      group: 'Governance',
+      group: 'Reviews',
       description: 'Review company information and proof documents, then verify or reject.',
       phase: 'Phase 5',
     ),
@@ -221,13 +236,13 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       path: '/admin/jobs',
       label: 'Job review',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'Reviews',
       description: 'Review new job postings and govern published content.',
       phase: 'Phase 4',
     ),
     NavItem(
       path: '/admin/models',
-      label: 'AI models & datasets',
+      label: 'Models & datasets',
       icon: Icons.model_training_outlined,
       group: 'AI',
       description: 'Datasets, training, evaluation metrics, model versions, deployment and rollback.',

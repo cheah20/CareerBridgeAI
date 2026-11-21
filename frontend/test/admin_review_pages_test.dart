@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:flutter/material.dart';
@@ -194,22 +195,15 @@ void main() {
         );
         expect(decisions, index < waiting ? findsOneWidget : findsNothing);
       }
-      final chips = tester.widgetList<GlassChip>(find.byType(GlassChip));
-      expect(
-        chips.where((chip) => chip.label == 'Rejected').single.color,
-        isNotNull,
-      );
-      expect(
-        chips
-            .where(
-              (chip) =>
-                  chip.label ==
-                  (page == 'companies' ? 'Verified' : 'Published'),
-            )
-            .single
-            .color,
-        isNotNull,
-      );
+      // status chips carry their own colour from the shared map, never neutral
+      final labels = tester
+          .widgetList<StatusChip>(find.byType(StatusChip))
+          .map((chip) => chip.label)
+          .toSet();
+      for (final label in ['Rejected', page == 'companies' ? 'Verified' : 'Published']) {
+        expect(labels, contains(label));
+        expect(StatusChip.colors[label], isNot(equals(StatusChip.neutral)));
+      }
       expect(tester.takeException(), isNull);
     });
   }

@@ -5,6 +5,7 @@ import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import 'recruiter_parts.dart';
 import 'recruiter_sample.dart';
 
@@ -30,8 +31,7 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
         PageHeader(
           kicker: 'Recruiter',
           title: 'Company profile',
-          subtitle:
-              'Job seekers see these details on every job you post. The Admin checks them before your jobs go live.',
+          subtitle: 'Job seekers see these details on every job you post. The Admin checks them before your jobs go live.',
           trailing: const GlassChip(label: 'Sample data'),
         ),
         const SizedBox(height: Gaps.section),
@@ -46,7 +46,10 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
             },
           )
         else
-          _CompanyView(company: _s.company, onEdit: () => setState(() => _editing = true)),
+          _CompanyView(
+            company: _s.company,
+            onEdit: () => setState(() => _editing = true),
+          ),
       ],
     );
   }
@@ -71,95 +74,95 @@ class _CompanyView extends StatelessWidget {
       ('Work arrangement', c.workArrangement),
       ('Benefits', c.benefits.isEmpty ? 'None listed' : c.benefits.join(', ')),
     ];
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassCard(
+          radius: 20,
+          padding: const EdgeInsets.all(28),
+          child: Row(
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: t.ink, borderRadius: BorderRadius.circular(12)),
-                child: Text(
-                  c.name.isEmpty ? '?' : c.name[0],
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: t.inkText),
+              InitialsAvatar(name: c.name, size: 80, tile: true),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.name,
+                      style: Theme.of(context).textTheme.displaySmall
+                          ?.copyWith(fontSize: 30),
+                    ),
+                    GlassChip(
+                      label: c.verified ? 'Verified' : 'Waiting review',
+                    ),
+                    Text('${c.industry} · ${c.website}'),
+                  ],
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(child: TwoLines(c.name, c.industry)),
-              GlassChip(
-                label: c.verified ? 'Verified' : 'Waiting for Admin',
-                color: c.verified ? t.success : t.warning,
+              FilledButton(
+                onPressed: onEdit,
+                child: const Text('Edit company'),
               ),
             ],
           ),
-          if (c.verified) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Proof document approved by the Admin on ${shortDate(c.verifiedOn)}.',
-              style: TextStyle(fontSize: 14, color: t.textSub),
-            ),
-          ],
-          const SizedBox(height: 20),
-          for (final (label, value) in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 180,
-                    child: Text(
-                      label,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.textSub),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(value, style: TextStyle(fontSize: 15, color: t.text)),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: t.row, borderRadius: BorderRadius.circular(10)),
+        ),
+        const SizedBox(height: 24),
+        TwoPane(
+          main: GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final (i, (heading, body)) in [
-                  ('About the company', c.about),
-                  ('Culture and values', c.culture),
-                  ('Mission and vision', c.vision),
-                ].indexed) ...[
-                  if (i > 0) const SizedBox(height: 14),
-                  Text(
-                    heading,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.text),
+                const CardHeader(title: 'About'),
+                Text(c.about),
+                const SizedBox(height: 20),
+                KeyFactsGrid(
+                  facts: Map.fromEntries(
+                    rows.map((row) => MapEntry(row.$1, row.$2)),
                   ),
-                  const SizedBox(height: 4),
-                  Text(body, style: TextStyle(fontSize: 15, height: 1.5, color: t.textSub)),
+                ),
+                if (c.culture.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const CardHeader(title: 'Culture and values'),
+                  Text(c.culture),
+                ],
+                if (c.vision.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const CardHeader(title: 'Mission and vision'),
+                  Text(c.vision),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: onEdit,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('Edit profile'),
+          side: GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CardHeader(title: 'Proof of registration'),
+                if (c.verified)
+                  Text(
+                    'Proof document approved by the Admin on ${shortDate(c.verifiedOn)}.',
+                    style: TextStyle(color: t.textSub),
+                  ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Sample data. Sign in to replace proof or change automatic report settings.',
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _CompanyForm extends StatefulWidget {
-  const _CompanyForm({required this.company, required this.onCancel, required this.onSaved});
+  const _CompanyForm({
+    required this.company,
+    required this.onCancel,
+    required this.onSaved,
+  });
 
   final Company company;
   final VoidCallback onCancel;
@@ -187,13 +190,22 @@ class _CompanyFormState extends State<_CompanyForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _address, _website, _email, _about, _culture, _vision]) {
+    for (final c in [
+      _name,
+      _address,
+      _website,
+      _email,
+      _about,
+      _culture,
+      _vision,
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  String? _required(String? v) => (v ?? '').trim().isEmpty ? 'Fill this in.' : null;
+  String? _required(String? v) =>
+      (v ?? '').trim().isEmpty ? 'Fill this in.' : null;
 
   void _save() {
     if (!_form.currentState!.validate()) return;
@@ -222,7 +234,12 @@ class _CompanyFormState extends State<_CompanyForm> {
     setState(() => onPicked(picked.map((f) => f.name).join(', ')));
   }
 
-  Widget _upload(String label, String? chosen, bool many, ValueChanged<String> onPicked) {
+  Widget _upload(
+    String label,
+    String? chosen,
+    bool many,
+    ValueChanged<String> onPicked,
+  ) {
     final t = GlassTokens.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +251,10 @@ class _CompanyFormState extends State<_CompanyForm> {
           label: Text(many ? 'Choose photos' : 'Choose logo'),
         ),
         const SizedBox(height: 6),
-        Text(chosen ?? 'No file chosen', style: TextStyle(fontSize: 14, color: t.textSub)),
+        Text(
+          chosen ?? 'No file chosen',
+          style: TextStyle(fontSize: 14, color: t.textSub),
+        ),
       ],
     );
   }
@@ -259,7 +279,10 @@ class _CompanyFormState extends State<_CompanyForm> {
                 isExpanded: true,
                 initialValue: _industry,
                 decoration: const InputDecoration(labelText: 'Industry'),
-                items: [for (final i in industries) DropdownMenuItem(value: i, child: Text(i))],
+                items: [
+                  for (final i in industries)
+                    DropdownMenuItem(value: i, child: Text(i)),
+                ],
                 onChanged: (v) => _industry = v!,
               ),
             ),
@@ -269,7 +292,10 @@ class _CompanyFormState extends State<_CompanyForm> {
                 isExpanded: true,
                 initialValue: _size,
                 decoration: const InputDecoration(labelText: 'Company size'),
-                items: [for (final s in companySizes) DropdownMenuItem(value: s, child: Text(s))],
+                items: [
+                  for (final s in companySizes)
+                    DropdownMenuItem(value: s, child: Text(s)),
+                ],
                 onChanged: (v) => _size = v!,
               ),
               TextFormField(
@@ -286,8 +312,11 @@ class _CompanyFormState extends State<_CompanyForm> {
               ),
               TextFormField(
                 controller: _email,
-                decoration: const InputDecoration(labelText: 'Contact email for applicants'),
-                validator: (v) => (v ?? '').contains('@') ? null : 'Enter an email address.',
+                decoration: const InputDecoration(
+                  labelText: 'Contact email for applicants',
+                ),
+                validator: (v) =>
+                    (v ?? '').contains('@') ? null : 'Enter an email address.',
               ),
             ),
             const SizedBox(height: 16),
@@ -295,7 +324,9 @@ class _CompanyFormState extends State<_CompanyForm> {
               controller: _about,
               minLines: 3,
               maxLines: 5,
-              decoration: const InputDecoration(labelText: 'About the company (2–3 sentences)'),
+              decoration: const InputDecoration(
+                labelText: 'About the company (2–3 sentences)',
+              ),
               validator: _required,
             ),
             const SizedBox(height: 16),
@@ -304,19 +335,33 @@ class _CompanyFormState extends State<_CompanyForm> {
                 controller: _culture,
                 minLines: 2,
                 maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Culture and values'),
+                decoration: const InputDecoration(
+                  labelText: 'Culture and values',
+                ),
               ),
               TextFormField(
                 controller: _vision,
                 minLines: 2,
                 maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Mission and vision'),
+                decoration: const InputDecoration(
+                  labelText: 'Mission and vision',
+                ),
               ),
             ),
             const SizedBox(height: 20),
             FieldPair(
-              _upload('Logo (square image, up to 2 MB)', _logo, false, (v) => _logo = v),
-              _upload('Office or workspace photos', _photos, true, (v) => _photos = v),
+              _upload(
+                'Logo (square image, up to 2 MB)',
+                _logo,
+                false,
+                (v) => _logo = v,
+              ),
+              _upload(
+                'Office or workspace photos',
+                _photos,
+                true,
+                (v) => _photos = v,
+              ),
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -324,8 +369,13 @@ class _CompanyFormState extends State<_CompanyForm> {
               child: DropdownButtonFormField<String>(
                 isExpanded: true,
                 initialValue: _arrangement,
-                decoration: const InputDecoration(labelText: 'Work arrangement'),
-                items: [for (final w in workArrangements) DropdownMenuItem(value: w, child: Text(w))],
+                decoration: const InputDecoration(
+                  labelText: 'Work arrangement',
+                ),
+                items: [
+                  for (final w in workArrangements)
+                    DropdownMenuItem(value: w, child: Text(w)),
+                ],
                 onChanged: (v) => _arrangement = v!,
               ),
             ),
@@ -339,16 +389,24 @@ class _CompanyFormState extends State<_CompanyForm> {
                   FilterChip(
                     label: Text(b),
                     selected: _benefits.contains(b),
-                    onSelected: (on) => setState(() => on ? _benefits.add(b) : _benefits.remove(b)),
+                    onSelected: (on) => setState(
+                      () => on ? _benefits.add(b) : _benefits.remove(b),
+                    ),
                   ),
               ],
             ),
             const SizedBox(height: 24),
             Row(
               children: [
-                FilledButton(onPressed: _save, child: const Text('Save profile')),
+                FilledButton(
+                  onPressed: _save,
+                  child: const Text('Save profile'),
+                ),
                 const SizedBox(width: 12),
-                OutlinedButton(onPressed: widget.onCancel, child: const Text('Cancel')),
+                OutlinedButton(
+                  onPressed: widget.onCancel,
+                  child: const Text('Cancel'),
+                ),
               ],
             ),
           ],

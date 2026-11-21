@@ -232,6 +232,7 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/recruiter/support' => const AccountControls(page: 'support'),
     '/seeker/settings' ||
     '/recruiter/settings' => const AccountControls(page: 'settings'),
+    '/admin/notifications' ||
     '/recruiter/notifications' ||
     '/seeker/notifications' => const AccountControls(page: 'notifications'),
     '/recruiter/interviews' => const RecruiterWorkspace(

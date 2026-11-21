@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
@@ -1159,14 +1160,112 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       );
     }
     if (value is Map && widget.page == 'models') {
+      final versions = (value['versions'] as List? ?? [])
+          .whereType<Map>()
+          .toList();
+      final live = versions
+          .where((row) => row['version'] == value['deployed'])
+          .firstOrNull;
+      String recorded(dynamic number) =>
+          number is num ? '$number' : 'Not recorded';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Live version: ${value['deployed'] ?? 'Model unavailable'}'),
-          const Text(
-            'Registry state does not establish which model a run used.',
+          Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: const Color(0xFF111827),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: DefaultTextStyle(
+              style: Theme.of(context).textTheme.bodyMedium!
+                  .copyWith(color: Colors.white),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Live now'),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Live version: ${value['deployed'] ?? 'Model unavailable'}',
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Method: ${live?['algorithm'] ?? 'Not recorded'}'),
+                  Text('Data: ${live?['dataset'] ?? 'Not recorded'}'),
+                  Text('Live since: ${displayDate(live?['deployed_at'])}'),
+                  const Divider(height: 40, color: Color(0xFF2C3546)),
+                  KeyFactsGrid(
+                    inverse: true,
+                    facts: {
+                      'Accuracy on held-out examples': recorded(
+                        live?['metrics'] is Map
+                            ? live!['metrics']['accuracy']
+                            : null,
+                      ),
+                      'Roles covered': recorded(live?['roles_covered']),
+                      'Previous version':
+                          value['rollback_to'] ?? 'Not recorded',
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Registry state does not establish which model a run used.',
+                  ),
+                ],
+              ),
+            ),
           ),
-          _value(value['versions'] ?? []),
+          const SizedBox(height: 24),
+          const CardHeader(title: 'Version history'),
+          ReviewDataTable(
+            headings: const [
+              'Version',
+              'Method and data',
+              'Recorded',
+              'Actions',
+            ],
+            total: versions.length,
+            rows: [
+              for (final row in versions)
+                [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Version ${_text(row['version'])}'),
+                      StatusChip(
+                        label: row['version'] == value['deployed']
+                            ? 'Live'
+                            : 'Previous',
+                      ),
+                    ],
+                  ),
+                  SizedBox(
+                    width: 260,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${row['algorithm'] ?? 'Not recorded'} · ${row['dataset'] ?? 'Not recorded'}',
+                        ),
+                        if (row['metrics'] is Map)
+                          for (final metric in (row['metrics'] as Map).entries)
+                            if (metric.value is num)
+                              Text(
+                                '${_label('${metric.key}')}: ${metric.value}',
+                              ),
+                      ],
+                    ),
+                  ),
+                  Text(displayDate(row['created_at'])),
+                  Wrap(spacing: 8, children: _actions(row)),
+                ],
+            ],
+          ),
         ],
       );
     }
@@ -1367,7 +1466,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'companies' => 'Company verification',
             'jobs' => 'Job review',
             'trace' => 'Agent traces',
-            'models' => 'AI models & datasets',
+            'models' => 'Models & datasets',
             'overview' => 'Admin overview',
             'monitoring' => 'Alerts & API usage',
             'standing-rules' => 'Standing rules',
