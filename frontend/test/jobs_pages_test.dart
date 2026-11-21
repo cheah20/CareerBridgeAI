@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
-import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/jobs/applications_page.dart';
@@ -403,17 +403,63 @@ Widget recruiter(String page) => RecruiterWorkspace(
 );
 
 void main() {
-  for (final page in ['applicants', 'detail', 'company']) {
+  for (final page in [
+    'home',
+    'jobs',
+    'new',
+    'edit',
+    'interviews',
+    'applicants',
+    'detail',
+    'company',
+  ]) {
     testWidgets('$page fits the content beside the sidebar at 1280 pixels', (
       tester,
     ) async {
       final server = ContractServer();
       await pumpPage(tester, recruiter(page), server, desktopLayout: true);
+      if (page == 'jobs') {
+        await press(tester, 'Post a job');
+        expect(
+          find.widgetWithText(FilledButton, 'Save changes'),
+          findsOneWidget,
+        );
+      }
       expect(tester.takeException(), isNull);
       expect(server.writes, isEmpty);
       expect(find.text('Preview sample'), findsNothing);
     });
   }
+
+  testWidgets('job matches and job details fit at 1280 pixels', (tester) async {
+    await pumpPage(
+      tester,
+      const JobBrowsePage(),
+      ContractServer(),
+      role: UserRole.jobSeeker,
+      desktopLayout: true,
+    );
+    await tester.tap(find.text('View job').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a resume'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('applications and application details fit at 1280 pixels', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      const ApplicationsPage(),
+      ContractServer(),
+      role: UserRole.jobSeeker,
+      desktopLayout: true,
+    );
+    await tester.tap(find.text('Sample engineer').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Status history'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final role in [UserRole.jobSeeker, UserRole.recruiter]) {
     testWidgets('$role desktop page supports enlarged text', (tester) async {
@@ -486,21 +532,22 @@ void main() {
       await pumpPage(tester, const ApplicationsPage(), server);
       await tester.tap(find.text('Sample engineer'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Interview mode:'), findsNothing);
+      expect(find.text('Interview mode'), findsNothing);
       expect(find.textContaining('Interview: Not recorded'), findsNothing);
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
       expect(
         find.widgetWithText(OutlinedButton, 'Withdraw application'),
         findsOneWidget,
       );
-      expect(find.widgetWithText(OutlinedButton, 'Answer'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Answer'), findsOneWidget);
       expect(find.textContaining('applied ·'), findsNothing);
-      expect(find.widgetWithText(GlassChip, 'Applied'), findsNWidgets(2));
+      expect(find.widgetWithText(StatusChip, 'Applied'), findsNWidgets(2));
       await press(tester, 'Back to applications');
       server.status = 'interview';
       await tester.tap(find.text('Sample engineer'));
       await tester.pumpAndSettle();
-      expect(find.text('Interview mode: video'), findsOneWidget);
+      expect(find.text('Interview mode'), findsOneWidget);
+      expect(find.text('video'), findsOneWidget);
     },
   );
 
@@ -774,14 +821,8 @@ void main() {
       await press(tester, 'Withdraw application');
       await press(tester, 'Confirm');
       expect(server.status, 'withdrawn');
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Withdraw application'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Withdraw application'), findsNothing);
+      expect(server.writes.length, 2);
     },
   );
   testWidgets(
@@ -1113,8 +1154,9 @@ void main() {
             JobsApi(SeekerApi(client, () => null)),
           ),
         ],
-        child: const MaterialApp(
-          home: Scaffold(body: JobBrowsePage(public: true)),
+        child: MaterialApp(
+          theme: buildAppTheme(GlassTokens.paper),
+          home: const Scaffold(body: JobBrowsePage(public: true)),
         ),
       ),
     );

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from threading import Lock
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -57,6 +58,13 @@ class EmailSettings(Input):
     enabled: bool
 
 
+class ModelChange(Input):
+    current_version: str | None = Field(max_length=40)
+    target_version: str = Field(max_length=40)
+    reason: str = Field(default="", max_length=3000)
+
+
+_model_change_lock = Lock()
 Version = Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
 
 
@@ -206,22 +214,34 @@ def models(user: Admin):
 
 
 @router.post("/admin/models/{version}/deploy")
-def deploy_model(version: Version, user: Admin):
-    return _change_model("deploy", version, user)
+def deploy_model(version: Version, user: Admin, body: ModelChange | None = None):
+    return _change_model("deploy", version, user, body)
 
 
 @router.post("/admin/models/rollback")
-def rollback_model(user: Admin):
-    return _change_model("rollback", None, user)
+def rollback_model(user: Admin, body: ModelChange | None = None):
+    return _change_model("rollback", None, user, body)
 
 
-def _change_model(action, version, user):
+def _change_model(action, version, user, body):
+    with _model_change_lock:
+        return _apply_model_change(action, version, user, body)
+
+
+def _apply_model_change(action, version, user, body):
     reg = registry.load()
     target = version if action == "deploy" else registry.rollback_target(reg)
     if target is None or not registry.has(reg, target):
         raise HTTPException(404, "Model version not found.")
     if target == reg["deployed"]:
         raise HTTPException(409, "This version is already live.")
+    if body is None:
+        raise HTTPException(422, "Compare the current and target versions before confirming.")
+    if body.current_version != reg["deployed"] or body.target_version != target:
+        raise HTTPException(409, "The live or target version changed. Refresh and compare again.")
+    entry = next(row for row in reg["versions"] if row["version"] == target)
+    if registry.needs_reason(registry.deployed_entry(reg), entry) and len(body.reason.strip()) < 10:
+        raise HTTPException(422, "Enter a reason of at least 10 characters.")
     # the audit row is written before the live model changes
     db.rpc("record_model_change", actor=str(user.id), action=action, version=target, previous=reg["deployed"])
     registry.change(reg, action, target)

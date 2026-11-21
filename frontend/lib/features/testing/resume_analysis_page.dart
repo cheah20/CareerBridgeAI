@@ -9,6 +9,7 @@ import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
 import 'analysis_result_view.dart';
 import 'testing_api.dart';
@@ -362,7 +363,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                 : 'Testing mode',
             title: 'Resume analysis',
             subtitle: 'Upload a resume, choose the job you are aiming for, and see how it fits.',
-            trailing: GlassChip(
+            trailing: StatusChip(
               label:
                   ref.watch(sessionProvider).isLoggedIn &&
                       !ref.watch(sessionProvider).isPreview

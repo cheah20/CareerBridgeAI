@@ -10,6 +10,7 @@ import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -69,6 +70,99 @@ Future<void> showPage(
 }
 
 void main() {
+  for (final page in [
+    'overview',
+    'users',
+    'monitoring',
+    'trace',
+    'standing-rules',
+    'bug-reports',
+  ]) {
+    testWidgets('admin $page fits beside the sidebar at 1280 pixels', (
+      tester,
+    ) async {
+      final client = MockClient((request) async {
+        expectSync(request.method, 'GET');
+        final Object data = switch (request.url.path) {
+          '/admin/dashboard' => {
+            'pending_companies': 2,
+            'pending_jobs': 3,
+            'ai_usage': {'available': false},
+          },
+          '/admin/patrol' => {'last_pass': null},
+          '/admin/models' => {'deployed': null, 'versions': []},
+          '/admin/agent-traces' => [
+            {'id': 'trace', 'kind': 'career_coach', 'status': 'completed'},
+          ],
+          '/admin/standing-rules' => [
+            {'id': 'rule', 'scope': 'approval', 'version': 2, 'enabled': false},
+          ],
+          '/admin/bug-reports' => [
+            {
+              'id': 'issue',
+              'description': 'Saved details did not appear',
+              'status': 'investigating',
+            },
+          ],
+          '/admin/users' => [
+            {
+              'id': 'user',
+              'full_name': 'Example Person',
+              'role': 'recruiter',
+              'account_status': 'active',
+            },
+          ],
+          '/admin/helper-oversight' => {
+            'queued': {},
+            'usage': {'available': false},
+          },
+          _ => throw StateError('Unexpected path: ${request.url.path}'),
+        };
+        return http.Response(jsonEncode(data), 200);
+      });
+      await showPage(
+        tester,
+        AdminWorkspace(page: page),
+        client,
+        desktopLayout: true,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final role in [UserRole.jobSeeker, UserRole.recruiter]) {
+    for (final page in ['settings', 'support']) {
+      testWidgets('$role $page fits beside the sidebar at 1280 pixels', (
+        tester,
+      ) async {
+        final client = MockClient((request) async {
+          expectSync(request.method, 'GET');
+          final Object data = switch (request.url.path) {
+            '/seeker/job-helper' => {
+              'job_helper': false,
+              'helper_drafts': false,
+              'digest_email': false,
+            },
+            '/seeker/emails' => {'application_emails': true},
+            '/bug-reports' => [
+              {'description': 'Unable to save a draft', 'status': 'open'},
+            ],
+            _ => throw StateError('Unexpected path: ${request.url.path}'),
+          };
+          return http.Response(jsonEncode(data), 200);
+        });
+        await showPage(
+          tester,
+          AccountControls(page: page),
+          client,
+          role: role,
+          desktopLayout: true,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   testWidgets(
     'models fit beside the sidebar and never invent missing evaluations',
     (tester) async {
@@ -371,10 +465,26 @@ void main() {
     expect(find.textContaining('Other company'), findsNothing);
     expect(find.text('Verify company'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.widgetWithText(TextButton, 'Reference'));
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Copy reference'));
     await tester.pumpAndSettle();
-    expect(find.text('Record reference'), findsOneWidget);
-    expect(find.text('wanted'), findsOneWidget);
+    expect(copied, 'wanted');
+    expect(find.text('wanted'), findsNothing);
     expect(find.text('other'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -548,8 +658,17 @@ void main() {
       final client = MockClient((request) async {
         calls.add(request);
         if (request.method == 'POST') {
-          expectSync(request.url.path, '/admin/models/v1/deploy');
-          live = 'v1';
+          final rollback = live == 'v1';
+          expectSync(
+            request.url.path,
+            rollback ? '/admin/models/rollback' : '/admin/models/v1/deploy',
+          );
+          expectSync(jsonDecode(request.body), {
+            'current_version': live,
+            'target_version': rollback ? 'v2' : 'v1',
+            'reason': 'Reviewed the recorded metrics.',
+          });
+          live = rollback ? 'v2' : 'v1';
         } else {
           expectSync(request.url.path, '/admin/models');
         }
@@ -575,23 +694,60 @@ void main() {
           200,
         );
       });
-      await showPage(tester, const AdminWorkspace(page: 'models'), client);
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'models'),
+        client,
+        desktopLayout: true,
+      );
       expect(find.text('Live version: v2'), findsOneWidget);
       expect(find.text('F1 score: 0.71'), findsOneWidget);
       expect(find.text('Make this version live'), findsOneWidget);
       expect(find.text('Roll back to v1'), findsOneWidget);
       await tester.tap(find.text('Make this version live'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Selected: v1'), findsOneWidget);
+      expect(find.text('Current version'), findsOneWidget);
+      expect(find.text('Target version'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(calls.where((request) => request.method != 'GET'), isEmpty);
       await tester.tap(find.text('Make this version live'));
       await tester.pumpAndSettle();
+      for (final reason in ['', 'short']) {
+        await tester.enterText(find.byType(TextFormField), reason);
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        expect(find.text('Enter at least 10 characters.'), findsOneWidget);
+        expect(calls.where((request) => request.method == 'POST'), isEmpty);
+      }
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Reviewed the recorded metrics.',
+      );
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
       expect(calls.where((request) => request.method == 'POST').length, 1);
       expect(find.text('Live version: v1'), findsOneWidget);
+      await tester.tap(find.text('Roll back to v2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Current version'), findsOneWidget);
+      expect(find.text('Target version'), findsOneWidget);
+      for (final reason in ['', 'short']) {
+        await tester.enterText(find.byType(TextFormField), reason);
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
+        expect(find.text('Enter at least 10 characters.'), findsOneWidget);
+        expect(calls.where((request) => request.method == 'POST').length, 1);
+      }
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Reviewed the recorded metrics.',
+      );
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(calls.where((request) => request.method == 'POST').length, 2);
+      expect(find.text('Live version: v2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -655,7 +811,8 @@ void main() {
       return http.Response(
         jsonEncode([
           {
-            'id': 'selected person',
+            'id': 'selected-account',
+            'full_name': 'Selected Person',
             'role': 'job_seeker',
             'account_status': 'active',
           },
@@ -666,7 +823,8 @@ void main() {
     await showPage(tester, const AdminWorkspace(page: 'users'), client);
     await tester.tap(find.text('Disable account'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Selected: selected person'), findsOneWidget);
+    expect(find.textContaining('Selected: Selected Person'), findsOneWidget);
+    expect(find.textContaining('selected-account'), findsNothing);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(calls.where((request) => request.method != 'GET'), isEmpty);
@@ -710,7 +868,8 @@ void main() {
     expect(saved?['expected_version'], 2);
     expect(saved?['enabled'], false);
     expect(reads, 2);
-    expect(find.text('Version: 3'), findsOneWidget);
+    expect(find.text('Version'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
     expect(
       find.textContaining('latest data has been reloaded'),
       findsOneWidget,
@@ -860,7 +1019,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Result: Step completed'), findsOneWidget);
+    expect(find.text('Result'), findsOneWidget);
+    expect(find.text('Step completed'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();

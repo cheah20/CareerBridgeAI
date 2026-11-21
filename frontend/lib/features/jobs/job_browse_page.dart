@@ -1,4 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/glass.dart';
+
+import '../../core/widgets/redesign_parts.dart';
+
+import '../../core/widgets/page_parts.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -101,7 +108,11 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: Text('${job['title']}'),
+          title: PageHeader(
+            kicker: job['company_name'] as String? ?? 'Job details',
+            title: '${job['title']}',
+            subtitle: 'Review the role and requirements before applying.',
+          ),
           content: SizedBox(
             width: 650,
             child: SingleChildScrollView(
@@ -109,21 +120,34 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  recordText(job, [
-                    'description',
-                    'location',
-                    'work_mode',
-                    'work_type',
-                    'experience_level',
-                    'required_skills',
-                    'application_deadline',
-                  ]),
+                  if ('${job['description'] ?? ''}'.trim().isNotEmpty)
+                    SelectableText('${job['description']}'),
+                  FactsCard(
+                    facts: {
+                      'Location': job['location'],
+                      'Work mode': job['work_mode'] == null
+                          ? null
+                          : fieldLabel(job['work_mode'] as String),
+                      'Work type': job['work_type'] == null
+                          ? null
+                          : fieldLabel(job['work_type'] as String),
+                      'Experience': job['experience_level'] == null
+                          ? null
+                          : fieldLabel(job['experience_level'] as String),
+                      'Required skills': (job['required_skills'] as List?)
+                          ?.join(', '),
+                      'Closing date': job['application_deadline'] == null
+                          ? null
+                          : displayDate(job['application_deadline']),
+                    },
+                  ),
                   if (!widget.public && row['coverage'] != null)
                     Text('Skill coverage: ${row['coverage']}'),
                   if (!widget.public) ...[
                     if (resumes.isEmpty)
                       const Text('Upload a completed resume before applying.'),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Choose a resume',
                       ),
@@ -133,7 +157,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                         ))
                           DropdownMenuItem(
                             value: '${r['id']}',
-                            child: Text('${r['file_name'] ?? r['id']}'),
+                            child: Text('${r['file_name'] ?? 'Saved resume'}'),
                           ),
                       ],
                       onChanged: (v) => update(() => selected = v),
@@ -201,107 +225,156 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
     if (mounted) setState(() => busy = false);
   }
 
+  List<Widget> _fields() => [
+    TextField(
+      controller: search,
+      decoration: const InputDecoration(labelText: 'Search job titles'),
+    ),
+    TextField(
+      controller: location,
+      decoration: const InputDecoration(labelText: 'Location'),
+    ),
+    DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: mode,
+      decoration: const InputDecoration(labelText: 'Work mode'),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('All modes')),
+        for (final v in ['on_site', 'remote', 'hybrid'])
+          DropdownMenuItem(value: v, child: Text(words(v))),
+      ],
+      onChanged: (v) => setState(() => mode = v),
+    ),
+    DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: type,
+      decoration: const InputDecoration(labelText: 'Work type'),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('All types')),
+        for (final v in [
+          'full_time',
+          'part_time',
+          'contract',
+          'internship',
+          'temporary',
+        ])
+          DropdownMenuItem(value: v, child: Text(words(v))),
+      ],
+      onChanged: (v) => setState(() => type = v),
+    ),
+  ];
+
+  Widget _searchButton() => FilledButton(
+    onPressed: busy
+        ? null
+        : () {
+            offset = 0;
+            load();
+          },
+    child: const Text('Search'),
+  );
+
   @override
   Widget build(BuildContext context) => JobDataView(
     loading: busy,
     error: error,
     retry: load,
+    header: widget.public
+        ? Text('Browse jobs', style: Theme.of(context).textTheme.headlineMedium)
+        : PageHeader(
+            kicker: 'Job seeker',
+            title: 'Job matches',
+            subtitle: 'Explore published roles and open a job to review its requirements.',
+            trailing: recommended ? null : _searchButton(),
+          ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          widget.public ? 'Browse jobs' : 'Job matches',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
         if (!widget.public)
           SwitchListTile(
             title: const Text('Recommended from your profile'),
             value: recommended,
             onChanged: busy
                 ? null
-                : (v) {
+                : (value) {
                     setState(() {
-                      recommended = v;
+                      recommended = value;
                       offset = 0;
                     });
                     load();
                   },
           ),
-        if (!recommended) ...[
-          TextField(
-            controller: search,
-            decoration: const InputDecoration(labelText: 'Search job titles'),
-          ),
-          TextField(
-            controller: location,
-            decoration: const InputDecoration(labelText: 'Location'),
-          ),
-          DropdownButtonFormField<String>(
-            initialValue: mode,
-            decoration: const InputDecoration(labelText: 'Work mode'),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('All modes')),
-              for (final v in ['on_site', 'remote', 'hybrid'])
-                DropdownMenuItem(value: v, child: Text(words(v))),
-            ],
-            onChanged: (v) => setState(() => mode = v),
-          ),
-          DropdownButtonFormField<String>(
-            initialValue: type,
-            decoration: const InputDecoration(labelText: 'Work type'),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('All types')),
-              for (final v in [
-                'full_time',
-                'part_time',
-                'contract',
-                'internship',
-                'temporary',
-              ])
-                DropdownMenuItem(value: v, child: Text(words(v))),
-            ],
-            onChanged: (v) => setState(() => type = v),
-          ),
-          FilledButton(
-            onPressed: busy
-                ? null
-                : () {
-                    offset = 0;
-                    load();
-                  },
-            child: const Text('Search'),
-          ),
-        ],
-        if (!busy && error == null && jobs.isEmpty)
-          const Text('No published jobs found.'),
-        for (final job in jobs)
-          ListTile(
-            title: Text('${job['title']}'),
-            subtitle: Text(
-              '${job['location'] ?? ''} · ${words(job['work_mode'])}',
+        if (widget.public) ...[
+          ..._fields(),
+          _searchButton(),
+        ] else if (!recommended)
+          GlassCard(
+            child: LayoutBuilder(
+              builder: (context, constraints) => Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final field in _fields())
+                    SizedBox(
+                      width: constraints.maxWidth < 620
+                          ? constraints.maxWidth
+                          : (constraints.maxWidth - 36) / 4,
+                      child: field,
+                    ),
+                ],
+              ),
             ),
-            trailing: const Text('View job'),
-            onTap: busy ? null : () => detail(job as Map),
           ),
+        if (!busy && error == null && jobs.isEmpty)
+          const JobEmptyState(
+            title: 'No published jobs found.',
+            message: 'Try changing your search or work preferences.',
+          ),
+        for (final job in jobs)
+          if (widget.public)
+            ListTile(
+              title: Text('${job['title']}'),
+              subtitle: Text(
+                '${job['location'] ?? ''} · ${words(job['work_mode'])}',
+              ),
+              trailing: const Text('View job'),
+              onTap: busy ? null : () => detail(job as Map),
+            )
+          else
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(16),
+                title: Text('${job['title']}'),
+                subtitle: KeyFactsGrid(
+                  facts: {
+                    'Company': job['company_name'],
+                    'Location': job['location'],
+                    'Work mode': words(job['work_mode']),
+                  },
+                ),
+                trailing: const Text('View job'),
+                onTap: busy ? null : () => detail(job as Map),
+              ),
+            ),
         Row(
           children: [
-            TextButton(
+            AvailableAction(
+              label: 'Previous',
               onPressed: busy || offset == 0
                   ? null
                   : () {
                       offset -= 20;
                       load();
                     },
-              child: const Text('Previous'),
             ),
-            TextButton(
+            AvailableAction(
+              label: 'Next',
               onPressed: busy || jobs.length < 20
                   ? null
                   : () {
                       offset += 20;
                       load();
                     },
-              child: const Text('Next'),
             ),
           ],
         ),

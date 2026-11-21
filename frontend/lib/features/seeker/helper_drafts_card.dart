@@ -37,8 +37,13 @@ class HelperDraftsCard extends ConsumerWidget {
             children: [
               const CardHeader(title: 'Drafts ready for you'),
               if (rows.isEmpty)
-                const Text(
-                  'Turn on "Prepare application drafts" in Settings and drafts for your best job matches appear here.',
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'Turn on "Prepare application drafts" in Settings and drafts for your best job matches appear here.',
+                    ),
+                  ),
                 ),
               for (final row in rows.cast<Map>())
                 Card(

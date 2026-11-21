@@ -25,6 +25,10 @@ class StatusChip extends StatelessWidget {
     'Not shown': neutral,
     'Published': (Color(0xFFE6F4EE), Color(0xFF04694B)),
     'Completed': (Color(0xFFE6F4EE), Color(0xFF04694B)),
+    'Done': (Color(0xFFE6F4EE), Color(0xFF04694B)),
+    'Active': (Color(0xFFE6F4EE), Color(0xFF04694B)),
+    'Unverified': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
+    'Awaiting another review': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
     'Failed': (Color(0xFFFDECEC), Color(0xFFA3231B)),
     'Disabled': (Color(0xFFFDECEC), Color(0xFFA3231B)),
   };
@@ -134,8 +138,12 @@ class KeyFactsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width =
-          (constraints.maxWidth - 40) / (constraints.maxWidth < 420 ? 2 : 3);
+      final columns = constraints.maxWidth < 240
+          ? 1
+          : constraints.maxWidth < 540
+          ? 2
+          : 3;
+      final width = (constraints.maxWidth - (columns - 1) * 20) / columns;
       return Wrap(
         spacing: 20,
         runSpacing: 20,

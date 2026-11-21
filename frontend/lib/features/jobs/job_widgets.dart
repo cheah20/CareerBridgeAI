@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/redesign_parts.dart';
+
 import '../../core/widgets/glass.dart';
 
 Future<bool> confirmJobAction(
@@ -171,20 +173,8 @@ class FactsCard extends StatelessWidget {
   final Map<String, dynamic> facts;
 
   @override
-  Widget build(BuildContext context) => GlassCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final entry in facts.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: SelectableText(
-              '${entry.key}: ${entry.value ?? 'Not provided'}',
-            ),
-          ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      GlassCard(child: KeyFactsGrid(facts: facts));
 }
 
 Widget statusChip(dynamic status) {
@@ -216,7 +206,7 @@ Widget statusChip(dynamic status) {
     'published': 'Published',
     'closed': 'Closed',
   };
-  return GlassChip(label: labels[status] ?? 'Status unavailable');
+  return StatusChip(label: labels[status] ?? 'Status unavailable');
 }
 
 class JobEmptyState extends StatelessWidget {

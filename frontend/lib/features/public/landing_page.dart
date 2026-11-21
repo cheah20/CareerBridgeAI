@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/redesign_parts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -135,11 +136,6 @@ class _SampleResult extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    Widget chip(String s) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: t.successSoft, borderRadius: BorderRadius.circular(6)),
-      child: Text('✓ $s', style: TextStyle(fontSize: 14, color: t.success)),
-    );
     return GlassPanel(
       padding: const EdgeInsets.all(26),
       child: Column(
@@ -165,7 +161,15 @@ class _SampleResult extends StatelessWidget {
             child: LinearProgressIndicator(value: 0.57, minHeight: 8, color: t.ink, backgroundColor: t.row),
           ),
           const SizedBox(height: 16),
-          Wrap(spacing: 6, runSpacing: 6, children: [chip('HTML'), chip('JavaScript'), chip('Python')]),
+          const Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              StatusChip(label: 'HTML'),
+              StatusChip(label: 'JavaScript'),
+              StatusChip(label: 'Python'),
+            ],
+          ),
           const SizedBox(height: 16),
           Divider(color: t.cardEdge),
           const SizedBox(height: 10),

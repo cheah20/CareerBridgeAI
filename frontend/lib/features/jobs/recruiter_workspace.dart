@@ -663,8 +663,18 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${row['title']}'),
+                CardHeader(title: '${row['title']}'),
                 statusChip(row['status']),
+                KeyFactsGrid(
+                  facts: {
+                    'Location': row['location'],
+                    'Work mode': words(row['work_mode']),
+                    'Closing date': row['application_deadline'] == null
+                        ? null
+                        : displayDate(row['application_deadline']),
+                  },
+                ),
+                const SizedBox(height: 12),
                 Wrap(
                   children: [
                     if (['draft', 'rejected'].contains(row['status']))
@@ -741,7 +751,6 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         for (final f in check!['findings'] as List)
           Text('${f['level']}: ${f['text']} ${f['why']}'),
       ],
-      const Text('Job pages'),
       Row(
         children: [
           button('Previous jobs', () {
@@ -853,11 +862,14 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         const SizedBox(height: 16),
         TwoPane(
           main: ReviewDataTable(
-            headings: const [
+            headings: [
               'Applicant',
               'Applied date',
               'Stage',
-              'Skill evidence',
+              if (widget.page == 'interviews')
+                'Interview date'
+              else
+                'Skill evidence',
             ],
             total: filtered,
             start: offset,
@@ -889,25 +901,33 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                   ),
                   Text(displayDate(a['applied_at'])),
                   statusChip(a['status']),
-                  SizedBox(
-                    width: 150,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${evidenceShown(a as Map)} of ${(a['skills'] as List? ?? []).length} skills shown',
-                        ),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          minHeight: 3,
-                          value: (a['skills'] as List? ?? []).isEmpty
-                              ? 0
-                              : evidenceShown(a) / (a['skills'] as List).length,
-                        ),
-                      ],
+                  if (widget.page == 'interviews')
+                    Text(
+                      (a['interview'] as Map?)?['interview_at'] == null
+                          ? 'Not scheduled'
+                          : displayDate(a['interview']['interview_at']),
+                    )
+                  else
+                    SizedBox(
+                      width: 150,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${evidenceShown(a as Map)} of ${(a['skills'] as List? ?? []).length} skills shown',
+                          ),
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            minHeight: 3,
+                            value: (a['skills'] as List? ?? []).isEmpty
+                                ? 0
+                                : evidenceShown(a) /
+                                      (a['skills'] as List).length,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
             ],
           ),
@@ -1399,17 +1419,34 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               !['company', 'detail', 'manage'].contains(widget.page))
             PageHeader(
               kicker: '${company?['name'] ?? 'Recruiter'}',
-              trailing:
-                  ['home', 'jobs'].contains(widget.page) && selection != null
-                  ? button(
-                      'Post a job',
-                      () => editJob(),
-                      enabled: error == null,
-                      primary: true,
-                    )
-                  : null,
+              trailing: selection == null || error != null
+                  ? null
+                  : switch (widget.page) {
+                      'home' || 'jobs' || 'new' => button(
+                        'Post a job',
+                        () => editJob(),
+                        primary: true,
+                      ),
+                      'edit' when jobs.isNotEmpty => button(
+                        'Edit job',
+                        () => editJob(jobs.first as Map),
+                        primary: true,
+                      ),
+                      'interviews' => button(
+                        'Refresh schedules',
+                        load,
+                        primary: true,
+                      ),
+                      _ => null,
+                    },
               subtitle: switch (widget.page) {
                 'applicants' => 'Review applications in arrival order.',
+                'home' => 'See your company details and open the jobs you are hiring for.',
+                'jobs' => 'Manage drafts, submitted posts and published jobs.',
+                'new' ||
+                'edit' => 'Review the posting before submitting it for review.',
+                'interviews' =>
+                  'Find interview-stage applicants and review their schedules.',
                 'company' =>
                   'Manage the details job seekers see about your company.',
                 'detail' ||

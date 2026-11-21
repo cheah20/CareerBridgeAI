@@ -1,11 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/redesign_parts.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
+import '../jobs/job_widgets.dart';
 import 'seeker_api.dart';
 
 class ResumeProfilePage extends ConsumerStatefulWidget {
@@ -177,15 +181,15 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PageHeader(
+        PageHeader(
           kicker: 'Your saved information',
           title: 'Resume profile',
           subtitle:
               'Review extracted details and choose which changes to save.',
-        ),
-        TextButton(
-          onPressed: () => context.go('/seeker/analyse'),
-          child: const Text('Upload and analyse a resume'),
+          trailing: OutlinedButton(
+            onPressed: () => context.go('/seeker/analyse'),
+            child: const Text('Upload and analyse a resume'),
+          ),
         ),
         if (message != null) Text(message!),
         resumes.when(
@@ -196,7 +200,11 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
             child: Column(
               children: [
                 const CardHeader(title: 'Saved resumes'),
-                if (rows.isEmpty) const Text('No saved resumes yet.'),
+                if (rows.isEmpty)
+                  const JobEmptyState(
+                    title: 'No saved resumes yet.',
+                    message: 'Upload a resume to start your profile.',
+                  ),
                 for (final row in rows)
                   Material(
                     type: MaterialType.transparency,
@@ -406,10 +414,14 @@ class _MissionPageState extends ConsumerState<MissionPage> {
       PageHeader(
         kicker: 'Your confirmed plans',
         title: widget.interview ? 'Interview prep' : 'Learning roadmap',
-      ),
-      TextButton(
-        onPressed: busy ? null : () => ref.invalidate(missionsProvider),
-        child: const Text('Refresh'),
+        subtitle: widget.interview
+            ? 'Practise questions and exercises from your confirmed plans.'
+            : 'Track the learning steps you chose in your confirmed plans.',
+        trailing: AvailableAction(
+          label: 'Refresh',
+          primary: true,
+          onPressed: busy ? null : () => ref.invalidate(missionsProvider),
+        ),
       ),
       if (message != null) Text(message!),
       ref
@@ -421,7 +433,10 @@ class _MissionPageState extends ConsumerState<MissionPage> {
             data: (rows) => Column(
               children: [
                 if (rows.isEmpty)
-                  const Text('Confirm a plan with your coach to get started.'),
+                  const JobEmptyState(
+                    title: 'Confirm a plan with your coach to get started.',
+                    message: 'Your confirmed plans appear here.',
+                  ),
                 for (final mission in rows)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 20),
@@ -430,7 +445,14 @@ class _MissionPageState extends ConsumerState<MissionPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           CardHeader(title: mission['goal'] as String),
-                          Text('Target: ${mission['target_role']}'),
+                          KeyFactsGrid(
+                            facts: {'Target role': mission['target_role']},
+                          ),
+                          if (mission['status'] == 'active')
+                            const Align(
+                              alignment: Alignment.centerLeft,
+                              child: StatusChip(label: 'Active'),
+                            ),
                           if (!widget.interview)
                             for (final step in mission['steps'] as List)
                               Material(
@@ -441,7 +463,7 @@ class _MissionPageState extends ConsumerState<MissionPage> {
                                     'Due: ${step['due'] ?? 'No date'}',
                                   ),
                                   trailing: step['status'] == 'done'
-                                      ? const Text('Done')
+                                      ? const StatusChip(label: 'Done')
                                       : TextButton(
                                           onPressed:
                                               busy ||

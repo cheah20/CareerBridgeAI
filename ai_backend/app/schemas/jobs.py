@@ -65,6 +65,8 @@ class Job(JobFields):
 
 
 class AdminJob(Job):
+    company_verified: bool = False
+    draft_version: int
     created_at: datetime | None = None
     check_findings: list[dict] = Field(default_factory=list)
 
@@ -186,13 +188,15 @@ class Approved(BaseModel):
 
 
 class JobReview(Input):
+    expected_version: int | None = Field(default=None, ge=1)
     decision: Literal["published", "rejected"]
+    category: Literal["Job description", "Requirements", "Posting details", "Other"] | None = None
     note: str | None = Field(default=None, max_length=3000)
 
     @model_validator(mode="after")
     def rejection_note(self):
-        if self.decision == "rejected" and not self.note:
-            raise ValueError("Add a note before rejecting a job.")
+        if self.decision == "rejected" and (self.category is None or not (self.note or "").strip()):
+            raise ValueError("Choose a category and add a note before rejecting a job.")
         return self
 
 

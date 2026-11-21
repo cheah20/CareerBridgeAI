@@ -51,7 +51,7 @@ begin
   settings := public.set_job_helper_settings(a, true, false, false);
   perform public.set_job_helper_settings(b, true, false, false);
   insert into public.user_agent_settings(user_id, job_helper) values (disabled, true);
-  first_job := public.review_company_job(admin, first_job.id, 'published', null);
+  first_job := public.review_company_job(admin, first_job.id, 'published', 'Reviewed for this check.');
   perform pg_temp.record('publication writes exactly one versioned event',
     (select count(*) = 1 from public.domain_events where type = 'job_published' and entity_id = first_job.id
       and scout_version = first_job.scout_version));
@@ -122,7 +122,7 @@ begin
 
   insert into public.jobs(company_id, title, work_type, work_mode, experience_level, status, required_skills)
     values (company, 'Synthetic analyst', 'full_time', 'remote', 'entry', 'pending_review', array['python']) returning * into other_job;
-  other_job := public.review_company_job(admin, other_job.id, 'published', null);
+  other_job := public.review_company_job(admin, other_job.id, 'published', 'Reviewed for this check.');
   perform public.enqueue_job_scout(other_job.id);
   select * into second_task from public.agent_tasks where job_id = other_job.id and owner_id = a;
   select * into second_task from public.claim_agent_task(second_task.id);
@@ -151,7 +151,7 @@ begin
   update public.user_agent_settings set daily_alert_limit = 3 where user_id = a;
   insert into public.jobs(company_id, title, work_type, work_mode, experience_level, status, required_skills)
     values (company, 'Synthetic third role', 'full_time', 'remote', 'entry', 'pending_review', array['python']) returning * into new_job;
-  new_job := public.review_company_job(admin, new_job.id, 'published', null);
+  new_job := public.review_company_job(admin, new_job.id, 'published', 'Reviewed for this check.');
   perform public.enqueue_job_scout(new_job.id);
   select * into t from public.agent_tasks where job_id = new_job.id and owner_id = a;
   select * into t from public.claim_agent_task(t.id);
@@ -163,7 +163,7 @@ begin
   perform pg_temp.record('fresh jobs can be delivered on the next tick', public.publish_helper_notice(a, gen_random_uuid()));
 
   update public.jobs set status = 'pending_review' where id = first_job.id;
-  first_job := public.review_company_job(admin, first_job.id, 'published', null);
+  first_job := public.review_company_job(admin, first_job.id, 'published', 'Reviewed for this check.');
   perform pg_temp.record('republication has a new event version', first_job.scout_version = 2
     and (select count(*) = 2 from public.domain_events where type = 'job_published' and entity_id = first_job.id));
   perform public.enqueue_job_scout(first_job.id);
@@ -176,7 +176,7 @@ begin
   perform pg_temp.record('revoked consent blocks delivery', not public.publish_helper_notice(a, gen_random_uuid()));
   perform public.set_job_helper_settings(a, true, false, false);
   update public.jobs set status = 'pending_review' where id = first_job.id;
-  first_job := public.review_company_job(admin, first_job.id, 'published', null);
+  first_job := public.review_company_job(admin, first_job.id, 'published', 'Reviewed for this check.');
   perform public.enqueue_job_scout(first_job.id);
   select * into t from public.agent_tasks where job_id = first_job.id and owner_id = a and source_version = 3;
   update public.profiles set account_status = 'disabled' where id = a;
@@ -206,7 +206,7 @@ begin
 
   perform public.set_job_helper_settings(b, true, false, false);
   update public.jobs set status = 'pending_review' where id = other_job.id;
-  other_job := public.review_company_job(admin, other_job.id, 'published', null);
+  other_job := public.review_company_job(admin, other_job.id, 'published', 'Reviewed for this check.');
   perform public.enqueue_job_scout(other_job.id);
   select * into t from public.agent_tasks where job_id = other_job.id and owner_id = b and source_version = other_job.scout_version;
   select * into t from public.claim_agent_task(t.id);
@@ -233,7 +233,7 @@ begin
 
   perform public.set_job_helper_settings(b, true, false, false);
   update public.jobs set status = 'pending_review' where id = other_job.id;
-  other_job := public.review_company_job(admin, other_job.id, 'published', null);
+  other_job := public.review_company_job(admin, other_job.id, 'published', 'Reviewed for this check.');
   perform public.enqueue_job_scout(other_job.id);
   select * into t from public.agent_tasks where job_id = other_job.id and owner_id = b and source_version = other_job.scout_version;
   select * into t from public.claim_agent_task(t.id);

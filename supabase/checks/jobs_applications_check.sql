@@ -69,7 +69,20 @@ begin
   job := public.review_company_job(admin, job.id, 'rejected', 'Please clarify the duties');
   job := public.save_company_job(recruiter, company, job.id, '{"description":"Clear duties"}');
   job := public.submit_company_job(recruiter, job.id);
-  job := public.review_company_job(admin, job.id, 'published', null);
+  reset role;
+  perform pg_temp.record('unverified company approval needs a note', pg_temp.refused(format(
+    'select public.review_company_job(%L,%L,''published'',null)', admin, job.id)));
+  perform pg_temp.record('short approval note is refused', pg_temp.refused(format(
+    'select public.review_company_job(%L,%L,''published'',''short'')', admin, job.id)));
+  perform pg_temp.record('stale approval cannot publish a changed job', pg_temp.refused(format(
+    'select public.review_checked_job(%L,%L,''published'',''Reviewed for this check.'',%s)',
+    admin, job.id, job.draft_version - 1)));
+  set local role service_role;
+  job := public.review_checked_job(admin, job.id, 'published', 'Reviewed for this check.', job.draft_version);
+  reset role;
+  perform pg_temp.record('approval note stays with the reviewed job',
+    job.review_note = 'Reviewed for this check.');
+  set local role service_role;
   resume := public.reserve_resume(seeker, 'submitted.pdf', 'application/pdf', 100);
   resume := public.complete_resume_upload(seeker, resume.id);
   foreign_resume := public.reserve_resume(other, 'other.pdf', 'application/pdf', 100);
@@ -264,7 +277,7 @@ begin
       and to_status = 'withdrawn' and changed_by = seeker));
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and p.proname = any(array['save_company_profile', 'review_company',
-      'save_company_job', 'submit_company_job', 'review_company_job', 'apply_to_job', 'withdraw_application',
+      'save_company_job', 'submit_company_job', 'review_company_job', 'review_checked_job', 'apply_to_job', 'withdraw_application',
       'change_application_status', 'start_application_preparation', 'save_preparation_evidence',
       'save_application_request', 'approve_application_request', 'share_application_request', 'reply_application_request'])
   loop

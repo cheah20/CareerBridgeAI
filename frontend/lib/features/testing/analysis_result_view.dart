@@ -31,6 +31,11 @@ class AnalysisResultView extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      const PageHeader(
+        kicker: 'Resume analysis',
+        title: 'Your results',
+        subtitle: 'Review the resume evidence and decide what to improve next.',
+      ),
       Consumer(
         builder: (context, ref, _) {
           final session = ref.watch(sessionProvider);

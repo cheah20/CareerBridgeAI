@@ -5,6 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 
 void main() {
+  for (final path in ['/', '/jobs', '/login', '/signup']) {
+    testWidgets('public route $path fits at 1280 pixels', (tester) async {
+      final container = await pumpApp(tester, const Size(1280, 860));
+      container.read(routerProvider).go(path);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        path,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('interviews navigation opens its connected workspace', (
     tester,
   ) async {

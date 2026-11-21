@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/features/seeker/today_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +64,7 @@ void main() {
       ProviderScope(
         overrides: [seekerApiProvider.overrideWithValue(api)],
         child: MaterialApp(
-          theme: ThemeData(extensions: const [GlassTokens.paper]),
+          theme: buildAppTheme(GlassTokens.paper),
           home: const Scaffold(body: SingleChildScrollView(child: TodayCard())),
         ),
       ),
@@ -102,7 +104,8 @@ void main() {
     );
     expect(find.textContaining('Draft ready:'), findsOneWidget);
     expect(find.textContaining('Step due:'), findsOneWidget);
-    expect(find.text('Application update: under review.'), findsOneWidget);
+    expect(find.text('Application update'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Under review'), findsOneWidget);
     expect(find.text('Keep an example you are proud of.'), findsOneWidget);
     expect(find.text('Prepared automatically'), findsOneWidget);
   });

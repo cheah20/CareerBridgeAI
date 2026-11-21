@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_overview_page.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
@@ -162,7 +163,7 @@ Future<void> showPage(
   FakeSeekerApi api,
   Widget page,
 ) async {
-  tester.view.physicalSize = const Size(1200, 1600);
+  tester.view.physicalSize = const Size(1280, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -172,8 +173,15 @@ Future<void> showPage(
         sessionProvider.overrideWith(GuestSession.new),
       ],
       child: MaterialApp(
-        theme: ThemeData(extensions: const [GlassTokens.paper]),
-        home: Scaffold(body: SingleChildScrollView(child: page)),
+        theme: buildAppTheme(GlassTokens.paper),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(272, 28, 40, 48),
+              child: page,
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -181,6 +189,23 @@ Future<void> showPage(
 }
 
 void main() {
+  for (final (title, page) in <(String, Widget)>[
+    ('Welcome back', const SeekerOverviewPage()),
+    ('Resume profile', const ResumeProfilePage()),
+    ('Learning roadmap', const MissionPage()),
+    ('Interview prep', const MissionPage(interview: true)),
+  ]) {
+    testWidgets('$title fits beside the sidebar at 1280 pixels', (
+      tester,
+    ) async {
+      final api = FakeSeekerApi();
+      await showPage(tester, api, page);
+      expect(find.text(title), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(api.writes, isEmpty);
+    });
+  }
+
   testWidgets('overview counts come from saved records', (tester) async {
     final api = FakeSeekerApi();
     await showPage(tester, api, const SeekerOverviewPage());
@@ -244,7 +269,10 @@ void main() {
         find.text('These skills are not claimed as experience: Python'),
         findsOneWidget,
       );
-      expect(find.textContaining('Your profile or the job changed'), findsOneWidget);
+      expect(
+        find.textContaining('Your profile or the job changed'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Nothing is sent or applied'), findsOneWidget);
       expect(api.writes, isEmpty);
       await tester.ensureVisible(find.text('Dismiss'));

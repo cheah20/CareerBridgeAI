@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/features/testing/analysis_result_view.dart';
 import 'package:careerbridge_ai/features/testing/resume_analysis_page.dart';
 import 'package:careerbridge_ai/features/testing/testing_api.dart';
@@ -117,7 +118,7 @@ void main() {
   testWidgets('Testing mode opens the resume analysis page without login', (
     tester,
   ) async {
-    final container = await pumpApp(tester, wide);
+    final container = await pumpApp(tester, const Size(1280, 1000));
     container.read(routerProvider).go('/');
     await tester.pumpAndSettle();
 
@@ -138,17 +139,20 @@ void main() {
   testWidgets('an analysis shows the score, skills and directions', (
     tester,
   ) async {
-    tester.view.physicalSize = wide;
+    tester.view.physicalSize = const Size(1280, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [testingApiProvider.overrideWithValue(FakeTestingApi())],
         child: MaterialApp(
-          theme: ThemeData(extensions: const [GlassTokens.paper]),
+          theme: buildAppTheme(GlassTokens.paper),
           home: Scaffold(
             body: SingleChildScrollView(
-              child: AnalysisResultView(entry: sampleEntry()),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(272, 28, 40, 48),
+                child: AnalysisResultView(entry: sampleEntry()),
+              ),
             ),
           ),
         ),
@@ -160,6 +164,7 @@ void main() {
     expect(find.text('Tableau'), findsOneWidget);
     expect(find.text('Data Science'), findsWidgets);
     expect(find.textContaining('Not requested'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   Future<FakeTestingApi> pumpResult(
@@ -183,7 +188,7 @@ void main() {
       ProviderScope(
         overrides: [testingApiProvider.overrideWithValue(api)],
         child: MaterialApp(
-          theme: ThemeData(extensions: const [GlassTokens.paper]),
+          theme: buildAppTheme(GlassTokens.paper),
           home: Scaffold(
             body: SingleChildScrollView(
               child: AnalysisResultView(
@@ -744,7 +749,7 @@ void main() {
     VoidCallback? onRetry,
   }) => tester.pumpWidget(
     MaterialApp(
-      theme: ThemeData(extensions: const [GlassTokens.paper]),
+      theme: buildAppTheme(GlassTokens.paper),
       home: Scaffold(
         body: TaskStatusCard(task: task, onRetry: onRetry),
       ),

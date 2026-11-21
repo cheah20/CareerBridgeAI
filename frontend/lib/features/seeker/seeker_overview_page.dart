@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/page_parts.dart';
+import '../admin/job_helper_settings.dart';
+import '../auth/session.dart';
 import '../shell/server_status.dart';
 import 'helper_drafts_card.dart';
 import 'today_card.dart';
@@ -16,17 +18,23 @@ class SeekerOverviewPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final resumes = ref.watch(resumesProvider);
     final missions = ref.watch(missionsProvider);
+    final session = ref.watch(sessionProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PageHeader(
+        PageHeader(
           kicker: 'Your saved progress',
           title: 'Welcome back',
           subtitle:
               'Discover opportunities and keep track of your career progress.',
-          trailing: ServerStatusChip(),
+          trailing: FilledButton.icon(
+            onPressed: () => context.go('/seeker/analyse'),
+            icon: const Icon(Icons.upload_file),
+            label: const Text('Upload a resume'),
+          ),
         ),
         const SizedBox(height: 20),
+        const Align(alignment: Alignment.centerLeft, child: ServerStatusChip()),
         const TodayCard(),
         ref
             .watch(latestAnalysesProvider)
@@ -52,11 +60,6 @@ class SeekerOverviewPage extends ConsumerWidget {
               ),
               data: (count) => Text('Applications: $count'),
             ),
-        FilledButton.icon(
-          onPressed: () => context.go('/seeker/analyse'),
-          icon: const Icon(Icons.upload_file),
-          label: const Text('Upload a resume'),
-        ),
         const CardHeader(title: 'Top recommended jobs'),
         ref
             .watch(homeRecommendationsProvider)
@@ -86,6 +89,7 @@ class SeekerOverviewPage extends ConsumerWidget {
               ),
             ),
         const HelperDraftsCard(),
+        if (session.isLoggedIn && !session.isPreview) const JobHelperSettings(),
         resumes.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>

@@ -266,7 +266,7 @@ void main() {
       );
     }
   });
-  testWidgets('unknown status is unavailable and missing facts stay explicit', (
+  testWidgets('unknown status is unavailable and missing facts are hidden', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -284,6 +284,6 @@ void main() {
     );
     expect(find.text('Status unavailable'), findsOneWidget);
     expect(find.text('Applied'), findsNothing);
-    expect(find.text('Location: Not provided'), findsOneWidget);
+    expect(find.text('Location'), findsNothing);
   });
 }

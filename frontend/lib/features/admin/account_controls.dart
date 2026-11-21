@@ -40,14 +40,20 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
 
   Future<void> _loadEmails() async {
     if (!_seekerSettings) return;
+    setState(() => _busy = true);
     try {
       final data =
           await ref.read(jobsApiProvider).call('/seeker/emails') as Map;
       if (mounted) {
-        setState(() => _applicationEmails = data['application_emails'] == true);
+        setState(() {
+          _applicationEmails = data['application_emails'] == true;
+          _message = null;
+        });
       }
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -248,7 +254,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(sessionProvider);
+    ref.watch(sessionProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -259,25 +265,36 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
             'notifications' => 'Notifications',
             _ => 'Help and bug reports',
           },
-          trailing: widget.page == 'notifications'
-              ? AvailableAction(
-                  label: 'Mark all as read',
-                  onPressed:
-                      !_busy && _rows.any((row) => row['read_at'] == null)
-                      ? _markAll
-                      : null,
-                )
-              : widget.page == 'settings'
-              ? null
-              : OutlinedButton(
-                  onPressed: _busy ? null : _load,
-                  child: const Text('Refresh or retry'),
-                ),
-          subtitle: widget.page == 'notifications'
-              ? '${_rows.where((row) => row['read_at'] == null).length} unread. Choose which ones you get in Settings.'
-              : session.isPreview
-              ? 'Sample data'
-              : 'You choose what to send.',
+          trailing: switch (widget.page) {
+            'notifications' => AvailableAction(
+              label: _rows.any((row) => row['read_at'] == null)
+                  ? 'Mark all as read'
+                  : 'Refresh',
+              primary: true,
+              onPressed: _busy
+                  ? null
+                  : _rows.any((row) => row['read_at'] == null)
+                  ? _markAll
+                  : _load,
+            ),
+            'settings' => AvailableAction(
+              label: 'Retry email settings',
+              onPressed: !_busy && _seekerSettings && _applicationEmails == null
+                  ? _loadEmails
+                  : null,
+            ),
+            _ => AvailableAction(
+              label: 'Refresh or retry',
+              onPressed: _busy ? null : _load,
+            ),
+          },
+          subtitle: switch (widget.page) {
+            'notifications' =>
+              '${_rows.where((row) => row['read_at'] == null).length} unread. Open a notification to mark it as read.',
+            'settings' =>
+              'Choose what CareerBridge sends and manage your account.',
+            _ => 'Report a problem and check the progress of your reports.',
+          },
         ),
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
@@ -340,24 +357,24 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
               child: const Text('Send bug report'),
             ),
           ],
-          if (!_busy && _rows.isEmpty) const Text('Nothing here yet.'),
+          if (!_busy && _rows.isEmpty && _message == null)
+            JobEmptyState(
+              title: widget.page == 'notifications'
+                  ? 'You have no notifications yet.'
+                  : 'You have no bug reports yet.',
+              message: widget.page == 'notifications'
+                  ? 'Updates about your account and activity appear here.'
+                  : 'Reports you send appear here with their current status.',
+            ),
           if (widget.page == 'notifications') _notifications(),
           for (final row in widget.page == 'notifications' ? [] : _rows)
-            ListTile(
-              title: Text(
-                '${row['description'] ?? row['title'] ?? row['kind'] ?? 'Notification'}',
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(16),
+                title: Text('${row['description'] ?? 'Reported problem'}'),
+                subtitle: Text(displayDate(row['created_at'])),
+                trailing: statusChip(row['status']),
               ),
-              subtitle: Text(
-                '${row['body'] ?? row['status'] ?? ''} ${displayDate(row['created_at'])}',
-              ),
-              trailing: widget.page == 'notifications'
-                  ? TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _send('$_path/${row['id']}/read'),
-                      child: const Text('Mark read'),
-                    )
-                  : null,
             ),
         ],
       ],

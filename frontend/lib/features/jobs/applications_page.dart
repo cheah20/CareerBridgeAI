@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/redesign_parts.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -92,62 +95,22 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
     loading: busy,
     error: error,
     retry: selected == null ? load : () => open(selected!),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const PageHeader(
-          kicker: 'Job seeker',
-          title: 'Applications',
-          subtitle:
-              'View your applications and reply to shared evidence requests.',
-        ),
-        if (selected == null) ...[
-          if (!busy && rows.isEmpty && error == null)
-            JobEmptyState(
-              title: 'You have no applications yet.',
-              message:
-                  'Browse jobs and choose a role you would like to apply for.',
-              action: TextButton(
-                onPressed: () => context.go('/seeker/jobs'),
-                child: const Text('Browse jobs'),
-              ),
-            ),
-          for (final row in rows)
-            ListTile(
-              title: Text('${row['job_title'] ?? 'Job unavailable'}'),
-              subtitle: Text(
-                '${row['company_name'] ?? 'Company unavailable'} · ${displayDate(row['applied_at'])}',
-              ),
-              trailing: statusChip(row['status']),
-              onTap: busy ? null : () => open(row as Map),
-            ),
-          Row(
-            children: [
-              TextButton(
-                onPressed: busy || offset == 0
-                    ? null
-                    : () {
-                        offset -= 20;
-                        load();
-                      },
-                child: const Text('Previous'),
-              ),
-              TextButton(
-                onPressed: busy || rows.length < 20
-                    ? null
-                    : () {
-                        offset += 20;
-                        load();
-                      },
-                child: const Text('Next'),
-              ),
-            ],
-          ),
-        ] else ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+    header: PageHeader(
+      kicker: selected == null ? 'Job seeker' : 'Applications',
+      title: selected == null
+          ? 'Applications'
+          : '${selected!['job_title'] ?? 'Job unavailable'}',
+      subtitle: selected == null
+          ? 'View your applications and reply to shared evidence requests.'
+          : 'Review the status history and any requests from the recruiter.',
+      trailing: selected == null
+          ? FilledButton(
+              onPressed: () => context.go('/seeker/jobs'),
+              child: const Text('Browse jobs'),
+            )
+          : OutlinedButton.icon(
               icon: const Icon(Icons.arrow_back),
+              label: const Text('Back to applications'),
               onPressed: busy
                   ? null
                   : () {
@@ -158,13 +121,53 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                       });
                       load();
                     },
-              label: const Text('Back to applications'),
             ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (selected == null) ...[
+          if (!busy && rows.isEmpty && error == null)
+            JobEmptyState(
+              title: 'You have no applications yet.',
+              message:
+                  'Browse jobs and choose a role you would like to apply for.',
+            ),
+          for (final row in rows)
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(16),
+                title: Text('${row['job_title'] ?? 'Job unavailable'}'),
+                subtitle: Text(
+                  '${row['company_name'] ?? 'Company unavailable'} · ${displayDate(row['applied_at'])}',
+                ),
+                trailing: statusChip(row['status']),
+                onTap: busy ? null : () => open(row as Map),
+              ),
+            ),
+          Row(
+            children: [
+              AvailableAction(
+                label: 'Previous',
+                onPressed: busy || offset == 0
+                    ? null
+                    : () {
+                        offset -= 20;
+                        load();
+                      },
+              ),
+              AvailableAction(
+                label: 'Next',
+                onPressed: busy || rows.length < 20
+                    ? null
+                    : () {
+                        offset += 20;
+                        load();
+                      },
+              ),
+            ],
           ),
-          Text(
-            '${selected!['job_title'] ?? 'Job unavailable'}',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+        ] else ...[
           Text('${selected!['company_name'] ?? 'Company unavailable'}'),
           statusChip(selected!['status']),
           FactsCard(
@@ -181,7 +184,9 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton(
+            child: AvailableAction(
+              label: 'Withdraw application',
+              destructive: true,
               onPressed:
                   busy ||
                       [
@@ -210,13 +215,12 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                       });
                       if (mounted && error == null) await open(selected!);
                     },
-              child: const Text('Withdraw application'),
             ),
           ),
           if (selected!['status'] == 'rejected' &&
               selected!['rejection_advice'] != null)
             Text('${selected!['rejection_advice']}'),
-          const Text('Status history'),
+          const CardHeader(title: 'Status history'),
           for (final row in history)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -228,7 +232,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                 ],
               ),
             ),
-          const Text('Evidence requests'),
+          const CardHeader(title: 'Evidence requests'),
           if (requests.isEmpty) const Text('No evidence requests.'),
           for (final r in requests)
             ListTile(
@@ -240,12 +244,13 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                   Text('${r['reply'] ?? 'Awaiting your response'}'),
                 ],
               ),
-              trailing: OutlinedButton(
+              trailing: AvailableAction(
+                label: 'Answer',
+                primary: true,
                 onPressed:
                     busy || r['replied_at'] != null || r['shared_at'] == null
                     ? null
                     : () => reply(r as Map),
-                child: const Text('Answer'),
               ),
             ),
         ],

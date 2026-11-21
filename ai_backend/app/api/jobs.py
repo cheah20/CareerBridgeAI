@@ -307,29 +307,52 @@ def candidate_reply(application_id: UUID, request_id: UUID, body: s.Reply):
     return db.rpc("reply_application_request", actor=store.uid(), request=str(request_id), response=body.response)
 
 
-@admin.get("/jobs", response_model=list[s.AdminJob])
-def review_jobs(limit: Limit = 20, offset: Offset = 0, status: Literal["pending_review", "all"] = "pending_review"):
+def _job_findings(row):
     from app.agents import job_check
 
+    draft = job_check.JobDraft(
+        title=row["title"], description=row["description"], required_skills=row.get("required_skills", []),
+        location=row.get("location") or "", closing_date=row.get("application_deadline"), experience=row["experience_level"],
+        education=row.get("education_requirement") or "", work_mode=row["work_mode"],
+        work_type=row["work_type"], vacancies=row.get("vacancy_count", 1))
+    return job_check.check(draft)["findings"]
+
+
+@admin.get("/jobs", response_model=list[s.AdminJob])
+def review_jobs(limit: Limit = 20, offset: Offset = 0, status: Literal["pending_review", "all"] = "pending_review"):
     filters = {} if status == "all" else {"status": "eq.pending_review"}
-    rows = db.select("jobs", **filters, select=store.JOB_COLUMNS + ",created_at,companies(name)",
+    rows = db.select("jobs", **filters, select=store.JOB_COLUMNS + ",created_at,draft_version,companies(name,verification_status)",
                      order="created_at.asc,id.asc", limit=str(limit), offset=str(offset))
     result = []
     for row in rows:
-        draft = job_check.JobDraft(
-            title=row["title"], description=row["description"], required_skills=row.get("required_skills", []),
-            location=row.get("location") or "", closing_date=row.get("application_deadline"), experience=row["experience_level"],
-            education=row.get("education_requirement") or "", work_mode=row["work_mode"],
-            work_type=row["work_type"], vacancies=row.get("vacancy_count", 1))
-        result.append(dict(row, company_name=(row.get("companies") or {}).get("name", "Company unavailable"),
-                           check_findings=job_check.check(draft)["findings"]))
+        company = row.get("companies") or {}
+        result.append(dict(row, company_name=company.get("name", "Company unavailable"),
+                           company_verified=company.get("verification_status") == "verified",
+                           check_findings=_job_findings(row)))
     return result
 
 
 @admin.post("/jobs/{job_id}/review", response_model=s.Job)
 def review_job(job_id: UUID, body: s.JobReview):
-    store.job(job_id)
-    return db.rpc("review_company_job", actor=store.uid(), job=str(job_id), decision=body.decision, note=body.note)
+    row = store.required(db.one("jobs", id=eq(job_id), select=store.JOB_COLUMNS + ",draft_version"))
+    if body.expected_version is not None and body.expected_version != row["draft_version"]:
+        raise HTTPException(409, "This job changed. Refresh and review it again.")
+    note = (body.note or "").strip()
+    if body.decision == "published" and len(note) < 10:
+        company = db.one("companies", id=eq(row["company_id"]), select="verification_status")
+        if (company or {}).get("verification_status") != "verified" or _job_findings(row):
+            raise HTTPException(422, "Enter a review note of at least 10 characters.")
+    if body.decision == "rejected":
+        note = f"{body.category}: {note}"
+    try:
+        return db.rpc("review_checked_job", actor=store.uid(), job=str(job_id), decision=body.decision,
+                      note=note or None, expected_version=row["draft_version"])
+    except db.Refused as exc:
+        if exc.code == "job_review_changed":
+            raise HTTPException(409, "This job changed. Refresh and review it again.") from None
+        if exc.code == "review_note_required":
+            raise HTTPException(422, "Enter a review note of at least 10 characters.") from None
+        raise
 
 
 @admin.get("/companies", response_model=list[s.Company])

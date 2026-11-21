@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/page_parts.dart';
+
 Future<Map<String, dynamic>?> editRecord(
   BuildContext context,
   String title,
@@ -51,7 +53,11 @@ class _RecordEditorState extends State<_RecordEditor> {
   };
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: PageHeader(
+      kicker: 'Details',
+      title: widget.title,
+      subtitle: 'Review your changes before saving.',
+    ),
     content: SizedBox(
       width: 650,
       child: SingleChildScrollView(

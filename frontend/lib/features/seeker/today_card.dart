@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../jobs/job_widgets.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/page_parts.dart';
@@ -193,8 +196,9 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                           'Step due: ${row['task']}. Take it at your own pace.',
                         ),
                       for (final row in updates.cast<Map>())
-                        Text(
-                          'Application update: ${'${row['status']}'.replaceAll('_', ' ')}.',
+                        ListTile(
+                          title: const Text('Application update'),
+                          trailing: statusChip(row['status']),
                         ),
                       for (final row in advice.cast<Map>())
                         Text('${row['rejection_advice']}'),

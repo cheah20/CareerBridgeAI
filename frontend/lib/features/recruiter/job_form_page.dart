@@ -6,6 +6,7 @@ import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../testing/testing_api.dart';
 import 'recruiter_parts.dart';
 import 'recruiter_sample.dart';
@@ -276,8 +277,8 @@ class _JobFormPageState extends State<JobFormPage> {
         PageHeader(
           kicker: 'Recruiter',
           title: _job == null ? 'Post a job' : 'Edit job',
-          subtitle: 'The required skills are what the AI compares with each applicant\'s resume.',
-          trailing: const GlassChip(label: 'Sample data'),
+          subtitle: 'Describe the work and the skills applicants need for the role.',
+          trailing: const StatusChip(label: 'Sample data'),
         ),
         const SizedBox(height: Gaps.section),
         GlassCard(

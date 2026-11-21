@@ -37,6 +37,8 @@ class Database:
 
     def add(self, table, **fields):
         row = {"id": uid(), **fields}
+        if table == "jobs":
+            row.setdefault("draft_version", 1)
         self.tables[table].append(row)
         return row
 
@@ -92,16 +94,18 @@ class Database:
                 raise db.Refused("invalid_job_state")
             row.update(a["fields"], status="draft")
             return row
-        if name in ("submit_company_job", "review_company_job", "manage_company_job"):
+        if name in ("submit_company_job", "review_checked_job", "manage_company_job"):
             row = self.require("jobs", id=a["job"])
             if name == "submit_company_job":
                 if row["status"] not in ("draft", "rejected"):
                     raise db.Refused("invalid_job_state")
                 row["status"] = "pending_review"
-            elif name == "review_company_job":
+            elif name == "review_checked_job":
+                if a["expected_version"] != row["draft_version"]:
+                    raise db.Refused("job_review_changed")
                 if row["status"] != "pending_review" or (a["decision"] == "rejected" and not a["note"]):
                     raise db.Refused("invalid_review")
-                row["status"] = a["decision"]
+                row.update(status=a["decision"], review_note=a["note"])
             elif a["action"] == "delete":
                 if row["status"] not in ("draft", "rejected"):
                     raise db.Refused("invalid_job_state")
@@ -274,7 +278,7 @@ class Database:
         projection = filters.get("select", "")
         if table == "company_members" and "companies(" in projection:
             rows = [{"companies": copy.deepcopy(self.one("companies", id=row["company_id"]))} for row in rows]
-        if table == "jobs" and "companies(name)" in projection:
+        if table == "jobs" and "companies(name,verification_status)" in projection:
             for row in rows:
                 row["companies"] = self.one("companies", id=row["company_id"])
         if table == "applications" and "jobs(title,companies(name))" in projection:
@@ -535,10 +539,10 @@ def test_job_company_review_and_public_contracts(journey):
     assert call("POST", root + "/submit", params=params).status_code == 200
     assert call("POST", root + "/submit", params=params).status_code == 400
     assert call("GET", "/admin/jobs", "admin").json()[0]["id"] == job
-    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "rejected", "note": "Clarify duties"}).status_code == 200
+    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "rejected", "category": "Job description", "note": "Clarify duties"}).status_code == 200
     assert call("PUT", root, params=params, json=JOB).status_code == 200
     assert call("POST", root + "/submit", params=params).status_code == 200
-    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "published"}).status_code == 200
+    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "published", "note": "Checked the job duties."}).status_code == 200
     assert call("GET", f"/jobs/{job}", "other").status_code == 200
     assert call("GET", "/jobs?search=Data&work_mode=remote", "other").status_code == 200
     assert call("POST", root + "/close", params=params).status_code == 200
@@ -942,3 +946,32 @@ def test_recruiter_history_requires_membership_and_the_selected_company(journey)
     database.add("company_members", user_id=str(actors["recruiter"]), company_id=foreign_company["id"])
     assert call("GET", path, params={"company_id": foreign_company["id"]}).status_code == 404
     assert call("GET", f"/recruiter/applications/{uid()}/history", params=params).status_code == 404
+
+
+@pytest.mark.parametrize("verified,has_findings", [(False, False), (True, True), (True, False)])
+def test_approval_note_depends_on_company_and_findings(journey, verified, has_findings):
+    database, call, _, company, job, *_ = journey
+    company_row = database.require("companies", id=company)
+    company_row["verification_status"] = "verified" if verified else "pending"
+    row = database.require("jobs", id=job)
+    row.update(status="pending_review", application_deadline="2099-12-31",
+               description="Short" if has_findings else "Review records and prepare reports for the team. " * 5)
+    listed = call("GET", "/admin/jobs", "admin").json()[0]
+    assert listed["company_verified"] is verified
+    assert bool(listed["check_findings"]) is has_findings
+    path = f"/admin/jobs/{job}/review"
+    for role in ("recruiter", "job_seeker"):
+        assert call("POST", path, role, json={"decision": "published", "note": "Checked the job duties."}).status_code == 403
+    assert call("POST", path, "admin", json={"decision": "rejected", "note": "Add details"}).status_code == 422
+    if not verified or has_findings:
+        for note in (None, "  short  "):
+            assert call("POST", path, "admin", json={"decision": "published", "note": note}).status_code == 422
+            assert row["status"] == "pending_review"
+    note = "Checked the job duties." if not verified or has_findings else None
+    approval = {"decision": "published", "note": note, "expected_version": listed["draft_version"]}
+    row["draft_version"] += 1
+    assert call("POST", path, "admin", json=approval).status_code == 409
+    assert row["status"] == "pending_review"
+    approval["expected_version"] = row["draft_version"]
+    assert call("POST", path, "admin", json=approval).status_code == 200
+    assert row["review_note"] == note

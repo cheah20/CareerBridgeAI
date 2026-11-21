@@ -99,7 +99,8 @@ begin
       update public.jobs set status='pending_review' where id=job;
       perform public.review_company_job(admin_id,job,
         (case when n=35 then 'rejected' else 'published' end)::public.job_status,
-        case when n=35 then 'Please describe the duties and required skills more clearly.' end);
+        case when n=35 then 'Please describe the duties and required skills more clearly.'
+          else 'Checked this synthetic posting.' end);
       update public.jobs set published_at=case when n<>35 then current_date-30-(n%4) end,
         status=(case when n between 31 and 34 then 'closed' when n=35 then 'rejected' else 'published' end)::public.job_status
         where id=job;

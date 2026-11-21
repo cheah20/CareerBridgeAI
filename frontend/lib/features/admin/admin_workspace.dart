@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -129,26 +130,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             },
           ],
           'reviews' => {'companies': [], 'jobs': [], 'incidents': []},
-          'models' => {
-            'deployed': 'v2',
-            'rollback_to': 'v1',
-            'versions': [
-              {
-                'version': 'v1',
-                'status': 'previous',
-                'algorithm': 'Random Forest',
-                'dataset': 'sample-resumes',
-                'metrics': {'f1_macro': 0.66, 'accuracy': 0.72},
-              },
-              {
-                'version': 'v2',
-                'status': 'deployed',
-                'algorithm': 'Linear SVM',
-                'dataset': 'sample-resumes',
-                'metrics': {'f1_macro': 0.71, 'accuracy': 0.76},
-              },
-            ],
-          },
+          'models' => {'deployed': null, 'versions': <dynamic>[]},
           _ => <dynamic>[],
         },
       );
@@ -229,39 +211,73 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     Map<String, dynamic> body, {
     String method = 'POST',
   }) async {
+    if (widget.page == 'jobs' && row['draft_version'] != null) {
+      body['expected_version'] = row['draft_version'];
+    }
+    if (widget.page == 'jobs' && body['decision'] == 'published') {
+      final needsNote =
+          row['company_verified'] != true ||
+          (row['check_findings'] as List? ?? []).isNotEmpty;
+      final note = await _confirmNote(
+        title: '$label?',
+        content: Text(
+          needsNote
+              ? "${row['title']} needs a review note because the company is unverified or the check returned findings."
+              : "Publish ${row['title']}?",
+        ),
+        minimum: needsNote ? 10 : 0,
+        fieldLabel: 'Review note',
+      );
+      if (note == null || !mounted) return;
+      if (note.isNotEmpty) body['note'] = note;
+      await _write(path, method, body);
+      return;
+    }
     if (body['decision'] == 'rejected') {
-      final reason = TextEditingController();
-      var category = 'Registration documents';
+      var reason = '';
+      final company = widget.page == 'companies';
+      final categories = company
+          ? [
+              'Registration documents',
+              'Company details mismatch',
+              'Incomplete proof',
+              'Business address',
+            ]
+          : ['Job description', 'Requirements', 'Posting details', 'Other'];
+      String? category = company ? categories.first : null;
+      final form = GlobalKey<FormState>();
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('What needs to change?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.page == 'companies')
+          content: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 DropdownButtonFormField<String>(
                   initialValue: category,
                   items: [
-                    for (final value in [
-                      'Registration documents',
-                      'Company details mismatch',
-                      'Incomplete proof',
-                      'Business address',
-                    ])
+                    for (final value in categories)
                       DropdownMenuItem(value: value, child: Text(value)),
                   ],
-                  onChanged: (value) => category = value!,
+                  onChanged: (value) => category = value,
+                  validator: (value) =>
+                      value == null ? 'Choose a category.' : null,
                   decoration: const InputDecoration(
                     labelText: 'Reason category',
                   ),
                 ),
-              TextField(
-                controller: reason,
-                maxLength: widget.page == 'companies' ? 2900 : 3000,
-                decoration: const InputDecoration(labelText: 'Reason'),
-              ),
-            ],
+                TextFormField(
+                  onChanged: (value) => reason = value.trim(),
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'Add a short reason so the recruiter knows what to change.'
+                      : null,
+                  maxLength: widget.page == 'companies' ? 2900 : 3000,
+                  decoration: const InputDecoration(labelText: 'Reason'),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -269,37 +285,34 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () {
+                if (form.currentState!.validate()) Navigator.pop(context, true);
+              },
               child: const Text('Review decision'),
             ),
           ],
         ),
       );
-      final text = reason.text.trim();
-      reason.dispose();
       if (accepted != true || !mounted) return;
-      if (text.isEmpty) {
-        setState(
-          () => _error =
-              'Add a short reason so the recruiter knows what to change.',
-        );
-        return;
+      if (company) {
+        body['reason'] = '$category: $reason';
+      } else {
+        body['category'] = category;
+        body['note'] = reason;
       }
-      body[widget.page == 'companies' ? 'reason' : 'note'] =
-          widget.page == 'companies' ? '$category: $text' : text;
     }
     final selected =
         row['name'] ??
         row['title'] ??
         row['full_name'] ??
         row['version'] ??
-        row['id'];
+        'Selected record';
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('$label?'),
         content: Text(
-          'Selected: $selected\n${body.entries.map((e) => '${_sentence(e.key)}: ${e.key == 'expires_at'
+          'Selected: $selected\n${body.entries.where((e) => e.key != 'expected_version' || widget.page != 'jobs').map((e) => '${_sentence(e.key)}: ${e.key == 'expires_at'
               ? displayDate(e.value)
               : e.value is bool
               ? (e.value == true ? 'Yes' : 'No')
@@ -320,6 +333,69 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       ),
     );
     if (yes != true || !mounted) return;
+    await _write(path, method, body);
+  }
+
+  Future<String?> _confirmNote({
+    required String title,
+    required Widget content,
+    required int minimum,
+    required String fieldLabel,
+  }) {
+    final form = GlobalKey<FormState>();
+    var note = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  content,
+                  if (minimum > 0) ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      decoration: InputDecoration(labelText: fieldLabel),
+                      maxLength: 3000,
+                      onChanged: (value) => note = value.trim(),
+                      validator: (value) =>
+                          (value ?? '').trim().characters.length < minimum
+                          ? 'Enter at least $minimum characters.'
+                          : null,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(context, note);
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _write(
+    String path,
+    String method,
+    Map<String, dynamic> body,
+  ) async {
     setState(() => _busy = true);
     try {
       if (!ref.read(sessionProvider).isPreview) {
@@ -345,7 +421,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Rule ${row['id']} version ${row['version']}'),
+        title: Text('${words(row['scope'])} rule · Version ${row['version']}'),
         content: TextField(
           controller: expiry,
           decoration: const InputDecoration(labelText: 'Expiry with timezone'),
@@ -384,6 +460,58 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       method: 'PUT',
     );
   }
+
+  Future<void> _jobDetails(Map row) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: PageHeader(
+        kicker: '${row['company_name'] ?? 'Job review'}',
+        title: '${row['title']}',
+        subtitle: 'Review the posting and the check findings before deciding.',
+      ),
+      content: SizedBox(
+        width: 640,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: statusChip(row['status']),
+              ),
+              if ('${row['description'] ?? ''}'.trim().isNotEmpty)
+                SelectableText('${row['description']}'),
+              _facts({
+                'Location': row['location'],
+                'Work mode': words(row['work_mode']),
+                'Work type': words(row['work_type']),
+                'Required skills': (row['required_skills'] as List?)?.join(
+                  ', ',
+                ),
+                'Closing date': row['application_deadline'] == null
+                    ? null
+                    : displayDate(row['application_deadline']),
+              }),
+              const CardHeader(title: 'Check findings'),
+              if ((row['check_findings'] as List? ?? []).isEmpty)
+                const Text('The check returned no findings.'),
+              for (final finding in row['check_findings'] as List? ?? [])
+                ListTile(
+                  title: Text('${finding['text']}'),
+                  subtitle: Text('${finding['why']}'),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _proof(Map row) async {
     setState(() {
@@ -549,22 +677,6 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             child: Text(enabled ? 'Enable or edit expiry' : 'Revoke'),
           ),
       ],
-      'models' => [
-        if (row['version'] != null && row['status'] != 'deployed')
-          action(
-            'Make this version live',
-            '/admin/models/${row['version']}/deploy',
-            {},
-          ),
-        if (row['status'] == 'deployed' &&
-            _data is Map &&
-            (_data as Map)['rollback_to'] != null)
-          action(
-            'Roll back to ${(_data as Map)['rollback_to']}',
-            '/admin/models/rollback',
-            {},
-          ),
-      ],
       _ => [],
     };
   }
@@ -707,23 +819,11 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             Text(
               'Configured actions: ${(row['allowed_action_ids'] as List? ?? []).map(words).join(', ')}',
             ),
-          ] else if (page == 'models') ...[
-            Text('Version ${_text(row['version'])}'),
-            Text('Registry state: ${_sentence(row['status'])}'),
-            Text('Recorded: ${displayDate(row['created_at'])}'),
-            _facts({'Method': row['algorithm'], 'Trained on': row['dataset']}),
-            for (final metric in [
-              'f1_macro',
-              'accuracy',
-              'precision_macro',
-              'recall_macro',
-              'top3_accuracy',
-            ])
-              if (row['metrics'] is Map && row['metrics'][metric] != null)
-                Text('${_label(metric)}: ${row['metrics'][metric]}'),
           ] else if (page == 'bug-reports') ...[
-            const Text('Reported issue'),
-            SelectableText(_text(row['description'])),
+            Text(
+              _text(row['description']),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             statusChip(row['status']),
             Text('Reported: ${displayDate(row['created_at'])}'),
           ] else ...[
@@ -756,10 +856,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                     },
             ),
           ],
-          ExpansionTile(
-            title: const Text('Record reference'),
-            children: [SelectableText(_text(row['id'] ?? row['version']))],
-          ),
+          _copyReference(row['id']),
           Wrap(spacing: 8, runSpacing: 8, children: _actions(row)),
         ],
       ),
@@ -988,37 +1085,22 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                                               ),
                                           ] else
                                             Text(_text(row['company_name'])),
-                                          TextButton(
-                                            style: TextButton.styleFrom(
-                                              padding: EdgeInsets.zero,
-                                              minimumSize: Size.zero,
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
+                                          if (!companies)
+                                            StatusChip(
+                                              label:
+                                                  row['company_verified'] ==
+                                                      true
+                                                  ? 'Verified'
+                                                  : 'Unverified',
                                             ),
-                                            onPressed: () => showDialog<void>(
-                                              context: context,
-                                              builder: (context) => AlertDialog(
-                                                title: const Text(
-                                                  'Record reference',
-                                                ),
-                                                content: SelectableText(
-                                                  _text(row['id']),
-                                                ),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.pop(context),
-                                                    child: const Text('Close'),
-                                                  ),
-                                                ],
+                                          if (!companies)
+                                            TextButton(
+                                              onPressed: () => _jobDetails(row),
+                                              child: const Text(
+                                                'View job details',
                                               ),
                                             ),
-                                            child: const Text(
-                                              'Reference',
-                                              style: TextStyle(fontSize: 12),
-                                            ),
-                                          ),
+                                          _copyReference(row['id']),
                                         ],
                                       ),
                                     ),
@@ -1137,7 +1219,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   Widget _value(dynamic value) {
     if (value is List) {
-      if (value.isEmpty) return const Text('Nothing to review.');
+      if (value.isEmpty) {
+        return const JobEmptyState(
+          title: 'Nothing to review.',
+          message: 'Records appear here when they are available.',
+        );
+      }
       if (widget.page == 'standing-rules') {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1159,118 +1246,252 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         ],
       );
     }
-    if (value is Map && widget.page == 'models') {
-      final versions = (value['versions'] as List? ?? [])
-          .whereType<Map>()
-          .toList();
-      final live = versions
-          .where((row) => row['version'] == value['deployed'])
-          .firstOrNull;
-      String recorded(dynamic number) =>
-          number is num ? '$number' : 'Not recorded';
-      return Column(
+    if (value is Map && widget.page == 'models') return _models(value);
+    return const Text('Records unavailable.');
+  }
+
+  static const _metrics = {
+    'accuracy': 'Accuracy',
+    'precision_macro': 'Precision',
+    'recall_macro': 'Recall',
+    'f1_macro': 'F1 score',
+    'top3_accuracy': 'Top three accuracy',
+  };
+
+  Map _scores(Map? row) => row?['metrics'] as Map? ?? {};
+
+  Map<String, String> _recordedScores(Map? row, [Map? other]) => {
+    for (final key in {
+      ..._metrics.keys,
+      ..._scores(row).keys,
+      ..._scores(other).keys,
+    })
+      _metrics[key] ?? words(key): _scores(row)[key] is num
+          ? '${_scores(row)[key]}'
+          : 'Not recorded',
+  };
+
+  Future<void> _switchModel(
+    Map? live,
+    Map target, {
+    bool rollback = false,
+  }) async {
+    final before = _scores(live);
+    final after = _scores(target);
+    final needsReason = {..._metrics.keys, ...before.keys, ...after.keys}.any(
+      (key) =>
+          before[key] is! num || after[key] is! num || after[key] < before[key],
+    );
+    Widget comparison(String heading, Map? row, Map? other) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CardHeader(title: heading),
+        Text('Version ${row?['version'] ?? 'unavailable'}'),
+        for (final metric in _recordedScores(row, other).entries)
+          Text('${metric.key}: ${metric.value}'),
+      ],
+    );
+    final reason = await _confirmNote(
+      title: rollback
+          ? 'Roll back to ${target['version']}?'
+          : 'Make this version live?',
+      minimum: needsReason ? 10 : 0,
+      fieldLabel: 'Reason',
+      content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: const Color(0xFF111827),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: DefaultTextStyle(
-              style: Theme.of(context).textTheme.bodyMedium!
-                  .copyWith(color: Colors.white),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Live now'),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Live version: ${value['deployed'] ?? 'Model unavailable'}',
-                    style: const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text('Method: ${live?['algorithm'] ?? 'Not recorded'}'),
-                  Text('Data: ${live?['dataset'] ?? 'Not recorded'}'),
-                  Text('Live since: ${displayDate(live?['deployed_at'])}'),
-                  const Divider(height: 40, color: Color(0xFF2C3546)),
-                  KeyFactsGrid(
-                    inverse: true,
-                    facts: {
-                      'Accuracy on held-out examples': recorded(
-                        live?['metrics'] is Map
-                            ? live!['metrics']['accuracy']
-                            : null,
-                      ),
-                      'Roles covered': recorded(live?['roles_covered']),
-                      'Previous version':
-                          value['rollback_to'] ?? 'Not recorded',
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Registry state does not establish which model a run used.',
-                  ),
-                ],
-              ),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: comparison('Current version', live, target)),
+              const SizedBox(width: 16),
+              Expanded(child: comparison('Target version', target, live)),
+            ],
           ),
-          const SizedBox(height: 24),
-          const CardHeader(title: 'Version history'),
+          if (needsReason) ...[
+            const SizedBox(height: 12),
+            const Text('Enter a reason because a score is lower or missing.'),
+          ],
+        ],
+      ),
+    );
+    if (reason == null || !mounted) return;
+    await _write(
+      rollback
+          ? '/admin/models/rollback'
+          : "/admin/models/${target['version']}/deploy",
+      'POST',
+      {
+        'current_version': live?['version'],
+        'target_version': target['version'],
+        'reason': reason,
+      },
+    );
+  }
+
+  Widget _models(Map value) {
+    final versions = (value['versions'] as List? ?? [])
+        .whereType<Map>()
+        .toList();
+    final live = versions
+        .where((row) => row['version'] == value['deployed'])
+        .firstOrNull;
+    final previous = versions
+        .where((row) => row['version'] == value['rollback_to'])
+        .firstOrNull;
+    final groups = <String, List<Map>>{};
+    for (final row in versions) {
+      final group = row['pipeline'] as String? ?? 'Resume career categories';
+      groups.putIfAbsent(group, () => []).add(row);
+    }
+    final datasets = versions.where(
+      (row) => '${row['dataset'] ?? ''}'.trim().isNotEmpty,
+    );
+    String recorded(dynamic value) =>
+        '${value ?? ''}'.trim().isEmpty ? 'Not recorded' : '$value';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CardHeader(
+                title:
+                    'Live version: ${value['deployed'] ?? 'Model unavailable'}',
+              ),
+              KeyFactsGrid(
+                facts: {
+                  'Method': live?['algorithm'],
+                  'Dataset': live?['dataset'],
+                  'Recorded': live?['created_at'] == null
+                      ? null
+                      : displayDate(live?['created_at']),
+                },
+              ),
+              AvailableAction(
+                label: 'Roll back to ${previous?['version'] ?? ''}',
+                onPressed: _busy || previous == null
+                    ? null
+                    : () => _switchModel(live, previous, rollback: true),
+              ),
+            ],
+          ),
+        ),
+        if (versions.isEmpty)
+          const JobEmptyState(
+            title: 'No model versions recorded',
+            message: 'Versions appear here when the registry records them.',
+          ),
+        for (final group in groups.entries) ...[
+          CardHeader(title: group.key),
           ReviewDataTable(
             headings: const [
               'Version',
-              'Method and data',
+              'Method',
+              'Dataset',
               'Recorded',
-              'Actions',
+              'Status',
+              'Metrics',
+              'Action',
             ],
-            total: versions.length,
+            total: group.value.length,
             rows: [
-              for (final row in versions)
+              for (final row in group.value)
                 [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Version ${_text(row['version'])}'),
-                      StatusChip(
-                        label: row['version'] == value['deployed']
-                            ? 'Live'
-                            : 'Previous',
-                      ),
-                    ],
+                  SizedBox(width: 90, child: Text('Version ${row['version']}')),
+                  SizedBox(width: 100, child: Text(recorded(row['algorithm']))),
+                  SizedBox(width: 110, child: Text(recorded(row['dataset']))),
+                  SizedBox(
+                    width: 95,
+                    child: Text(
+                      row['created_at'] == null
+                          ? 'Not recorded'
+                          : displayDate(row['created_at']),
+                    ),
                   ),
                   SizedBox(
-                    width: 260,
+                    width: 118,
+                    child: StatusChip(
+                      label: row == live
+                          ? 'Live'
+                          : row['status'] == 'previous'
+                          ? 'Previous'
+                          : 'Recorded',
+                    ),
+                  ),
+                  SizedBox(
+                    width: 155,
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          '${row['algorithm'] ?? 'Not recorded'} · ${row['dataset'] ?? 'Not recorded'}',
-                        ),
-                        if (row['metrics'] is Map)
-                          for (final metric in (row['metrics'] as Map).entries)
-                            if (metric.value is num)
-                              Text(
-                                '${_label('${metric.key}')}: ${metric.value}',
-                              ),
+                        for (final metric in _recordedScores(row).entries)
+                          Text('${metric.key}: ${metric.value}'),
                       ],
                     ),
                   ),
-                  Text(displayDate(row['created_at'])),
-                  Wrap(spacing: 8, children: _actions(row)),
+                  SizedBox(
+                    width: 118,
+                    child: AvailableAction(
+                      label: 'Make this version live',
+                      onPressed: _busy || row == live
+                          ? null
+                          : () => _switchModel(live, row),
+                    ),
+                  ),
                 ],
             ],
           ),
         ],
-      );
-    }
-    return const Text('Records unavailable.');
+        const CardHeader(title: 'Datasets'),
+        if (datasets.isEmpty)
+          const JobEmptyState(
+            title: 'No datasets recorded',
+            message: 'Dataset details appear here when they are recorded for a version.',
+          )
+        else
+          ReviewDataTable(
+            headings: const ['Name', 'Used by', 'Size', 'Licence or source'],
+            total: datasets.length,
+            rows: [
+              for (final row in datasets)
+                [
+                  SizedBox(width: 240, child: Text(recorded(row['dataset']))),
+                  SizedBox(
+                    width: 128,
+                    child: Text('Version ${row['version']}'),
+                  ),
+                  SizedBox(
+                    width: 85,
+                    child: Text(recorded(row['dataset_size'])),
+                  ),
+                  SizedBox(
+                    width: 240,
+                    child: Text(
+                      recorded(row['dataset_licence'] ?? row['dataset_source']),
+                    ),
+                  ),
+                ],
+            ],
+          ),
+      ],
+    );
   }
+
+  Widget _copyReference(dynamic id) => AvailableAction(
+    label: 'Copy reference',
+    onPressed: id == null
+        ? null
+        : () async {
+            await Clipboard.setData(ClipboardData(text: '$id'));
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Reference copied.')),
+              );
+            }
+          },
+  );
 
   Widget _source(
     String key,
@@ -1456,9 +1677,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                   onPressed: () => context.go('/admin/trace'),
                   child: const Text('View agent traces'),
                 ),
-              OutlinedButton(
+              AvailableAction(
+                label: 'Refresh or retry',
                 onPressed: _busy ? null : _load,
-                child: const Text('Refresh or retry'),
+                primary: true,
               ),
             ],
           ),
@@ -1496,7 +1718,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           },
         ),
         if (_busy) const LinearProgressIndicator(),
-        if (_error != null) Text('$_error Not refreshed.'),
+        if (_error != null)
+          JobEmptyState(title: 'Not refreshed.', message: _error!),
         if (_refreshed != null)
           Text(
             'Last successful refresh: ${displayDate(_refreshed!.toIso8601String())}',
@@ -1533,16 +1756,17 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         if (_data is List && !['companies', 'jobs'].contains(widget.page))
           Row(
             children: [
-              TextButton(
+              AvailableAction(
+                label: 'Previous',
                 onPressed: _busy || _offset == 0
                     ? null
                     : () {
                         _offset -= 50;
                         _load();
                       },
-                child: const Text('Previous'),
               ),
-              TextButton(
+              AvailableAction(
+                label: 'Next',
                 onPressed:
                     _busy || (_data as List).length < 50 || _offset >= 10000
                     ? null
@@ -1550,7 +1774,6 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                         _offset += 50;
                         _load();
                       },
-                child: const Text('Next'),
               ),
             ],
           ),

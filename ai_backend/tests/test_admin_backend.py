@@ -284,7 +284,8 @@ def models(monkeypatch, tmp_path):
     monkeypatch.setattr(registry, "CHANGES_FILE", tmp_path / "deployments.jsonl")
     registry.save({"deployed": "v2", "versions": [
         {"version": "v1", "status": "previous", "algorithm": "Random Forest", "metrics": {"f1_macro": 0.66},
-         "dataset": {"name": "synthetic-a", "licence": "CC0"}, "file": "v1/model.joblib"},
+         "dataset": {"name": "synthetic-a", "licence": "CC0"}, "dataset_size": {"train": 35, "test": 10},
+         "file": "v1/model.joblib"},
         {"version": "v2", "status": "deployed", "algorithm": "Linear SVM", "metrics": {"f1_macro": 0.71},
          "dataset": {"name": "synthetic-a"}, "file": "v2/model.joblib"}]})
     return registry
@@ -295,20 +296,46 @@ def test_model_changes_are_explicit_admin_actions_with_audit(api, models):
     assert listed["deployed"] == "v2" and listed["rollback_to"] == "v1"
     assert [v["version"] for v in listed["versions"]] == ["v1", "v2"]
     assert "file" not in listed["versions"][0] and listed["versions"][0]["dataset"] == "synthetic-a"
+    assert listed["versions"][0]["dataset_size"] == 45
+    assert listed["versions"][0]["dataset_licence"] == "CC0"
+    assert listed["versions"][1]["dataset_size"] is None
+    assert listed["versions"][1]["pipeline"] == "Resume career categories"
     assert api.request("POST", "/admin/models/v9/deploy", "admin").status_code == 404
     assert api.request("POST", "/admin/models/v2/deploy", "admin").status_code == 409
     assert api.request("POST", "/admin/models/..%2F..%2Fetc/deploy", "admin").status_code in (404, 422)
     assert api.db.audit == [] and models.load()["deployed"] == "v2"
-    changed = api.request("POST", "/admin/models/v1/deploy", "admin").json()
+    deploy = {"current_version": "v2", "target_version": "v1", "reason": "Checked the regression."}
+    for reason in ("", " short "):
+        assert api.request("POST", "/admin/models/v1/deploy", "admin",
+                           json={**deploy, "reason": reason}).status_code == 422
+    assert api.request("POST", "/admin/models/v1/deploy", "admin",
+                       json={**deploy, "current_version": "v0"}).status_code == 409
+    assert api.db.audit == [] and models.load()["deployed"] == "v2"
+    changed = api.request("POST", "/admin/models/v1/deploy", "admin", json=deploy).json()
     assert changed["deployed"] == "v1" and models.load()["deployed"] == "v1"
     assert api.db.audit == [(api.ids["admin"], "v1", "deploy")]
-    rolled = api.request("POST", "/admin/models/rollback", "admin").json()
+    assert api.request("POST", "/admin/models/rollback", "admin").status_code == 422
+    rolled = api.request("POST", "/admin/models/rollback", "admin",
+                         json={"current_version": "v1", "target_version": "v2",
+                          "reason": "Checked the recorded metrics."}).json()
     assert rolled["deployed"] == "v2" and rolled["rollback_to"] == "v1"
     assert api.db.audit[-1] == (api.ids["admin"], "v2", "rollback")
     assert len(models.CHANGES_FILE.read_text().splitlines()) == 2
     api.db.users[api.ids["admin"]]["status"] = "disabled"
     assert api.request("POST", "/admin/models/v1/deploy", "admin").status_code == 403
     assert models.load()["deployed"] == "v2"
+
+
+def test_model_comparison_without_regression_can_confirm_without_reason(api, models):
+    data = models.load()
+    data["versions"][0]["metrics"] = dict.fromkeys(models.METRICS, 0.8)
+    data["versions"][1]["metrics"] = dict.fromkeys(models.METRICS, 0.7)
+    models.save(data)
+    body = {"current_version": "v2", "target_version": "v1"}
+    assert api.request("POST", "/admin/models/v1/deploy", "admin").status_code == 422
+    assert api.db.audit == []
+    assert api.request("POST", "/admin/models/v1/deploy", "admin", json=body).json()["deployed"] == "v1"
+
 
 
 def test_rule_edits_require_exact_version_and_forbid_l4(api):

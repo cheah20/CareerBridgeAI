@@ -36,7 +36,7 @@ begin
   job := public.save_company_job(recruiter, company, null,
     '{"title":"Analyst", "description":"Synthetic", "work_type":"full_time", "work_mode":"remote", "experience_level":"entry"}');
   job := public.submit_company_job(recruiter, job.id);
-  job := public.review_company_job(admin, job.id, 'published', null);
+  job := public.review_company_job(admin, job.id, 'published', 'Reviewed for this check.');
   resume := public.reserve_resume(seeker, 'resume.pdf', 'application/pdf', 100);
   perform public.complete_resume_upload(seeker, resume.id);
   application := public.apply_to_job(seeker, job.id, resume.id, null);

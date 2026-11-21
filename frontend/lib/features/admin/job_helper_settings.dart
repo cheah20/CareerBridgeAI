@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/glass.dart';
+import '../../core/widgets/page_parts.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../jobs/jobs_api.dart';
@@ -70,43 +74,46 @@ class _JobHelperSettingsState extends ConsumerState<JobHelperSettings> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('Job helper', style: Theme.of(context).textTheme.titleLarge),
-      if (_busy) const LinearProgressIndicator(),
-      if (_error != null) Text(_error!),
-      if (_settings == null && !_busy)
-        TextButton(
-          onPressed: _load,
-          child: const Text('Retry helper settings'),
-        ),
-      for (final option in const [
-        (
-          'job_helper',
-          'Job helper',
-          'Get job suggestions, a daily digest in the app and coach check-ins; you decide what to do next.',
-        ),
-        (
-          'helper_drafts',
-          'Prepare application drafts for the best matches',
-          'Let the helper prepare drafts for you to review when you choose.',
-        ),
-        (
-          'digest_email',
-          'Email me the daily digest',
-          'Choose to receive your daily digest by email while Job helper is on.',
-        ),
-      ])
-        SwitchListTile(
-          key: ValueKey(option.$1),
-          title: Text(option.$2),
-          subtitle: Text(option.$3),
-          value: _settings?[option.$1] == true,
-          onChanged: _busy || _settings == null
-              ? null
-              : (value) => _save(option.$1, value),
-        ),
-    ],
+  Widget build(BuildContext context) => GlassCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const CardHeader(title: 'Job helper preferences'),
+        if (_busy) const LinearProgressIndicator(),
+        if (_error != null) Text(_error!),
+        if (_settings == null && !_busy)
+          TextButton(
+            onPressed: _load,
+            child: const Text('Retry helper settings'),
+          ),
+        if (_settings != null)
+          for (final option in const [
+            (
+              'job_helper',
+              'Job helper',
+              'Get job suggestions, a daily digest in the app and coach check-ins; you decide what to do next.',
+            ),
+            (
+              'helper_drafts',
+              'Prepare application drafts for the best matches',
+              'Let the helper prepare drafts for you to review when you choose.',
+            ),
+            (
+              'digest_email',
+              'Email me the daily digest',
+              'Choose to receive your daily digest by email while Job helper is on.',
+            ),
+          ])
+            SwitchListTile(
+              key: ValueKey(option.$1),
+              title: Text(option.$2),
+              subtitle: Text(option.$3),
+              value: _settings?[option.$1] == true,
+              onChanged: _busy || _settings == null
+                  ? null
+                  : (value) => _save(option.$1, value),
+            ),
+      ],
+    ),
   );
 }
