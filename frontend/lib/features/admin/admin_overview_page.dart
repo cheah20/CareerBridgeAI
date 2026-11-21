@@ -75,7 +75,6 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
             ],
           ),
         ),
-        const SizedBox(height: Gaps.section),
         const _SectionTitle('Users per role'),
         const StatStrip(items: [
           StatItem('Total users', '12,845', 'All accounts'),

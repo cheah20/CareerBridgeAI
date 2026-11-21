@@ -167,15 +167,40 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                         const Text(
                           'Nothing needs your attention today. Go at your own pace.',
                         ),
+                      if (suggestions.isNotEmpty)
+                        const CardHeader(title: 'Suggested jobs'),
                       for (final row in suggestions.cast<Map>())
                         ListTile(
                           title: Text('${row['title']}'),
-                          subtitle: Text(
-                            'Shared skills: ${(row['reason']['shared_skills'] as List).join(', ')}. '
-                            'Missing skills: ${(row['reason']['missing_skills'] as List).join(', ')}. '
-                            'Coverage: ${row['reason']['coverage']}%.',
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Shared skills'),
+                              Wrap(
+                                spacing: 4,
+                                children: [
+                                  for (final skill
+                                      in row['reason']['shared_skills'] as List)
+                                    Chip(label: Text('$skill')),
+                                ],
+                              ),
+                              if ((row['reason']['missing_skills'] as List)
+                                  .isNotEmpty) ...[
+                                const Text('Missing skills'),
+                                Wrap(
+                                  spacing: 4,
+                                  children: [
+                                    for (final skill
+                                        in row['reason']['missing_skills']
+                                            as List)
+                                      Chip(label: Text('$skill')),
+                                  ],
+                                ),
+                              ],
+                              Text('Coverage: ${row['reason']['coverage']}%'),
+                            ],
                           ),
-                          trailing: TextButton(
+                          trailing: OutlinedButton(
                             onPressed: _busy
                                 ? null
                                 : () => _preference(row, preferences),
@@ -187,21 +212,33 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                         Text(
                           'Acknowledged skill gaps: ${(preferences['ignored_skill_gaps'] as List).join(', ')}',
                         ),
+                      if (drafts.isNotEmpty)
+                        const CardHeader(title: 'Drafts ready'),
                       for (final row in drafts.cast<Map>())
                         Text(
-                          'Draft ready: ${row['title']}. Review it in your drafts below.',
+                          '${_sentence(row['title'])} Review it in your drafts below.',
                         ),
+                      if (steps.isNotEmpty)
+                        const CardHeader(title: 'Steps due'),
                       for (final row in steps.cast<Map>())
-                        Text(
-                          'Step due: ${row['task']}. Take it at your own pace.',
+                        ListTile(
+                          leading: Checkbox(
+                            value: row['status'] == 'done',
+                            onChanged: null,
+                          ),
+                          title: Text(_sentence(row['task'])),
+                          subtitle: Text(
+                            'Due: ${displayDate(row['due'] ?? row['due_at'] ?? row['due_date'])}',
+                          ),
                         ),
                       for (final row in updates.cast<Map>())
                         ListTile(
                           title: const Text('Application update'),
                           trailing: statusChip(row['status']),
                         ),
+                      if (advice.isNotEmpty) const CardHeader(title: 'Advice'),
                       for (final row in advice.cast<Map>())
-                        Text('${row['rejection_advice']}'),
+                        Text(_sentence(row['rejection_advice'])),
                       const Text('You decide what to do next.'),
                     ],
                   );
@@ -212,3 +249,6 @@ class _TodayCardState extends ConsumerState<TodayCard> {
     ),
   );
 }
+
+String _sentence(dynamic value) =>
+    "${'${value ?? ''}'.trim().replaceAll(RegExp(r'[.]{2,}'), '.').replaceAll(RegExp(r'[.]+$'), '')}.";

@@ -39,6 +39,12 @@ List<NavItem> navItemsFor(UserRole role) {
       for (final group in groups) ...items.where((item) => item.group == group),
     ];
   }
+  if (role == UserRole.jobSeeker) {
+    const groups = ['Job seeker', 'Grow', 'Account', 'Testing', 'Developer'];
+    return [
+      for (final group in groups) ...items.where((item) => item.group == group),
+    ];
+  }
   return items;
 }
 

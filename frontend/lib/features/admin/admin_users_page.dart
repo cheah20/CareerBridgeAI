@@ -137,7 +137,6 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
           subtitle: 'Find an account, change its role, or turn its access off and on.',
           trailing: GlassChip(label: 'Sample data'),
         ),
-        const SizedBox(height: Gaps.section),
         StatStrip(
           items: [
             StatItem('Total users', '${_users.length}', 'All accounts'),

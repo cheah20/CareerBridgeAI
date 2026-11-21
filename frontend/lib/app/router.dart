@@ -202,7 +202,7 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     };
   }
   return switch (item.path) {
-    '/seeker/jobs' => const JobBrowsePage(),
+    '/seeker/jobs' => JobBrowsePage(jobId: state.uri.queryParameters['job']),
     '/seeker/applications' => const ApplicationsPage(),
     '/seeker/resume' => const ResumeProfilePage(),
     '/seeker/roadmap' => const MissionPage(),

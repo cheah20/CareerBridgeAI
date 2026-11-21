@@ -10,7 +10,6 @@ import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -144,6 +143,7 @@ void main() {
               'digest_email': false,
             },
             '/seeker/emails' => {'application_emails': true},
+            '/account/deletion-request' => {'requested': false},
             '/bug-reports' => [
               {'description': 'Unable to save a draft', 'status': 'open'},
             ],
@@ -438,6 +438,14 @@ void main() {
     tester,
   ) async {
     final client = MockClient((request) async {
+      if (request.url.path == '/admin/companies/wanted/proof') {
+        expectSync(request.method, 'GET');
+        return http.Response(
+          'Fictional proof',
+          200,
+          headers: {'content-type': 'text/plain'},
+        );
+      }
       expectSync(request.url.path, '/admin/companies');
       expectSync(request.method, 'GET');
       return http.Response(
@@ -463,28 +471,14 @@ void main() {
     );
     expect(find.text('Selected company'), findsOneWidget);
     expect(find.textContaining('Other company'), findsNothing);
-    expect(find.text('Verify company'), findsOneWidget);
+    expect(find.text('Approve'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Copy reference'));
-    await tester.pumpAndSettle();
-    expect(copied, 'wanted');
+    expect(find.text('Copy reference'), findsNothing);
     expect(find.text('wanted'), findsNothing);
+    await tester.tap(find.text('Selected company'));
+    await tester.pumpAndSettle();
+    expect(find.text('Company profile and proof'), findsOneWidget);
+    expect(find.text('wanted'), findsOneWidget);
     expect(find.text('other'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -529,8 +523,8 @@ void main() {
       expect(find.text('Status unavailable'), findsOneWidget);
       expect(find.text('Submitted: Date unavailable'), findsOneWidget);
       expect(find.text('Review job'), findsOneWidget);
-      expect(find.text('Approve job'), findsNothing);
-      expect(find.text('Verify company'), findsNothing);
+      expect(find.text('Approve'), findsNothing);
+      expect(find.text('Reject'), findsNothing);
     },
   );
 
@@ -609,14 +603,14 @@ void main() {
     expect(paths, ['/admin/companies']);
     await tester.tap(find.text('View proof'));
     await tester.pumpAndSettle();
-    expect(find.text('Company proof'), findsOneWidget);
+    expect(find.text('Company profile and proof'), findsOneWidget);
     expect(paths.last, '/admin/companies/company/proof');
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     refused = true;
     await tester.tap(find.text('View proof'));
     await tester.pumpAndSettle();
-    expect(find.text('Company proof'), findsNothing);
+    expect(find.text('Company profile and proof'), findsNothing);
     expect(find.textContaining('Proof is unavailable.'), findsOneWidget);
   });
 
@@ -659,10 +653,7 @@ void main() {
         calls.add(request);
         if (request.method == 'POST') {
           final rollback = live == 'v1';
-          expectSync(
-            request.url.path,
-            rollback ? '/admin/models/rollback' : '/admin/models/v1/deploy',
-          );
+          expectSync(request.url.path, '/admin/models/rollback');
           expectSync(jsonDecode(request.body), {
             'current_version': live,
             'target_version': rollback ? 'v2' : 'v1',
@@ -700,18 +691,21 @@ void main() {
         client,
         desktopLayout: true,
       );
-      expect(find.text('Live version: v2'), findsOneWidget);
-      expect(find.text('F1 score: 0.71'), findsOneWidget);
-      expect(find.text('Make this version live'), findsOneWidget);
-      expect(find.text('Roll back to v1'), findsOneWidget);
-      await tester.tap(find.text('Make this version live'));
+      final rollBack = find.text('Roll back');
+      expect(find.text('v2'), findsNWidgets(2));
+      expect(find.text('F1: 71.0%'), findsOneWidget);
+      expect(rollBack, findsOneWidget);
+      expect(find.text('In use'), findsOneWidget);
+      await tester.ensureVisible(rollBack);
+      await tester.tap(rollBack);
       await tester.pumpAndSettle();
       expect(find.text('Current version'), findsOneWidget);
       expect(find.text('Target version'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(calls.where((request) => request.method != 'GET'), isEmpty);
-      await tester.tap(find.text('Make this version live'));
+      await tester.ensureVisible(rollBack);
+      await tester.tap(rollBack);
       await tester.pumpAndSettle();
       for (final reason in ['', 'short']) {
         await tester.enterText(find.byType(TextFormField), reason);
@@ -720,6 +714,8 @@ void main() {
         expect(find.text('Enter at least 10 characters.'), findsOneWidget);
         expect(calls.where((request) => request.method == 'POST'), isEmpty);
       }
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextFormField),
         'Reviewed the recorded metrics.',
@@ -727,8 +723,9 @@ void main() {
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
       expect(calls.where((request) => request.method == 'POST').length, 1);
-      expect(find.text('Live version: v1'), findsOneWidget);
-      await tester.tap(find.text('Roll back to v2'));
+      expect(find.text('v1'), findsNWidgets(2));
+      await tester.ensureVisible(rollBack);
+      await tester.tap(rollBack);
       await tester.pumpAndSettle();
       expect(find.text('Current version'), findsOneWidget);
       expect(find.text('Target version'), findsOneWidget);
@@ -739,6 +736,8 @@ void main() {
         expect(find.text('Enter at least 10 characters.'), findsOneWidget);
         expect(calls.where((request) => request.method == 'POST').length, 1);
       }
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextFormField),
         'Reviewed the recorded metrics.',
@@ -746,7 +745,7 @@ void main() {
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
       expect(calls.where((request) => request.method == 'POST').length, 2);
-      expect(find.text('Live version: v2'), findsOneWidget);
+      expect(find.text('v2'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     },
   );
@@ -766,6 +765,10 @@ void main() {
           }),
           200,
         );
+      }
+      if (request.url.path == '/account/deletion-request') {
+        expectSync(request.method, 'GET');
+        return http.Response(jsonEncode({'requested': false}), 200);
       }
       expectSync(request.url.path, '/seeker/emails');
       if (request.method == 'PUT') {
@@ -932,8 +935,14 @@ void main() {
     tester,
   ) async {
     final writes = <http.Request>[];
+    var requested = false;
     final client = MockClient((request) async {
+      expectSync(request.url.path, '/account/deletion-request');
+      if (request.method == 'GET') {
+        return http.Response(jsonEncode({'requested': requested}), 200);
+      }
       writes.add(request);
+      requested = request.method == 'POST';
       return http.Response('{}', 200);
     });
     await showPage(
@@ -955,6 +964,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(writes.single.url.path, '/account/deletion-request');
     expect(writes.single.method, 'POST');
+    expect(find.text('Request account deletion'), findsNothing);
+    expect(find.text('Cancel deletion request'), findsOneWidget);
+    await tester.tap(find.text('Cancel deletion request'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(writes.last.method, 'DELETE');
+    expect(find.text('Request account deletion'), findsOneWidget);
+    expect(find.text('Cancel deletion request'), findsNothing);
   });
   testWidgets('recruiter inbox uses recruiter endpoints', (tester) async {
     final reads = <String>[];

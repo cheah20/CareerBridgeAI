@@ -83,7 +83,6 @@ class _RecruiterSupportPageState extends State<RecruiterSupportPage> {
           subtitle: 'Report a problem, a match score that looks wrong, or ask the Admin a question.',
           trailing: GlassChip(label: 'Sample data'),
         ),
-        const SizedBox(height: Gaps.section),
         TwoPane(
           main: GlassCard(
             child: Form(

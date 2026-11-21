@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../app/config.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
-import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/redesign_parts.dart';
 import '../testing/testing_api.dart';
@@ -280,7 +279,6 @@ class _JobFormPageState extends State<JobFormPage> {
           subtitle: 'Describe the work and the skills applicants need for the role.',
           trailing: const StatusChip(label: 'Sample data'),
         ),
-        const SizedBox(height: Gaps.section),
         GlassCard(
           child: Form(
             key: _form,

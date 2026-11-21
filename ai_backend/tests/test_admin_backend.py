@@ -115,6 +115,17 @@ class Gateway:
         if path.startswith("/rest/v1/rpc/"):
             assert method == "POST"
             return httpx.Response(200, json=self.rpc(path.rsplit("/", 1)[1], kwargs["json"]))
+        if path == "/rest/v1/profiles":
+            assert method == "GET"
+            params = kwargs["params"]
+            assert params["select"] == "deletion_requested_at"
+            assert params["limit"] == "1"
+            actor = params["id"][3:]
+            assert params["id"] == "eq." + actor
+            row = self.users.get(actor)
+            return httpx.Response(200, json=[] if row is None else [
+                {"deletion_requested_at": row.get("deletion_requested_at")}
+            ])
         if path == "/rest/v1/user_agent_settings":
             assert method == "GET" and kwargs["params"]["select"] in ("reminders_on,daily_alert_limit", "application_emails")
             actor = kwargs["params"]["user_id"][3:]
@@ -587,3 +598,25 @@ def test_admin_notifications_are_owner_scoped_and_foreign_ids_fail(api, monkeypa
     assert sum(method == "PATCH" for method, _, _ in calls) == 1
     assert api.request("POST", f"/admin/notifications/{mine}/read", "admin").status_code == 200
     assert sum(method == "PATCH" for method, _, _ in calls) == 1
+
+
+@pytest.mark.parametrize("actor", ["admin", "job_seeker", "recruiter"])
+def test_deletion_status_reads_only_current_account(api, actor):
+    other = api.ids["other"]
+    api.db.users[other]["deletion_requested_at"] = "2026-11-20T00:00:00Z"
+    response = api.request("GET", "/account/deletion-request", actor)
+    assert response.status_code == 200
+    assert response.json() == {"requested": False}
+    assert api.db.calls[-1][2]["params"]["id"] == "eq." + api.ids[actor]
+    api.db.users[api.ids[actor]]["deletion_requested_at"] = "2026-11-21T00:00:00Z"
+    assert api.request("GET", "/account/deletion-request", actor).json() == {"requested": True}
+    assert api.request("GET", "/account/deletion-request", "other").json() == {"requested": True}
+    assert api.request("GET", "/account/deletion-request", None).status_code == 401
+
+
+def test_deletion_status_never_falls_back_to_local_data(api, monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise db.StoreUnavailable("unavailable")
+
+    monkeypatch.setattr(db, "_send", unavailable)
+    assert api.request("GET", "/account/deletion-request", "job_seeker").status_code == 503

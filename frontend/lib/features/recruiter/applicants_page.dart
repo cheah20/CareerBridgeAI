@@ -74,7 +74,6 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
           Wrap(
             spacing: 8,
             runSpacing: 8,

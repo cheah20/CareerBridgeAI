@@ -76,7 +76,6 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
             child: const Text('Refresh'),
           ),
         ),
-        const SizedBox(height: Gaps.section),
         GlassCard(
           child: entries.when(
             loading: () => const Padding(

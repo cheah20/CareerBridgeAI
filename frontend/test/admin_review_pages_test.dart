@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:careerbridge_ai/core/widgets/glass.dart';
 import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
@@ -55,7 +54,7 @@ void main() {
           client,
           desktopLayout: true,
         );
-        await tester.tap(find.text('Approve job'));
+        await tester.tap(find.text('Approve'));
         await tester.pumpAndSettle();
         for (final note in ['', 'short']) {
           await tester.enterText(find.byType(TextFormField), note);
@@ -70,8 +69,17 @@ void main() {
         );
         await tester.tap(find.text('Confirm'));
         await tester.pumpAndSettle();
+        expect(sent, isFalse);
+        expect(
+          find.text('Please confirm that you have reviewed this change.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byType(Checkbox));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm'));
+        await tester.pumpAndSettle();
         expect(sent, isTrue);
-        expect(find.text('Approve job'), findsNothing);
+        expect(find.text('Approve'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -123,21 +131,23 @@ void main() {
         lessThan(tester.getTopLeft(find.text(second)).dy),
       );
       final approved = find.ancestor(
-        of: find.text('Approved today'),
-        matching: find.byType(GlassCard),
+        of: find.text('Has check findings'),
+        matching: find.byType(Card),
       );
       expect(
-        find.descendant(of: approved, matching: find.text('1')),
+        find.descendant(of: approved, matching: find.text('2')),
         findsOneWidget,
       );
       ordered('First arrival', 'Second arrival');
-      expect(find.text('Check findings: 0'), findsOneWidget);
+      expect(find.text('No findings'), findsOneWidget);
       expect(find.text('Prepared automatically'), findsOneWidget);
       for (final text in tester.widgetList<Text>(find.byType(Text))) {
         expect(
           text.data?.toLowerCase() ?? '',
           isNot(
-            matches(r'risk|probability|confidence|severity|\bsafe\b|rf-fraud'),
+            matches(
+              r'%|risk|probability|confidence|severity|\bsafe\b|rf-fraud',
+            ),
           ),
         );
       }
@@ -184,21 +194,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Waiting company'), findsOneWidget);
       expect(find.text('Rejected company'), findsNothing);
-      final requestChanges = find.text('Request company changes');
+      final requestChanges = find.text('Reject');
       await tester.ensureVisible(requestChanges);
       await tester.pumpAndSettle();
       expect(requestChanges.hitTestable(), findsOneWidget);
       await tester.tap(requestChanges);
       await tester.pumpAndSettle();
       expect(find.text('Reason category'), findsOneWidget);
-      await tester.tap(find.text('Review decision'));
+      await tester.tap(find.text('Confirm Reject'));
       await tester.pumpAndSettle();
       expect(writes, isEmpty);
       expect(find.text('Confirm'), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '');
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Rejected'));
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Failed verification'),
+          matching: find.byType(InkWell),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Rejected company'), findsOneWidget);
       expect(find.text('Waiting company'), findsNothing);
@@ -233,19 +248,11 @@ void main() {
       await showPage(tester, AdminWorkspace(page: page), client);
       final waiting = page == 'companies' ? 2 : 1;
       expect(
-        find.widgetWithText(
-          TextButton,
-          page == 'companies' ? 'Verify company' : 'Approve job',
-        ),
+        find.widgetWithText(OutlinedButton, 'Approve'),
         findsNWidgets(waiting),
       );
       expect(
-        find.widgetWithText(
-          TextButton,
-          page == 'companies'
-              ? 'Request company changes'
-              : 'Request job changes',
-        ),
+        find.widgetWithText(OutlinedButton, 'Reject'),
         findsNWidgets(waiting),
       );
       final table = tester.widget<DataTable>(find.byType(DataTable));
@@ -253,10 +260,7 @@ void main() {
         final actions = find.byWidget(table.rows[index].cells.last.child);
         final decisions = find.descendant(
           of: actions,
-          matching: find.widgetWithText(
-            TextButton,
-            page == 'companies' ? 'Verify company' : 'Approve job',
-          ),
+          matching: find.widgetWithText(OutlinedButton, 'Approve'),
         );
         expect(decisions, index < waiting ? findsOneWidget : findsNothing);
       }
@@ -317,16 +321,8 @@ void main() {
         );
         tester.view.physicalSize = Size(width, 800);
         await tester.pumpAndSettle();
-        final approve = find.widgetWithText(
-          TextButton,
-          page == 'companies' ? 'Verify company' : 'Approve job',
-        );
-        final reject = find.widgetWithText(
-          TextButton,
-          page == 'companies'
-              ? 'Request company changes'
-              : 'Request job changes',
-        );
+        final approve = find.widgetWithText(OutlinedButton, 'Approve');
+        final reject = find.widgetWithText(OutlinedButton, 'Reject');
         await tester.ensureVisible(approve);
         await tester.pumpAndSettle();
         for (final action in [approve, reject]) {
@@ -351,7 +347,7 @@ void main() {
         );
         expect(horizontal.axisDirection, AxisDirection.right);
         expect(horizontal.position.maxScrollExtent, closeTo(0, 0.01));
-        expect(find.text('Copy reference'), findsOneWidget);
+        expect(find.text('Copy reference'), findsNothing);
         expect(
           find.text('View current records and choose the next action.'),
           findsNothing,
@@ -376,14 +372,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('$finding\n$reason'), findsOneWidget);
         } else {
-          expect(
-            find.text('Industry: Fictional learning tools'),
-            findsOneWidget,
-          );
-          expect(
-            find.text('Location: Fictional Cloudberry Quarter'),
-            findsOneWidget,
-          );
+          expect(find.text('Fictional learning tools'), findsOneWidget);
+          expect(find.text('Fictional Cloudberry Quarter'), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       });

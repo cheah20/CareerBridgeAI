@@ -371,7 +371,6 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                   : 'Local logbook',
             ),
           ),
-        const SizedBox(height: Gaps.section),
         LayoutBuilder(
           builder: (context, c) => c.maxWidth >= 1100
               ? Row(

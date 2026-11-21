@@ -13,8 +13,9 @@ import 'jobs_api.dart';
 import 'job_widgets.dart';
 
 class JobBrowsePage extends ConsumerStatefulWidget {
-  const JobBrowsePage({super.key, this.public = false});
+  const JobBrowsePage({super.key, this.public = false, this.jobId});
   final bool public;
+  final String? jobId;
   @override
   ConsumerState<JobBrowsePage> createState() => _JobBrowseState();
 }
@@ -33,7 +34,10 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(load);
+    Future.microtask(() async {
+      await load();
+      if (mounted && widget.jobId != null) await detail({'id': widget.jobId});
+    });
   }
 
   @override
@@ -241,7 +245,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
       items: [
         const DropdownMenuItem(value: null, child: Text('All modes')),
         for (final v in ['on_site', 'remote', 'hybrid'])
-          DropdownMenuItem(value: v, child: Text(words(v))),
+          DropdownMenuItem(value: v, child: Text(fieldLabel(v))),
       ],
       onChanged: (v) => setState(() => mode = v),
     ),
@@ -258,7 +262,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
           'internship',
           'temporary',
         ])
-          DropdownMenuItem(value: v, child: Text(words(v))),
+          DropdownMenuItem(value: v, child: Text(fieldLabel(v))),
       ],
       onChanged: (v) => setState(() => type = v),
     ),
@@ -285,46 +289,47 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
             kicker: 'Job seeker',
             title: 'Job matches',
             subtitle: 'Explore published roles and open a job to review its requirements.',
-            trailing: recommended ? null : _searchButton(),
           ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!widget.public)
-          SwitchListTile(
-            title: const Text('Recommended from your profile'),
-            value: recommended,
-            onChanged: busy
-                ? null
-                : (value) {
-                    setState(() {
-                      recommended = value;
-                      offset = 0;
-                    });
-                    load();
-                  },
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!widget.public)
+                SwitchListTile(
+                  title: const Text('Recommended from your profile'),
+                  value: recommended,
+                  onChanged: busy
+                      ? null
+                      : (value) {
+                          setState(() {
+                            recommended = value;
+                            offset = 0;
+                          });
+                          load();
+                        },
+                ),
+              if (!recommended)
+                LayoutBuilder(
+                  builder: (context, constraints) => Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final field in _fields())
+                        SizedBox(
+                          width: (constraints.maxWidth - 48) / 5,
+                          child: field,
+                        ),
+                      _searchButton(),
+                    ],
+                  ),
+                ),
+            ],
           ),
-        if (widget.public) ...[
-          ..._fields(),
-          _searchButton(),
-        ] else if (!recommended)
-          GlassCard(
-            child: LayoutBuilder(
-              builder: (context, constraints) => Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final field in _fields())
-                    SizedBox(
-                      width: constraints.maxWidth < 620
-                          ? constraints.maxWidth
-                          : (constraints.maxWidth - 36) / 4,
-                      child: field,
-                    ),
-                ],
-              ),
-            ),
-          ),
+        ),
         if (!busy && error == null && jobs.isEmpty)
           const JobEmptyState(
             title: 'No published jobs found.',
@@ -337,7 +342,10 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
               subtitle: Text(
                 '${job['location'] ?? ''} · ${words(job['work_mode'])}',
               ),
-              trailing: const Text('View job'),
+              trailing: OutlinedButton(
+                onPressed: busy ? null : () => detail(job as Map),
+                child: const Text('View job'),
+              ),
               onTap: busy ? null : () => detail(job as Map),
             )
           else
@@ -345,14 +353,32 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
               child: ListTile(
                 contentPadding: const EdgeInsets.all(16),
                 title: Text('${job['title']}'),
-                subtitle: KeyFactsGrid(
-                  facts: {
-                    'Company': job['company_name'],
-                    'Location': job['location'],
-                    'Work mode': words(job['work_mode']),
-                  },
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    KeyFactsGrid(
+                      facts: {
+                        'Company': job['company_name'],
+                        'Location': job['location'],
+                        'Work mode': fieldLabel('${job['work_mode'] ?? ''}'),
+                        'Work type': fieldLabel('${job['work_type'] ?? ''}'),
+                      },
+                    ),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final skill
+                            in job['required_skills'] as List? ?? [])
+                          Chip(label: Text('$skill')),
+                      ],
+                    ),
+                  ],
                 ),
-                trailing: const Text('View job'),
+                trailing: OutlinedButton(
+                  onPressed: busy ? null : () => detail(job as Map),
+                  child: const Text('View job'),
+                ),
                 onTap: busy ? null : () => detail(job as Map),
               ),
             ),

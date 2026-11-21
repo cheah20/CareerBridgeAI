@@ -115,34 +115,64 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final name in names.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: TextFormField(
-                      key: ValueKey('$key-$index-${name.key}-${row[name.key]}'),
-                      initialValue: row[name.key] is List
-                          ? (row[name.key] as List).join('\n')
-                          : '${row[name.key] ?? ''}',
-                      decoration: InputDecoration(labelText: name.value),
-                      onChanged: (value) {
-                        row[name.key] = name.key == 'end_year'
-                            ? int.tryParse(value)
-                            : name.key == 'highlights'
-                            ? value.split('\n')
-                            : value;
-                        save();
-                      },
-                    ),
+                LayoutBuilder(
+                  builder: (context, constraints) => Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      for (final name in names.entries)
+                        SizedBox(
+                          width: (constraints.maxWidth - 12) / 2,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: TextFormField(
+                              key: ValueKey(
+                                '$key-$index-${name.key}-${row[name.key]}',
+                              ),
+                              initialValue: row[name.key] is List
+                                  ? (row[name.key] as List).join('\n')
+                                  : '${row[name.key] ?? ''}',
+                              decoration: InputDecoration(
+                                labelText: name.value,
+                              ),
+                              onChanged: (value) {
+                                row[name.key] = name.key == 'end_year'
+                                    ? int.tryParse(value)
+                                    : name.key == 'highlights'
+                                    ? value.split('\n')
+                                    : value;
+                                save();
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => setState(() {
-                          rows.removeAt(index);
-                          save();
-                        }),
-                  child: const Text('Remove entry'),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    onPressed: busy
+                        ? null
+                        : () => setState(() {
+                            rows.removeAt(index);
+                            save();
+                          }),
+                    child: const Text('Remove entry'),
+                  ),
                 ),
               ],
             ),
@@ -419,7 +449,6 @@ class _MissionPageState extends ConsumerState<MissionPage> {
             : 'Track the learning steps you chose in your confirmed plans.',
         trailing: AvailableAction(
           label: 'Refresh',
-          primary: true,
           onPressed: busy ? null : () => ref.invalidate(missionsProvider),
         ),
       ),
@@ -483,7 +512,7 @@ class _MissionPageState extends ConsumerState<MissionPage> {
                           if (widget.interview) ...[
                             if (mission['practice']['state'] != 'ready')
                               const Text(
-                                'Practice is being prepared. Refresh to check again.',
+                                'Your practice pack is being prepared. You can review your resume or continue your learning steps, then refresh here.',
                               ),
                             if (mission['practice']['state'] == 'ready') ...[
                               Text(

@@ -22,30 +22,27 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = GlassTokens.of(context);
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.end,
-      spacing: 24,
-      runSpacing: 16,
-      children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: trailing == null ? 640 : 540),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (kicker.isNotEmpty) ...[
+            Text(kicker, style: TextStyle(fontSize: 14, color: t.textSub)),
+            const SizedBox(height: 6),
+          ],
+          Row(
             children: [
-              if (kicker.isNotEmpty)
-                Text(kicker, style: TextStyle(fontSize: 14, color: t.textSub)),
-              const SizedBox(height: 6),
-              Text(title, style: theme.textTheme.displaySmall),
-              if (subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(subtitle!, style: theme.textTheme.bodyMedium),
-              ],
+              Expanded(child: Text(title, style: theme.textTheme.displaySmall)),
+              if (trailing != null) ...[const SizedBox(width: 24), trailing!],
             ],
           ),
-        ),
-        ?trailing,
-      ],
+          if (subtitle != null) ...[
+            const SizedBox(height: 6),
+            Text(subtitle!, style: theme.textTheme.bodyMedium),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -72,7 +69,9 @@ class StatStrip extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final columns = constraints.maxWidth < 560 ? 2 : items.length;
+          final columns = constraints.maxWidth < 560 && items.length > 1
+              ? 2
+              : items.length;
           final width = constraints.maxWidth / columns;
           return Wrap(
             children: [
@@ -184,7 +183,6 @@ class ComingSoonPage extends StatelessWidget {
           title: title,
           subtitle: description,
         ),
-        const SizedBox(height: 20),
         GlassCard(
           child: Row(
             children: [

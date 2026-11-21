@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/widgets/page_parts.dart';
 import '../admin/job_helper_settings.dart';
 import '../auth/session.dart';
-import '../shell/server_status.dart';
 import 'helper_drafts_card.dart';
 import 'today_card.dart';
 import 'seeker_api.dart';
@@ -33,33 +32,51 @@ class SeekerOverviewPage extends ConsumerWidget {
             label: const Text('Upload a resume'),
           ),
         ),
-        const SizedBox(height: 20),
-        const Align(alignment: Alignment.centerLeft, child: ServerStatusChip()),
         const TodayCard(),
-        ref
-            .watch(latestAnalysesProvider)
-            .when(
-              loading: () => const LinearProgressIndicator(),
-              error: (e, _) => RetryMessage(
-                '$e',
-                () => ref.invalidate(latestAnalysesProvider),
-              ),
-              data: (rows) => Text(
-                rows.isEmpty
-                    ? 'No analysis yet. Upload a resume to get started.'
-                    : 'Latest analysis score: ${rows.first['score']}',
-              ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: ref
+                  .watch(latestAnalysesProvider)
+                  .when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) => RetryMessage(
+                      '$e',
+                      () => ref.invalidate(latestAnalysesProvider),
+                    ),
+                    data: (rows) => StatStrip(
+                      items: [
+                        StatItem(
+                          'Latest analysis',
+                          rows.isEmpty
+                              ? 'Not analysed yet'
+                              : '${rows.first['score']}',
+                          'Your most recent resume analysis',
+                        ),
+                      ],
+                    ),
+                  ),
             ),
-        ref
-            .watch(applicationCountProvider)
-            .when(
-              loading: () => const LinearProgressIndicator(),
-              error: (e, _) => RetryMessage(
-                '$e',
-                () => ref.invalidate(applicationCountProvider),
-              ),
-              data: (count) => Text('Applications: $count'),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ref
+                  .watch(applicationCountProvider)
+                  .when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) => RetryMessage(
+                      '$e',
+                      () => ref.invalidate(applicationCountProvider),
+                    ),
+                    data: (count) => StatStrip(
+                      items: [
+                        StatItem('Applications', '$count', 'Submitted by you'),
+                      ],
+                    ),
+                  ),
             ),
+          ],
+        ),
         const CardHeader(title: 'Top recommended jobs'),
         ref
             .watch(homeRecommendationsProvider)
@@ -79,10 +96,14 @@ class SeekerOverviewPage extends ConsumerWidget {
                   for (final row in rows.take(3))
                     ListTile(
                       title: Text('${row['title']}'),
-                      subtitle: Text('${row['location'] ?? ''}'),
-                      trailing: TextButton(
-                        onPressed: () => context.go('/seeker/jobs'),
-                        child: const Text('Browse jobs'),
+                      subtitle: Text(
+                        '${row['company_name'] ?? ''} · ${row['location'] ?? ''}',
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: () => context.go(
+                          '/seeker/jobs?job=${Uri.encodeComponent('${row['id']}')}',
+                        ),
+                        child: const Text('View job'),
                       ),
                     ),
                 ],

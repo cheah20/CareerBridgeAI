@@ -25,11 +25,12 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   String? _message;
   bool _busy = false;
   bool? _applicationEmails;
+  bool? _deletionRequested;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
+    Future.microtask(widget.page == 'settings' ? _loadSettings : _load);
   }
 
   // only seekers receive application emails, so only they get the switch
@@ -37,6 +38,25 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       widget.page == 'settings' &&
       ref.read(sessionProvider).role == UserRole.jobSeeker &&
       !ref.read(sessionProvider).isPreview;
+
+  Future<void> _loadSettings() async {
+    await _loadEmails();
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      final data = ref.read(sessionProvider).isPreview
+          ? {'requested': false}
+          : await ref.read(jobsApiProvider).call('/account/deletion-request')
+                as Map;
+      if (mounted) {
+        setState(() => _deletionRequested = data['requested'] == true);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _loadEmails() async {
     if (!_seekerSettings) return;
@@ -95,7 +115,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       _rows = [];
       _message = null;
       _applicationEmails = null;
-      Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
+      _deletionRequested = null;
+      Future.microtask(widget.page == 'settings' ? _loadSettings : _load);
     }
   }
 
@@ -132,7 +153,11 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       if (!ref.read(sessionProvider).isPreview) {
         await ref.read(jobsApiProvider).call(path, method: method, body: body);
       }
-      if (widget.page != 'settings') await _load();
+      if (widget.page == 'settings') {
+        await _loadSettings();
+      } else {
+        await _load();
+      }
       if (widget.page == 'notifications') {
         ref.invalidate(unreadNotificationCountProvider);
       }
@@ -301,19 +326,54 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         if (widget.page == 'settings') ...[
           if (_seekerSettings) const JobHelperSettings(),
           if (_applicationEmails != null)
-            SwitchListTile(
-              value: _applicationEmails!,
-              onChanged: _busy ? null : _setEmails,
-              title: const Text('Email me when an application changes'),
-              subtitle: const Text('Interview invitations are always emailed.'),
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CardHeader(title: 'Email'),
+                  SwitchListTile(
+                    value: _applicationEmails!,
+                    onChanged: _busy ? null : _setEmails,
+                    title: const Text('Email me when an application changes'),
+                    subtitle: const Text(
+                      'Interview invitations are always emailed.',
+                    ),
+                  ),
+                ],
+              ),
             ),
-          TextButton(
-            onPressed: _busy ? null : () => _deletion(false),
-            child: const Text('Request account deletion'),
-          ),
-          TextButton(
-            onPressed: _busy ? null : () => _deletion(true),
-            child: const Text('Cancel deletion request'),
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CardHeader(title: 'Delete account'),
+                const Text(
+                  'You can cancel a deletion request before your account is disabled.',
+                ),
+                if (_deletionRequested == null)
+                  OutlinedButton(
+                    onPressed: _busy ? null : _loadSettings,
+                    child: const Text('Retry account settings'),
+                  )
+                else
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    onPressed: _busy
+                        ? null
+                        : () => _deletion(_deletionRequested!),
+                    child: Text(
+                      _deletionRequested!
+                          ? 'Cancel deletion request'
+                          : 'Request account deletion',
+                    ),
+                  ),
+              ],
+            ),
           ),
         ] else ...[
           if (widget.page == 'support') ...[

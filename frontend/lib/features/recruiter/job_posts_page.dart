@@ -32,7 +32,6 @@ class JobPostsPage extends StatelessWidget {
               subtitle: 'New jobs go to the Admin for review. Job seekers see a job once it is open.',
               trailing: const GlassChip(label: 'Sample data'),
             ),
-            const SizedBox(height: Gaps.section),
             StatStrip(
               items: [
                 StatItem('All jobs', '${s.jobs.length}', 'Including drafts'),

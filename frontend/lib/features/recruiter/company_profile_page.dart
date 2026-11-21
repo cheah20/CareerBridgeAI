@@ -34,7 +34,6 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
           subtitle: 'Job seekers see these details on every job you post. The Admin checks them before your jobs go live.',
           trailing: const GlassChip(label: 'Sample data'),
         ),
-        const SizedBox(height: Gaps.section),
         if (_editing)
           _CompanyForm(
             company: _s.company,

@@ -88,6 +88,9 @@ def summary(registry: dict[str, Any] | None = None) -> dict[str, Any]:
             "algorithm": entry.get("algorithm"), "created_at": entry.get("created_at"),
             "dataset": dataset.get("name"), "dataset_size": count,
             "dataset_licence": dataset.get("licence"), "dataset_source": dataset.get("source"),
+            "dataset_split": "; ".join(f"{key.capitalize()}: {size[key]}" for key in ("train", "test", "validation") if key in size) or None,
+            "dataset_updated_at": dataset.get("updated_at"),
             "metrics": entry.get("metrics") or {},
+            "features": entry.get("features"), "notes": entry.get("notes"),
         })
     return {"deployed": registry["deployed"], "rollback_to": rollback_target(registry), "versions": versions}

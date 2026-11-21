@@ -185,6 +185,7 @@ Widget statusChip(dynamic status) {
     'active': 'Active',
     'disabled': 'Disabled',
     'completed': 'Completed',
+    'done': 'Completed',
     'running': 'Running',
     'failed': 'Failed',
     'paused_for_approval': 'Waiting for approval',

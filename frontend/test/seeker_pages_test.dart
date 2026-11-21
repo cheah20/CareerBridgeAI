@@ -210,8 +210,9 @@ void main() {
     final api = FakeSeekerApi();
     await showPage(tester, api, const SeekerOverviewPage());
     expect(find.text('Saved resumes: 1'), findsOneWidget);
-    expect(find.text('Latest analysis score: 73'), findsOneWidget);
-    expect(find.text('Applications: 1'), findsOneWidget);
+    expect(find.text('Latest analysis'), findsOneWidget);
+    expect(find.text('73'), findsOneWidget);
+    expect(find.text('Applications'), findsOneWidget);
     expect(find.text('Data analyst'), findsOneWidget);
     expect(find.text('Upload a resume'), findsOneWidget);
     expect(api.writes, isEmpty);
@@ -222,15 +223,16 @@ void main() {
   testWidgets('home shows honest empty and error states', (tester) async {
     final api = FakeSeekerApi()..empty = true;
     await showPage(tester, api, const SeekerOverviewPage());
-    expect(find.text('Applications: 0'), findsOneWidget);
-    expect(find.textContaining('No analysis yet.'), findsOneWidget);
+    expect(find.text('Applications'), findsOneWidget);
+    expect(find.text('0'), findsWidgets);
+    expect(find.text('Not analysed yet'), findsOneWidget);
     expect(find.textContaining('No recommendations yet.'), findsOneWidget);
     expect(find.text('Data analyst'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     api.fail = true;
     await showPage(tester, api, const SeekerOverviewPage());
     expect(find.textContaining('Please try again.'), findsWidgets);
-    expect(find.text('Applications: 0'), findsNothing);
+    expect(find.text('Applications'), findsNothing);
     expect(api.writes, isEmpty);
   });
 

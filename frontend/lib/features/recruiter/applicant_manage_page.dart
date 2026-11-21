@@ -121,7 +121,6 @@ class _ApplicantManagePageState extends State<ApplicantManagePage> {
             title: 'Manage ${a.name}',
             trailing: GlassChip(label: 'Now: ${a.status.label}', color: a.status.color(t)),
           ),
-          const SizedBox(height: Gaps.section),
           GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

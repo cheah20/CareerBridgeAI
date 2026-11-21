@@ -149,6 +149,14 @@ def deletions(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Q
     return admin_store.read(user.id, "deletions", limit, offset)
 
 
+@router.get("/account/deletion-request")
+def deletion_status(user: User):
+    row = db.one("profiles", id=db.eq(str(user.id)), select="deletion_requested_at")
+    if row is None:
+        raise HTTPException(404, "Account not found.")
+    return {"requested": row.get("deletion_requested_at") is not None}
+
+
 @router.post("/account/deletion-request")
 def request_deletion(user: User):
     return db.rpc("request_account_deletion", actor=str(user.id), cancel=False)
