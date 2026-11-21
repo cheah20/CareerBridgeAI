@@ -28,6 +28,12 @@ class Database:
         self.contact_rule = True
         self.pending_stale = False
         self.rule_notifications = 0
+        self.clock = datetime(2026, 11, 1, tzinfo=UTC)
+
+    def now(self):
+        # a fixed clock that only moves forward, so history order never depends on the host clock
+        self.clock += timedelta(seconds=1)
+        return self.clock.isoformat()
 
     def add(self, table, **fields):
         row = {"id": uid(), **fields}
@@ -113,7 +119,7 @@ class Database:
             self.require("jobs", id=a["job"], status="published")
             self.require("resumes", id=a["resume"], owner_id=a["actor"], upload_state="completed")
             row = self.add("applications", job_id=a["job"], seeker_id=a["actor"], resume_id=a["resume"], cover_note=a["note"],
-                           status="applied", applied_at=datetime.now(UTC).isoformat())
+                           status="applied", applied_at=self.now())
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
                      application_id=row["id"], to_status="applied", changed_at=row["applied_at"])
             return row
@@ -123,7 +129,7 @@ class Database:
                 raise db.Refused("invalid_application_state")
             next_status = "withdrawn" if name == "withdraw_application" else "rejected" if name == "reject_application" else a["next_status"]
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
-                     application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=datetime.now(UTC).isoformat())
+                     application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=self.now())
             if name == "reject_application":
                 row["rejection_reason"] = a["reason"]
             row.update(status=next_status, **a.get("interview", {}))
@@ -921,3 +927,18 @@ def test_admin_job_check_returns_zero_without_an_assurance_label(journey):
     for path, field in ((f"/admin/jobs/{job}/review", "note"),
                         (f"/admin/companies/{row['company_id']}/review", "reason")):
         assert call("POST", path, "admin", json={"decision": "rejected", field: "   "}).status_code == 422
+
+
+def test_recruiter_history_requires_membership_and_the_selected_company(journey):
+    database, call, actors, company, job, application, *_ = journey
+    database.add("application_status_history", id=1, application_id=application, from_status=None,
+                 to_status="applied", changed_at="2026-11-01T00:00:00Z")
+    path = f"/recruiter/applications/{application}/history"
+    params = {"company_id": company}
+    assert call("GET", path, params=params).json()[0]["to_status"] == "applied"
+    assert call("GET", path, "foreign", params=params).status_code == 404
+    assert call("GET", path, "job_seeker", params=params).status_code == 403
+    foreign_company = database.add("companies", name="Other company", verification_status="verified")
+    database.add("company_members", user_id=str(actors["recruiter"]), company_id=foreign_company["id"])
+    assert call("GET", path, params={"company_id": foreign_company["id"]}).status_code == 404
+    assert call("GET", f"/recruiter/applications/{uid()}/history", params=params).status_code == 404
