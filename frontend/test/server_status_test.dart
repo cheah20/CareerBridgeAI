@@ -24,7 +24,7 @@ void main() {
 
     await logIn(tester, recruiterEmail, 'correct-password');
 
-    expect(find.text('Server connected'), findsOneWidget);
+    expect(find.text('Server connected'), findsNothing);
     expect(home.calls, [UserRole.recruiter]);
   });
 

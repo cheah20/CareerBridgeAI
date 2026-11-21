@@ -11,9 +11,11 @@ class PageHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.trailing,
+    this.contextStatus,
   });
 
   final String kicker;
+  final Widget? contextStatus;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -28,7 +30,14 @@ class PageHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (kicker.isNotEmpty) ...[
-            Text(kicker, style: TextStyle(fontSize: 14, color: t.textSub)),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(kicker, style: TextStyle(fontSize: 14, color: t.textSub)),
+                ?contextStatus,
+              ],
+            ),
             const SizedBox(height: 6),
           ],
           Row(

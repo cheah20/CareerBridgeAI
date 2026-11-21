@@ -5,8 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/config.dart';
-import '../../app/theme/glass_tokens.dart';
-import '../../core/widgets/glass.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 
@@ -70,11 +69,12 @@ final serverCheckProvider = FutureProvider.autoDispose<HomeInfo?>((ref) async {
 
 /// Small header chip: is this role's area connected to the backend?
 class ServerStatusChip extends ConsumerWidget {
-  const ServerStatusChip({super.key});
+  const ServerStatusChip({super.key, this.showConnected = true});
+
+  final bool showConnected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = GlassTokens.of(context);
     final session = ref.watch(sessionProvider);
     if (!session.isLoggedIn || session.isPreview) {
       return const SizedBox.shrink();
@@ -82,16 +82,16 @@ class ServerStatusChip extends ConsumerWidget {
     final chip = ref
         .watch(serverCheckProvider)
         .when(
-          data: (info) => info == null
+          data: (info) => info == null || !showConnected
               ? const SizedBox.shrink() // guest or developer preview: nothing to check
-              : GlassChip(label: 'Server connected', color: t.success),
-          loading: () => const GlassChip(label: 'Checking server…'),
+              : const StatusChip(label: 'Server connected'),
+          loading: () => const StatusChip(label: 'Checking server…'),
           error: (error, _) => Tooltip(
             message: '$error Tap to try again.',
             child: InkWell(
               borderRadius: BorderRadius.circular(999),
               onTap: () => ref.invalidate(serverCheckProvider),
-              child: GlassChip(label: 'Server offline, retry', color: t.danger),
+              child: const StatusChip(label: 'Server offline, retry'),
             ),
           ),
         );

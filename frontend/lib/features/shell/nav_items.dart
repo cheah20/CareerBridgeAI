@@ -33,19 +33,20 @@ List<NavItem> navItemsFor(UserRole role) {
       if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer'))
         item,
   ];
-  if (role == UserRole.admin) {
-    const groups = ['Admin', 'Reviews', 'AI', 'System'];
-    return [
-      for (final group in groups) ...items.where((item) => item.group == group),
-    ];
-  }
-  if (role == UserRole.jobSeeker) {
-    const groups = ['Job seeker', 'Grow', 'Account', 'Testing', 'Developer'];
-    return [
-      for (final group in groups) ...items.where((item) => item.group == group),
-    ];
-  }
-  return items;
+  final groups = switch (role) {
+    UserRole.admin => const ['Admin', 'Reviews', 'AI', 'System'],
+    UserRole.recruiter => const ['Recruiter', 'Hiring', 'Account'],
+    UserRole.jobSeeker => const [
+      'Job seeker',
+      'Grow',
+      'Account',
+      'Testing',
+      'Developer',
+    ],
+  };
+  return [
+    for (final group in groups) ...items.where((item) => item.group == group),
+  ];
 }
 
 /// Navigation for each role.

@@ -8,6 +8,7 @@ import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/redesign_parts.dart';
 import '../testing/testing_api.dart';
 import 'recruiter_parts.dart';
+import '../jobs/job_widgets.dart';
 import 'recruiter_sample.dart';
 
 // post a job, or edit one when jobId is set
@@ -243,7 +244,7 @@ class _JobFormPageState extends State<JobFormPage> {
     initialValue: options.contains(value) ? value : options.first,
     decoration: InputDecoration(labelText: label),
     items: [
-      for (final o in options) DropdownMenuItem(value: o, child: Text(o)),
+      for (final o in options) DropdownMenuItem(value: o, child: Text(jobLabels[o] ?? o)),
     ],
     onChanged: (v) => setState(() => onChanged(v!)),
   );
@@ -324,13 +325,13 @@ class _JobFormPageState extends State<JobFormPage> {
                 const SizedBox(height: 16),
                 FieldPair(
                   _dropdown(
-                    'Experience *',
+                    'Experience level *',
                     _experience,
                     experienceLevels,
                     (v) => _experience = v,
                   ),
                   _dropdown(
-                    'Education *',
+                    'Education requirement *',
                     _education,
                     educationLevels,
                     (v) => _education = v,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 
@@ -135,7 +136,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
           kicker: 'Admin',
           title: 'Users and roles',
           subtitle: 'Find an account, change its role, or turn its access off and on.',
-          trailing: GlassChip(label: 'Sample data'),
+          trailing: StatusChip(label: 'Sample data'),
         ),
         StatStrip(
           items: [
@@ -296,7 +297,7 @@ class _UserRow extends StatelessWidget {
             flex: _flex[2],
             child: Align(
               alignment: Alignment.centerLeft,
-              child: GlassChip(label: user.active ? 'Active' : 'Disabled', color: user.active ? t.success : t.danger),
+              child: StatusChip(label: user.active ? 'Active' : 'Disabled'),
             ),
           ),
           Expanded(

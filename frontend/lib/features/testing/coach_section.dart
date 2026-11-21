@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/widgets/redesign_parts.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -178,11 +179,8 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
                         '${step['tool']}',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      GlassChip(
+                      StatusChip(
                         label: '${step['status']}',
-                        color: step['status'] == 'failed'
-                            ? t.danger
-                            : t.textSub,
                       ),
                     ],
                   ),

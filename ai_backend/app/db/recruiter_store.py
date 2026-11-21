@@ -255,7 +255,7 @@ def start_preparation(application_id, company, **kw):
     tools = RECRUIT_TOOLS
     if not db.rpc("contact_preparation_allowed", actor=uid(), application=str(application_id)):
         tools = [tool for tool in tools if tool.name != "request_evidence"]
-    return orchestrator.advance(run, tools, recruitment.SYSTEM, **kw)
+    return orchestrator.advance(run, tools, recruitment.SYSTEM, on_unavailable=recruitment.manual_rules_report, **kw)
 
 
 def public_report(run):

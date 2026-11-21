@@ -45,17 +45,24 @@ class SeekerOverviewPage extends ConsumerWidget {
                       '$e',
                       () => ref.invalidate(latestAnalysesProvider),
                     ),
-                    data: (rows) => StatStrip(
-                      items: [
-                        StatItem(
-                          'Latest analysis',
-                          rows.isEmpty
-                              ? 'Not analysed yet'
-                              : '${rows.first['score']}',
-                          'Your most recent resume analysis',
-                        ),
-                      ],
-                    ),
+                    data: (rows) {
+                      final analysis = rows.whereType<Map>().where((row) {
+                        final score = row['score'];
+                        return score is num &&
+                            (score > 0 || row['score_recorded'] == true);
+                      }).firstOrNull;
+                      return StatStrip(
+                        items: [
+                          StatItem(
+                            'Latest analysis',
+                            analysis == null
+                                ? 'Not analysed yet'
+                                : '${analysis['score']}',
+                            'Your most recent resume analysis',
+                          ),
+                        ],
+                      );
+                    },
                   ),
             ),
             const SizedBox(width: 16),

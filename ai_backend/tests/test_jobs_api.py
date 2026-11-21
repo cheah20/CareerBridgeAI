@@ -10,7 +10,7 @@ import pytest
 from app.agents import events, orchestrator, recruitment, store
 from app.api import jobs
 from app.db import supabase as db
-from app.llm.client import LLMUnavailable, ToolReply
+from app.llm.client import BudgetExceeded, LLMUnavailable, ToolReply
 from tests.conftest import make_token
 
 
@@ -226,7 +226,7 @@ class Database:
             self.actor_application({**a, "application": row["application_id"]})
             if row["version"] != a["expected_version"]:
                 raise db.Refused("stale_run")
-            row.update(version=row["version"] + 1, status=a["new_status"], context=a["new_context"], reply=a["new_reply"], model_calls=a["calls"])
+            row.update(version=row["version"] + 1, status=a["new_status"], context=a["new_context"], reply=a["new_reply"], receipt=a["new_receipt"], model_calls=a["calls"])
             saved = self.one("agent_checkpoints", run_id=row["id"]) or self.add("agent_checkpoints", run_id=row["id"])
             saved["state"] = a["checkpoint"]
             return row["version"]
@@ -676,17 +676,44 @@ def test_recommendations_use_only_callers_profile_and_admin_missing_ids_are_hidd
     assert call("POST", f"/admin/companies/{uid()}/review", "admin", json={"decision": "verified"}).status_code == 404
 
 
-def test_unavailable_model_never_claims_assisted_preparation(journey, monkeypatch):
-    _, call, _, c, _, a, _, _, _ = journey
+@pytest.mark.parametrize("failure", [LLMUnavailable, BudgetExceeded])
+def test_unavailable_model_never_claims_assisted_preparation(journey, monkeypatch, failure):
+    database, call, _, c, _, a, _, _, _ = journey
     def chat(*args, **kw):
-        raise LLMUnavailable("unavailable")
+        raise failure("unavailable")
     monkeypatch.setattr(orchestrator, "MODEL_RETRY_WAIT", 0)
     advance = orchestrator.advance
     monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
     response = call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c})
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "failed"
-    assert response.json()["marker"] == "Prepared automatically"
+    result = response.json()
+    assert result["status"] == "done"
+    assert result["marker"] == "Prepared automatically"
+    assert result["report"]["skills"][0]["evidence_level"] == "self_reported"
+    run = database.require("agent_runs", id=result["id"])
+    assert run["receipt"]["model_used"] is False
+    assert run["reply"] == "The evidence report is ready for recruiter review."
+    assert call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c}).json() == result
+    assert len(database.tables["agent_runs"]) == 1
+
+
+
+def test_rules_report_failure_uses_recruiter_wording(journey, monkeypatch):
+    database, call, _, c, job_id, a, _, _, _ = journey
+    job = database.require("jobs", id=job_id)
+    job.update(description="", required_skills=[])
+
+    def chat(*args, **kw):
+        raise BudgetExceeded("unavailable")
+
+    advance = orchestrator.advance
+    monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
+    response = call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "failed" and result["report"] is None
+    run = database.require("agent_runs", id=result["id"])
+    assert run["reply"] == "The evidence report could not be prepared. Check the job requirements and try again."
 
 
 def test_report_resumes_checkpoint_after_process_restart_without_duplicate_run(journey, monkeypatch):

@@ -32,7 +32,7 @@ class _CompanyProfilePageState extends State<CompanyProfilePage> {
           kicker: 'Recruiter',
           title: 'Company profile',
           subtitle: 'Job seekers see these details on every job you post. The Admin checks them before your jobs go live.',
-          trailing: const GlassChip(label: 'Sample data'),
+          trailing: const StatusChip(label: 'Sample data'),
         ),
         if (_editing)
           _CompanyForm(
@@ -92,7 +92,7 @@ class _CompanyView extends StatelessWidget {
                       style: Theme.of(context).textTheme.displaySmall
                           ?.copyWith(fontSize: 30),
                     ),
-                    GlassChip(
+                    StatusChip(
                       label: c.verified ? 'Verified' : 'Waiting review',
                     ),
                     Text('${c.industry} · ${c.website}'),

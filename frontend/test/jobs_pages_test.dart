@@ -856,7 +856,7 @@ void main() {
       expect(find.text('Please complete this field.'), findsOneWidget);
       expect(server.writes, isEmpty);
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'title'),
+        find.widgetWithText(TextFormField, 'Job title'),
         'New draft',
       );
       await press(tester, 'Save changes');

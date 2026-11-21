@@ -47,7 +47,7 @@ class ApplicantDetailPage extends StatelessWidget {
                     kicker:
                         '${job?.title ?? 'Closed job'} · applied ${shortDate(a.appliedAt)}',
                     title: a.name,
-                    trailing: const GlassChip(label: 'Sample data'),
+                    trailing: const StatusChip(label: 'Sample data'),
                   ),
                 ),
               ],
@@ -171,7 +171,7 @@ class _ResumeCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              GlassChip(label: 'Shared with you', color: t.success),
+              StatusChip(label: 'Shared with you'),
             ],
           ),
           const SizedBox(height: 12),

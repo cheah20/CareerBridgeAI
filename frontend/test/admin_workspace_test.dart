@@ -300,14 +300,14 @@ void main() {
             'scope': 'failed',
             'enabled': true,
             'expires_at': '2000-01-01T00:00:00Z',
-            'allowed_action_ids': ['expired permission'],
+            'allowed_action_ids': ['prepare_evidence_request'],
           },
           {
             'version': 5,
             'scope': 'failed',
             'enabled': true,
             'expires_at': '2099-01-01T00:00:00Z',
-            'allowed_action_ids': ['current permission'],
+            'allowed_action_ids': ['create_incident'],
           },
         ],
         '/admin/models' => {'deployed': null, 'versions': <Object>[]},
@@ -318,8 +318,8 @@ void main() {
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
     expect(find.text('What needs attention?'), findsOneWidget);
     expect(find.text('Company checks: 2'), findsOneWidget);
-    expect(find.textContaining('expired permission'), findsNothing);
-    expect(find.textContaining('current permission'), findsOneWidget);
+    expect(find.textContaining('Prepare an evidence request'), findsNothing);
+    expect(find.textContaining('Open an incident'), findsOneWidget);
     expect(find.text('Live version: Model unavailable'), findsOneWidget);
     expect(find.text('AI-assisted preparation'), findsNothing);
     expect(find.textContaining('Source unavailable.'), findsWidgets);
@@ -328,7 +328,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Company checks: 2'), findsOneWidget);
     expect(find.textContaining('Not refreshed.'), findsWidgets);
-    expect(find.textContaining('current permission'), findsNothing);
+    expect(find.textContaining('Open an incident'), findsNothing);
     expect(methods.every((method) => method == 'GET'), isTrue);
   });
 

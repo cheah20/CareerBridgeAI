@@ -89,8 +89,35 @@ class _JobDataViewState extends State<JobDataView> {
 
 String words(dynamic value) => '${value ?? ''}'.replaceAll('_', ' ');
 
-String fieldLabel(String key) {
-  if (key == 'id') return 'Record reference';
+const jobLabels = {
+  'id': 'Record reference',
+  'title': 'Job title',
+  'description': 'Description',
+  'location': 'Location',
+  'work_type': 'Work type',
+  'work_mode': 'Work mode',
+  'experience_level': 'Experience level',
+  'required_skills': 'Required skills',
+  'education_requirement': 'Education requirement',
+  'industry': 'Industry',
+  'full_time': 'Full time',
+  'part_time': 'Part time',
+  'contract': 'Contract',
+  'internship': 'Internship',
+  'temporary': 'Temporary',
+  'on_site': 'On site',
+  'hybrid': 'Hybrid',
+  'remote': 'Remote',
+  'entry': 'Entry',
+  'junior': 'Junior',
+  'mid': 'Mid',
+  'senior': 'Senior',
+  'lead': 'Lead',
+};
+
+String fieldLabel(dynamic key) {
+  final known = jobLabels[key];
+  if (known != null) return known;
   final label = words(key);
   return label.isEmpty
       ? 'Not provided'
@@ -105,7 +132,7 @@ Widget recordText(Map row, Iterable<String> fields) => Column(
         key == 'status' || key == 'verification_status'
             ? statusChip(row[key])
             : SelectableText(
-                '${fieldLabel(key)}: ${key.endsWith('_at') || key.endsWith('_deadline') ? displayDate(row[key]) : words(row[key])}',
+                '${fieldLabel(key)}: ${key.endsWith('_at') || key.endsWith('_deadline') ? displayDate(row[key]) : jobLabels[row[key]] ?? words(row[key])}',
               ),
   ],
 );

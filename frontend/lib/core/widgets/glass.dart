@@ -1,9 +1,10 @@
 import 'dart:ui' as ui;
 
+import '../../app/theme/status_palette.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
-import 'redesign_parts.dart';
 
 /// Page background. Plain paper in light mode; slow-moving soft light in dark mode.
 class SceneBackground extends StatefulWidget {
@@ -151,7 +152,7 @@ class PhotoBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Color(0xFF1C2238)),
+        const ColoredBox(color: StatusPalette.photoBackground),
         ImageFiltered(
           imageFilter: ui.ImageFilter.blur(
             sigmaX: 3,
@@ -164,7 +165,7 @@ class PhotoBackground extends StatelessWidget {
             alignment: Alignment(-0.2, 0),
           ),
         ),
-        const ColoredBox(color: Color(0x47101528)),
+        const ColoredBox(color: StatusPalette.photoVeil),
       ],
     );
   }
@@ -271,18 +272,5 @@ class FocusCard extends StatelessWidget {
         child: child,
       ),
     );
-  }
-}
-
-/// Small pill label, e.g. "Sample data" or a status.
-class GlassChip extends StatelessWidget {
-  const GlassChip({super.key, required this.label, this.color});
-
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return StatusChip(label: label);
   }
 }

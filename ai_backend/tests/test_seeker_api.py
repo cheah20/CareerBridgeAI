@@ -487,6 +487,10 @@ def test_a_seeker_can_finish_the_saved_resume_and_practice_journey(api):
     task = upload(api)
     assert task["status"] == "completed", task
     entry_id = task["entry_id"]
+    analysis = api.db.tables["resume_analyses"][0]
+    analysis["state"] = "pending"
+    assert request(api, "GET", "/seeker/logbook").json() == []
+    analysis["state"] = "completed"
     assert request(api, "GET", "/seeker/logbook").json()[0]["id"] == entry_id
     assert request(api, "GET", f"/seeker/logbook/{entry_id}").json()["profile"]["skills"] == ["Python", "Excel"]
     edit = request(api, "PUT", f"/seeker/logbook/{entry_id}/profile", json={"profile": {"skills": ["Python", "Excel", "Python"]}})

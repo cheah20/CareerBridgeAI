@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/page_parts.dart';
+import 'job_widgets.dart';
 
 Future<Map<String, dynamic>?> editRecord(
   BuildContext context,
   String title,
   Map<String, dynamic> initial, {
   Map<String, List<String>> choices = const {},
+  Map<String, String> labels = const {},
   Set<String> requiredFields = const {},
   Set<String> numbers = const {},
   Set<String> lists = const {},
@@ -16,6 +18,7 @@ Future<Map<String, dynamic>?> editRecord(
     title: title,
     initial: initial,
     choices: choices,
+    labels: labels,
     requiredFields: requiredFields,
     numbers: numbers,
     lists: lists,
@@ -27,6 +30,7 @@ class _RecordEditor extends StatefulWidget {
     required this.title,
     required this.initial,
     required this.choices,
+    required this.labels,
     required this.requiredFields,
     required this.numbers,
     required this.lists,
@@ -34,6 +38,7 @@ class _RecordEditor extends StatefulWidget {
   final String title;
   final Map<String, dynamic> initial;
   final Map<String, List<String>> choices;
+  final Map<String, String> labels;
   final Set<String> requiredFields;
   final Set<String> numbers;
   final Set<String> lists;
@@ -76,13 +81,13 @@ class _RecordEditorState extends State<_RecordEditor> {
                               ? fields[key]!.text
                               : widget.choices[key]!.first,
                           decoration: InputDecoration(
-                            labelText: key.replaceAll('_', ' '),
+                            labelText: widget.labels[key] ?? words(key),
                           ),
                           items: [
                             for (final v in widget.choices[key]!)
                               DropdownMenuItem(
                                 value: v,
-                                child: Text(v.replaceAll('_', ' ')),
+                                child: Text(jobLabels[v] ?? words(v)),
                               ),
                           ],
                           onChanged: (v) => fields[key]!.text = v!,
@@ -98,7 +103,7 @@ class _RecordEditorState extends State<_RecordEditor> {
                               ? 4
                               : 1,
                           decoration: InputDecoration(
-                            labelText: key.replaceAll('_', ' '),
+                            labelText: widget.labels[key] ?? words(key),
                           ),
                           validator: (v) {
                             final text = (v ?? '').trim();

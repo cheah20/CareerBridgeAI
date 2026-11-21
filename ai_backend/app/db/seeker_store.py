@@ -95,14 +95,16 @@ def update_entry(entry: dict) -> None:
 
 
 def list_entries(limit: int = 50) -> list[dict]:
-    rows = db.select("resume_analyses", owner_id=eq(_uid()), select="id,created_at,result",
+    rows = db.select("resume_analyses", owner_id=eq(_uid()), state="eq.completed", select="id,created_at,result",
                      order="created_at.desc", limit=str(limit))
     out = []
     for row in rows:
         e = row["result"]
+        assessment = e["assessment"]
         out.append({"id": row["id"], "created_at": e.get("created_at") or row["created_at"],
                     "file_name": e["file"]["name"], "role": e["role"]["title"], "level": e["level"],
-                    "score": e["assessment"]["score"], "label": e["assessment"]["label"],
+                    "score": assessment.get("score"), "label": assessment["label"],
+                    "score_recorded": bool(assessment.get("parts")),
                     "top_direction": (e["directions"]["items"] or [{}])[0].get("name"),
                     "with_advice": e.get("advice") is not None, "format": e.get("format", 2)})
     return out

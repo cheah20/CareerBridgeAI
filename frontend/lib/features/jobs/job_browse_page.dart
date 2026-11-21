@@ -340,7 +340,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
             ListTile(
               title: Text('${job['title']}'),
               subtitle: Text(
-                '${job['location'] ?? ''} · ${words(job['work_mode'])}',
+                '${job['location'] ?? ''} · ${fieldLabel(job['work_mode'])}',
               ),
               trailing: OutlinedButton(
                 onPressed: busy ? null : () => detail(job as Map),

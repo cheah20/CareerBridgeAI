@@ -1,41 +1,48 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/status_palette.dart';
+
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.label});
   final String label;
 
-  static const neutral = (Color(0xFFEEF1F6), Color(0xFF374151));
+  static const neutral = (
+    StatusPalette.neutralBackground,
+    StatusPalette.neutralText,
+  );
   static const colors = {
     'Applied': neutral,
-    'Under review': (Color(0xFFE7EEFB), Color(0xFF1F4FA8)),
-    'Shortlisted': (Color(0xFFE6F4F7), Color(0xFF0B5F73)),
-    'Interview': (Color(0xFFF1E9FB), Color(0xFF5B2BA0)),
-    'Offer': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Hired': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Verified': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Live': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Rejected': (Color(0xFFFDECEC), Color(0xFFA3231B)),
-    'Waiting review': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Awaiting review': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Self reported': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Self-reported': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Listed only': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
+    'Under review': StatusPalette.info,
+    'Shortlisted': StatusPalette.shortlist,
+    'Interview': StatusPalette.interview,
+    'Offer': StatusPalette.success,
+    'Hired': StatusPalette.success,
+    'Verified': StatusPalette.success,
+    'Live': StatusPalette.success,
+    'Rejected': StatusPalette.danger,
+    'Waiting review': StatusPalette.warning,
+    'Awaiting review': StatusPalette.warning,
+    'Self reported': StatusPalette.warning,
+    'Self-reported': StatusPalette.warning,
+    'Listed only': StatusPalette.warning,
     'Withdrawn': neutral,
     'Previous': neutral,
     'Not shown': neutral,
-    'Published': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Completed': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Done': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Active': (Color(0xFFE6F4EE), Color(0xFF04694B)),
-    'Running': (Color(0xFFE7EEFB), Color(0xFF1F4FA8)),
-    'Waiting for approval': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Standby': (Color(0xFFE7EEFB), Color(0xFF1F4FA8)),
-    'Paused': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Unverified company': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Unverified': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Awaiting another review': (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-    'Failed': (Color(0xFFFDECEC), Color(0xFFA3231B)),
-    'Disabled': (Color(0xFFFDECEC), Color(0xFFA3231B)),
+    'Published': StatusPalette.success,
+    'Completed': StatusPalette.success,
+    'Done': StatusPalette.success,
+    'Active': StatusPalette.success,
+    'Enabled': StatusPalette.success,
+    'Expired': StatusPalette.warning,
+    'Running': StatusPalette.info,
+    'Waiting for approval': StatusPalette.warning,
+    'Standby': StatusPalette.info,
+    'Paused': StatusPalette.warning,
+    'Unverified company': StatusPalette.warning,
+    'Unverified': StatusPalette.warning,
+    'Awaiting another review': StatusPalette.warning,
+    'Failed': StatusPalette.danger,
+    'Disabled': StatusPalette.danger,
   };
 
   @override
@@ -89,7 +96,7 @@ class InitialsAvatar extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: tile ? const Color(0xFF111827) : const Color(0xFFE7EEFB),
+          color: tile ? StatusPalette.strongText : StatusPalette.infoBackground,
           shape: tile ? BoxShape.rectangle : BoxShape.circle,
           borderRadius: tile ? BorderRadius.circular(20) : null,
         ),
@@ -99,7 +106,7 @@ class InitialsAvatar extends StatelessWidget {
             style: TextStyle(
               fontSize: size / 3,
               fontWeight: FontWeight.bold,
-              color: tile ? Colors.white : const Color(0xFF1F4FA8),
+              color: tile ? Colors.white : StatusPalette.infoText,
             ),
           ),
         ),
@@ -126,7 +133,10 @@ class NameCell extends StatelessWidget {
             if (subtitle.isNotEmpty)
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF5F6B7A)),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: StatusPalette.mutedText,
+                ),
               ),
           ],
         ),
@@ -165,8 +175,8 @@ class KeyFactsGrid extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         color: inverse
-                            ? const Color(0xFFB9C2D0)
-                            : const Color(0xFF5F6B7A),
+                            ? StatusPalette.onDarkMutedText
+                            : StatusPalette.mutedText,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -174,7 +184,9 @@ class KeyFactsGrid extends StatelessWidget {
                       '${entry.value}',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: inverse ? Colors.white : const Color(0xFF111827),
+                        color: inverse
+                            ? Colors.white
+                            : StatusPalette.strongText,
                       ),
                     ),
                   ],
@@ -206,8 +218,8 @@ class AvailableAction extends StatelessWidget {
     return OutlinedButton(
       style: destructive
           ? OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFA3231B),
-              side: const BorderSide(color: Color(0xFFF3C2BE)),
+              foregroundColor: StatusPalette.dangerText,
+              side: const BorderSide(color: StatusPalette.dangerBorder),
             )
           : null,
       onPressed: onPressed,
@@ -236,7 +248,7 @@ class NextStepCard extends StatelessWidget {
         children: [
           const Text(
             'Next step',
-            style: TextStyle(fontSize: 13, color: Color(0xFF5F6B7A)),
+            style: TextStyle(fontSize: 13, color: StatusPalette.mutedText),
           ),
           const SizedBox(height: 12),
           Text(
@@ -289,7 +301,7 @@ class StageStepper extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: stage == current
-                      ? const Color(0xFF111827)
+                      ? StatusPalette.strongText
                       : Colors.white,
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -300,7 +312,7 @@ class StageStepper extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                     color: stage == current
                         ? Colors.white
-                        : const Color(0xFF5F6B7A),
+                        : StatusPalette.mutedText,
                   ),
                 ),
               )
@@ -308,13 +320,13 @@ class StageStepper extends StatelessWidget {
               TextButton(
                 style: TextButton.styleFrom(
                   backgroundColor: stage == current
-                      ? const Color(0xFF111827)
+                      ? StatusPalette.strongText
                       : stage == next
-                      ? const Color(0xFFE7EEFB)
+                      ? StatusPalette.infoBackground
                       : Colors.white,
                   foregroundColor: stage == current
                       ? Colors.white
-                      : const Color(0xFF4B5563),
+                      : StatusPalette.secondaryText,
                 ),
                 onPressed: !enabled || stage != next
                     ? null
@@ -384,7 +396,7 @@ class ReviewDataTable extends StatelessWidget {
                 horizontalMargin: 20,
                 headingTextStyle: const TextStyle(
                   fontSize: 13,
-                  color: Color(0xFF5F6B7A),
+                  color: StatusPalette.mutedText,
                 ),
                 columns: [
                   for (final heading in headings)
@@ -395,7 +407,7 @@ class ReviewDataTable extends StatelessWidget {
                     DataRow(
                       color: WidgetStateProperty.resolveWith(
                         (states) => states.contains(WidgetState.hovered)
-                            ? const Color(0xFFF8FAFD)
+                            ? StatusPalette.hoverSurface
                             : null,
                       ),
                       cells: [for (final cell in row) DataCell(cell)],
@@ -446,16 +458,16 @@ class NotificationListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = switch (kind) {
-      'INT' => const (Color(0xFFF1E9FB), Color(0xFF5B2BA0)),
-      'REP' => const (Color(0xFFE6F4EE), Color(0xFF04694B)),
-      'JOB' => const (Color(0xFFFFF4E5), Color(0xFF8A4B06)),
-      _ => const (Color(0xFFE7EEFB), Color(0xFF1F4FA8)),
+      'INT' => StatusPalette.interview,
+      'REP' => StatusPalette.success,
+      'JOB' => StatusPalette.warning,
+      _ => StatusPalette.info,
     };
     return Material(
       color: Colors.white,
       child: InkWell(
         onTap: onTap,
-        hoverColor: const Color(0xFFF8FAFD),
+        hoverColor: StatusPalette.hoverSurface,
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Row(
@@ -496,7 +508,7 @@ class NotificationListItem extends StatelessWidget {
                       body,
                       style: const TextStyle(
                         fontSize: 15,
-                        color: Color(0xFF4B5563),
+                        color: StatusPalette.secondaryText,
                       ),
                     ),
                   ],
@@ -510,7 +522,7 @@ class NotificationListItem extends StatelessWidget {
                     time,
                     style: const TextStyle(
                       fontSize: 13,
-                      color: Color(0xFF5F6B7A),
+                      color: StatusPalette.mutedText,
                     ),
                   ),
                   if (unread)
@@ -524,7 +536,7 @@ class NotificationListItem extends StatelessWidget {
                           width: 10,
                           height: 10,
                           decoration: const BoxDecoration(
-                            color: Color(0xFF2F6FDB),
+                            color: StatusPalette.linkText,
                             shape: BoxShape.circle,
                           ),
                         ),

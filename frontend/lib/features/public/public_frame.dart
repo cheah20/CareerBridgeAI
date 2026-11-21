@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../app/theme/status_palette.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/layout/breakpoints.dart';
@@ -152,13 +153,13 @@ class GlassPanel extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
-          BoxShadow(color: Color(0x40101528), blurRadius: 50, offset: Offset(0, 20), spreadRadius: -10),
+          BoxShadow(color: StatusPalette.publicShadow, blurRadius: 50, offset: Offset(0, 20), spreadRadius: -10),
         ],
       ),
       child: GlassBar(
         radius: 16,
-        color: light ? const Color(0xDEFBFBF9) : const Color(0xCC12141C),
-        border: Border.all(color: light ? const Color(0xCCFFFFFF) : const Color(0x24FFFFFF)),
+        color: light ? StatusPalette.publicLightSurface : StatusPalette.publicDarkSurface,
+        border: Border.all(color: light ? StatusPalette.publicLightBorder : StatusPalette.publicDarkBorder),
         child: Padding(padding: padding, child: child),
       ),
     );

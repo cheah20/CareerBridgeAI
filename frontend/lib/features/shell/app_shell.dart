@@ -1,4 +1,5 @@
 import '../admin/account_controls.dart';
+import '../../app/theme/status_palette.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -218,7 +219,7 @@ class _Rail extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 15,
                               color: item == current
-                                  ? const Color(0xFF1F4FA8)
+                                  ? StatusPalette.infoText
                                   : t.textSub,
                               fontWeight: item == current
                                   ? FontWeight.bold

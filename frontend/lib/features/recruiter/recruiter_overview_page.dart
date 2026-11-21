@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/redesign_parts.dart';
 
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
-import '../shell/server_status.dart';
 
 /// Recruiter home with sample data (real data arrives in Phases 4–5).
 class RecruiterOverviewPage extends StatelessWidget {
@@ -23,8 +23,7 @@ class RecruiterOverviewPage extends StatelessWidget {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ServerStatusChip(),
-              GlassChip(label: 'Sample data'),
+              StatusChip(label: 'Sample data'),
             ],
           ),
         ),

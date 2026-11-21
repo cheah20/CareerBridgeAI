@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/theme/status_palette.dart';
 
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/glass.dart';
@@ -246,7 +247,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
           const SizedBox(height: 24),
           Text(
             today ? 'Today' : 'Earlier',
-            style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+            style: const TextStyle(fontSize: 14, color: StatusPalette.accountHint),
           ),
           const SizedBox(height: 10),
           GlassCard(

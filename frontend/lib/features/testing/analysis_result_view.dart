@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/widgets/redesign_parts.dart';
 
 import '../auth/session.dart';
 import 'xray_page.dart';
@@ -402,7 +403,7 @@ class _ChipGroup extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final i in items) GlassChip(label: i, color: color),
+              for (final i in items) StatusChip(label: i),
             ],
           ),
       ],

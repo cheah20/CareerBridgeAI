@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/widgets/redesign_parts.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import 'recruiter_parts.dart';
+import '../jobs/job_widgets.dart';
 import 'recruiter_sample.dart';
 
 const _flex = [5, 2, 2, 2, 3];
@@ -30,7 +32,7 @@ class JobPostsPage extends StatelessWidget {
               kicker: 'Recruiter',
               title: 'Job postings',
               subtitle: 'New jobs go to the Admin for review. Job seekers see a job once it is open.',
-              trailing: const GlassChip(label: 'Sample data'),
+              trailing: const StatusChip(label: 'Sample data'),
             ),
             StatStrip(
               items: [
@@ -157,12 +159,16 @@ class _JobRow extends StatelessWidget {
         ),
       ],
     };
-    final where = [job.workType, job.workMode, job.location].where((p) => p.isNotEmpty).join(', ');
+    final where = [
+      if (job.workType.isNotEmpty) fieldLabel(job.workType),
+      if (job.workMode.isNotEmpty) fieldLabel(job.workMode),
+      if (job.location.isNotEmpty) job.location,
+    ].join(', ');
     return TableLine(
       flex: _flex,
       cells: [
         TwoLines(job.title, where),
-        GlassChip(label: job.status.label, color: job.status.color(t)),
+        StatusChip(label: job.status.label),
         applicants == 0
             ? Text('None yet', style: TextStyle(fontSize: 15, color: t.textFaint))
             : TextButton(

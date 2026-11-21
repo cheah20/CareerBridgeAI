@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import '../shell/server_status.dart';
@@ -63,7 +64,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
             children: [
               const ServerStatusChip(),
               const SizedBox(width: 8),
-              const GlassChip(label: 'Sample data'),
+              const StatusChip(label: 'Sample data'),
               const SizedBox(width: 12),
               FilledButton.icon(
                 onPressed: _refreshing ? null : _refresh,
@@ -112,7 +113,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                     const CardHeader(title: 'Current AI model'),
                     const _Fact(label: 'Version', value: 'v2, linear SVM with TF-IDF'),
                     const _Fact(label: 'Deployed', value: '18 Oct 2026'),
-                    _Fact(label: 'Status', badge: GlassChip(label: 'Online', color: t.success)),
+                    _Fact(label: 'Status', badge: StatusChip(label: 'Online')),
                   ],
                 ),
               ),
@@ -122,9 +123,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const CardHeader(title: 'Recent errors', trailing: 'Last 24 hours'),
-                    _Fact(label: 'Critical errors', badge: GlassChip(label: '0', color: t.textSub)),
-                    _Fact(label: 'Warnings', badge: GlassChip(label: '3', color: t.warning)),
-                    _Fact(label: 'System health', badge: GlassChip(label: 'Good', color: t.success)),
+                    _Fact(label: 'Critical errors', badge: StatusChip(label: '0')),
+                    _Fact(label: 'Warnings', badge: StatusChip(label: '3')),
+                    _Fact(label: 'System health', badge: StatusChip(label: 'Good')),
                   ],
                 ),
               ),
