@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from app.db import seeker_store, supabase as db
 from app.db.supabase import eq
 
-JOB_COLUMNS = "id,company_id,title,description,location,work_type,work_mode,experience_level,required_skills,education_requirement,industry,vacancy_count,application_deadline,status,published_at"
+JOB_COLUMNS = "id,company_id,title,description,location,work_type,work_mode,experience_level,required_skills,education_requirement,industry,vacancy_count,application_deadline,status,published_at,salary_min,salary_max,currency"
 APPLICATION_COLUMNS = "id,job_id,seeker_id,resume_id,status,rejection_reason,applied_at,cover_note,interview_at,interview_mode,interview_place,interview_link,interview_note"
 EXECUTOR_ID = seeker_store.new_id()
 COMPANY_COLUMNS = "id,name,registration_no,industry,website,description,location,verification_status,rejection_reason"
@@ -60,13 +60,21 @@ def company_profile(company):
     return required(db.one("companies", id=eq(company), select=COMPANY_COLUMNS))
 
 
+def job_company_name(row):
+    row = dict(row)
+    company = row.pop("companies", None)
+    return dict(row, company_name=company["name"]) if company else row
+
+
 def job(job_id, company=None, public=False):
     filters = {"id": eq(job_id), "select": JOB_COLUMNS}
     if company is not None:
         filters["company_id"] = eq(membership(company))
     if public:
         filters["status"] = "eq.published"
-    return required(db.one("jobs", **filters))
+        filters["select"] += ",companies(name)"
+    row = required(db.one("jobs", **filters))
+    return job_company_name(row) if public else row
 
 
 def application(application_id, company=None):
@@ -264,8 +272,9 @@ def public_report(run):
             "marker": "AI-assisted preparation" if any(t.get("ok") for t in run.get("turns", [])) else "Prepared automatically"}
 
 
-def recommended(limit, offset):
-    return db.rpc("recommended_jobs", actor=uid(), page_size=limit, page_offset=offset)
+def recommended(limit, offset, **filters):
+    return db.rpc("recommended_jobs", actor=uid(), page_size=limit, page_offset=offset,
+                  **{key: value for key, value in filters.items() if value is not None})
 
 
 def application_run(application_id, company, run_id):

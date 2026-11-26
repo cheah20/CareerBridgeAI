@@ -9,6 +9,9 @@ import '../core/widgets/page_parts.dart';
 import '../features/admin/admin_overview_page.dart';
 import '../features/jobs/recruiter_workspace.dart';
 import '../features/jobs/job_browse_page.dart';
+import '../features/jobs/job_detail_page.dart';
+import '../features/jobs/fiqz_parts.dart';
+import '../features/jobs/talent_pool_page.dart';
 import '../features/jobs/applications_page.dart';
 import '../features/admin/admin_users_page.dart';
 import '../features/auth/loading_page.dart';
@@ -37,12 +40,12 @@ const _authPaths = {'/login', '/signup', '/loading'};
 /// Decides where a request may go.
 String? redirectFor(Session session, Uri uri) {
   final path = uri.path;
+  final public =
+      _publicPaths.contains(path) || RegExp(r'^/jobs/[^/]+$').hasMatch(path);
   // Remember where the user was going across /login and /loading.
   final from =
       uri.queryParameters['from'] ??
-      (_publicPaths.contains(path) || path == '/loading'
-          ? null
-          : uri.toString());
+      (public || path == '/loading' ? null : uri.toString());
 
   if (session.status == SessionStatus.loading) {
     return path == '/loading'
@@ -61,7 +64,7 @@ String? redirectFor(Session session, Uri uri) {
         queryParameters: from == null ? null : {'from': from},
       ).toString();
     }
-    if (_publicPaths.contains(path)) return null;
+    if (public) return null;
     return Uri(
       path: '/login',
       queryParameters: {'from': uri.toString()},
@@ -74,7 +77,11 @@ String? redirectFor(Session session, Uri uri) {
     final target = from == null ? null : Uri.parse(from).path;
     return target != null && inArea(target) ? from : role.homePath;
   }
-  if (!_publicPaths.contains(path) && !inArea(path)) return role.homePath;
+  if (!public && !inArea(path)) return role.homePath;
+  if (uri.queryParameters['job'] case final String job
+      when path == '/seeker/jobs') {
+    return '/seeker/jobs/${Uri.encodeComponent(job)}';
+  }
   return null;
 }
 
@@ -91,6 +98,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/jobs',
         pageBuilder: (context, state) => _fade(state, const PublicJobsPage()),
+        routes: [
+          GoRoute(
+            path: ':id',
+            pageBuilder: (context, state) => _fade(
+              state,
+              PublicJobsPage(jobId: state.pathParameters['id']!),
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/login',
@@ -131,6 +147,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (context, state) =>
                     _fade(state, _pageFor(entry.key, item, state)),
               ),
+          GoRoute(
+            path: '/seeker/jobs/:id',
+            pageBuilder: (context, state) => _fade(
+              state,
+              FiqzFrame(
+                child: JobDetailPage(
+                  key: ValueKey(state.pathParameters['id']),
+                  jobId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+          ),
           // recruiter sub-pages
           GoRoute(
             path: '/recruiter/jobs/new',
@@ -202,7 +230,13 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     };
   }
   return switch (item.path) {
-    '/seeker/jobs' => JobBrowsePage(jobId: state.uri.queryParameters['job']),
+    '/seeker/jobs' => const FiqzFrame(child: JobBrowsePage()),
+    '/recruiter/talent-pool' => FiqzFrame(
+      child: TalentPoolPage(
+        key: ValueKey(state.uri.queryParameters['job']),
+        initialJob: state.uri.queryParameters['job'],
+      ),
+    ),
     '/seeker/applications' => const ApplicationsPage(),
     '/seeker/resume' => const ResumeProfilePage(),
     '/seeker/roadmap' => const MissionPage(),

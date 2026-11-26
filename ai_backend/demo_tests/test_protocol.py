@@ -93,6 +93,16 @@ def test_query_refusals(catalog, params):
         select_query(catalog, "auth.users", {})
 
 
+def test_salary_filter_accepts_only_the_maximum_then_minimum_expression(catalog):
+    catalog.columns["jobs"].update(("salary_min", "salary_max"))
+    expression = "(salary_max.gte.3500.50,and(salary_max.is.null,salary_min.gte.3500.50))"
+    query = select_query(catalog, "jobs", {"or": expression})
+    assert "coalesce(a.salary_max, a.salary_min) >= %s::numeric" in query.sql
+    assert query.values == ("3500.50",)
+    with pytest.raises(Refused):
+        select_query(catalog, "jobs", {"or": expression.replace("salary_min.gte.3500.50", "salary_min.gte.0")})
+
+
 def test_inner_embedding_and_filters(catalog):
     company = str(uuid4())
     query = select_query(catalog, "applications", {"select": "id,jobs!inner(company_id)", "jobs.company_id": "eq." + company,
@@ -121,8 +131,8 @@ def test_write_refusals(catalog, method, table, params, body):
 def test_rpc_allowlist_does_not_expand(name):
     catalog = RpcCatalog.__new__(RpcCatalog)
     catalog.functions = {}
-    assert len(RPCS) == 73
-    assert "read_applicant_names" in RPCS
+    assert len(RPCS) == 74
+    assert {"read_applicant_names", "talent_pool"} <= RPCS
     with pytest.raises(Refused):
         catalog.query(name, {})
 

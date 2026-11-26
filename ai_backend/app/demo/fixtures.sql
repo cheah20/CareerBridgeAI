@@ -58,6 +58,8 @@ begin
       proof_document_path=case when n in (6,7) then company::text || '/demo-proof.pdf' end,
       created_at=case when n<=5 then current_date-35 else current_date-14+n end where id=company;
   end loop;
+  update public.seeker_profiles set preferred_locations = array[]::text[]
+    where user_id in (seekers[8], seekers[15], seekers[29]);
   company := companies[1];
   for n in 2..6 loop
     insert into public.company_members(company_id,user_id,member_role)
@@ -89,6 +91,7 @@ begin
         when 4 then array['Design','Illustration'] when 5 then array['Communication','Recruitment'] else array['Content Writing','Analytics'] end,
       experience_level=(case when (n-1)%7=1 then 'junior' when n%5=0 then 'mid' else 'entry' end)::public.experience_level,
       location=locations[org],work_mode=(case when n%3=0 then 'remote' when n%3=1 then 'hybrid' else 'on_site' end)::public.work_mode,
+      industry=industries[org], salary_min=2200+n*150, salary_max=3400+n*150,
       application_deadline=current_date+14+(n%15),
       status=(case when n<=23 then 'published' when n<=27 then 'pending_review' when n<=30 then 'draft' when n<=34 then 'closed' else 'rejected' end)::public.job_status,
       review_note=case when n=35 then 'Please describe the duties and required skills more clearly.' end,

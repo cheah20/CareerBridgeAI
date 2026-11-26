@@ -12,6 +12,8 @@ extension _RecruiterJobs on _RecruiterState {
       'required_skills': <String>[],
       'education_requirement': null,
       'industry': null,
+      'salary_min': null,
+      'salary_max': null,
       'vacancy_count': 1,
       'application_deadline': null,
     };
@@ -24,7 +26,14 @@ extension _RecruiterJobs on _RecruiterState {
       context,
       job == null ? 'Post a job' : 'Edit job',
       fields,
-      labels: jobLabels,
+      labels: {
+        ...jobLabels,
+        'salary_min': 'Monthly salary from (MYR)',
+        'salary_max': 'Monthly salary to (MYR)',
+      },
+      preview: job?['status'] == 'draft'
+          ? () => context.push('/recruiter/talent-pool?job=${job!['id']}')
+          : null,
       requiredFields: {'title'},
       numbers: {'vacancy_count'},
       lists: {'required_skills'},
@@ -45,7 +54,7 @@ extension _RecruiterJobs on _RecruiterState {
       final saved = await call(
         job == null ? '/jobs' : '/jobs/${job['id']}',
         method: job == null ? 'POST' : 'PUT',
-        body: body,
+        body: {...body, 'currency': 'MYR'},
       ) as Map;
       // every saved draft is checked right away; the findings are only shown here
       final findings = await call('/jobs/${saved['id']}/check', method: 'POST');
@@ -102,6 +111,13 @@ extension _RecruiterJobs on _RecruiterState {
                 const SizedBox(height: 12),
                 Wrap(
                   children: [
+                    if (['draft', 'published'].contains(row['status']))
+                      button(
+                        'Preview talent pool',
+                        () => context.go(
+                          '/recruiter/talent-pool?job=${row['id']}',
+                        ),
+                      ),
                     if (['draft', 'rejected'].contains(row['status']))
                       button(
                         'Edit job',

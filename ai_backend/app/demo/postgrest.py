@@ -14,7 +14,7 @@ INSERT_TABLES = frozenset("admin_audit_events agent_checkpoints agent_runs compa
 UPDATE_TABLES = frozenset("agent_runs profiles resume_analyses resumes seeker_profiles".split())
 RPCS = frozenset("""
 reserve_resume complete_resume_upload delete_seeker_resume save_seeker_profile save_coach_run
-confirm_coach_plan complete_mission_step complete_practice_skill recommended_jobs apply_to_job
+confirm_coach_plan complete_mission_step complete_practice_skill recommended_jobs talent_pool apply_to_job
 withdraw_application reply_application_request save_company_profile read_company_auto_reports
 set_company_auto_reports save_company_job manage_company_job submit_company_job change_application_status
 reject_application queue_application_email save_application_request approve_application_request
@@ -94,6 +94,16 @@ def filters(params, columns, embedded=False):
                 raise Refused("invalid_company") from None
             clauses.append('j."company_id" = %s::uuid')
             values.append(value)
+            continue
+        if key == "or" and {"salary_min", "salary_max"} <= columns:
+            salary = re.fullmatch(
+                r"\(salary_max\.gte\.([0-9]+(?:\.[0-9]+)?),and\(salary_max\.is\.null,salary_min\.gte\.\1\)\)",
+                expression,
+            )
+            if not salary:
+                raise Refused("unsupported_filter")
+            clauses.append("coalesce(a.salary_max, a.salary_min) >= %s::numeric")
+            values.append(salary[1])
             continue
         target = column(key, columns)
         operator, separator, value = expression.partition(".")

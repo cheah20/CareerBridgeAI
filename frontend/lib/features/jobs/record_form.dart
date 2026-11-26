@@ -12,6 +12,7 @@ Future<Map<String, dynamic>?> editRecord(
   Set<String> requiredFields = const {},
   Set<String> numbers = const {},
   Set<String> lists = const {},
+  VoidCallback? preview,
 }) => showDialog<Map<String, dynamic>>(
   context: context,
   builder: (_) => _RecordEditor(
@@ -22,6 +23,7 @@ Future<Map<String, dynamic>?> editRecord(
     requiredFields: requiredFields,
     numbers: numbers,
     lists: lists,
+    preview: preview,
   ),
 );
 
@@ -34,6 +36,7 @@ class _RecordEditor extends StatefulWidget {
     required this.requiredFields,
     required this.numbers,
     required this.lists,
+    this.preview,
   });
   final String title;
   final Map<String, dynamic> initial;
@@ -42,6 +45,7 @@ class _RecordEditor extends StatefulWidget {
   final Set<String> requiredFields;
   final Set<String> numbers;
   final Set<String> lists;
+  final VoidCallback? preview;
   @override
   State<_RecordEditor> createState() => _RecordEditorState();
 }
@@ -116,6 +120,25 @@ class _RecordEditorState extends State<_RecordEditor> {
                                     (int.tryParse(text) ?? 0) > 10000)) {
                               return 'Enter a whole number from 1 to 10000.';
                             }
+                            if (key == 'salary_min' || key == 'salary_max') {
+                              if (text.isNotEmpty &&
+                                  !RegExp(r'^\d{1,10}(\.\d{1,2})?$')
+                                      .hasMatch(text)) {
+                                return 'Enter a monthly salary with up to two decimal places.';
+                              }
+                              final from = double.tryParse(
+                                fields['salary_min']?.text.trim() ?? '',
+                              );
+                              final to = double.tryParse(
+                                fields['salary_max']?.text.trim() ?? '',
+                              );
+                              if (key == 'salary_max' &&
+                                  from != null &&
+                                  to != null &&
+                                  from > to) {
+                                return 'Enter an amount at least as large as the starting salary.';
+                              }
+                            }
                             if (key == 'application_deadline' &&
                                 text.isNotEmpty &&
                                 (!RegExp(r'^\d{4}-\d{2}-\d{2}$')
@@ -143,6 +166,11 @@ class _RecordEditorState extends State<_RecordEditor> {
       ),
     ),
     actions: [
+      if (widget.preview != null)
+        TextButton(
+          onPressed: widget.preview,
+          child: const Text('Preview talent pool'),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),

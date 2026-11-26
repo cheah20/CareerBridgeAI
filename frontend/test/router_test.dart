@@ -19,7 +19,13 @@ void main() {
 
   group('guests', () {
     test('can open public pages', () {
-      for (final path in ['/', '/jobs', '/login', '/signup']) {
+      for (final path in [
+        '/',
+        '/jobs',
+        '/jobs/example-job',
+        '/login',
+        '/signup',
+      ]) {
         expect(go(guest, path), isNull, reason: path);
       }
     });
@@ -27,6 +33,10 @@ void main() {
     test('are sent to login, remembering the requested page', () {
       expect(go(guest, '/seeker/resume'), '/login?from=%2Fseeker%2Fresume');
       expect(go(guest, '/admin'), '/login?from=%2Fadmin');
+      expect(
+        go(guest, '/seeker/jobs/example-job'),
+        '/login?from=%2Fseeker%2Fjobs%2Fexample-job',
+      );
     });
 
     test('leave the loading page when the login did not complete', () {
@@ -62,6 +72,13 @@ void main() {
 
     test('stay inside their own role area', () {
       expect(go(seeker, '/seeker/jobs'), isNull);
+      expect(go(seeker, '/seeker/jobs/example-job'), isNull);
+      expect(
+        go(seeker, '/seeker/jobs?job=example-job'),
+        '/seeker/jobs/example-job',
+      );
+      expect(go(seeker, '/recruiter/talent-pool'), '/seeker');
+      expect(go(recruiter, '/recruiter/talent-pool'), isNull);
       expect(go(seeker, '/admin'), '/seeker');
       expect(go(seeker, '/recruiter/applicants'), '/seeker');
       expect(go(recruiter, '/admin/users'), '/recruiter');

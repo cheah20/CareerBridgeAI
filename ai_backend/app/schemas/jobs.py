@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -40,6 +41,9 @@ class Company(CompanyFields):
     created_at: datetime | None = None
 
 
+Salary = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+
+
 class JobFields(Input):
     title: str = Field(min_length=1, max_length=300)
     description: str = Field(default="", max_length=20000)
@@ -52,6 +56,15 @@ class JobFields(Input):
     industry: str | None = Field(default=None, max_length=200)
     vacancy_count: int = Field(default=1, ge=1, le=10000)
     application_deadline: date | None = None
+    salary_min: Salary | None = None
+    salary_max: Salary | None = None
+    currency: str = Field(default="MYR", pattern=r"^[A-Z]{3}$")
+
+    @model_validator(mode="after")
+    def salary_order(self):
+        if self.salary_min is not None and self.salary_max is not None and self.salary_min > self.salary_max:
+            raise ValueError("Monthly salary from must be at most monthly salary to.")
+        return self
 
 
 class Job(JobFields):
@@ -62,6 +75,34 @@ class Job(JobFields):
     published_at: datetime | None = None
     coverage: float | None = None
     company_name: str | None = None
+
+
+class SeekerJob(Job):
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+    applied: bool = False
+
+
+class TalentRequirements(Input):
+    skills: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(default_factory=list, max_length=30)
+    experience_level: Experience | None = None
+    location: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+class PoolCount(BaseModel):
+    count: int | None
+    hidden: bool
+
+
+class RequirementCount(PoolCount):
+    kind: Literal["skill", "experience", "location"]
+    value: str
+
+
+class TalentPool(BaseModel):
+    pool: PoolCount
+    matching: PoolCount
+    per_requirement: list[RequirementCount]
 
 
 class AdminJob(Job):

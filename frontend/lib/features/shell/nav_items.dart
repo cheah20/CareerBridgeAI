@@ -176,6 +176,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       phase: 'Phase 5',
     ),
     NavItem(
+      path: '/recruiter/talent-pool',
+      label: 'Talent pool',
+      icon: Icons.bar_chart_outlined,
+      group: 'Hiring',
+    ),
+    NavItem(
       path: '/recruiter/interviews',
       label: 'Interviews',
       icon: Icons.event_outlined,

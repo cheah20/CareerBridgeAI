@@ -108,7 +108,7 @@ class SeekerOverviewPage extends ConsumerWidget {
                       ),
                       trailing: OutlinedButton(
                         onPressed: () => context.go(
-                          '/seeker/jobs?job=${Uri.encodeComponent('${row['id']}')}',
+                          '/seeker/jobs/${Uri.encodeComponent('${row['id']}')}',
                         ),
                         child: const Text('View job'),
                       ),

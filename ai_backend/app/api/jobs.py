@@ -26,22 +26,28 @@ admin = APIRouter(prefix="/admin", tags=["reviews"], dependencies=[Depends(signe
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=10000)]
 CompanyId = Annotated[UUID, Query()]
+Location = Annotated[str | None, Query(max_length=500)]
+Industry = Annotated[str | None, Query(max_length=200)]
 
 
 @public.get("", response_model=list[s.Job])
 def published(limit: Limit = 20, offset: Offset = 0,
               search: Annotated[str | None, Query(max_length=100, pattern=r"^[\w\s-]*$")] = None,
-              location: Annotated[str | None, Query(max_length=100)] = None,
+              location: Location = None,
               work_type: s.WorkType | None = None, work_mode: s.WorkMode | None = None,
-              experience_level: s.Experience | None = None):
-    filters = {"status": "eq.published", "select": store.JOB_COLUMNS,
+              experience_level: s.Experience | None = None, industry: Industry = None,
+              min_salary: s.Salary | None = None):
+    filters = {"status": "eq.published", "select": store.JOB_COLUMNS + ",companies(name)",
                "order": "published_at.desc,id.asc", "limit": str(limit), "offset": str(offset)}
     if search:
         filters["title"] = f"ilike.*{search}*"
-    for key, value in (("location", location), ("work_type", work_type), ("work_mode", work_mode), ("experience_level", experience_level)):
+    for key, value in (("location", location), ("work_type", work_type), ("work_mode", work_mode), ("experience_level", experience_level), ("industry", industry)):
         if value:
             filters[key] = eq(value)
-    return db.select("jobs", **filters)
+    if min_salary is not None:
+        amount = format(min_salary, "f")
+        filters["or"] = f"(salary_max.gte.{amount},and(salary_max.is.null,salary_min.gte.{amount}))"
+    return [store.job_company_name(row) for row in db.select("jobs", **filters)]
 
 
 @public.get("/{job_id}", response_model=s.Job)
@@ -77,6 +83,12 @@ def set_auto_reports(company_id: CompanyId, body: s.AutoReports):
     return db.rpc("set_company_auto_reports", actor=store.uid(), company=str(company_id), enabled=body.enabled)
 
 
+@recruiter.post("/talent-pool", response_model=s.TalentPool)
+def talent_pool(company_id: CompanyId, body: s.TalentRequirements):
+    store.membership(company_id)
+    return db.rpc("talent_pool", actor=store.uid(), company=str(company_id), **body.model_dump())
+
+
 @recruiter.get("/jobs", response_model=list[s.Job])
 def company_jobs(company_id: CompanyId, limit: Limit = 20, offset: Offset = 0, status: s.JobStatus | None = None):
     store.membership(company_id)
@@ -101,7 +113,9 @@ def company_job(job_id: UUID, company_id: CompanyId):
 @recruiter.put("/jobs/{job_id}", response_model=s.Job)
 def save_job(job_id: UUID, company_id: CompanyId, body: s.JobFields):
     store.job(job_id, company_id)
-    return db.rpc("save_company_job", actor=store.uid(), company=str(company_id), job=str(job_id), fields=body.model_dump(mode="json"))
+    omitted_salary = {"salary_min", "salary_max", "currency"} - body.model_fields_set
+    return db.rpc("save_company_job", actor=store.uid(), company=str(company_id), job=str(job_id),
+                  fields=body.model_dump(mode="json", exclude=omitted_salary))
 
 
 @recruiter.delete("/jobs/{job_id}", response_model=s.Deleted)
@@ -259,9 +273,19 @@ def share_request(application_id: UUID, request_id: UUID, company_id: CompanyId,
     return db.rpc("share_application_request", actor=store.uid(), request=str(request_id), approval=str(body.approval_id))
 
 
-@seeker.get("/jobs/recommended", response_model=list[s.Job])
-def recommended(limit: Limit = 20, offset: Offset = 0):
-    return store.recommended(limit, offset)
+@seeker.get("/jobs/recommended", response_model=list[s.SeekerJob])
+def recommended(limit: Limit = 20, offset: Offset = 0, location: Location = None,
+                work_type: s.WorkType | None = None, experience_level: s.Experience | None = None,
+                industry: Industry = None, min_salary: s.Salary | None = None):
+    return store.recommended(limit, offset, location=location, work_type=work_type,
+                             experience_level=experience_level, industry=industry,
+                             min_salary=str(min_salary) if min_salary is not None else None)
+
+
+@seeker.get("/jobs/{job_id}", response_model=s.SeekerJob)
+def seeker_job(job_id: UUID):
+    rows = store.recommended(1, 0, job_id=str(job_id))
+    return store.required(rows[0] if rows else None)
 
 
 @seeker.get("/applications", response_model=list[s.Application])
