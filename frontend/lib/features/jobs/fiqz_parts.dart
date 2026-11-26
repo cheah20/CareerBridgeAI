@@ -62,7 +62,7 @@ class FiqzButton extends StatelessWidget {
     required this.onPressed,
     this.primary = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-    this.size = 14,
+    this.size = 13.3,
   });
   final String label;
   final VoidCallback? onPressed;
@@ -83,8 +83,10 @@ class FiqzButton extends StatelessWidget {
       ),
       minimumSize: Size.zero,
       padding: padding,
+      visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      textStyle: fiqzText(size, weight: FontWeight.w600),
+      // her btn font rule is invalid css, so browsers draw it plain
+      textStyle: fiqzText(size, height: 1.15),
     ),
     child: Text(label),
   );
@@ -129,7 +131,13 @@ class FiqzSelect extends StatelessWidget {
         key: ValueKey(value),
         initialValue: value ?? '',
         isExpanded: true,
-        decoration: fiqzInput(),
+        // her select is 44 px tall
+        decoration: fiqzInput().copyWith(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 13,
+          ),
+        ),
         dropdownColor: Fiqz.card,
         style: Fiqz.textStyle,
         items: [
@@ -199,10 +207,10 @@ class JobFit {
 
   FiqzPill badge({double size = Fiqz.small}) => FiqzPill(
     strong
-        ? 'Strong fit'
+        ? 'Strong Fit'
         : coverage >= 50
-        ? 'Partial fit'
-        : 'Low fit',
+        ? 'Partial Fit'
+        : 'Low Fit',
     size: size,
     color: color,
     fill: strong ? Fiqz.greenBadge : Fiqz.amberBadge,
@@ -237,8 +245,8 @@ String jobSalary(Map job) {
     return '$prefix $whole${fraction.isEmpty ? '' : '.$fraction'}';
   }
 
-  if (from == to) return '${amount(from)} a month';
-  if (from == null) return 'Up to ${amount(to)} a month';
-  if (to == null) return 'From ${amount(from)} a month';
-  return '${amount(from)} to ${amount(to)} a month';
+  if (from == to) return amount(from);
+  if (from == null) return 'Up to ${amount(to)}';
+  if (to == null) return 'From ${amount(from)}';
+  return '${amount(from)} – ${amount(to)}';
 }

@@ -15,8 +15,19 @@ String _label(_Requirement requirement) => switch (requirement.kind) {
   _ => 'Location: ${requirement.value}',
 };
 
-String _count(Map? count) =>
-    count?['hidden'] == true ? 'Fewer than 5' : '${count?['count'] ?? 'Not available'}';
+String _count(Map? count) => count?['hidden'] == true
+    ? 'Fewer than 5'
+    : '${count?['count'] ?? 'Not available'}';
+
+// big stat figure; the long hidden wording goes in the note
+String _figure(Map? count) => count?['hidden'] == true ? '< 5' : _count(count);
+
+// her row wording, e.g. -245 profiles
+String _shutOut(Map? count) => switch (count?['count']) {
+  0 => '0 profiles',
+  final num value => '-$value profiles',
+  _ => _count(count),
+};
 
 double? _fraction(Map? count, Map? pool) {
   final value = count?['count'];
@@ -266,24 +277,34 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
     final top = disclosedTop ?? (hidden.length == 1 ? hidden.first : null);
     final fit = _fraction(matching, pool);
     final stats = [
-      stat('Talent pool', _count(pool)),
       stat(
-        'Matching seekers',
-        _count(matching),
-        color: Fiqz.green,
-        note: fit == null
-            ? null
-            : '${(fit * 100).toStringAsFixed(1)}% of the pool',
+        'Talent Pool',
+        _figure(pool),
+        note: pool?['hidden'] == true
+            ? 'Fewer than 5 seekers'
+            : 'Job seekers with a profile',
       ),
       stat(
-        'Biggest bottleneck',
+        'Matching Seekers',
+        _figure(matching),
+        color: Fiqz.green,
+        note: matching?['hidden'] == true
+            ? 'Fewer than 5, hidden for privacy'
+            : fit == null
+            ? null
+            : '${(fit * 100).toStringAsFixed(1)}% of ${pool!['count']} seekers',
+      ),
+      stat(
+        'Biggest Bottleneck',
         top == null ? 'None' : _label(top),
         color: Fiqz.red,
         size: 16,
-        note: top == null ? null : '${_count(excluded[top])} shut out',
+        note: top == null
+            ? null
+            : 'Excludes ${_count(excluded[top])} of ${_count(pool)} seekers',
       ),
       stat(
-        'Active requirements',
+        'Active Requirements',
         '${enabled.length}',
         note: 'Toggle rules on the left',
       ),
@@ -419,11 +440,20 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Job draft requirements',
+                    'Job Draft Requirements',
                     style: fiqzText(18, weight: FontWeight.w700),
                   ),
-                  Text(
-                    'Draft Role: ${jobs.firstWhere((row) => row['id'] == job)['title']}',
+                  Text.rich(
+                    TextSpan(
+                      text: 'Draft Role: ',
+                      children: [
+                        TextSpan(
+                          text:
+                              '${jobs.firstWhere((row) => row['id'] == job)['title']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
                     style: fiqzText(13, color: Fiqz.muted),
                   ),
                 ],
@@ -470,8 +500,12 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      '${_count(excluded[term])} shut out',
-                      style: fiqzText(12, color: Fiqz.muted),
+                      _shutOut(excluded[term]),
+                      style: fiqzText(
+                        12,
+                        color: Fiqz.muted,
+                        weight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -511,7 +545,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Seekers shut out per requirement',
+              'Seekers Shut Out per Requirement',
               style: fiqzText(18, weight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
@@ -545,10 +579,19 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
                   style: fiqzText(Fiqz.small, weight: FontWeight.w700),
                 ),
               ),
-              Text(
-                share == null
-                    ? _count(count)
-                    : '${_count(count)} / ${_count(pool)} shut out (${(share * 100).round()}%)',
+              Text.rich(
+                TextSpan(
+                  text: _count(count),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  children: [
+                    if (share != null)
+                      TextSpan(
+                        text:
+                            ' / ${_count(pool)} shut out (${(share * 100).round()}%)',
+                        style: const TextStyle(fontWeight: FontWeight.w400),
+                      ),
+                  ],
+                ),
                 style: fiqzText(Fiqz.small),
               ),
             ],

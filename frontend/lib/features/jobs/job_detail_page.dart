@@ -111,12 +111,12 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
           ? 'Applications closed'
           : inPanel
           ? 'Apply with Authorized Resume'
-          : 'Apply now',
+          : 'Apply Now',
       primary: true,
       padding: inPanel
           ? const EdgeInsets.all(10)
           : const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-      size: inPanel ? 14 : 15,
+      size: inPanel ? 13.3 : 15,
       onPressed: applied
           ? () => context.go('/seeker/applications')
           : applying || !open
@@ -143,7 +143,7 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      child: const Text('← Back to job list'),
+      child: const Text('← Back to Job List'),
     ),
   );
 
@@ -257,19 +257,19 @@ class _Overview extends StatelessWidget {
         ? 'Closing date not stated'
         : displayDate(job['application_deadline']);
     final facts = {
-      'Monthly salary': jobSalary(job),
-      'Work type and mode':
+      'Monthly Salary': jobSalary(job),
+      'Work Type & Mode':
           '${jobValue(job['work_type'])} • ${jobValue(job['work_mode'])}',
-      'Experience level': jobValue(job['experience_level']),
-      'Closing date':
-          '$closes ($vacancies ${vacancies == 1 ? 'vacancy' : 'vacancies'})',
+      'Experience Level': jobValue(job['experience_level']),
+      'Closing Date':
+          '$closes ($vacancies ${vacancies == 1 ? 'Vacancy' : 'Vacancies'})',
     };
     return FiqzCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Job overview and details',
+            'Job Overview & Details',
             style: fiqzText(Fiqz.section, weight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
@@ -340,7 +340,12 @@ class _Skills extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Skill fit', style: fiqzText(18, weight: FontWeight.w700)),
+              Expanded(
+                child: Text(
+                  'Skill Fit Breakdown',
+                  style: fiqzText(18, weight: FontWeight.w700),
+                ),
+              ),
               fit.badge(),
             ],
           ),
@@ -365,7 +370,7 @@ class _Skills extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${fit.count} • Decision support only',
+                  '${fit.count} (decision support only)',
                   textAlign: TextAlign.center,
                   style: fiqzText(13, color: Fiqz.muted),
                 ),
@@ -423,35 +428,41 @@ class _SkillTags extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${matching ? '✓ Matching skills' : '✕ Missing skills'} (${skills.length})',
+          '${matching ? '✓ Matching Skills' : '✕ Missing Skills'} (${skills.length})',
           style: fiqzText(15, color: color, weight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
         Text(
-          matching
+          skills.isEmpty
+              ? matching
+                    ? 'None of the required skills are in your profile yet.'
+                    : 'Your profile covers every required skill.'
+              : matching
               ? 'Found in your profile and job requirements:'
               : 'Required for the job and missing from your profile:',
           style: fiqzText(12, color: Fiqz.muted),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 6,
-          runSpacing: 8,
-          children: [
-            for (final skill in skills)
-              FiqzPill(
-                skill,
-                color: color,
-                fill: matching ? Fiqz.matchingFill : Fiqz.missingFill,
-                border: matching ? Fiqz.matchingLine : Fiqz.missingLine,
-                weight: FontWeight.w500,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 5,
+        if (skills.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 8,
+            children: [
+              for (final skill in skills)
+                FiqzPill(
+                  skill,
+                  color: color,
+                  fill: matching ? Fiqz.matchingFill : Fiqz.missingFill,
+                  border: matching ? Fiqz.matchingLine : Fiqz.missingLine,
+                  weight: FontWeight.w500,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 5,
+                  ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }

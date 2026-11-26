@@ -175,7 +175,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
           if (!widget.public) ...[
             const SizedBox(width: Fiqz.gutter),
             const FiqzPill(
-              'Skill fit active',
+              'Skill Fit Active',
               color: Fiqz.green,
               fill: Fiqz.greenBadge,
             ),
@@ -218,9 +218,9 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  FiqzButton('Apply filters', onPressed: load, primary: true),
+                  FiqzButton('Apply Filters', onPressed: load, primary: true),
                   const SizedBox(width: 10),
-                  FiqzButton('Reset all', onPressed: reset),
+                  FiqzButton('Reset All', onPressed: reset),
                   const Spacer(),
                   if (!busy && error == null)
                     Text(
@@ -249,8 +249,16 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                     style: fiqzText(Fiqz.section, weight: FontWeight.w700),
                   ),
                   if (!widget.public)
-                    Text(
-                      'Sorted by: Skill coverage (highest first)',
+                    Text.rich(
+                      TextSpan(
+                        text: 'Sorted by: ',
+                        children: [
+                          TextSpan(
+                            text: 'Skill Coverage (Highest First)',
+                            style: fiqzText(13, weight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
                       style: fiqzText(13, color: Fiqz.muted),
                     ),
                 ],
@@ -267,7 +275,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                         style: fiqzText(16, weight: FontWeight.w600),
                       ),
                       const SizedBox(height: 6),
-                      FiqzButton('Reset all', onPressed: reset),
+                      FiqzButton('Reset All', onPressed: reset),
                     ],
                   ),
                 ),
@@ -307,7 +315,7 @@ class _JobCard extends StatelessWidget {
       onPressed: open,
       primary: true,
       size: 13,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
     );
     return Container(
       decoration: fiqzBox(radius: Fiqz.tileRadius),

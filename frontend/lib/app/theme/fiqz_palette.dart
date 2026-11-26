@@ -41,7 +41,6 @@ abstract final class FiqzPalette {
 
   static const textStyle = TextStyle(
     fontFamily: 'Inter',
-    fontFamilyFallback: ['Segoe UI', 'Arial'],
     color: text,
     fontSize: body,
     height: 1.6,

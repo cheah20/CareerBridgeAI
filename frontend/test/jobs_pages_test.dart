@@ -526,9 +526,9 @@ void main() {
       await tester.pumpAndSettle();
       await press(tester, 'View Detail');
       expect(router.state.uri.path, '/seeker/jobs/$jobId');
-      expect(find.text('Skill fit'), findsOneWidget);
+      expect(find.text('Skill Fit Breakdown'), findsOneWidget);
       // already on screen; scrolling it to the top would hide it under the app bar
-      await tester.tap(find.text('← Back to job list'));
+      await tester.tap(find.text('← Back to Job List'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/seeker/jobs');
       expect(find.text('Recommended Open Jobs'), findsOneWidget);
@@ -544,8 +544,8 @@ void main() {
       role: UserRole.jobSeeker,
       desktopLayout: true,
     );
-    expect(find.text('✓ Matching skills (1)'), findsOneWidget);
-    expect(find.text('✕ Missing skills (1)'), findsOneWidget);
+    expect(find.text('✓ Matching Skills (1)'), findsOneWidget);
+    expect(find.text('✕ Missing Skills (1)'), findsOneWidget);
     expect(find.text('Dart'), findsOneWidget);
     expect(find.text('SQL'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -857,20 +857,20 @@ void main() {
       'Penang',
     );
     expect(server.seen, hasLength(1));
-    await press(tester, 'Apply filters');
+    await press(tester, 'Apply Filters');
     expect(server.seen.last.url.queryParameters['location'], 'Penang');
     expect(find.text('No open jobs match these filters'), findsOneWidget);
-    await tester.tap(find.text('Reset all').last);
+    await tester.tap(find.text('Reset All').last);
     await tester.pumpAndSettle();
     expect(server.seen.last.url.queryParameters, isNot(contains('location')));
     expect(find.text('Showing 1 open job'), findsOneWidget);
   });
 
   for (final (coverage, label) in [
-    (0.8, 'Strong fit'),
-    (.79, 'Partial fit'),
-    (.5, 'Partial fit'),
-    (.49, 'Low fit'),
+    (0.8, 'Strong Fit'),
+    (.79, 'Partial Fit'),
+    (.5, 'Partial Fit'),
+    (.49, 'Low Fit'),
   ]) {
     testWidgets('coverage $coverage uses $label and profile wording', (
       tester,
@@ -893,7 +893,7 @@ void main() {
       server,
       role: UserRole.jobSeeker,
     );
-    await press(tester, 'Apply now');
+    await press(tester, 'Apply Now');
     final confirm = find.widgetWithText(
       OutlinedButton,
       'Confirm & Submit Application',
@@ -907,7 +907,7 @@ void main() {
     );
     await press(tester, 'Cancel');
     expect(server.writes, isEmpty);
-    await press(tester, 'Apply now');
+    await press(tester, 'Apply Now');
     await choose(
       tester,
       find.byType(DropdownButtonFormField<String>),
@@ -925,7 +925,7 @@ void main() {
   testWidgets('missing completed resumes disable applying', (tester) async {
     final server = ContractServer()..resumes = 0;
     await pumpPage(tester, const JobDetailPage(jobId: jobId), server);
-    await press(tester, 'Apply now');
+    await press(tester, 'Apply Now');
     expect(
       find.text('Upload a completed resume before applying.'),
       findsOneWidget,
@@ -949,7 +949,7 @@ void main() {
       expect(find.text('Talent Pool Simulator'), findsOneWidget);
       expect(find.text('20'), findsOneWidget);
       expect(find.text('Fewer than 5'), findsWidgets);
-      expect(find.text('0 shut out'), findsOneWidget);
+      expect(find.text('0 profiles'), findsOneWidget);
       expect(find.text('Sample data'), findsNothing);
       expect(server.writes, hasLength(1));
       expect(jsonDecode(server.writes.single.body)['skills'], ['Dart']);
@@ -1309,7 +1309,7 @@ void main() {
       await pumpPage(tester, JobBrowsePage(public: public), server);
       expect(find.text('No open jobs match these filters'), findsOneWidget);
       server.fail = true;
-      await press(tester, 'Apply filters');
+      await press(tester, 'Apply Filters');
       expect(
         find.text('Jobs are unavailable. Please try again.'),
         findsOneWidget,
@@ -1375,7 +1375,7 @@ void main() {
   testWidgets('failed application does not report success', (tester) async {
     final server = ContractServer()..failPath = '/seeker/applications';
     await pumpPage(tester, const JobDetailPage(jobId: jobId), server);
-    await press(tester, 'Apply now');
+    await press(tester, 'Apply Now');
     await choose(
       tester,
       find.byType(DropdownButtonFormField<String>),
