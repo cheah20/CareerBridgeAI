@@ -98,9 +98,9 @@ void main() {
     expect(find.text('Synthetic engineer'), findsOneWidget);
     expect(find.text('Shared skills'), findsOneWidget);
     expect(find.text('Missing skills'), findsOneWidget);
-    expect(find.text('python'), findsOneWidget);
-    expect(find.text('sql'), findsOneWidget);
-    expect(find.text('Coverage: 50%'), findsOneWidget);
+    expect(find.text('Python'), findsOneWidget);
+    expect(find.text('SQL'), findsOneWidget);
+    expect(find.text('Skill coverage 50%'), findsOneWidget);
     expect(find.text('Drafts ready'), findsOneWidget);
     expect(find.text('Steps due'), findsOneWidget);
     expect(find.text('Application update'), findsOneWidget);
@@ -179,12 +179,12 @@ void main() {
     await tester.tap(find.text('Confirm preference'));
     await tester.pumpAndSettle();
     expect(writes, ['/seeker/helper-preferences']);
-    expect(find.text('Acknowledged skill gaps: sql'), findsOneWidget);
+    expect(find.text('Acknowledged skill gaps: SQL'), findsOneWidget);
     expect(find.text('Synthetic engineer'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(writes.length, 2);
-    expect(find.text('Acknowledged skill gaps: sql'), findsNothing);
+    expect(find.text('Acknowledged skill gaps: SQL'), findsNothing);
     expect(find.text('Your previous preference was restored.'), findsOneWidget);
     expect(find.text('Synthetic engineer'), findsOneWidget);
   });

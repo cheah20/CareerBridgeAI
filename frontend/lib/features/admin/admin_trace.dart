@@ -34,6 +34,7 @@ extension _AdminTrace on _AdminWorkspaceState {
 
   Widget _steps(Map data) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: Gaps.card,
     children: [
       const Text('Rule and model references are not recorded in this view.'),
       for (final step in data['steps'] as List? ?? [])
@@ -51,27 +52,21 @@ extension _AdminTrace on _AdminWorkspaceState {
   );
 
   Widget _traceRecord(Map row) => _recordCard(
-    row,
-    [
-      Text(words(row['kind']), style: Theme.of(context).textTheme.titleLarge),
-      statusChip(row['status']),
-      Text(
-        row['receipt_marker'] == 'AI-assisted preparation'
-            ? 'AI-assisted preparation'
-            : 'Prepared automatically',
-      ),
-      FactsCard(
-        facts: {
-          'Steps completed': row['steps_count'],
-          'Started': displayDate(row['started_at']),
-          'Updated': displayDate(row['updated_at']),
-          'Finished': displayDate(row['finished_at']),
-        },
-      ),
-      const Text('No recorded rule or model link is available.'),
-    ],
-    [
-      TextButton(
+    title: _sentence(row['kind']),
+    status: statusChip(row['status']),
+    reference: row['id'],
+    facts: {
+      'Preparation': row['receipt_marker'] == 'AI-assisted preparation'
+          ? 'AI-assisted preparation'
+          : 'Prepared automatically',
+      'Steps completed': row['steps_count'],
+      'Started': displayDate(row['started_at']),
+      'Updated': displayDate(row['updated_at']),
+      'Finished': displayDate(row['finished_at']),
+      'Rule or model link': 'No recorded link',
+    },
+    actions: [
+      FilledButton(
         onPressed: _busy ? null : () => _trace(row),
         child: const Text('View steps'),
       ),

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/admin/account_controls.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
@@ -207,6 +208,7 @@ void main() {
           {
             'id': 'today-notice',
             'title': 'Evidence report ready',
+            'body': 'Prepared automatically. Evidence report ready.',
             'created_at': now,
             'read_at': null,
           },
@@ -236,7 +238,21 @@ void main() {
           role: role,
           desktopLayout: true,
         );
-        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('New'), findsOneWidget);
+        expect(find.text('Today'), findsNothing);
+        expect(find.text('NEW'), findsNothing);
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pump();
+          expect(find.bySemanticsLabel('Unread'), findsOneWidget);
+        } finally {
+          semantics.dispose();
+        }
+        expect(find.text('Prepared automatically'), findsOneWidget);
+        expect(
+          find.text('Evidence report ready', findRichText: true),
+          findsOneWidget,
+        );
         expect(find.text('Earlier'), findsOneWidget);
         expect(requests.every((request) => request.method == 'GET'), isTrue);
         await tester.tap(find.text('Mark all as read'));
@@ -317,16 +333,18 @@ void main() {
     });
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
     expect(find.text('What needs attention?'), findsOneWidget);
-    expect(find.text('Company checks: 2'), findsOneWidget);
+    expect(find.text('Company checks'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
     expect(find.textContaining('Prepare an evidence request'), findsNothing);
     expect(find.textContaining('Open an incident'), findsOneWidget);
-    expect(find.text('Live version: Model unavailable'), findsOneWidget);
+    expect(find.text('Model unavailable'), findsOneWidget);
     expect(find.text('AI-assisted preparation'), findsNothing);
     expect(find.textContaining('Source unavailable.'), findsWidgets);
     fail = true;
-    await tester.tap(find.text('Refresh or retry'));
+    await tester.tap(find.text('Refresh'));
     await tester.pumpAndSettle();
-    expect(find.text('Company checks: 2'), findsOneWidget);
+    expect(find.text('Company checks'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
     expect(find.textContaining('Not refreshed.'), findsWidgets);
     expect(find.textContaining('Open an incident'), findsNothing);
     expect(methods.every((method) => method == 'GET'), isTrue);
@@ -350,7 +368,8 @@ void main() {
         return http.Response(jsonEncode(response), 200);
       }),
     );
-    expect(find.text('Company checks: 0'), findsOneWidget);
+    expect(find.text('Company checks'), findsOneWidget);
+    expect(find.text('0'), findsNWidgets(2));
     expect(find.text('Usage unavailable'), findsOneWidget);
     expect(find.text('Patrol findings unavailable.'), findsOneWidget);
     expect(find.textContaining('Requests: 0'), findsNothing);
@@ -423,12 +442,9 @@ void main() {
       );
       expect(find.textContaining(timestamp), findsNothing);
       expect(find.textContaining('13 Nov 2026'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Refresh'), findsOneWidget);
       expect(
-        find.widgetWithText(OutlinedButton, 'Refresh or retry'),
-        findsOneWidget,
-      );
-      expect(
-        tester.getTopLeft(find.text('Refresh or retry')).dy,
+        tester.getTopLeft(find.text('Refresh')).dy,
         lessThan(tester.getTopLeft(find.text('Synthetic report')).dy),
       );
     },
@@ -521,7 +537,8 @@ void main() {
       expect(find.text('Analyst'), findsOneWidget);
       expect(find.text('Company unavailable'), findsOneWidget);
       expect(find.text('Status unavailable'), findsOneWidget);
-      expect(find.text('Submitted: Date unavailable'), findsOneWidget);
+      expect(find.text('Submitted'), findsNWidgets(2));
+      expect(find.text('Date unavailable'), findsOneWidget);
       expect(find.text('Review job'), findsOneWidget);
       expect(find.text('Approve'), findsNothing);
       expect(find.text('Reject'), findsNothing);
@@ -569,7 +586,18 @@ void main() {
     expect(find.text('Drafts prepared in the last day: 2'), findsOneWidget);
     expect(find.text('Summaries prepared in the last day: 3'), findsOneWidget);
     expect(find.text('Input tokens: 60'), findsOneWidget);
-    expect(find.text('Job reviews: 2'), findsOneWidget);
+    final reviewTotals = find.ancestor(
+      of: find.text('Job reviews'),
+      matching: find.byType(KeyFactsGrid),
+    );
+    final jobReviews = find
+        .ancestor(of: find.text('Job reviews'), matching: find.byType(Column))
+        .first;
+    expect(reviewTotals, findsOneWidget);
+    expect(
+      find.descendant(of: jobReviews, matching: find.text('2')),
+      findsOneWidget,
+    );
     expect(find.textContaining('users:'), findsNothing);
     expect(find.text('Sample data'), findsNothing);
   });
@@ -890,7 +918,7 @@ void main() {
     await showPage(tester, const AdminWorkspace(page: 'users'), client);
     expect(find.textContaining('unavailable'), findsOneWidget);
     expect(find.text('Sample data'), findsNothing);
-    await tester.tap(find.text('Refresh or retry'));
+    await tester.tap(find.text('Refresh'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing to review.'), findsOneWidget);
   });
@@ -1045,7 +1073,7 @@ void main() {
     expect(find.text('Run steps'), findsNothing);
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'View steps'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'View steps'))
           .onPressed,
       isNotNull,
     );

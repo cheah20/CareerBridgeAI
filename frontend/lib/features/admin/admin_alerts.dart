@@ -6,7 +6,7 @@ extension _AdminAlerts on _AdminWorkspaceState {
     if (usage is! Map || usage['available'] != true) {
       return const Text('Usage unavailable');
     }
-    return FactsCard(
+    return KeyFactsGrid(
       facts: {
         'Period': usage['month'],
         'Requests': usage['requests'],

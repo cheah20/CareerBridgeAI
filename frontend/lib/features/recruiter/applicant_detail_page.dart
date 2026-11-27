@@ -92,7 +92,7 @@ class ApplicantDetailPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _EvidenceCard(applicant: a, skills: job?.skills ?? []),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Gaps.card),
                   const GlassCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +102,7 @@ class ApplicantDetailPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Gaps.card),
                   _HistoryCard(applicant: a),
                 ],
               ),
@@ -116,7 +116,7 @@ class ApplicantDetailPage extends StatelessWidget {
                       onPressed: () =>
                           context.go('/recruiter/applicants/${a.id}/manage'),
                     ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Gaps.card),
                   const GlassCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,7 +128,7 @@ class ApplicantDetailPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Gaps.card),
                   GlassCard(
                     child: Row(
                       children: [

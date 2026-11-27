@@ -78,10 +78,15 @@ extension _AdminStandingRules on _AdminWorkspaceState {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Text('Current rules'),
-      for (final row in rows.whereType<Map>().where((row) => !_expired(row)))
-        _ruleRecord(row),
+      for (final row in rows.whereType<Map>().where(
+        (row) => !_expired(row),
+      )) ...[const SizedBox(height: Gaps.card), _ruleRecord(row)],
+      const SizedBox(height: Gaps.card),
       const Text('Expired or expiry unavailable'),
-      for (final row in rows.whereType<Map>().where(_expired)) _ruleRecord(row),
+      for (final row in rows.whereType<Map>().where(_expired)) ...[
+        const SizedBox(height: Gaps.card),
+        _ruleRecord(row),
+      ],
     ],
   );
 
@@ -89,37 +94,31 @@ extension _AdminStandingRules on _AdminWorkspaceState {
     final expired = _expired(row);
     final enabled = row['enabled'] == true && !expired;
     return _recordCard(
-      row,
-      [
-        Text(
-          _ruleLabel(row['scope']),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        StatusChip(
-          label: enabled
-              ? 'Enabled'
-              : expired
-              ? 'Expired'
-              : 'Disabled',
-        ),
-        FactsCard(
-          facts: {
-            'Version': row['version'],
-            'Expiry': displayDate(row['expires_at']),
-            'Permitted actions': _ruleActions(row),
-          },
-        ),
-      ],
-      [
+      title: _ruleLabel(row['scope']),
+      status: StatusChip(
+        label: enabled
+            ? 'Enabled'
+            : expired
+            ? 'Expired'
+            : 'Disabled',
+      ),
+      reference: row['id'],
+      facts: {
+        'Version': row['version'],
+        'Expiry': displayDate(row['expires_at']),
+        'Permitted actions': _ruleActions(row),
+      },
+      actions: [
+        if (enabled)
+          AvailableAction(
+            label: 'Revoke',
+            destructive: true,
+            onPressed: _busy ? null : () => _rule(row, false),
+          ),
         FilledButton(
           onPressed: _busy ? null : () => _rule(row, true),
           child: Text(enabled ? 'Edit expiry' : 'Enable rule'),
         ),
-        if (enabled)
-          TextButton(
-            onPressed: _busy ? null : () => _rule(row, false),
-            child: const Text('Revoke'),
-          ),
       ],
     );
   }

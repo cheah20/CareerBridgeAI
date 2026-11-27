@@ -6,6 +6,7 @@ import '../../app/theme/glass_tokens.dart';
 abstract final class Gaps {
   static const section = 28.0;
   static const block = 20.0;
+  static const card = 16.0;
 }
 
 /// Main content with a side column; stacks into one column when narrow.
@@ -20,7 +21,14 @@ class TwoPane extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 820) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [main, const SizedBox(height: Gaps.block), side]);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              main,
+              const SizedBox(height: Gaps.card),
+              side,
+            ],
+          );
         }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,18 +91,37 @@ class GlassListRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: t.cardEdge),
             ),
-            child: Text(initials, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.textSub)),
+            child: Text(
+              initials,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: t.textSub,
+              ),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.text)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: t.text,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: t.textSub)),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: t.textSub),
+                ),
               ],
             ),
           ),
@@ -105,15 +132,25 @@ class GlassListRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(value!, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: t.text,
-                      fontFeatures: const [FontFeature.tabularFigures()])),
+                  Text(
+                    value!,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: t.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                   if (progress != null) ...[
                     const SizedBox(height: 4),
                     _ThinLine(value: progress!, color: t.accent),
                   ],
                   if (valueCaption != null) ...[
                     const SizedBox(height: 3),
-                    Text(valueCaption!, style: TextStyle(fontSize: 10.5, color: t.textFaint)),
+                    Text(
+                      valueCaption!,
+                      style: TextStyle(fontSize: 10.5, color: t.textFaint),
+                    ),
                   ],
                 ],
               ),
@@ -126,7 +163,11 @@ class GlassListRow extends StatelessWidget {
 }
 
 class _ThinLine extends StatelessWidget {
-  const _ThinLine({required this.value, required this.color, this.thickness = 2});
+  const _ThinLine({
+    required this.value,
+    required this.color,
+    this.thickness = 2,
+  });
 
   final double value;
   final Color color;
@@ -137,14 +178,25 @@ class _ThinLine extends StatelessWidget {
     final t = GlassTokens.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(999),
-      child: LinearProgressIndicator(value: value, minHeight: thickness, backgroundColor: t.row, color: color),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: thickness,
+        backgroundColor: t.row,
+        color: color,
+      ),
     );
   }
 }
 
 /// Labelled thin progress line, e.g. a skill level.
 class LevelBar extends StatelessWidget {
-  const LevelBar({super.key, required this.label, required this.value, required this.color, required this.caption});
+  const LevelBar({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.caption,
+  });
 
   final String label;
 
@@ -160,16 +212,25 @@ class LevelBar extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         children: [
-          SizedBox(width: 76, child: Text(label, style: TextStyle(fontSize: 13, color: t.text))),
+          SizedBox(
+            width: 76,
+            child: Text(label, style: TextStyle(fontSize: 13, color: t.text)),
+          ),
           Expanded(
             child: Semantics(
               label: '$label level: $caption',
-              child: ExcludeSemantics(child: _ThinLine(value: value, color: color, thickness: 4)),
+              child: ExcludeSemantics(
+                child: _ThinLine(value: value, color: color, thickness: 4),
+              ),
             ),
           ),
           SizedBox(
             width: 64,
-            child: Text(caption, textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: t.textSub)),
+            child: Text(
+              caption,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 12, color: t.textSub),
+            ),
           ),
         ],
       ),
@@ -179,7 +240,12 @@ class LevelBar extends StatelessWidget {
 
 /// One entry on the thin timeline inside the dark focus card.
 class FocusEntry extends StatelessWidget {
-  const FocusEntry({super.key, required this.title, required this.subtitle, this.isLast = false});
+  const FocusEntry({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.isLast = false,
+  });
 
   final String title;
   final String subtitle;
@@ -199,9 +265,22 @@ class FocusEntry extends StatelessWidget {
             child: Column(
               children: [
                 const SizedBox(height: 5),
-                Container(width: 7, height: 7, decoration: BoxDecoration(color: t.focusText, shape: BoxShape.circle)),
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: t.focusText,
+                    shape: BoxShape.circle,
+                  ),
+                ),
                 if (!isLast)
-                  Expanded(child: Container(width: 1, margin: const EdgeInsets.only(top: 4), color: t.focusTextSub.withValues(alpha: 0.35))),
+                  Expanded(
+                    child: Container(
+                      width: 1,
+                      margin: const EdgeInsets.only(top: 4),
+                      color: t.focusTextSub.withValues(alpha: 0.35),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -212,9 +291,19 @@ class FocusEntry extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: t.focusText)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: t.focusText,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: TextStyle(fontSize: 12, color: t.focusTextSub)),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 12, color: t.focusTextSub),
+                  ),
                 ],
               ),
             ),

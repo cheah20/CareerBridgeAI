@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/list_parts.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
@@ -280,7 +281,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                   ),
                 ),
               for (final (index, job) in jobs.indexed) ...[
-                if (index > 0) const SizedBox(height: 14),
+                if (index > 0) const SizedBox(height: Gaps.card),
                 _JobCard(job: job as Map, public: widget.public),
               ],
             ],

@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
-from app.agents import admin_patrol
+from app.agents import admin_patrol, recruit_tools
 from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core.security import get_current_user, require_role
 from app.db import admin_store
@@ -337,6 +337,16 @@ class HelperPreference(Input):
 @router.get("/seeker/today", dependencies=[Depends(signed_in_seeker)])
 def helper_today(user: Seeker):
     result = db.rpc("read_helper_today", actor=str(user.id))
+    skills = {
+        skill for row in result["suggestions"]
+        for key in ("shared_skills", "missing_skills") for skill in row["reason"][key]
+    }
+    if skills:
+        try:
+            names = recruit_tools._skills()
+        except FileNotFoundError:
+            names = ()
+        result["skill_labels"] = {name.lower(): name for name in sorted(names) if name.lower() in skills}
     result["advice"] = [{"id": row["id"], "rejection_advice": ADVICE.get(row["reason"])}
                         for row in result["advice"]]
     return result

@@ -83,7 +83,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           StatItem('Recruiters', '2,580', 'From verified companies'),
           StatItem('Admins', '25', 'Granted by the developer'),
         ]),
-        const SizedBox(height: Gaps.block),
+        const SizedBox(height: Gaps.card),
         _SectionTitle('System operations'),
         StatStrip(items: [
           const StatItem('Company reviews', '18', 'Waiting for checking'),
@@ -91,7 +91,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           StatItem('Active applications', _format(total), 'Across all jobs'),
           const StatItem('API requests today', '842k', 'Within the daily limit'),
         ]),
-        const SizedBox(height: Gaps.block),
+        const SizedBox(height: Gaps.card),
         TwoPane(
           main: GlassCard(
             child: Column(
@@ -117,7 +117,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: Gaps.block),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

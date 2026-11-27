@@ -16,7 +16,9 @@ final todayProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
 );
 
 class TodayCard extends ConsumerStatefulWidget {
-  const TodayCard({super.key});
+  const TodayCard({super.key, this.onViewDrafts});
+
+  final VoidCallback? onViewDrafts;
 
   @override
   ConsumerState<TodayCard> createState() => _TodayCardState();
@@ -25,7 +27,22 @@ class TodayCard extends ConsumerStatefulWidget {
 class _TodayCardState extends ConsumerState<TodayCard> {
   bool _busy = false;
 
-  Future<void> _preference(Map row, Map preferences) async {
+  Widget _section(String title) => Padding(
+    padding: const EdgeInsets.only(top: 24),
+    child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+  );
+
+  String _skillLabel(dynamic skill) => switch ('$skill'.toLowerCase()) {
+    'sql' => 'SQL',
+    'python' => 'Python',
+    _ => fieldLabel(skill),
+  };
+
+  Future<void> _preference(
+    Map row,
+    Map preferences,
+    String Function(dynamic) skillLabel,
+  ) async {
     final missing = (row['reason']['missing_skills'] as List).cast<String>();
     String skill = missing.isEmpty ? '' : missing.first;
     final confirmed = await showDialog<bool>(
@@ -52,7 +69,10 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                   value: skill,
                   items: [
                     for (final value in missing)
-                      DropdownMenuItem(value: value, child: Text(value)),
+                      DropdownMenuItem(
+                        value: value,
+                        child: Text(skillLabel(value)),
+                      ),
                   ],
                   onChanged: (value) => setDialogState(() => skill = value!),
                 ),
@@ -153,6 +173,9 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                   final updates = data['updates'] as List;
                   final advice = data['advice'] as List;
                   final preferences = data['preferences'] as Map;
+                  final labels = data['skill_labels'] as Map? ?? const {};
+                  String skillLabel(dynamic skill) =>
+                      labels['$skill'] as String? ?? _skillLabel(skill);
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -167,8 +190,7 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                         const Text(
                           'Nothing needs your attention today. Go at your own pace.',
                         ),
-                      if (suggestions.isNotEmpty)
-                        const CardHeader(title: 'Suggested jobs'),
+                      if (suggestions.isNotEmpty) _section('Suggested jobs'),
                       for (final row in suggestions.cast<Map>())
                         ListTile(
                           title: Text('${row['title']}'),
@@ -181,7 +203,7 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                                 children: [
                                   for (final skill
                                       in row['reason']['shared_skills'] as List)
-                                    Chip(label: Text('$skill')),
+                                    Chip(label: Text(skillLabel(skill))),
                                 ],
                               ),
                               if ((row['reason']['missing_skills'] as List)
@@ -193,33 +215,42 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                                     for (final skill
                                         in row['reason']['missing_skills']
                                             as List)
-                                      Chip(label: Text('$skill')),
+                                      Chip(label: Text(skillLabel(skill))),
                                   ],
                                 ),
                               ],
-                              Text('Coverage: ${row['reason']['coverage']}%'),
+                              Text(
+                                'Skill coverage ${(row['reason']['coverage'] as num).toString().replaceFirst(RegExp(r'\.0$'), '')}%',
+                              ),
                             ],
                           ),
                           trailing: OutlinedButton(
                             onPressed: _busy
                                 ? null
-                                : () => _preference(row, preferences),
+                                : () =>
+                                      _preference(row, preferences, skillLabel),
                             child: const Text('Not for me'),
                           ),
                         ),
                       if ((preferences['ignored_skill_gaps'] as List)
                           .isNotEmpty)
                         Text(
-                          'Acknowledged skill gaps: ${(preferences['ignored_skill_gaps'] as List).join(', ')}',
+                          'Acknowledged skill gaps: ${(preferences['ignored_skill_gaps'] as List).map(skillLabel).join(', ')}',
                         ),
-                      if (drafts.isNotEmpty)
-                        const CardHeader(title: 'Drafts ready'),
+                      if (drafts.isNotEmpty) _section('Drafts ready'),
                       for (final row in drafts.cast<Map>())
-                        Text(
-                          '${_sentence(row['title'])} Review it in your drafts below.',
+                        Text(_sentence(row['title'])),
+                      if (drafts.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: widget.onViewDrafts == null
+                              ? const Text('Review your drafts.')
+                              : TextButton(
+                                  onPressed: widget.onViewDrafts,
+                                  child: const Text('Review your drafts below'),
+                                ),
                         ),
-                      if (steps.isNotEmpty)
-                        const CardHeader(title: 'Steps due'),
+                      if (steps.isNotEmpty) _section('Steps due'),
                       for (final row in steps.cast<Map>())
                         ListTile(
                           leading: Checkbox(
@@ -236,7 +267,7 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                           title: const Text('Application update'),
                           trailing: statusChip(row['status']),
                         ),
-                      if (advice.isNotEmpty) const CardHeader(title: 'Advice'),
+                      if (advice.isNotEmpty) _section('Advice'),
                       for (final row in advice.cast<Map>())
                         Text(_sentence(row['rejection_advice'])),
                       const Text('You decide what to do next.'),

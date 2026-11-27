@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/list_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
 
@@ -133,11 +134,15 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
               message:
                   'Browse jobs and choose a role you would like to apply for.',
             ),
-          for (final row in rows)
+          for (final (index, row) in rows.indexed) ...[
+            if (index > 0) const SizedBox(height: Gaps.card),
             Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.all(16),
-                title: Text('${row['job_title'] ?? 'Job unavailable'}'),
+                title: Text(
+                  '${row['job_title'] ?? 'Job unavailable'}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: Text(
                   '${row['company_name'] ?? 'Company unavailable'} · ${displayDate(row['applied_at'])}',
                 ),
@@ -145,7 +150,11 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                 onTap: busy ? null : () => open(row as Map),
               ),
             ),
-          Row(
+          ],
+          const SizedBox(height: Gaps.card),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               AvailableAction(
                 label: 'Previous',
@@ -170,18 +179,21 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
         ] else ...[
           Text('${selected!['company_name'] ?? 'Company unavailable'}'),
           statusChip(selected!['status']),
+          const SizedBox(height: 12),
           FactsCard(
             facts: {
               'Applied': displayDate(selected!['applied_at']),
               if (selected!['interview_at'] != null) ...{
                 'Interview': displayDate(selected!['interview_at']),
-                'Interview mode': selected!['interview_mode'],
+                if (selected!['interview_mode'] != null)
+                  'Interview mode': fieldLabel(selected!['interview_mode']),
                 'Interview place': selected!['interview_place'],
                 'Interview link': selected!['interview_link'],
                 'Interview note': selected!['interview_note'],
               },
             },
           ),
+          const SizedBox(height: Gaps.card),
           Align(
             alignment: Alignment.centerLeft,
             child: AvailableAction(
@@ -220,6 +232,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
           if (selected!['status'] == 'rejected' &&
               selected!['rejection_advice'] != null)
             Text('${selected!['rejection_advice']}'),
+          const SizedBox(height: 24),
           const CardHeader(title: 'Status history'),
           for (final row in history)
             Padding(
@@ -232,6 +245,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                 ],
               ),
             ),
+          const SizedBox(height: 24),
           const CardHeader(title: 'Evidence requests'),
           if (requests.isEmpty) const Text('No evidence requests.'),
           for (final r in requests)

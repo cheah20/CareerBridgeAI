@@ -5,45 +5,51 @@ extension _AdminReviewList on _AdminWorkspaceState {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final section in ['companies', 'jobs', 'incidents']) ...[
+        const SizedBox(height: 32),
         Text(switch (section) {
           'companies' => 'Company checks',
           'jobs' => 'Job reviews',
           _ => 'Patrol notices',
-        }, style: Theme.of(context).textTheme.headlineSmall),
+        }, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
         if ((data[section] as List? ?? []).isEmpty)
           const JobEmptyState(
             title: 'No records awaiting review.',
             message: 'New records appear here when they are ready for review.',
           ),
-        for (final row in data[section] as List? ?? [])
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (section == 'incidents') ...[
-                  const Text('Standing rule used'),
-                  Text('Rule version: ${row['rule_version'] ?? 'Unavailable'}'),
-                ] else ...[
-                  if (section == 'jobs')
-                    Text('${row['job_title'] ?? 'Job unavailable'}'),
-                  Text('${row['company_name'] ?? 'Company unavailable'}'),
-                  statusChip(row['verification_status'] ?? row['status']),
-                ],
-                Text(
-                  '${section == 'incidents' ? 'Recorded' : 'Submitted'}: ${displayDate(row['created_at'])}',
-                ),
-                if (section != 'incidents')
-                  TextButton(
-                    onPressed: () => context.go(
-                      '/admin/$section?record=${row['id']}&status=${row['verification_status'] ?? 'pending'}',
-                    ),
-                    child: Text(
-                      section == 'companies' ? 'Review company' : 'Review job',
-                    ),
+        for (final (index, row) in (data[section] as List? ?? []).indexed) ...[
+          if (index > 0) const SizedBox(height: Gaps.card),
+          _recordCard(
+            title: switch (section) {
+              'incidents' => 'Standing rule used',
+              'jobs' => '${row['job_title'] ?? 'Job unavailable'}',
+              _ => '${row['company_name'] ?? 'Company unavailable'}',
+            },
+            status: section == 'incidents'
+                ? null
+                : statusChip(row['verification_status'] ?? row['status']),
+            facts: {
+              if (section == 'jobs')
+                'Company': row['company_name'] ?? 'Company unavailable',
+              if (section == 'incidents')
+                'Rule version': row['rule_version'] ?? 'Unavailable',
+              section == 'incidents' ? 'Recorded' : 'Submitted': displayDate(
+                row['created_at'],
+              ),
+            },
+            actions: [
+              if (section != 'incidents')
+                FilledButton(
+                  onPressed: () => context.go(
+                    '/admin/$section?record=${row['id']}&status=${row['verification_status'] ?? 'pending'}',
                   ),
-              ],
-            ),
+                  child: Text(
+                    section == 'companies' ? 'Review company' : 'Review job',
+                  ),
+                ),
+            ],
           ),
+        ],
       ],
     ],
   );

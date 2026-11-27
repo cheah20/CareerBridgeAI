@@ -2,21 +2,14 @@ part of 'admin_workspace.dart';
 
 extension _AdminUsers on _AdminWorkspaceState {
   Widget _userRecord(Map row) => _recordCard(
-    row,
-    [
-      Text(
-        _text(row['full_name']),
-        style: Theme.of(context).textTheme.titleLarge,
-      ),
-      statusChip(row['account_status']),
-      FactsCard(
-        facts: {
-          'Role': words(row['role']),
-          'Created': displayDate(row['created_at']),
-        },
-      ),
-    ],
-    [
+    title: _text(row['full_name']),
+    status: statusChip(row['account_status']),
+    reference: row['id'],
+    facts: {
+      'Role': fieldLabel(row['role']),
+      'Created': displayDate(row['created_at']),
+    },
+    actions: [
       if (row['role'] != 'admin') ...[
         for (final value in ['enable', 'disable'])
           _recordAction(

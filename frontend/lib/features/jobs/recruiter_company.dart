@@ -99,7 +99,7 @@ extension _RecruiterCompany on _RecruiterState {
             children: [
               const CardHeader(title: 'About'),
               Text('${company!['description'] ?? ''}'),
-              const SizedBox(height: 20),
+              const SizedBox(height: Gaps.card),
               KeyFactsGrid(
                 facts: {
                   'Industry': company!['industry'],
@@ -132,7 +132,7 @@ extension _RecruiterCompany on _RecruiterState {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: Gaps.card),
             GlassCard(
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,

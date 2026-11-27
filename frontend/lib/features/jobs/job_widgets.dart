@@ -105,7 +105,7 @@ const jobLabels = {
   'contract': 'Contract',
   'internship': 'Internship',
   'temporary': 'Temporary',
-  'on_site': 'On site',
+  'on_site': 'On-site',
   'hybrid': 'Hybrid',
   'remote': 'Remote',
   'entry': 'Entry',
@@ -124,17 +124,16 @@ String fieldLabel(dynamic key) {
       : '${label[0].toUpperCase()}${label.substring(1)}';
 }
 
-Widget recordText(Map row, Iterable<String> fields) => Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
+Widget recordText(Map row, Iterable<String> fields) => KeyFactsGrid(
+  facts: {
     for (final key in fields)
       if (row[key] != null)
-        key == 'status' || key == 'verification_status'
-            ? statusChip(row[key])
-            : SelectableText(
-                '${fieldLabel(key)}: ${key.endsWith('_at') || key.endsWith('_deadline') ? displayDate(row[key]) : jobLabels[row[key]] ?? words(row[key])}',
-              ),
-  ],
+        fieldLabel(key): switch (key) {
+          'interview_at' => displayDate(row[key]),
+          'interview_mode' => fieldLabel(row[key]),
+          _ => row[key],
+        },
+  },
 );
 
 Widget reportText(dynamic value) {

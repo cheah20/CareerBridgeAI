@@ -141,7 +141,14 @@ class StatStrip extends StatelessWidget {
 
 /// Title row of a card.
 class CardHeader extends StatelessWidget {
-  const CardHeader({super.key, required this.title, this.trailing});
+  const CardHeader({
+    super.key,
+    required this.title,
+    this.trailing,
+    this.status,
+  });
+
+  final Widget? status;
 
   final String title;
   final String? trailing;
@@ -149,16 +156,23 @@ class CardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
+    final heading = Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(color: t.text),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(color: t.text),
-            ),
+            child: status == null
+                ? heading
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [heading, status!],
+                  ),
           ),
           if (trailing != null)
             Text(trailing!, style: TextStyle(fontSize: 12, color: t.textFaint)),

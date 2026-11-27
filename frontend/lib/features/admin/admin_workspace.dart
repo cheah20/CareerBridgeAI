@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/status_palette.dart';
 
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
@@ -191,6 +192,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     });
     final api = ref.read(jobsApiProvider);
     if (widget.page == 'overview' || widget.page == 'monitoring') {
+      if (widget.page == 'overview' && _sourceTimes.isNotEmpty) {
+        ref.invalidate(helperOversightProvider);
+      }
       for (final entry
           in {
             'reviews': '/admin/dashboard',
@@ -279,7 +283,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               ? (e.value as List).map(_ruleLabel).join(', ')
               : e.key == 'duty'
               ? _ruleLabel(e.value)
-              : words(e.value)}').join('\n')}',
+              : fieldLabel(e.value)}').join('\n')}',
         ),
         actions: [
           TextButton(
@@ -407,26 +411,57 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   String _text(dynamic value) => value == null ? 'Not provided' : '$value';
 
-  Widget _recordCard(Map row, List<Widget> details, List<Widget> actions) =>
-      GlassCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ...details,
-            _copyReference(row['id']),
-            Wrap(spacing: 8, runSpacing: 8, children: actions),
-          ],
+  Widget _recordCard({
+    required String title,
+    Widget? status,
+    required Map<String, dynamic> facts,
+    dynamic reference,
+    List<Widget> actions = const [],
+  }) => GlassCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              ?status,
+            ],
+          ),
         ),
-      );
+        KeyFactsGrid(facts: facts, singleRow: true),
+        if (reference != null || actions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (reference != null) _copyReference(reference),
+              ...actions,
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
 
   Widget _recordAction(
     Map row,
     String label,
     String path,
     Map<String, dynamic> body,
-  ) => TextButton(
+  ) => AvailableAction(
+    label: label,
+    destructive: body['action'] == 'disable',
     onPressed: _busy ? null : () => _act(row, label, path, body),
-    child: Text(label),
   );
 
   Widget _kpis(Map<String, (String, String)> cards) => IntrinsicHeight(
@@ -573,13 +608,14 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final row in value)
-            if (row is Map)
-              switch (widget.page) {
-                'trace' => _traceRecord(row),
-                'bug-reports' => _bugRecord(row),
-                _ => _userRecord(row),
-              },
+          for (final (index, row) in value.whereType<Map>().indexed) ...[
+            if (index > 0) const SizedBox(height: Gaps.card),
+            switch (widget.page) {
+              'trace' => _traceRecord(row),
+              'bug-reports' => _bugRecord(row),
+              _ => _userRecord(row),
+            },
+          ],
         ],
       );
     }
@@ -608,6 +644,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       return const Text('You do not have access to this page.');
     }
     if (session.isPreview && widget.preview != null) return widget.preview!;
+    final refreshed = _sourceTimes.values.fold<DateTime?>(
+      _refreshed,
+      (latest, time) => latest == null || time.isAfter(latest) ? time : latest,
+    );
     final page = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -626,7 +666,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                         child: const Text('View agent traces'),
                       ),
                     AvailableAction(
-                      label: 'Refresh or retry',
+                      label: 'Refresh',
                       onPressed: _busy ? null : _load,
                     ),
                   ],
@@ -674,15 +714,23 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               child: const Text('Try again'),
             ),
           ),
-        if (_refreshed != null &&
+        if (refreshed != null &&
             !['companies', 'jobs', 'models'].contains(widget.page))
-          Text(
-            'Last successful refresh: ${displayDate(_refreshed!.toIso8601String())}',
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: widget.page == 'reviews' ? 0 : Gaps.card,
+            ),
+            child: Text(
+              'Last successful refresh: ${displayDate(refreshed.toIso8601String())}',
+            ),
           ),
         if (widget.page == 'overview' || widget.page == 'monitoring')
           _connected(),
-        if (widget.page == 'overview' && !ref.watch(sessionProvider).isPreview)
+        if (widget.page == 'overview' &&
+            !ref.watch(sessionProvider).isPreview) ...[
+          const SizedBox(height: Gaps.card),
           const HelperOversightCard(),
+        ],
         if (_data != null && !['overview', 'monitoring'].contains(widget.page))
           widget.page == 'reviews' && _data is Map
               ? _reviews(_data as Map)
@@ -690,7 +738,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               ? _queue(_data as List)
               : _value(_data),
         if (_data is List && !['companies', 'jobs'].contains(widget.page))
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               AvailableAction(
                 label: 'Previous',

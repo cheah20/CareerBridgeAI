@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../jobs/job_widgets.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 
@@ -273,7 +274,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
               if (widget.editedAt != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'You last corrected these details on ${widget.editedAt!.replaceFirst('T', ' ').substring(0, 16)}.',
+                  'You last corrected these details on ${displayDate(widget.editedAt)}.',
                   style: TextStyle(fontSize: 13, color: t.textFaint),
                 ),
               ],

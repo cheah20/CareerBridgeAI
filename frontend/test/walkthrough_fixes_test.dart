@@ -21,13 +21,19 @@ void main() {
     for (final item in items) {
       if (groups.isEmpty || groups.last != item.group) groups.add(item.group);
     }
-    expect(groups, ['Job seeker', 'Grow', 'Account', 'Testing', 'Developer']);
-    expect(items.take(4).map((item) => item.label), [
-      'Overview',
-      'Resume profile',
-      'Job matches',
-      'Applications',
-    ]);
+    expect(groups, ['Job seeker', 'Grow', 'Account', 'Developer']);
+    expect(
+      items
+          .where((item) => item.group == 'Job seeker')
+          .map((item) => item.label),
+      [
+        'Overview',
+        'Resume profile',
+        'Resume analysis',
+        'Job matches',
+        'Applications',
+      ],
+    );
   });
 
   testWidgets(

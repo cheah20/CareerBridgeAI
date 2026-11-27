@@ -123,23 +123,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/loading',
         pageBuilder: (context, state) => _fade(state, const LoadingPage()),
       ),
-      GoRoute(
-        path: '/seeker/scan',
-        pageBuilder: (context, state) => _fade(
-          state,
-          const Scaffold(
-            body: SafeArea(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(16),
-                child: ResumeAnalysisPage(scan: true),
-              ),
-            ),
-          ),
-        ),
-      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),
         routes: [
+          GoRoute(
+            path: '/seeker/scan',
+            pageBuilder: (context, state) =>
+                _fade(state, const ResumeAnalysisPage(scan: true)),
+          ),
           for (final entry in navItemsByRole.entries)
             for (final item in entry.value)
               GoRoute(
@@ -263,7 +254,8 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/admin/trace' => const AdminWorkspace(page: 'trace'),
     '/admin/models' => const AdminWorkspace(page: 'models'),
     '/seeker/support' ||
-    '/recruiter/support' => const AccountControls(page: 'support'),
+    '/recruiter/support' ||
+    '/admin/support' => const AccountControls(page: 'support'),
     '/seeker/settings' ||
     '/recruiter/settings' => const AccountControls(page: 'settings'),
     '/admin/notifications' ||

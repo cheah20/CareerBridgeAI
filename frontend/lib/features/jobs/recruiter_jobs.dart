@@ -1,6 +1,9 @@
 part of 'recruiter_workspace.dart';
 
 extension _RecruiterJobs on _RecruiterState {
+  Widget newJobForm(String company) =>
+      JobFormPage(key: ValueKey(company), jobsApi: api, companyId: company);
+
   Future<void> editJob([Map? job]) async {
     final fields = <String, dynamic>{
       'title': '',
@@ -90,7 +93,8 @@ extension _RecruiterJobs on _RecruiterState {
           message:
               'Post a job when your company is ready to receive applications.',
         ),
-      for (final row in jobs)
+      for (final (index, row) in jobs.indexed) ...[
+        if (index > 0) const SizedBox(height: Gaps.card),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -99,6 +103,7 @@ extension _RecruiterJobs on _RecruiterState {
               children: [
                 CardHeader(title: '${row['title']}'),
                 statusChip(row['status']),
+                const SizedBox(height: 12),
                 KeyFactsGrid(
                   facts: {
                     'Location': row['location'],
@@ -110,6 +115,8 @@ extension _RecruiterJobs on _RecruiterState {
                 ),
                 const SizedBox(height: 12),
                 Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     if (['draft', 'published'].contains(row['status']))
                       button(
@@ -137,25 +144,11 @@ extension _RecruiterJobs on _RecruiterState {
                           }
                         }),
                       ),
-                    if (['draft', 'rejected'].contains(row['status']))
-                      button(
-                        'Submit for review',
-                        primary: true,
-                        () => jobAction(row as Map, 'submit'),
-                        enabled: ['draft', 'rejected'].contains(row['status']),
-                      ),
                     if (row['status'] == 'published')
                       button(
                         'Close job',
                         () => jobAction(row as Map, 'close'),
                         enabled: row['status'] == 'published',
-                      ),
-                    if (row['status'] == 'closed')
-                      button(
-                        'Reopen job',
-                        primary: true,
-                        () => jobAction(row as Map, 'reopen'),
-                        enabled: row['status'] == 'closed',
                       ),
                     if (row['status'] == 'draft')
                       button(
@@ -173,12 +166,27 @@ extension _RecruiterJobs on _RecruiterState {
                       () =>
                           context.go('/recruiter/applicants?job=${row['id']}'),
                     ),
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Submit for review',
+                        primary: true,
+                        () => jobAction(row as Map, 'submit'),
+                        enabled: ['draft', 'rejected'].contains(row['status']),
+                      ),
+                    if (row['status'] == 'closed')
+                      button(
+                        'Reopen job',
+                        primary: true,
+                        () => jobAction(row as Map, 'reopen'),
+                        enabled: row['status'] == 'closed',
+                      ),
                   ],
                 ),
               ],
             ),
           ),
         ),
+      ],
       if (check != null) ...[
         Text('Draft check: ${check!['job']}'),
         const Text(
@@ -189,7 +197,10 @@ extension _RecruiterJobs on _RecruiterState {
         for (final f in check!['findings'] as List)
           Text('${f['level']}: ${f['text']} ${f['why']}'),
       ],
-      Row(
+      const SizedBox(height: Gaps.card),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
           button('Previous jobs', () {
             jobOffset -= 20;

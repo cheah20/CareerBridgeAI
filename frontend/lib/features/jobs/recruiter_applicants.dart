@@ -173,6 +173,7 @@ extension _RecruiterApplicants on _RecruiterState {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       statusChip(selected['status']),
+                      const SizedBox(height: 12),
                       for (final skill in selected['skills'] as List? ?? [])
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -181,13 +182,15 @@ extension _RecruiterApplicants on _RecruiterState {
                           ),
                         ),
                       Text('Applied ${displayDate(selected['applied_at'])}'),
-                      if (widget.page == 'interviews')
+                      if (widget.page == 'interviews') ...[
+                        const SizedBox(height: 12),
                         recordText(selected['interview'] as Map, [
                           'interview_at',
                           'interview_mode',
                           'interview_place',
                           'interview_link',
                         ]),
+                      ],
                       const SizedBox(height: 16),
                       button(
                         'Open application',

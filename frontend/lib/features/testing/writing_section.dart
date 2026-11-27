@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/glass.dart';
+import '../jobs/job_widgets.dart';
 import 'testing_api.dart';
 
 class WritingSection extends ConsumerStatefulWidget {
@@ -128,7 +129,9 @@ class _WritingSectionState extends ConsumerState<WritingSection> {
                       '${receipt['model_used'] == true ? 'AI-assisted preparation' : 'Prepared automatically'} · Writing helper',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    Text('${receipt['trigger']} · ${receipt['finished_at']}'),
+                    Text(
+                      '${receipt['trigger']} · ${displayDate(receipt['finished_at'])}',
+                    ),
                     Text('${receipt['next_decision']}'),
                     const Text(
                       'Source: your analysis and the job details you entered',

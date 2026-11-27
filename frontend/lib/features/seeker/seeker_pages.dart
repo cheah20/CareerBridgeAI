@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/list_parts.dart';
 import '../jobs/job_widgets.dart';
 import 'seeker_api.dart';
 
@@ -291,7 +292,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: Gaps.card),
         profile.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>
@@ -468,20 +469,20 @@ class _MissionPageState extends ConsumerState<MissionPage> {
                   ),
                 for (final mission in rows)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
+                    padding: const EdgeInsets.only(bottom: Gaps.card),
                     child: GlassCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          CardHeader(title: mission['goal'] as String),
+                          CardHeader(
+                            title: mission['goal'] as String,
+                            status: mission['status'] == 'active'
+                                ? const StatusChip(label: 'Active')
+                                : null,
+                          ),
                           KeyFactsGrid(
                             facts: {'Target role': mission['target_role']},
                           ),
-                          if (mission['status'] == 'active')
-                            const Align(
-                              alignment: Alignment.centerLeft,
-                              child: StatusChip(label: 'Active'),
-                            ),
                           if (!widget.interview)
                             for (final step in mission['steps'] as List)
                               Material(
@@ -489,11 +490,16 @@ class _MissionPageState extends ConsumerState<MissionPage> {
                                 child: ListTile(
                                   title: Text(step['task'] as String),
                                   subtitle: Text(
-                                    'Due: ${step['due'] ?? 'No date'}',
+                                    step['due'] == null
+                                        ? 'No date'
+                                        : 'Due: ${displayDate(step['due'])}',
                                   ),
                                   trailing: step['status'] == 'done'
                                       ? const StatusChip(label: 'Done')
-                                      : TextButton(
+                                      : OutlinedButton(
+                                          style: OutlinedButton.styleFrom(
+                                            minimumSize: const Size(0, 32),
+                                          ),
                                           onPressed:
                                               busy ||
                                                   mission['status'] != 'active'

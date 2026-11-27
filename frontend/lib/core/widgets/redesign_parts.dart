@@ -48,19 +48,24 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pair = colors[label] ?? neutral;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 26),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: pair.$1,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: pair.$2,
+    return Align(
+      alignment: Alignment.centerLeft,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 26),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: pair.$1,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: pair.$2,
+          ),
         ),
       ),
     );
@@ -146,14 +151,31 @@ class NameCell extends StatelessWidget {
 }
 
 class KeyFactsGrid extends StatelessWidget {
-  const KeyFactsGrid({super.key, required this.facts, this.inverse = false});
+  const KeyFactsGrid({
+    super.key,
+    required this.facts,
+    this.inverse = false,
+    this.singleRow = false,
+  });
+  final bool singleRow;
   final Map<String, dynamic> facts;
   final bool inverse;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = constraints.maxWidth < 240
+      final entries = facts.entries
+          .where(
+            (entry) =>
+                entry.value != null && '${entry.value}'.trim().isNotEmpty,
+          )
+          .toList();
+      final columns =
+          singleRow &&
+              entries.isNotEmpty &&
+              constraints.maxWidth / entries.length >= 125
+          ? entries.length
+          : constraints.maxWidth < 240
           ? 1
           : constraints.maxWidth < 540
           ? 2
@@ -161,37 +183,34 @@ class KeyFactsGrid extends StatelessWidget {
       final width = (constraints.maxWidth - (columns - 1) * 20) / columns;
       return Wrap(
         spacing: 20,
-        runSpacing: 20,
+        runSpacing: 12,
         children: [
-          for (final entry in facts.entries)
-            if (entry.value != null && '${entry.value}'.trim().isNotEmpty)
-              SizedBox(
-                width: width,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.key,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: inverse
-                            ? StatusPalette.onDarkMutedText
-                            : StatusPalette.mutedText,
-                      ),
+          for (final entry in entries)
+            SizedBox(
+              width: width,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.key,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: inverse
+                          ? StatusPalette.onDarkMutedText
+                          : StatusPalette.mutedText,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${entry.value}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: inverse
-                            ? Colors.white
-                            : StatusPalette.strongText,
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${entry.value}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: inverse ? Colors.white : StatusPalette.strongText,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
         ],
       );
     },
@@ -446,12 +465,14 @@ class NotificationListItem extends StatelessWidget {
     required this.time,
     required this.kind,
     required this.unread,
+    this.marker,
     this.onTap,
   });
   final String title;
   final String body;
   final String time;
   final String kind;
+  final String? marker;
   final bool unread;
   final VoidCallback? onTap;
 
@@ -481,14 +502,12 @@ class NotificationListItem extends StatelessWidget {
                   color: colors.$1,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  kind,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: colors.$2,
-                  ),
-                ),
+                child: Icon(switch (kind) {
+                  'INT' => Icons.event_outlined,
+                  'REP' => Icons.flag_outlined,
+                  'JOB' => Icons.work_outline,
+                  _ => Icons.notifications_outlined,
+                }, color: colors.$2),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -503,14 +522,21 @@ class NotificationListItem extends StatelessWidget {
                             : FontWeight.normal,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      body,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: StatusPalette.secondaryText,
+                    if (marker != null)
+                      Text(
+                        marker!,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ),
+                    if (body.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        body,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: StatusPalette.secondaryText,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

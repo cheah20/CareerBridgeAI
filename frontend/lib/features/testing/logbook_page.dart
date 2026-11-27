@@ -5,6 +5,7 @@ import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../jobs/job_widgets.dart';
 import 'analysis_result_view.dart';
 import 'testing_api.dart';
 
@@ -103,7 +104,7 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
                             initials: '${e['score']}',
                             title: '${e['role']}, ${e['level']}',
                             subtitle:
-                                '${e['file_name']}, ${_when(e['created_at'] as String)}'
+                                '${e['file_name']}, ${displayDate(e['created_at'])}'
                                 '${e['top_direction'] != null ? ', direction: ${e['top_direction']}' : ''}'
                                 '${e['with_advice'] == true ? ', with AI advice' : ''}',
                             value: '${e['score']}%',
@@ -117,7 +118,7 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
           ),
         ),
         if (_openId != null) ...[
-          const SizedBox(height: Gaps.block),
+          const SizedBox(height: Gaps.card),
           if (_error != null)
             Text(_error!, style: TextStyle(color: t.danger))
           else if (_entry == null)
@@ -137,12 +138,5 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
         ],
       ],
     );
-  }
-
-  static String _when(String iso) {
-    final d = DateTime.tryParse(iso)?.toLocal();
-    if (d == null) return iso;
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
   }
 }

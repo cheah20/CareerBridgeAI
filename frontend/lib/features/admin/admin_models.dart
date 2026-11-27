@@ -9,23 +9,22 @@ const _metrics = {
 };
 
 extension _AdminModels on _AdminWorkspaceState {
-  Widget _evaluation(Map version) {
+  Widget _evaluation(Map version, {bool bordered = true}) {
     final metrics = version['metrics'];
     if (metrics is! Map || metrics.isEmpty) {
       return const Text('Evaluation unavailable.');
     }
-    return FactsCard(
-      facts: {
-        for (final metric in [
-          'f1_macro',
-          'accuracy',
-          'precision_macro',
-          'recall_macro',
-          'top3_accuracy',
-        ])
-          if (metrics[metric] != null) _metrics[metric]!: metrics[metric],
-      },
-    );
+    final facts = {
+      for (final metric in [
+        'f1_macro',
+        'accuracy',
+        'precision_macro',
+        'recall_macro',
+        'top3_accuracy',
+      ])
+        if (metrics[metric] != null) _metrics[metric]!: metrics[metric],
+    };
+    return bordered ? FactsCard(facts: facts) : KeyFactsGrid(facts: facts);
   }
 
   Map _scores(Map? row) => row?['metrics'] as Map? ?? {};

@@ -36,7 +36,7 @@ class RecruiterOverviewPage extends StatelessWidget {
             StatItem('Shortlisted', '6', 'Across all jobs'),
           ],
         ),
-        SizedBox(height: Gaps.block),
+        SizedBox(height: Gaps.card),
         TwoPane(
           main: GlassCard(
             child: Column(

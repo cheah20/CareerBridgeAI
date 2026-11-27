@@ -211,6 +211,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 key: const Key('field'),
+                style: Theme.of(context).textTheme.bodyLarge,
                 initialValue: _field,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Field'),
@@ -231,6 +232,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: ValueKey('role-$_field'),
+                style: Theme.of(context).textTheme.bodyLarge,
                 initialValue: _roleId,
                 isExpanded: true,
                 decoration: InputDecoration(
@@ -252,6 +254,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: const Key('level'),
+                style: Theme.of(context).textTheme.bodyLarge,
                 initialValue: _level,
                 isExpanded: true,
                 decoration: const InputDecoration(
@@ -372,12 +375,12 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
             ),
           ),
         LayoutBuilder(
-          builder: (context, c) => c.maxWidth >= 1100
+          builder: (context, c) => c.maxWidth >= 820
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(width: 400, child: form),
-                    const SizedBox(width: Gaps.block),
+                    const SizedBox(width: Gaps.card),
                     Expanded(child: results),
                   ],
                 )
@@ -391,7 +394,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                         child: form,
                       ),
                     ),
-                    const SizedBox(height: Gaps.block),
+                    const SizedBox(height: Gaps.card),
                     results,
                   ],
                 ),

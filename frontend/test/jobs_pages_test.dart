@@ -14,6 +14,7 @@ import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:careerbridge_ai/features/jobs/jobs_api.dart';
 import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/features/jobs/recruiter_workspace.dart';
+import 'package:careerbridge_ai/features/recruiter/job_form_page.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -653,7 +654,7 @@ void main() {
       await tester.tap(find.text('Sample engineer'));
       await tester.pumpAndSettle();
       expect(find.text('Interview mode'), findsOneWidget);
-      expect(find.text('video'), findsOneWidget);
+      expect(find.text('Video'), findsOneWidget);
     },
   );
 
@@ -732,10 +733,8 @@ void main() {
     final server = ContractServer()..status = 'interview';
     await pumpPage(tester, recruiter('interviews'), server);
     expect(find.text('Interviews'), findsOneWidget);
-    expect(
-      find.text('Interview at: ${displayDate('2026-12-01T09:00:00Z')}'),
-      findsOneWidget,
-    );
+    expect(find.text('Interview at'), findsOneWidget);
+    expect(find.text(displayDate('2026-12-01T09:00:00Z')), findsWidgets);
     expect(find.text('Synthetic Rowan'), findsWidgets);
     final reads = server.seen.where(
       (r) => r.url.path == '/recruiter/jobs/$jobId/applicants',
@@ -785,13 +784,15 @@ void main() {
     await pumpPage(tester, recruiter('manage'), server);
     await press(tester, 'Reject…');
     expect(server.writes, isEmpty);
-    await tester.tap(find.text('skills').last);
+    await tester.tap(find.widgetWithText(SimpleDialogOption, 'Skills'));
     await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
     await press(tester, 'Cancel');
     expect(server.writes, isEmpty);
     await press(tester, 'Reject…');
-    await tester.tap(find.text('skills').last);
+    await tester.tap(find.widgetWithText(SimpleDialogOption, 'Skills'));
     await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
     await press(tester, 'Confirm');
     expect(server.writes.single.method, 'PUT');
     expect(server.rejectionReason, 'skills');
@@ -1289,15 +1290,20 @@ void main() {
           find.textContaining('The service could not complete'),
           findsOneWidget,
         );
-        // the review pages lead with the applicant, the others with the company
-        final shown = ['detail', 'manage'].contains(page)
-            ? 'Synthetic Rowan'
-            : 'Example company';
+        final content = switch (page) {
+          'new' => find.byType(JobFormPage),
+          'detail' || 'manage' => find.text('Synthetic Rowan'),
+          _ => find.text('Example company'),
+        };
         expect(find.text('Preview sample'), findsNothing);
-        expect(find.text(shown), findsNothing);
+        expect(content, findsNothing);
         server.fail = false;
         await press(tester, 'Try again');
-        expect(find.text(shown), findsWidgets);
+        expect(content, findsWidgets);
+        if (page == 'new') {
+          expect(tester.widget<JobFormPage>(content).companyId, companyId);
+        }
+        expect(server.writes, isEmpty);
       },
     );
   }

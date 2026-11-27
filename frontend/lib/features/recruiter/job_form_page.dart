@@ -9,11 +9,22 @@ import '../../core/widgets/redesign_parts.dart';
 import '../testing/testing_api.dart';
 import 'recruiter_parts.dart';
 import '../jobs/job_widgets.dart';
+import '../jobs/jobs_api.dart';
 import 'recruiter_sample.dart';
 
 // post a job, or edit one when jobId is set
 class JobFormPage extends StatefulWidget {
-  const JobFormPage({super.key, this.jobId, this.store, this.checkDraft});
+  const JobFormPage({
+    super.key,
+    this.jobId,
+    this.store,
+    this.checkDraft,
+    this.jobsApi,
+    this.companyId,
+  });
+
+  final JobsApi? jobsApi;
+  final String? companyId;
 
   final int? jobId;
   final RecruiterSample? store;
@@ -44,6 +55,9 @@ class _JobFormPageState extends State<JobFormPage> {
   // drafts need only a title
   bool _submitting = false;
   bool _checking = false;
+  bool _saving = false;
+  String? _savedId;
+  int? _savedRevision;
   Map<String, dynamic>? _check;
   String? _checkError;
   bool _details = false;
@@ -57,25 +71,30 @@ class _JobFormPageState extends State<JobFormPage> {
       _check = null;
     });
     try {
-      final result =
-          await (widget.checkDraft ??
-              HttpTestingApi(AppConfig.apiBaseUrl).checkJobDraft)({
-            'title': _title.text,
-            'description': _description.text,
-            'required_skills': _skills.text
-                .split(',')
-                .map((s) => s.trim())
-                .where((s) => s.isNotEmpty)
-                .toList(),
-            'location': _location.text,
-            'closing_date': _closing?.toIso8601String().substring(0, 10),
-            'experience': _experience,
-            'education': _education,
-            'work_mode': _workMode,
-            'work_type': _workType,
-            'vacancies': int.tryParse(_vacancies.text) ?? 1,
-            'salary': '',
-          });
+      final result = widget.jobsApi != null
+          ? await widget.jobsApi!.call(
+              '/recruiter/jobs/$_savedId/check',
+              company: widget.companyId,
+              method: 'POST',
+            ) as Map<String, dynamic>
+          : await (widget.checkDraft ??
+                HttpTestingApi(AppConfig.apiBaseUrl).checkJobDraft)({
+              'title': _title.text,
+              'description': _description.text,
+              'required_skills': _skills.text
+                  .split(',')
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList(),
+              'location': _location.text,
+              'closing_date': _closing?.toIso8601String().substring(0, 10),
+              'experience': _experience,
+              'education': _education,
+              'work_mode': _workMode,
+              'work_type': _workType,
+              'vacancies': int.tryParse(_vacancies.text) ?? 1,
+              'salary': '',
+            });
       if (mounted && revision == _revision) setState(() => _check = result);
     } catch (_) {
       if (mounted) {
@@ -100,7 +119,7 @@ class _JobFormPageState extends State<JobFormPage> {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         Text(
-          'Draft checked · ${'${receipt['finished_at'] ?? ''}'.replaceFirst('T', ' ').padRight(16).substring(0, 16).trim()} · ${receipt['next_decision']}',
+          'Draft checked · ${displayDate(receipt['finished_at'])} · ${receipt['next_decision']}',
         ),
         TextButton(
           onPressed: () => setState(() => _details = !_details),
@@ -166,8 +185,7 @@ class _JobFormPageState extends State<JobFormPage> {
   }
 
   Future<void> _save({required bool submit}) async {
-    if (!submit) await _checkDraft();
-    if (!mounted) return;
+    if (_saving || _checking) return;
     setState(() => _submitting = submit);
     if (_title.text.trim().isEmpty) {
       _form.currentState!.validate();
@@ -189,6 +207,12 @@ class _JobFormPageState extends State<JobFormPage> {
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
         .toList();
+    if (widget.jobsApi != null) {
+      await _saveConnected(submit, skills);
+      return;
+    }
+    if (!submit) await _checkDraft();
+    if (!mounted) return;
     final job =
         _job ??
         Job(
@@ -234,6 +258,52 @@ class _JobFormPageState extends State<JobFormPage> {
     if (submit) context.go('/recruiter/jobs');
   }
 
+  Future<void> _saveConnected(bool submit, List<String> skills) async {
+    final api = widget.jobsApi!;
+    final company = widget.companyId!;
+    final revision = _revision;
+    setState(() => _saving = true);
+    try {
+      final saved = await api.call(
+        _savedId == null ? '/recruiter/jobs' : '/recruiter/jobs/$_savedId',
+        company: company,
+        method: _savedId == null ? 'POST' : 'PUT',
+        body: {
+          'title': _title.text.trim(),
+          'description': _description.text.trim(),
+          'required_skills': skills,
+          'location': _location.text.trim(),
+          'application_deadline': _closing?.toIso8601String().substring(0, 10),
+          'experience_level': _experience,
+          'education_requirement': _education,
+          'work_mode': _workMode,
+          'work_type': _workType,
+          'vacancy_count': int.tryParse(_vacancies.text) ?? 1,
+        },
+      ) as Map;
+      if (!mounted) return;
+      _savedId = saved['id'] as String;
+      _savedRevision = revision;
+      if (submit) {
+        await api.call(
+          '/recruiter/jobs/$_savedId/submit',
+          company: company,
+          method: 'POST',
+        );
+        if (!mounted) return;
+        showDone(context, 'The job was sent for review.');
+        context.go('/recruiter/jobs');
+      } else {
+        showDone(context, 'Draft saved.');
+        if (_revision == revision) await _checkDraft();
+      }
+    } catch (error) {
+      if (mounted) showDone(context, '$error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Widget _dropdown(
     String label,
     String value,
@@ -244,7 +314,8 @@ class _JobFormPageState extends State<JobFormPage> {
     initialValue: options.contains(value) ? value : options.first,
     decoration: InputDecoration(labelText: label),
     items: [
-      for (final o in options) DropdownMenuItem(value: o, child: Text(jobLabels[o] ?? o)),
+      for (final o in options)
+        DropdownMenuItem(value: o, child: Text(jobLabels[o] ?? o)),
     ],
     onChanged: (v) => setState(() => onChanged(v!)),
   );
@@ -277,8 +348,11 @@ class _JobFormPageState extends State<JobFormPage> {
         PageHeader(
           kicker: 'Recruiter',
           title: _job == null ? 'Post a job' : 'Edit job',
-          subtitle: 'Describe the work and the skills applicants need for the role.',
-          trailing: const StatusChip(label: 'Sample data'),
+          subtitle:
+              'Describe the work and the skills applicants need for the role.',
+          trailing: widget.jobsApi == null
+              ? const StatusChip(label: 'Sample data')
+              : null,
         ),
         GlassCard(
           child: Form(
@@ -416,7 +490,13 @@ class _JobFormPageState extends State<JobFormPage> {
                 ),
                 const SizedBox(height: 20),
                 OutlinedButton(
-                  onPressed: _checking ? null : _checkDraft,
+                  onPressed:
+                      _checking ||
+                          _saving ||
+                          (widget.jobsApi != null &&
+                              _savedRevision != _revision)
+                      ? null
+                      : _checkDraft,
                   child: Text(
                     _checking ? 'Checking draft...' : 'Check this draft',
                   ),
@@ -430,16 +510,21 @@ class _JobFormPageState extends State<JobFormPage> {
                   const Text(
                     'Some points need attention. You decide whether to change them before submitting.',
                   ),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    FilledButton(
-                      onPressed: () => _save(submit: true),
-                      child: const Text('Submit for review'),
-                    ),
-                    const SizedBox(width: 12),
                     OutlinedButton(
-                      onPressed: _checking ? null : () => _save(submit: false),
+                      onPressed: _checking || _saving
+                          ? null
+                          : () => _save(submit: false),
                       child: const Text('Save as draft'),
+                    ),
+                    FilledButton(
+                      onPressed: _checking || _saving
+                          ? null
+                          : () => _save(submit: true),
+                      child: const Text('Submit for review'),
                     ),
                   ],
                 ),

@@ -53,12 +53,6 @@ List<NavItem> navItemsFor(UserRole role) {
 const Map<UserRole, List<NavItem>> navItemsByRole = {
   UserRole.jobSeeker: [
     NavItem(
-      path: '/seeker/analyse',
-      label: 'Resume analysis',
-      icon: Icons.science_outlined,
-      group: 'Testing',
-    ),
-    NavItem(
       path: '/seeker/settings',
       label: 'Settings',
       icon: Icons.settings_outlined,
@@ -83,6 +77,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       group: 'Job seeker',
       description: 'Upload resumes, review the extracted information and correct it before it updates your profile.',
       phase: 'Phase 2',
+    ),
+    NavItem(
+      path: '/seeker/analyse',
+      label: 'Resume analysis',
+      icon: Icons.science_outlined,
+      group: 'Job seeker',
     ),
     NavItem(
       path: '/seeker/jobs',
@@ -268,6 +268,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       group: 'System',
       description: 'System alerts and request counts.',
       phase: 'Phase 6',
+    ),
+    NavItem(
+      path: '/admin/support',
+      label: 'Help and bug reports',
+      icon: Icons.help_outline,
+      group: 'System',
     ),
     NavItem(
       path: '/admin/bug-reports',

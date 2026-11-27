@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../app/theme/status_palette.dart';
 
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
@@ -239,44 +241,72 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         date.day == now.day;
   }
 
+  String _notificationGroup(Map row) => row['read_at'] == null
+      ? 'New'
+      : _today(row)
+      ? 'Today'
+      : 'Earlier';
+
   Widget _notifications() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final today in [true, false])
-        if (_rows.any((row) => _today(row) == today)) ...[
+      for (final group in ['New', 'Today', 'Earlier'])
+        if (_rows.any((row) => _notificationGroup(row) == group)) ...[
           const SizedBox(height: 24),
           Text(
-            today ? 'Today' : 'Earlier',
-            style: const TextStyle(fontSize: 14, color: StatusPalette.accountHint),
+            group,
+            style: const TextStyle(
+              fontSize: 14,
+              color: StatusPalette.accountHint,
+            ),
           ),
           const SizedBox(height: 10),
           GlassCard(
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                for (final row in _rows.where((row) => _today(row) == today))
-                  NotificationListItem(
-                    title: '${row['title'] ?? 'Notification'}',
-                    body: '${row['body'] ?? ''}',
-                    time: displayDate(row['created_at']),
-                    kind: '${row['kind']}'.contains('interview')
-                        ? 'INT'
-                        : '${row['kind']}'.contains('report')
-                        ? 'REP'
-                        : '${row['kind']}'.contains('job')
-                        ? 'JOB'
-                        : 'NEW',
-                    unread: row['read_at'] == null,
-                    onTap: _busy || row['read_at'] != null
-                        ? null
-                        : () => _send('$_path/${row['id']}/read'),
-                  ),
+                for (final row in _rows.where(
+                  (row) => _notificationGroup(row) == group,
+                ))
+                  _notification(row),
               ],
             ),
           ),
         ],
     ],
   );
+
+  Widget _notification(Map row) {
+    final title = '${row['title'] ?? 'Notification'}';
+    var body = '${row['body'] ?? ''}'.trim();
+    String? marker;
+    for (final label in ['Prepared automatically', 'AI-assisted preparation']) {
+      if (body.startsWith('$label.')) {
+        marker = label;
+        body = body.substring(label.length + 1).trim();
+        break;
+      }
+    }
+    String comparable(String text) =>
+        text.trim().toLowerCase().replaceFirst(RegExp(r'[.!?]+$'), '');
+    return NotificationListItem(
+      title: title,
+      body: comparable(body) == comparable(title) ? '' : body,
+      marker: marker,
+      time: displayDate(row['created_at']),
+      kind: '${row['kind']}'.contains('interview')
+          ? 'INT'
+          : '${row['kind']}'.contains('report')
+          ? 'REP'
+          : '${row['kind']}'.contains('job')
+          ? 'JOB'
+          : 'notice',
+      unread: row['read_at'] == null,
+      onTap: _busy || row['read_at'] != null
+          ? null
+          : () => _send('$_path/${row['id']}/read'),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +340,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   : null,
             ),
             _ => AvailableAction(
-              label: 'Refresh or retry',
+              label: 'Refresh',
               onPressed: _busy ? null : _load,
             ),
           },
@@ -326,7 +356,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         if (_message != null) Text(_message!),
         if (widget.page == 'settings') ...[
           if (_seekerSettings) const JobHelperSettings(),
-          if (_applicationEmails != null)
+          if (_applicationEmails != null) ...[
+            if (_seekerSettings) const SizedBox(height: Gaps.card),
             GlassCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -343,6 +374,9 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                 ],
               ),
             ),
+          ],
+          if (_seekerSettings || _applicationEmails != null)
+            const SizedBox(height: Gaps.card),
           GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,45 +412,65 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
           ),
         ] else ...[
           if (widget.page == 'support') ...[
-            const Text(
-              'Describe what happened and what you expected. Leave out private information.',
-            ),
-            TextField(
-              controller: _description,
-              maxLength: 4000,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Problem description',
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CardHeader(title: 'Report a problem'),
+                  const Text(
+                    'Describe what happened and what you expected. Leave out private information.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _description,
+                    maxLength: 4000,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Problem description',
+                    ),
+                  ),
+                  DropdownButtonFormField<String>(
+                    decoration: const InputDecoration(labelText: 'Severity'),
+                    initialValue: _severity,
+                    items: [
+                      for (final value in ['low', 'medium', 'high', 'critical'])
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(fieldLabel(value)),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _severity = value!),
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton(
+                      onPressed: _busy
+                          ? null
+                          : () {
+                              if (_description.text.trim().isEmpty) {
+                                setState(
+                                  () =>
+                                      _message = 'Please describe the problem.',
+                                );
+                                return;
+                              }
+                              _send(
+                                '/bug-reports',
+                                body: {
+                                  'severity': _severity,
+                                  'description': _description.text.trim(),
+                                },
+                              );
+                            },
+                      child: const Text('Send bug report'),
+                    ),
+                  ),
+                ],
               ),
             ),
-            DropdownButton<String>(
-              value: _severity,
-              items: [
-                for (final value in ['low', 'medium', 'high', 'critical'])
-                  DropdownMenuItem(value: value, child: Text(value)),
-              ],
-              onChanged: (value) => setState(() => _severity = value!),
-            ),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () {
-                      if (_description.text.trim().isEmpty) {
-                        setState(
-                          () => _message = 'Please describe the problem.',
-                        );
-                        return;
-                      }
-                      _send(
-                        '/bug-reports',
-                        body: {
-                          'severity': _severity,
-                          'description': _description.text.trim(),
-                        },
-                      );
-                    },
-              child: const Text('Send bug report'),
-            ),
+            const SizedBox(height: 24),
+            const CardHeader(title: 'Your reports'),
           ],
           if (!_busy && _rows.isEmpty && _message == null)
             JobEmptyState(
@@ -428,15 +482,18 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   : 'Reports you send appear here with their current status.',
             ),
           if (widget.page == 'notifications') _notifications(),
-          for (final row in widget.page == 'notifications' ? [] : _rows)
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                title: Text('${row['description'] ?? 'Reported problem'}'),
-                subtitle: Text(displayDate(row['created_at'])),
-                trailing: statusChip(row['status']),
+          if (widget.page == 'support')
+            for (final (index, row) in _rows.indexed) ...[
+              if (index > 0) const SizedBox(height: Gaps.card),
+              Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(16),
+                  title: Text('${row['description'] ?? 'Reported problem'}'),
+                  subtitle: Text(displayDate(row['created_at'])),
+                  trailing: statusChip(row['status']),
+                ),
               ),
-            ),
+            ],
         ],
       ],
     );

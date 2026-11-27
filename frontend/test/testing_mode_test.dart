@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
@@ -359,10 +360,15 @@ void main() {
     expect(find.text('While you were away'), findsOneWidget);
     expect(find.text('Prepared automatically'), findsOneWidget);
     expect(
-      find.text('A practice pack is ready. (2) · 2026-11-08 10:00'),
+      find.text(
+        'A practice pack is ready. (2) · ${displayDate('2026-11-08T10:00:00Z')}',
+      ),
       findsOneWidget,
     );
-    expect(find.text('The last 7 days, from 2026-11-01 12:00'), findsOneWidget);
+    expect(
+      find.text('The last 7 days, from ${displayDate('2026-11-01T12:00:00Z')}'),
+      findsOneWidget,
+    );
     expect(find.textContaining('The last 7 days'), findsOneWidget);
     await tester.ensureVisible(find.text('Why this appeared'));
     await tester.tap(find.text('Why this appeared'));
@@ -503,7 +509,7 @@ void main() {
     final api = await pumpResult(tester);
     api.coachRun = sampleCoachRun(waiting: 'plan');
     await startCoach(tester);
-    expect(find.text('AI-assisted preparation · Career Coach'), findsOneWidget);
+    expect(find.text('AI-assisted preparation · Career coach'), findsOneWidget);
     expect(
       find.textContaining('Waiting for you to confirm the plan'),
       findsOneWidget,
@@ -521,7 +527,7 @@ void main() {
     final api = await pumpResult(tester);
     api.coachRun = sampleCoachRun(modelCalls: 0);
     await startCoach(tester);
-    expect(find.text('Prepared automatically · Career Coach'), findsOneWidget);
+    expect(find.text('Prepared automatically · Career coach'), findsOneWidget);
     expect(find.textContaining('AI-assisted'), findsNothing);
   });
 
@@ -531,7 +537,7 @@ void main() {
     final api = await pumpResult(tester);
     api.coachRun = sampleCoachRun(failedTurns: true);
     await startCoach(tester);
-    expect(find.text('Prepared automatically · Career Coach'), findsOneWidget);
+    expect(find.text('Prepared automatically · Career coach'), findsOneWidget);
     expect(find.textContaining('AI-assisted'), findsNothing);
   });
 
@@ -597,8 +603,8 @@ void main() {
           of: card,
           matching: find.text(
             modelUsed
-                ? 'AI-assisted preparation · Career Coach'
-                : 'Prepared automatically · Career Coach',
+                ? 'AI-assisted preparation · Career coach'
+                : 'Prepared automatically · Career coach',
           ),
         ),
         findsOneWidget,
@@ -608,8 +614,8 @@ void main() {
           of: card,
           matching: find.text(
             modelUsed
-                ? 'Prepared automatically · Career Coach'
-                : 'AI-assisted preparation · Career Coach',
+                ? 'Prepared automatically · Career coach'
+                : 'AI-assisted preparation · Career coach',
           ),
         ),
         findsNothing,
@@ -620,7 +626,10 @@ void main() {
       expect(find.text('You choose when to practise'), findsOneWidget);
       expect(find.text('Started when you saved your plan'), findsOneWidget);
       expect(find.text('Started by plan saved'), findsNothing);
-      expect(find.text('Prepared: 2026-11-08 12:34'), findsOneWidget);
+      expect(
+        find.text('Prepared: ${displayDate('2026-11-08T12:34:56+00:00')}'),
+        findsOneWidget,
+      );
       expect(find.textContaining('12:34:56'), findsNothing);
       await tester.ensureVisible(find.text('Mark as practised'));
       await tester.tap(find.text('Mark as practised'));

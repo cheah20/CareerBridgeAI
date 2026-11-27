@@ -146,7 +146,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             StatItem('Admins', '${count((u) => u.role == _Role.admin)}', 'Granted by the developer'),
           ],
         ),
-        const SizedBox(height: Gaps.block),
+        const SizedBox(height: Gaps.card),
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

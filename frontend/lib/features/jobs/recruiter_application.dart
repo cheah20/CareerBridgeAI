@@ -18,7 +18,7 @@ extension _RecruiterApplication on _RecruiterState {
             ])
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, reason),
-                child: Text(words(reason)),
+                child: Text(fieldLabel(reason)),
               ),
           ],
         ),
@@ -123,7 +123,7 @@ extension _RecruiterApplication on _RecruiterState {
     if (!await confirmJobAction(
       context,
       'Save interview?',
-      '${body['interview_at']} · ${fieldLabel(body['interview_mode'])}',
+      '${displayDate(body['interview_at'])} · ${fieldLabel(body['interview_mode'])}',
     )) {
       return;
     }
@@ -340,7 +340,7 @@ extension _RecruiterApplication on _RecruiterState {
               const Text(
                 'Prepared automatically from the submitted evidence. It never ranks or hides applicants.',
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,7 +350,7 @@ extension _RecruiterApplication on _RecruiterState {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,7 +394,7 @@ extension _RecruiterApplication on _RecruiterState {
                             ? interview()
                             : changeStatus(next),
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -414,7 +414,7 @@ extension _RecruiterApplication on _RecruiterState {
                     button('Prepare evidence report', prepare),
                     if (report != null) ...[
                       Text('${report!['marker']}'),
-                      Text('Report status: ${words(report!['status'])}'),
+                      Text('Report status: ${fieldLabel(report!['status'])}'),
                       if (report!['status'] == 'failed')
                         const Text(
                           'The evidence report could not be prepared.',
@@ -450,7 +450,8 @@ extension _RecruiterApplication on _RecruiterState {
                       () => draftRequest(),
                       enabled: !ended,
                     ),
-                    for (final r in requests)
+                    for (final r in requests) ...[
+                      const SizedBox(height: Gaps.card),
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(12),
@@ -466,7 +467,10 @@ extension _RecruiterApplication on _RecruiterState {
                               ),
                               if (r['reply'] != null)
                                 Text('Candidate response: ${r['reply']}'),
+                              const SizedBox(height: 12),
                               Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
                                 children: [
                                   if (r['run_id'] != null)
                                     button(
@@ -483,11 +487,6 @@ extension _RecruiterApplication on _RecruiterState {
                                   button(
                                     'Edit request',
                                     () => draftRequest(r as Map),
-                                    enabled: !ended && r['shared_at'] == null,
-                                  ),
-                                  button(
-                                    'Approve and share',
-                                    () => approve(r as Map),
                                     enabled: !ended && r['shared_at'] == null,
                                   ),
                                   if (report != null &&
@@ -510,16 +509,23 @@ extension _RecruiterApplication on _RecruiterState {
                                       }),
                                       enabled: r['replied_at'] != null,
                                     ),
+                                  button(
+                                    'Approve and share',
+                                    () => approve(r as Map),
+                                    primary: true,
+                                    enabled: !ended && r['shared_at'] == null,
+                                  ),
                                 ],
                               ),
                             ],
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Row(
                   children: [

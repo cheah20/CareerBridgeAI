@@ -173,16 +173,21 @@ class FiqzPill extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: fill,
-      border: border == null ? null : Border.all(color: border!),
-      borderRadius: BorderRadius.circular(Fiqz.pillRadius),
-    ),
-    child: Text(
-      label,
-      style: fiqzText(size, color: color, weight: weight),
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    widthFactor: 1,
+    heightFactor: 1,
+    child: Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: fill,
+        border: border == null ? null : Border.all(color: border!),
+        borderRadius: BorderRadius.circular(Fiqz.pillRadius),
+      ),
+      child: Text(
+        label,
+        style: fiqzText(size, color: color, weight: weight),
+      ),
     ),
   );
 }

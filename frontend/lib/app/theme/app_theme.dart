@@ -95,6 +95,7 @@ ThemeData buildAppTheme(GlassTokens t) {
       ),
     ),
     cardTheme: CardThemeData(
+      margin: EdgeInsets.zero,
       color: t.card,
       elevation: 0,
       shape: RoundedRectangleBorder(

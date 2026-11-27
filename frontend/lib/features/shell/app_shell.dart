@@ -38,7 +38,29 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
     final items = navItemsFor(role);
     final location = GoRouterState.of(context).uri.path;
-    final current = _currentItem(items, location);
+    final current = _currentItem(
+      items,
+      location == '/seeker/scan' ||
+              (location == '/seeker/logbook' &&
+                  !items.any((item) => item.path == location))
+          ? '/seeker/analyse'
+          : location,
+    );
+    final title = switch (location) {
+      '/seeker/scan' => 'Scan and snap',
+      '/recruiter/jobs/new' => 'Post a job',
+      _ when RegExp(r'^/recruiter/jobs/[^/]+/edit$').hasMatch(location) =>
+        'Edit job',
+      _ when location.startsWith('/recruiter/applicants/') =>
+        'Application review',
+      _ when location.startsWith('/seeker/jobs/') => 'Job details',
+      _ =>
+        navItemsByRole[role]!
+                .where((item) => item.path == location)
+                .firstOrNull
+                ?.label ??
+            current.label,
+    };
     final size = ScreenSize.of(context);
 
     if (size.isCompact) {
@@ -50,7 +72,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             SafeArea(
               child: Column(
                 children: [
-                  _TopBar(role: role, current: current, compact: true),
+                  _TopBar(role: role, title: title, compact: true),
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
@@ -93,7 +115,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             right: 0,
             top: 0,
             height: _barHeight,
-            child: _TopBar(role: role, current: current, compact: false),
+            child: _TopBar(role: role, title: title, compact: false),
           ),
           Positioned(
             left: 0,
@@ -263,12 +285,12 @@ class _Rail extends ConsumerWidget {
 class _TopBar extends ConsumerWidget {
   const _TopBar({
     required this.role,
-    required this.current,
+    required this.title,
     required this.compact,
   });
 
   final UserRole role;
-  final NavItem current;
+  final String title;
   final bool compact;
 
   @override
@@ -294,7 +316,7 @@ class _TopBar extends ConsumerWidget {
                           style: TextStyle(color: t.textSub),
                         ),
                       TextSpan(
-                        text: current.label,
+                        text: title,
                         style: TextStyle(
                           color: t.text,
                           fontWeight: FontWeight.w700,

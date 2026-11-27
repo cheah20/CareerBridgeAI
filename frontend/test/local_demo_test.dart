@@ -186,7 +186,7 @@ void main() {
     );
     expect(find.text('Local demo'), findsOneWidget);
     expect(
-      find.text('All people and companies here are fictional.'),
+      find.text('Choose a fictional account, then use Log in.'),
       findsOneWidget,
     );
     expect(selected, isNull);

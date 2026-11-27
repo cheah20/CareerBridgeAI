@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/list_parts.dart';
 import '../admin/job_helper_settings.dart';
 import '../auth/session.dart';
 import 'helper_drafts_card.dart';
@@ -10,11 +11,18 @@ import 'today_card.dart';
 import 'seeker_api.dart';
 import 'seeker_pages.dart';
 
-class SeekerOverviewPage extends ConsumerWidget {
+class SeekerOverviewPage extends ConsumerStatefulWidget {
   const SeekerOverviewPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SeekerOverviewPage> createState() => _SeekerOverviewState();
+}
+
+class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
+  final _drafts = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
     final resumes = ref.watch(resumesProvider);
     final missions = ref.watch(missionsProvider);
     final session = ref.watch(sessionProvider);
@@ -32,7 +40,13 @@ class SeekerOverviewPage extends ConsumerWidget {
             label: const Text('Upload a resume'),
           ),
         ),
-        const TodayCard(),
+        TodayCard(
+          onViewDrafts: () {
+            final target = _drafts.currentContext;
+            if (target != null) Scrollable.ensureVisible(target);
+          },
+        ),
+        const SizedBox(height: Gaps.card),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -116,8 +130,12 @@ class SeekerOverviewPage extends ConsumerWidget {
                 ],
               ),
             ),
-        const HelperDraftsCard(),
-        if (session.isLoggedIn && !session.isPreview) const JobHelperSettings(),
+        const SizedBox(height: Gaps.card),
+        HelperDraftsCard(key: _drafts),
+        if (session.isLoggedIn && !session.isPreview) ...[
+          const SizedBox(height: Gaps.card),
+          const JobHelperSettings(),
+        ],
         resumes.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>

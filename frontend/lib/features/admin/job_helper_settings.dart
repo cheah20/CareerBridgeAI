@@ -82,7 +82,7 @@ class _JobHelperSettingsState extends ConsumerState<JobHelperSettings> {
         if (_busy) const LinearProgressIndicator(),
         if (_error != null) Text(_error!),
         if (_settings == null && !_busy)
-          TextButton(
+          OutlinedButton(
             onPressed: _load,
             child: const Text('Retry helper settings'),
           ),
@@ -107,9 +107,16 @@ class _JobHelperSettingsState extends ConsumerState<JobHelperSettings> {
             SwitchListTile(
               key: ValueKey(option.$1),
               title: Text(option.$2),
-              subtitle: Text(option.$3),
+              subtitle: Text(
+                option.$1 == 'digest_email' && _settings?['job_helper'] != true
+                    ? 'Turn on Job helper to use this.'
+                    : option.$3,
+              ),
               value: _settings?[option.$1] == true,
-              onChanged: _busy || _settings == null
+              onChanged:
+                  _busy ||
+                      (option.$1 == 'digest_email' &&
+                          _settings?['job_helper'] != true)
                   ? null
                   : (value) => _save(option.$1, value),
             ),

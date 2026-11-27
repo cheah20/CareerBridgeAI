@@ -15,6 +15,7 @@ import 'package:http/http.dart' as http;
 import '../auth/session.dart';
 import '../shell/server_status.dart';
 import '../../core/widgets/page_parts.dart';
+import '../recruiter/job_form_page.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
 import 'record_form.dart';
@@ -148,6 +149,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         ref.read(sessionProvider) == session &&
         companyId == selectedCompany;
     final profile = await call('/company') as Map;
+    if (widget.page == 'new') {
+      if (current()) setState(() => company = profile);
+      return;
+    }
     if (widget.page == 'company') {
       final reports = await call('/company/auto-reports') as Map;
       if (current()) {
@@ -292,7 +297,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     label: text,
     onPressed: busy || !enabled ? null : action,
     primary: primary,
-    destructive: text.startsWith('Reject'),
+    destructive:
+        text.startsWith('Reject') ||
+        text == 'Delete draft' ||
+        text == 'Close job',
   );
 
   @override
@@ -321,8 +329,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (company == null ||
-              !['company', 'detail', 'manage'].contains(widget.page))
+          if (widget.page == 'new' && company == null)
+            const PageHeader(kicker: 'Recruiter', title: 'Post a job'),
+          if (widget.page != 'new' &&
+              (company == null ||
+                  !['company', 'detail', 'manage'].contains(widget.page)))
             PageHeader(
               kicker: '${company?['name'] ?? 'Recruiter'}',
               contextStatus: company == null
@@ -331,7 +342,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               trailing: selection == null || error != null
                   ? null
                   : switch (widget.page) {
-                      'home' || 'jobs' || 'new' => button(
+                      'home' || 'jobs' => button(
                         'Post a job',
                         () => editJob(),
                         primary: true,
@@ -352,7 +363,6 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                 'applicants' => 'Review applications in arrival order.',
                 'home' => 'See your company details and open the jobs you are hiring for.',
                 'jobs' => 'Manage drafts, submitted posts and published jobs.',
-                'new' ||
                 'edit' => 'Review the posting before submitting it for review.',
                 'interviews' =>
                   'Find interview-stage applicants and review their schedules.',
@@ -365,7 +375,6 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               title: switch (widget.page) {
                 'home' => 'Hiring at a glance',
                 'company' => 'Company profile',
-                'new' => 'Post a job',
                 'edit' => 'Edit job',
                 'applicants' => 'Applicants',
                 'interviews' => 'Interviews',
@@ -387,7 +396,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
             const Text(
               'Your account is not linked to a company yet. Ask your administrator.',
             ),
-          if (memberships.length > 1)
+          if (memberships.length > 1) ...[
             DropdownButtonFormField<String>(
               key: ValueKey(selection),
               initialValue: selection,
@@ -405,8 +414,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                       if (id != null) chooseCompany(id);
                     },
             ),
+            const SizedBox(height: Gaps.card),
+          ],
           if (selection != null) ...[
-            if (widget.page == 'home' && company != null)
+            if (widget.page == 'home' && company != null) ...[
               FactsCard(
                 facts: {
                   'Company': company!['name'],
@@ -414,8 +425,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                   'Location': company!['location'],
                 },
               ),
+              const SizedBox(height: Gaps.card),
+            ],
             if (company != null)
               switch (widget.page) {
+                'new' => newJobForm(selection),
                 'company' => companyProfile(),
                 'applicants' || 'interviews' => applicantList(),
                 'detail' || 'manage' => applicationDetail(),

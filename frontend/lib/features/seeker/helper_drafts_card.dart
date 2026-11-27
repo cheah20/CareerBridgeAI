@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import 'seeker_api.dart';
 import 'seeker_pages.dart';
 
@@ -45,7 +47,8 @@ class HelperDraftsCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-              for (final row in rows.cast<Map>())
+              for (final (index, row) in rows.cast<Map>().indexed) ...[
+                if (index > 0) const SizedBox(height: Gaps.card),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -73,18 +76,21 @@ class HelperDraftsCard extends ConsumerWidget {
                           Text(
                             'These skills are not claimed as experience: ${(row['missing_skills'] as List).join(', ')}',
                           ),
+                        const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            TextButton(
+                            AvailableAction(
+                              label: 'Dismiss',
+                              destructive: true,
+                              onPressed: () => _dismiss(ref, context, row),
+                            ),
+                            FilledButton(
                               onPressed: () => Clipboard.setData(
                                 ClipboardData(text: '${row['draft']}'),
                               ),
                               child: const Text('Copy draft'),
-                            ),
-                            TextButton(
-                              onPressed: () => _dismiss(ref, context, row),
-                              child: const Text('Dismiss'),
                             ),
                           ],
                         ),
@@ -92,6 +98,8 @@ class HelperDraftsCard extends ConsumerWidget {
                     ),
                   ),
                 ),
+              ],
+              const SizedBox(height: Gaps.card),
               const Text(
                 'Drafts are private. Nothing is sent or applied for you; you decide what to use.',
               ),

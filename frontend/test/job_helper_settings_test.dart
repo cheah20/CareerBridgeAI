@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/admin/job_helper_settings.dart';
 import 'package:careerbridge_ai/features/jobs/jobs_api.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
@@ -21,7 +23,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [jobsApiProvider.overrideWithValue(JobsApi(api))],
-        child: const MaterialApp(home: Scaffold(body: JobHelperSettings())),
+        child: MaterialApp(
+          theme: buildAppTheme(GlassTokens.paper),
+          home: const Scaffold(body: JobHelperSettings()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -39,7 +44,7 @@ void main() {
     var stored = {...defaults};
     final writes = <Map<String, dynamic>>[];
     await mount(tester, (request) async {
-      expect(request.url.path, '/seeker/job-helper');
+      expectSync(request.url.path, '/seeker/job-helper');
       if (request.method == 'PUT') {
         stored = Map<String, bool>.from(jsonDecode(request.body) as Map);
         writes.add({...stored});
@@ -91,9 +96,38 @@ void main() {
     expect(
       tester
           .widgetList<SwitchListTile>(find.byType(SwitchListTile))
-          .every((s) => s.onChanged != null),
+          .every(
+            (s) =>
+                (s.onChanged == null) ==
+                (s.key == const ValueKey('digest_email')),
+          ),
       isTrue,
     );
+  });
+
+  testWidgets('digest switch explains that it needs Job helper', (
+    tester,
+  ) async {
+    var stored = {...defaults};
+    await mount(tester, (request) async {
+      expectSync(request.url.path, '/seeker/job-helper');
+      if (request.method == 'PUT') {
+        final body = jsonDecode(request.body) as Map;
+        expectSync(body['job_helper'], isTrue);
+        expectSync(body['digest_email'], isFalse);
+        stored = Map<String, bool>.from(body);
+      } else {
+        expectSync(request.method, 'GET');
+      }
+      return http.Response(jsonEncode(stored), 200);
+    });
+    final digest = find.byKey(const ValueKey('digest_email'));
+    expect(tester.widget<SwitchListTile>(digest).onChanged, isNull);
+    expect(find.text('Turn on Job helper to use this.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('job_helper')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(digest).onChanged, isNotNull);
+    expect(find.text('Turn on Job helper to use this.'), findsNothing);
   });
 
   testWidgets('failed save keeps confirmed settings', (tester) async {
