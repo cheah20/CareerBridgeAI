@@ -229,12 +229,28 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Example'), findsOneWidget);
+    final skill = find.text('JavaScript');
+    final demand = find.text('71% of ads');
+    expect(skill, findsOneWidget);
+    expect(demand, findsOneWidget);
+    expect(tester.getCenter(demand).dy, tester.getCenter(skill).dy);
+    expect(
+      tester.getTopLeft(demand).dx,
+      greaterThan(tester.getTopRight(skill).dx),
+    );
+    expect(find.textContaining('·'), findsNothing);
+    final gain = find.text('+6 points');
+    expect(gain, findsOneWidget);
+    expect(tester.widget<Text>(gain).style?.fontWeight, FontWeight.w700);
+    expect(
+      tester.widget<Text>(find.text('Junior Web Developer')).style?.fontWeight,
+      FontWeight.w700,
+    );
     expect(find.text('Used at work'), findsNWidgets(2));
     expect(find.text('Listed only'), findsOneWidget);
     expect(find.text('Not shown'), findsNWidgets(2));
-    expect(
-      find.text('Learn next: SQL, asked in 58% of these ads · +6 points'),
-      findsOneWidget,
-    );
+    final next = find.text('Learn next: SQL, asked in 58% of these ads.');
+    expect(next, findsOneWidget);
+    expect(tester.getTopLeft(gain).dx, greaterThan(tester.getTopLeft(next).dx));
   });
 }

@@ -190,6 +190,8 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                 String skillLabel(dynamic skill) =>
                     labels['$skill'] as String? ?? _skillLabel(skill);
                 final right = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: SkillGapTokens.gap,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (steps.isNotEmpty) _section('Steps due'),
@@ -214,6 +216,10 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                               Expanded(
                                 child: row['job_id'] is String
                                     ? TextButton(
+                                        style: TextButton.styleFrom(
+                                          alignment: Alignment.centerLeft,
+                                          padding: EdgeInsets.zero,
+                                        ),
                                         onPressed: () => context.push(
                                           '/seeker/jobs/${Uri.encodeComponent(row['job_id'] as String)}',
                                         ),
@@ -233,6 +239,11 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                               ),
                             ],
                           ),
+                          if (row['company'] case final String company)
+                            Text(
+                              company,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           const Text('Shared skills'),
                           Wrap(
                             spacing: 4,
@@ -259,6 +270,25 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                           ),
                         ],
                       ),
+                    if (drafts.isNotEmpty) _section('Drafts ready'),
+                    for (final row in drafts.cast<Map>())
+                      Text(_sentence(row['title'])),
+                    if (drafts.isNotEmpty)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: widget.onViewDrafts == null
+                            ? const Text('Review your drafts.')
+                            : OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 36),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
+                                onPressed: widget.onViewDrafts,
+                                child: const Text('Review your drafts below'),
+                              ),
+                      ),
                   ],
                 );
                 return Column(
@@ -274,6 +304,7 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                             SkillGapTokens.todayBreakpoint) {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: SkillGapTokens.sectionGap,
                             children: [gap, right],
                           );
                         }
@@ -300,25 +331,6 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                     if ((preferences['ignored_skill_gaps'] as List).isNotEmpty)
                       Text(
                         'Acknowledged skill gaps: ${(preferences['ignored_skill_gaps'] as List).map(skillLabel).join(', ')}',
-                      ),
-                    if (drafts.isNotEmpty) _section('Drafts ready'),
-                    for (final row in drafts.cast<Map>())
-                      Text(_sentence(row['title'])),
-                    if (drafts.isNotEmpty)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: widget.onViewDrafts == null
-                            ? const Text('Review your drafts.')
-                            : OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 36),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                ),
-                                onPressed: widget.onViewDrafts,
-                                child: const Text('Review your drafts below'),
-                              ),
                       ),
                     for (final row in updates.cast<Map>())
                       ListTile(
@@ -358,6 +370,7 @@ class _TodayGap extends StatelessWidget {
     final summary =
         'You show $shown of ${core.length} core skills for ${latest?['role']}.';
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: SkillGapTokens.sectionGap,
       children: [

@@ -366,6 +366,13 @@ def helper_today(user: Seeker):
                 for skill in skills
             ],
         }
+    suggestions = result["suggestions"]
+    if suggestions:
+        job_ids = ",".join(row["job_id"] for row in suggestions)
+        jobs = db.select("jobs", id=f"in.({job_ids})", status="eq.published", select="id,companies(name)")
+        companies = {job["id"]: (job["companies"] or {}).get("name") for job in jobs}
+        for row in suggestions:
+            row["company"] = companies.get(row["job_id"])
     skills = {
         skill for row in result["suggestions"]
         for key in ("shared_skills", "missing_skills") for skill in row["reason"][key]

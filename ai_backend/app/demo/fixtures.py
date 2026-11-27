@@ -1,7 +1,9 @@
 import json
+import os
 import secrets
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from io import BytesIO
+from pathlib import Path
 
 from app.demo.auth import Auth
 
@@ -66,12 +68,76 @@ def extra_seekers(connection):
 def catalog(state):
     folder = state / "runtime" / "catalog"
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    roles = []
-    for title, field, skills, label in ROLES:
-        roles.append({"id": title.lower().replace(" ", "-"), "title": title, "field": field, "aka": [],
-                      "postings": {"total": 0}, "skills": {"essential": [{"name": skill, "weight": 1} for skill in skills],
-                      "optional": [], "tools": [], "soft": [], "market_core": [], "market_common": []}})
-    (folder / "roles.json").write_text(json.dumps({"roles": roles}))
+    source = Path(os.environ.get("RELAY_CATALOG_DIR") or Path(__file__).resolve().parents[2] / "data/catalog")
+    public = json.loads((source / "roles.json").read_text(encoding="utf-8"))
+    roles = public["roles"]
+    by_name = {}
+    for role in roles:
+        for name in (role["id"], role["title"], *role["aka"]):
+            by_name.setdefault(name.lower(), role)
+    for title, field, skills, _ in ROLES:
+        role = by_name.get(title.lower())
+        if role is None:
+            roles.append({"id": title.lower().replace(" ", "-"), "title": title, "field": field, "aka": [],
+                          "postings": {"total": 0}, "skills": {"essential": [{"name": skill, "weight": 1} for skill in skills],
+                          "optional": [], "tools": [], "soft": [], "market_core": [], "market_common": []}})
+            continue
+        groups = role["skills"]
+        known = {item["name"].lower() for group in ("essential", "tools", "market_core", "market_common")
+                 for item in groups.get(group) or [] if isinstance(item, dict) and item.get("name")}
+        missing = [{"name": skill, "weight": 1} for skill in skills if skill.lower() not in known]
+        if missing:
+            groups["essential"] = (groups.get("essential") or []) + missing
+    (folder / "roles.json").write_text(json.dumps(public), encoding="utf-8")
+
+
+def seed_analysis(owner):
+    from docx import Document
+
+    from app.api.testing import enrich
+    from app.core import scope
+    from app.llm.profile_extract import from_dict
+    from app.matching.assess import assess
+    from app.matching.fit import LEVEL_LABELS
+    from app.matching.roles import find_role
+    from app.services import logbook
+
+    name = "Fictional Aina Lestari"
+    employer = "Fictional Embun Analytics"
+    work = "Used Python for data analysis and prepared weekly sales summaries."
+    clean = f"Synthetic resume for local demonstration.\n\n## Experience\n- {work}\n\n## Skills\n- Tableau"
+    markdown = f"# {name}\n\n{clean}"
+    profile = from_dict({
+        "headline": "Junior Data Analyst",
+        "experience": [{"title": "Data Analyst", "organisation": employer, "type": "full-time",
+                        "start": "2024-01", "end": "2025-12", "highlights": [work]}],
+        "skills": ["Python", "Data Analysis", "Tableau"],
+    })
+    role = find_role("Data Analyst")
+    level = "junior"
+    filename = "synthetic-data-analyst.docx"
+    document = Document()
+    document.add_heading(name, 0)
+    document.add_paragraph("Synthetic resume for local demonstration.")
+    document.add_heading("Experience", 1)
+    document.add_paragraph(f"Data Analyst at {employer}, 2024-01 to 2025-12")
+    document.add_paragraph(work)
+    document.add_heading("Skills", 1)
+    document.add_paragraph("Tableau")
+    output = BytesIO()
+    document.save(output)
+    with scope.use(scope.Scope(str(owner), "job_seeker")):
+        entry = enrich({
+            "format": 2, "id": logbook.new_id(), "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "file": {"name": filename, "kind": "docx", "method": "Synthetic example", "pages": 1,
+                     "ocr_pages": 0, "warnings": [], "words": sum(len(p.text.split()) for p in document.paragraphs)},
+            "markdown": markdown, "clean_markdown": clean, "profile": profile.to_dict(), "profile_error": None,
+            "role": {key: role[key] for key in ("id", "title", "field")}, "level": level, "level_label": LEVEL_LABELS[level],
+            "assessment": assess(profile, clean, role, level).to_dict(), "marker": "Prepared automatically",
+            "directions": {"model_version": None, "items": []}, "advice_requested": False,
+            "advice": None, "advice_error": None, "feedback": [], "timings": {},
+        })
+        logbook.save(entry, output.getvalue(), filename)
 
 
 def models(state):

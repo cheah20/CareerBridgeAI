@@ -82,12 +82,15 @@ def seed(cluster, data):
                             cwd=ROOT / "ai_backend", env=environment, capture_output=True)
     if result.returncode:
         raise RuntimeError("Demo baseline seed failed. Reset before retrying.")
-    from app.demo.fixtures import extra_seekers, proofs
+    from app.demo.fixtures import extra_seekers, proofs, seed_analysis
     with cluster.connect() as connection:
         extra_seekers(connection)
     cluster.sql_file(Path(__file__).with_name("fixtures.sql"))
     with cluster.connect() as connection:
         proofs(connection)
+        owner = connection.execute("select id from public.profiles where email=%s and role='job_seeker'",
+                                   ("seeker@example.test",)).fetchone()[0]
+    seed_analysis(owner)
 
 
 def serve():
@@ -103,11 +106,11 @@ def serve():
     cluster = Cluster(STATE)
     fresh = cluster.start()
     from app.demo.fixtures import catalog, models
-    catalog(STATE)
     servers = []
     threads = []
     endpoint = STATE / "control.sock"
     try:
+        catalog(STATE)
         shim = uvicorn.Server(uvicorn.Config(create_app(cluster.connect, data["publishable"], data["service"]),
                                              host="127.0.0.1", port=54321, access_log=False, log_level="error"))
         servers.append(shim)
@@ -234,6 +237,8 @@ def main():
         save(path, data)
         frontend_config(data)
         environment = child_environment(STATE)
+        if "RELAY_CATALOG_DIR" in os.environ:
+            environment["RELAY_CATALOG_DIR"] = os.environ["RELAY_CATALOG_DIR"]
         phase = "start and check local services"
         process = subprocess.Popen([sys.executable, "-m", "app.demo.run", "serve"], cwd=ROOT / "ai_backend",
                          env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

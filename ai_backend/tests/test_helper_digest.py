@@ -58,7 +58,13 @@ def api(monkeypatch):
         "skills": [{"name": "SQL", "core": True, "found": None, "gain": 6}],
     }
 
+    job = str(uuid4())
+
     def send(method, path, **kwargs):
+        if method == "GET" and path == "/rest/v1/jobs":
+            assert current[0] == "job_seeker"
+            assert kwargs["params"] == {"id": f"in.({job})", "status": "eq.published", "select": "id,companies(name)"}
+            return httpx.Response(200, json=[{"id": job, "companies": {"name": "Fictional Studio"}}])
         if method == "GET":
             assert path == "/rest/v1/resume_analyses"
             assert kwargs["params"] == {
@@ -84,7 +90,7 @@ def api(monkeypatch):
         if path.endswith("read_helper_today"):
             assert scope.current().user_id == ids[current[0]]
             return httpx.Response(200, json={
-                "suggestions": [{"reason": {"shared_skills": ["sql"], "missing_skills": ["power bi"]}}]
+                "suggestions": [{"job_id": job, "reason": {"shared_skills": ["sql"], "missing_skills": ["power bi"]}}]
                 if current[0] == "job_seeker" else [],
                 "advice": [{"id": str(uuid4()), "reason": "skills"}] if current[0] == "job_seeker" else [],
             })
@@ -119,6 +125,7 @@ def api(monkeypatch):
 def test_today_keeps_catalogue_spelling_for_returned_skills_only(api):
     result = api.request("GET", "/seeker/today").json()
     assert result["skill_labels"] == {"sql": "SQL", "power bi": "Power BI"}
+    assert result["suggestions"][0]["company"] == "Fictional Studio"
     assert result["suggestions"][0]["reason"]["missing_skills"] == ["power bi"]
     assert "skill_labels" not in api.request("GET", "/seeker/today", "other").json()
 
@@ -200,7 +207,13 @@ def test_digest_delivery_uses_generic_copy_and_never_retries_unknown(monkeypatch
     monkeypatch.setattr(mail, "configured", lambda: True)
     monkeypatch.setattr(helper_digest, "get_settings", lambda: SimpleNamespace(app_url="https://app.example.test"))
 
+    job = str(uuid4())
+
     def send(method, path, **kwargs):
+        if method == "GET" and path == "/rest/v1/jobs":
+            assert current[0] == "job_seeker"
+            assert kwargs["params"] == {"id": f"in.({job})", "status": "eq.published", "select": "id,companies(name)"}
+            return httpx.Response(200, json=[{"id": job, "companies": {"name": "Fictional Studio"}}])
         if path.endswith("helper_digest_mail") and method == "GET":
             assert kwargs["params"] == {"select": "digest_id", "state": "eq.queued", "order": "digest_id", "limit": "20"}
             return httpx.Response(200, json=[{"digest_id": key} for key in states if states[key] == "queued"])
@@ -231,7 +244,13 @@ def test_confirmed_send_finishes_once(monkeypatch):
     monkeypatch.setattr(mail, "configured", lambda: True)
     monkeypatch.setattr(helper_digest, "get_settings", lambda: SimpleNamespace(app_url="https://app.example.test/"))
     monkeypatch.setattr(mail, "send", lambda *args: calls.append("send"))
+    job = str(uuid4())
+
     def send(method, path, **kwargs):
+        if method == "GET" and path == "/rest/v1/jobs":
+            assert current[0] == "job_seeker"
+            assert kwargs["params"] == {"id": f"in.({job})", "status": "eq.published", "select": "id,companies(name)"}
+            return httpx.Response(200, json=[{"id": job, "companies": {"name": "Fictional Studio"}}])
         calls.append(path.rsplit("/", 1)[1])
         if method == "GET":
             return httpx.Response(200, json=[{"digest_id": digest}])
@@ -253,7 +272,13 @@ def test_patrol_queries_forty_five_minute_threshold(monkeypatch):
             return fixed
     monkeypatch.setattr(admin_patrol, "datetime", Clock)
     observed = []
+    job = str(uuid4())
+
     def send(method, path, **kwargs):
+        if method == "GET" and path == "/rest/v1/jobs":
+            assert current[0] == "job_seeker"
+            assert kwargs["params"] == {"id": f"in.({job})", "status": "eq.published", "select": "id,companies(name)"}
+            return httpx.Response(200, json=[{"id": job, "companies": {"name": "Fictional Studio"}}])
         assert method == "GET"
         if path.endswith("agent_tasks"):
             observed.append(kwargs["params"]["next_at"])

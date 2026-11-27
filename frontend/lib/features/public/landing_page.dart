@@ -130,12 +130,16 @@ class _SampleResult extends StatelessWidget {
             spacing: SkillGapTokens.gap,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Junior Web Developer', style: theme.titleLarge),
+              Text(
+                'Junior Web Developer',
+                style: theme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
               const StatusChip(label: 'Example'),
               const Text('57 of 100, partial match'),
             ],
           ),
           Table(
+            columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(2)},
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             border: TableBorder(
               horizontalInside: BorderSide(color: tokens.cardEdge),
@@ -159,7 +163,17 @@ class _SampleResult extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: SkillGapTokens.gap,
                         children: [
-                          Text('$name · $share%'),
+                          Wrap(
+                            spacing: SkillGapTokens.gap,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(name),
+                              Text(
+                                '$share% of ads',
+                                style: TextStyle(color: tokens.textSub),
+                              ),
+                            ],
+                          ),
                           SkillDemandBar(share: share),
                         ],
                       ),
@@ -178,8 +192,17 @@ class _SampleResult extends StatelessWidget {
           ),
           const SkillProofSlot(
             found: 'work',
-            child: Text(
-              'Learn next: SQL, asked in 58% of these ads · +6 points',
+            child: Row(
+              spacing: SkillGapTokens.gap,
+              children: [
+                Expanded(
+                  child: Text('Learn next: SQL, asked in 58% of these ads.'),
+                ),
+                Text(
+                  '+6 points',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
           ),
         ],

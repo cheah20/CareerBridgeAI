@@ -23,6 +23,8 @@ void main() {
         ? [
             {
               'title': 'Synthetic engineer',
+              'job_id': 'synthetic-job',
+              'company': 'Fictional Studio',
               'reason': {
                 'shared_skills': ['python'],
                 'missing_skills': ['sql'],
@@ -58,7 +60,7 @@ void main() {
     WidgetTester tester,
     Future<http.Response> Function(http.Request) respond,
   ) async {
-    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.physicalSize = const Size(1366, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final api = SeekerApi(
@@ -172,6 +174,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Analysis ${entry['id']}"), findsOneWidget);
   });
+
+  for (final withAnalysis in [false, true]) {
+    testWidgets('today fits its columns at 1366 with analysis: $withAnalysis', (
+      tester,
+    ) async {
+      final entry = sampleEntryV2();
+      await mount(
+        tester,
+        (_) async => http.Response(
+          jsonEncode({
+            ...content(loaded: true),
+            if (withAnalysis)
+              'latest_analysis': {
+                'id': entry['id'],
+                'role': entry['role']['title'],
+                'skills': entry['assessment']['skills_detail'],
+              },
+          }),
+          200,
+        ),
+      );
+      final action = find.widgetWithText(
+        OutlinedButton,
+        withAnalysis ? 'See the whole gap' : 'Analyse a resume',
+      );
+      final gapColumn = find
+          .ancestor(of: action, matching: find.byType(Column))
+          .first;
+      final steps = find.text('Steps due');
+      final drafts = find.text('Drafts ready');
+      final activityColumn = find
+          .ancestor(of: drafts, matching: find.byType(Column))
+          .first;
+      final title = find.text('Synthetic engineer');
+      final company = find.text('Fictional Studio');
+      final dismiss = find.text('Not for me');
+      expect(
+        tester.getBottomLeft(gapColumn).dy,
+        tester.getBottomLeft(action).dy,
+      );
+      expect(
+        tester.getTopLeft(steps).dx,
+        greaterThan(tester.getTopRight(gapColumn).dx),
+      );
+      expect(
+        tester.getBottomLeft(activityColumn).dy,
+        tester.getBottomLeft(find.text('Review your drafts.')).dy,
+      );
+      expect(tester.getTopLeft(drafts).dx, tester.getTopLeft(steps).dx);
+      expect(tester.getTopLeft(title).dx, tester.getTopLeft(company).dx);
+      expect(
+        tester.getCenter(title).dy,
+        closeTo(tester.getCenter(dismiss).dy, 1),
+      );
+      expect(
+        tester.getTopLeft(title).dy,
+        greaterThan(tester.getBottomLeft(steps).dy),
+      );
+      expect(
+        tester.getTopLeft(drafts).dy,
+        greaterThan(tester.getBottomLeft(company).dy),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('error retries without inventing an empty summary', (
     tester,
