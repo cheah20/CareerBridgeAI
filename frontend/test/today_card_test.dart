@@ -4,6 +4,7 @@ import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/features/seeker/today_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,7 +107,13 @@ void main() {
     expect(find.text('Application update'), findsOneWidget);
     expect(find.widgetWithText(StatusChip, 'Under review'), findsOneWidget);
     expect(find.text('Keep an example you are proud of.'), findsOneWidget);
-    expect(find.text('Prepared automatically'), findsOneWidget);
+    final marker = find.widgetWithText(StatusChip, 'Prepared automatically');
+    final heading = find.widgetWithText(CardHeader, 'Today');
+    expect(find.descendant(of: heading, matching: marker), findsOneWidget);
+    expect(
+      tester.getTopLeft(marker).dx,
+      greaterThan(tester.getTopRight(find.text('Today')).dx),
+    );
   });
 
   testWidgets('error retries without inventing an empty summary', (

@@ -192,3 +192,125 @@ ThemeData buildAppTheme(GlassTokens t) {
     ),
   );
 }
+
+class OwnerPageTheme extends StatelessWidget {
+  const OwnerPageTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final tokens = GlassTokens.of(context);
+    final focus = BorderSide(color: tokens.accent, width: 2);
+    final focusFill = tokens.accent.withValues(alpha: 0.24);
+
+    ButtonStyle focusStyle(ButtonStyle? style) =>
+        (style ?? const ButtonStyle()).copyWith(
+          foregroundBuilder: (context, states, child) {
+            if (!states.contains(WidgetState.focused)) return child!;
+            final shape =
+                style?.shape?.resolve(states) ??
+                const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(10)),
+                );
+            return DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: ShapeDecoration(shape: shape.copyWith(side: focus)),
+              child: child,
+            );
+          },
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.focused)
+                ? focusFill
+                : style?.overlayColor?.resolve(states);
+          }),
+        );
+
+    TextStyle? figures(TextStyle? style) =>
+        style?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+    return Theme(
+      data: base.copyWith(
+        focusColor: focusFill,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: tokens.accent,
+          selectionColor: tokens.accent.withValues(alpha: 0.28),
+          selectionHandleColor: tokens.accent,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: focusStyle(base.filledButtonTheme.style),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: focusStyle(base.outlinedButtonTheme.style),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: focusStyle(base.textButtonTheme.style),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: focusStyle(base.iconButtonTheme.style).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused) ? focus : null,
+            ),
+          ),
+        ),
+        segmentedButtonTheme: SegmentedButtonThemeData(
+          style: focusStyle(base.segmentedButtonTheme.style),
+        ),
+        dataTableTheme: base.dataTableTheme.copyWith(
+          headingRowColor: WidgetStatePropertyAll(tokens.row),
+          headingTextStyle: base.textTheme.bodySmall?.copyWith(
+            color: tokens.textSub,
+            fontWeight: FontWeight.w600,
+          ),
+          dataTextStyle: figures(
+            base.textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.35),
+          ),
+        ),
+        textTheme: base.textTheme.copyWith(
+          bodyLarge: figures(base.textTheme.bodyLarge),
+          bodyMedium: figures(base.textTheme.bodyMedium),
+          bodySmall: figures(base.textTheme.bodySmall),
+          headlineSmall: figures(base.textTheme.headlineSmall),
+          displaySmall: figures(base.textTheme.displaySmall),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class OwnerFocusRing extends StatefulWidget {
+  const OwnerFocusRing({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<OwnerFocusRing> createState() => _OwnerFocusRingState();
+}
+
+class _OwnerFocusRingState extends State<OwnerFocusRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.findAncestorWidgetOfExactType<OwnerPageTheme>() == null) {
+      return widget.child;
+    }
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: _focused
+              ? Border.all(color: GlassTokens.of(context).accent, width: 2)
+              : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}

@@ -22,16 +22,19 @@ class LoginPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return PublicFrame(
       centerContent: true,
+      panel: false,
       showLoginButton: false,
       child: AuthLayout(
-        kicker: 'Welcome back',
         title: 'Log in to CareerBridge',
         subtitle: 'One account for your resume, job matches and applications.',
         form: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _LoginForm(),
-            if (kDebugMode) ...[const SizedBox(height: 16), _DeveloperPreview(redirectTo: redirectTo)],
+            if (kDebugMode) ...[
+              const SizedBox(height: 16),
+              _DeveloperPreview(redirectTo: redirectTo),
+            ],
           ],
         ),
       ),
@@ -68,7 +71,9 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).signIn(_email.text.trim(), _password.text);
+      await ref
+          .read(sessionProvider.notifier)
+          .signIn(_email.text.trim(), _password.text);
       // The router moves on once the role has loaded.
     } on AuthFailure catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -89,7 +94,11 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Log in', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: t.text, fontWeight: FontWeight.w600)),
+              Text(
+                'Log in',
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: t.text, fontWeight: FontWeight.w600),
+              ),
               LocalDemoBanner(
                 onSelect: (account) {
                   if (_busy) return;
@@ -98,7 +107,10 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
                 },
               ),
               const SizedBox(height: 20),
-              if (error != null) ...[FormMessage(text: error), const SizedBox(height: 16)],
+              if (error != null) ...[
+                FormMessage(text: error),
+                const SizedBox(height: 16),
+              ],
               TextFormField(
                 key: const Key('login-email'),
                 controller: _email,
@@ -121,11 +133,17 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
                   labelText: 'Password',
                   suffixIcon: IconButton(
                     tooltip: _hidePassword ? 'Show password' : 'Hide password',
-                    icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                    icon: Icon(
+                      _hidePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () =>
+                        setState(() => _hidePassword = !_hidePassword),
                   ),
                 ),
-                validator: (v) => (v == null || v.isEmpty) ? 'Enter your password.' : null,
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Enter your password.' : null,
               ),
               const SizedBox(height: 20),
               FilledButton(
@@ -158,7 +176,10 @@ class _DeveloperPreview extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Developer preview', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          const Text(
+            'Developer preview',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 4),
           Text(
             'Open a role\'s layout without logging in. Debug builds only; the backend is not called.',
@@ -172,11 +193,18 @@ class _DeveloperPreview extends ConsumerWidget {
               for (final role in UserRole.values)
                 OutlinedButton(
                   key: Key('preview-${role.pathSegment}'),
-                  style: OutlinedButton.styleFrom(foregroundColor: t.focusText, backgroundColor: Colors.transparent),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: t.focusText,
+                    backgroundColor: Colors.transparent,
+                  ),
                   onPressed: () {
                     ref.read(sessionProvider.notifier).previewAs(role);
                     final target = redirectTo;
-                    context.go(target != null && target.startsWith(role.homePath) ? target : role.homePath);
+                    context.go(
+                      target != null && target.startsWith(role.homePath)
+                          ? target
+                          : role.homePath,
+                    );
                   },
                   child: Text(role.label),
                 ),

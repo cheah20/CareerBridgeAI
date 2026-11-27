@@ -338,8 +338,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               (company == null ||
                   !['company', 'detail', 'manage'].contains(widget.page)))
             PageHeader(
-              kicker: '${company?['name'] ?? 'Recruiter'}',
-              contextStatus: company == null
+              kicker: widget.page == 'home'
+                  ? ''
+                  : '${company?['name'] ?? 'Recruiter'}',
+              contextStatus: widget.page == 'home' || company == null
                   ? null
                   : statusChip(company!['verification_status']),
               trailing: selection == null || error != null
@@ -421,12 +423,22 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
           ],
           if (selection != null) ...[
             if (widget.page == 'home' && company != null) ...[
-              FactsCard(
-                facts: {
-                  'Company': company!['name'],
-                  'Industry': company!['industry'],
-                  'Location': company!['location'],
-                },
+              GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CardHeader(
+                      title: '${company!['name']}',
+                      status: statusChip(company!['verification_status']),
+                    ),
+                    KeyFactsGrid(
+                      facts: {
+                        'Industry': company!['industry'],
+                        'Location': company!['location'],
+                      },
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: Gaps.card),
             ],

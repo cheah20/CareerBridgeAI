@@ -5,6 +5,7 @@ import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
+import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/features/recruiter/job_form_page.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:flutter/material.dart';
@@ -112,7 +113,11 @@ void main() {
     const company = 'company-one';
     final client = MockClient((request) async {
       expectSync(request.method, 'GET');
-      final profile = {'id': company, 'name': 'Example company'};
+      final profile = {
+        'id': company,
+        'name': 'Example company',
+        'verification_status': 'verified',
+      };
       final Object response;
       switch (request.url.path) {
         case '/recruiter/companies':
@@ -138,6 +143,12 @@ void main() {
       profiles: roles,
       seeker: SeekerApi(client, () => UniqueKey().toString()),
     );
+    final overview = tester.widget<PageHeader>(
+      find.widgetWithText(PageHeader, 'Hiring at a glance'),
+    );
+    expect(overview.kicker, isEmpty);
+    expect(find.widgetWithText(CardHeader, 'Example company'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Verified'), findsOneWidget);
     container.read(routerProvider).go('/recruiter/jobs/new');
     await tester.pumpAndSettle();
     expect(find.byType(JobFormPage), findsOneWidget);
@@ -161,6 +172,7 @@ void main() {
       auth: FakeAuthBackend(savedToken: seekerEmail),
       profiles: roles,
     );
+    expect(find.text('Your saved progress'), findsNothing);
     container.read(routerProvider).go('/seeker/analyse');
     await tester.pumpAndSettle();
 
@@ -168,6 +180,7 @@ void main() {
       find.text('Job seeker / Resume analysis', findRichText: true),
       findsOneWidget,
     );
+    expect(tester.widget<PageHeader>(find.byType(PageHeader)).kicker, isEmpty);
     final menuLabel = find.descendant(
       of: find.byType(ListView),
       matching: find.text('Resume analysis'),
@@ -196,10 +209,27 @@ void main() {
     final container = await pumpApp(tester, desktop);
     container.read(routerProvider).go('/login');
     await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsNothing);
     expect(find.textContaining('AI match'), findsNothing);
     expect(
       find.text('Publish jobs and review applicants in arrival order.'),
       findsOneWidget,
     );
+  });
+  testWidgets('landing and signup show titles without kickers', (tester) async {
+    final container = await pumpApp(tester, desktop);
+    expect(find.text('Example result'), findsNothing);
+    final title = find.text('Junior Web Developer');
+    final example = find.widgetWithText(StatusChip, 'Example');
+    expect(title, findsOneWidget);
+    expect(example, findsOneWidget);
+    expect(
+      tester.getTopLeft(example).dx,
+      greaterThan(tester.getTopRight(title).dx),
+    );
+    container.read(routerProvider).go('/signup');
+    await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsNothing);
+    expect(tester.widget<PageHeader>(find.byType(PageHeader)).kicker, isEmpty);
   });
 }

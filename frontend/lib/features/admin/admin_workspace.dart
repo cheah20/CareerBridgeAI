@@ -195,6 +195,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'pending_companies': 1,
             'pending_jobs': 1,
             'ai_usage': {
+              'available': true,
               'requests': 0,
               'prompt_tokens': 0,
               'completion_tokens': 0,
@@ -223,6 +224,13 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           _ => <dynamic>[],
         },
       );
+      if (widget.page == 'monitoring') {
+        setState(() {
+          _sources['reviews'] = _data;
+          _sources['usage'] = _data;
+          _sources['patrol'] = {'last_pass': null};
+        });
+      }
       return;
     }
     setState(() {
@@ -508,17 +516,6 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     ),
   );
 
-  Widget _recordAction(
-    Map row,
-    String label,
-    String path,
-    Map<String, dynamic> body,
-  ) => AvailableAction(
-    label: label,
-    destructive: body['action'] == 'disable',
-    onPressed: _busy ? null : () => _act(row, label, path, body),
-  );
-
   Widget _kpis(Map<String, (String, String)> cards) => IntrinsicHeight(
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -654,9 +651,68 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     return rows.skip(current * _pageSize).take(_pageSize).toList();
   }
 
+  Widget _recordTable(List<String> headings, List<DataRow> rows) => Card(
+    child: LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: DataTable(
+            horizontalMargin: 16,
+            columnSpacing: 16,
+            dataRowMinHeight: 48,
+            dataRowMaxHeight: double.infinity,
+            columns: [
+              for (final heading in headings) DataColumn(label: Text(heading)),
+            ],
+            rows: rows,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  DataCell _dateCell(dynamic timestamp) =>
+      DataCell(Text(displayDate(timestamp), maxLines: 1, softWrap: false));
+
+  Widget _rowAction(String label, VoidCallback? action) => OutlinedButton(
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    ),
+    onPressed: action,
+    child: Text(label),
+  );
+
+  bool get _ownerPage => const {
+    'trace',
+    'reviews',
+    'bug-reports',
+    'monitoring',
+    'standing-rules',
+  }.contains(widget.page);
+
   Widget _value(dynamic value) {
     if (value is List) {
       if (widget.page == 'users') return _users(value);
+      if (value.isEmpty && _ownerPage) {
+        final (title, message) = switch (widget.page) {
+          'trace' => (
+            'No preparation runs yet.',
+            'Refresh after a preparation run starts to see its recorded steps.',
+          ),
+          'bug-reports' => (
+            'No bug reports yet.',
+            'Refresh to check for newly submitted reports.',
+          ),
+          _ => (
+            'No standing rules yet.',
+            'Refresh to check whether any rules have been configured.',
+          ),
+        };
+        return JobEmptyState(title: title, message: message);
+      }
       if (value.isEmpty) {
         return const JobEmptyState(
           title: 'Nothing to review.',
@@ -664,14 +720,18 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         );
       }
       if (widget.page == 'standing-rules') return _rules(value);
+      if (widget.page == 'trace') {
+        return _traceTable(value.whereType<Map>().toList());
+      }
+      if (widget.page == 'bug-reports') {
+        return _bugTable(value.whereType<Map>().toList());
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (index, row) in value.whereType<Map>().indexed) ...[
             if (index > 0) const SizedBox(height: Gaps.card),
             switch (widget.page) {
-              'trace' => _traceRecord(row),
-              'bug-reports' => _bugRecord(row),
               'deletion-requests' => GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -729,7 +789,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageHeader(
-          kicker: ['companies', 'jobs', 'models'].contains(widget.page)
+          kicker:
+              _ownerPage ||
+                  ['companies', 'jobs', 'models'].contains(widget.page)
               ? ''
               : 'Admin',
           trailing: ['companies', 'jobs', 'models'].contains(widget.page)
@@ -762,6 +824,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             _ =>
               '${widget.page[0].toUpperCase()}${widget.page.substring(1).replaceAll('-', ' ')}',
           },
+          refreshNote: _ownerPage && refreshed != null
+              ? 'Last successful refresh: ${displayDate(refreshed.toIso8601String())}'
+              : null,
           subtitle: switch (widget.page) {
             'companies' => "Check each company's details and proof before recruiters can post jobs.",
             'jobs' => 'Read job details and check findings before deciding whether to publish.',
@@ -792,7 +857,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               child: const Text('Try again'),
             ),
           ),
-        if (refreshed != null &&
+        if (!_ownerPage &&
+            refreshed != null &&
             !['companies', 'jobs', 'models'].contains(widget.page))
           Padding(
             padding: EdgeInsets.only(
@@ -820,8 +886,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
           const SizedBox(height: Gaps.card),
         ],
-        if (widget.page == 'overview' || widget.page == 'monitoring')
-          _connected(),
+        if (widget.page == 'overview') _connected(),
+        if (widget.page == 'monitoring') _monitoring(),
         if (widget.page == 'overview' &&
             !ref.watch(sessionProvider).isPreview) ...[
           const SizedBox(height: Gaps.card),

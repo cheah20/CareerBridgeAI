@@ -7,13 +7,11 @@ import '../../core/widgets/page_parts.dart';
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
-    required this.kicker,
     required this.title,
     required this.subtitle,
     required this.form,
   });
 
-  final String kicker;
   final String title;
   final String subtitle;
   final Widget form;
@@ -23,7 +21,7 @@ class AuthLayout extends StatelessWidget {
     final welcome = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageHeader(kicker: kicker, title: title, subtitle: subtitle),
+        PageHeader(title: title, subtitle: subtitle),
         const SizedBox(height: 28),
         const _RoleLine(
           icon: Icons.person_search_outlined,

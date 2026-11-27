@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
 
@@ -104,21 +105,24 @@ class _JobHelperSettingsState extends ConsumerState<JobHelperSettings> {
               'Choose to receive your daily digest by email while Job helper is on.',
             ),
           ])
-            SwitchListTile(
-              key: ValueKey(option.$1),
-              title: Text(option.$2),
-              subtitle: Text(
-                option.$1 == 'digest_email' && _settings?['job_helper'] != true
-                    ? 'Turn on Job helper to use this.'
-                    : option.$3,
+            OwnerFocusRing(
+              child: SwitchListTile(
+                key: ValueKey(option.$1),
+                title: Text(option.$2),
+                subtitle: Text(
+                  option.$1 == 'digest_email' &&
+                          _settings?['job_helper'] != true
+                      ? 'Turn on Job helper to use this.'
+                      : option.$3,
+                ),
+                value: _settings?[option.$1] == true,
+                onChanged:
+                    _busy ||
+                        (option.$1 == 'digest_email' &&
+                            _settings?['job_helper'] != true)
+                    ? null
+                    : (value) => _save(option.$1, value),
               ),
-              value: _settings?[option.$1] == true,
-              onChanged:
-                  _busy ||
-                      (option.$1 == 'digest_email' &&
-                          _settings?['job_helper'] != true)
-                  ? null
-                  : (value) => _save(option.$1, value),
             ),
       ],
     ),

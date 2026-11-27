@@ -15,9 +15,26 @@ extension _AdminTrace on _AdminWorkspaceState {
           title: const Text('Run steps'),
           content: SizedBox(
             width: 600,
-            child: SingleChildScrollView(child: _steps(data as Map)),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Gaps.card,
+                children: [
+                  KeyFactsGrid(
+                    facts: {
+                      'Started': displayDate(row['started_at']),
+                      'Updated': displayDate(row['updated_at']),
+                      'Finished': displayDate(row['finished_at']),
+                    },
+                  ),
+                  _steps(data as Map),
+                ],
+              ),
+            ),
           ),
           actions: [
+            _copyReference(row['id']),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Close'),
@@ -38,7 +55,7 @@ extension _AdminTrace on _AdminWorkspaceState {
     children: [
       const Text('Rule and model references are not recorded in this view.'),
       for (final step in data['steps'] as List? ?? [])
-        FactsCard(
+        KeyFactsGrid(
           facts: {
             'Step': step['n'],
             'Tool': _sentence(step['tool']),
@@ -51,25 +68,33 @@ extension _AdminTrace on _AdminWorkspaceState {
     ],
   );
 
-  Widget _traceRecord(Map row) => _recordCard(
-    title: _sentence(row['kind']),
-    status: statusChip(row['status']),
-    reference: row['id'],
-    facts: {
-      'Preparation': row['receipt_marker'] == 'AI-assisted preparation'
-          ? 'AI-assisted preparation'
-          : 'Prepared automatically',
-      'Steps completed': row['steps_count'],
-      'Started': displayDate(row['started_at']),
-      'Updated': displayDate(row['updated_at']),
-      'Finished': displayDate(row['finished_at']),
-      'Rule or model link': 'No recorded link',
-    },
-    actions: [
-      FilledButton(
-        onPressed: _busy ? null : () => _trace(row),
-        child: const Text('View steps'),
-      ),
+  Widget _traceTable(List<Map> records) => _recordTable(
+    ['Run', 'Status', 'Preparation', 'Steps', 'Last activity', 'Action'],
+    [
+      for (final row in records)
+        DataRow(
+          cells: [
+            DataCell(Text(_sentence(row['kind']))),
+            DataCell(statusChip(row['status'])),
+            DataCell(
+              SizedBox(
+                width: 124,
+                child: Text(
+                  row['receipt_marker'] == 'AI-assisted preparation'
+                      ? 'AI-assisted preparation'
+                      : 'Prepared automatically',
+                ),
+              ),
+            ),
+            DataCell(Text('${row['steps_count'] ?? 'Unavailable'}')),
+            _dateCell(
+              row['updated_at'] ?? row['finished_at'] ?? row['started_at'],
+            ),
+            DataCell(
+              _rowAction('View steps', _busy ? null : () => _trace(row)),
+            ),
+          ],
+        ),
     ],
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/widgets/redesign_parts.dart';
 
 import '../../core/widgets/glass.dart';
@@ -15,19 +16,23 @@ class RecruiterOverviewPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageHeader(
-          kicker: 'Company X, recruiter view',
           title: 'Hiring at a glance',
           subtitle:
               'Applicants appear in arrival order. '
               'you review every candidate and make the decision.',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              StatusChip(label: 'Sample data'),
-            ],
+            children: [StatusChip(label: 'Sample data')],
           ),
         ),
         SizedBox(height: Gaps.section),
+        GlassCard(
+          child: CardHeader(
+            title: 'Company X',
+            status: StatusChip(label: 'Verified'),
+          ),
+        ),
+        SizedBox(height: Gaps.card),
         StatStrip(
           items: [
             StatItem('Active jobs', '3', '1 waiting for review'),

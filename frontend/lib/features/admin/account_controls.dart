@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/status_palette.dart';
 
 import '../../core/widgets/page_parts.dart';
@@ -315,7 +316,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageHeader(
-          kicker: 'Account',
+          kicker: widget.page == 'support' ? 'Account' : '',
           title: switch (widget.page) {
             'settings' => 'Account settings',
             'notifications' => 'Notifications',
@@ -363,12 +364,14 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const CardHeader(title: 'Email'),
-                  SwitchListTile(
-                    value: _applicationEmails!,
-                    onChanged: _busy ? null : _setEmails,
-                    title: const Text('Email me when an application changes'),
-                    subtitle: const Text(
-                      'Interview invitations are always emailed.',
+                  OwnerFocusRing(
+                    child: SwitchListTile(
+                      value: _applicationEmails!,
+                      onChanged: _busy ? null : _setEmails,
+                      title: const Text('Email me when an application changes'),
+                      subtitle: const Text(
+                        'Interview invitations are always emailed.',
+                      ),
                     ),
                   ),
                 ],
@@ -484,7 +487,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   ? 'You have no notifications yet.'
                   : 'You have no bug reports yet.',
               message: widget.page == 'notifications'
-                  ? 'Updates about your account and activity appear here.'
+                  ? 'Check back after an application or account update.'
                   : 'Reports you send appear here with their current status.',
             ),
           if (widget.page == 'notifications') _notifications(),

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
@@ -285,22 +286,24 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               if (!widget.scan)
                 Material(
                   type: MaterialType.transparency, // list tiles draw on the nearest Material, not on glass
-                  child: CheckboxListTile(
-                    key: const Key('use-llm'),
-                    contentPadding: EdgeInsets.zero,
-                    value: _useLlm,
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(() => _useLlm = v ?? false),
-                    title: Text(
-                      'Include AI coach tips',
-                      style: TextStyle(fontSize: 14, color: t.text),
+                  child: OwnerFocusRing(
+                    child: CheckboxListTile(
+                      key: const Key('use-llm'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _useLlm,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _useLlm = v ?? false),
+                      title: Text(
+                        'Include AI coach tips',
+                        style: TextStyle(fontSize: 14, color: t.text),
+                      ),
+                      subtitle: Text(
+                        'Short tips, interview practice and a roadmap. They appear after your score.',
+                        style: TextStyle(fontSize: 12, color: t.textSub),
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
                     ),
-                    subtitle: Text(
-                      'Short tips, interview practice and a roadmap. They appear after your score.',
-                      style: TextStyle(fontSize: 12, color: t.textSub),
-                    ),
-                    controlAffinity: ListTileControlAffinity.leading,
                   ),
                 ),
               if (!widget.scan) const _UsageLine(),
@@ -332,6 +335,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
         : _result != null
         ? AnalysisResultView(
             entry: _result!,
+            showKicker: false,
             adviceLoading: _adviceLoading,
             onRequestAdvice: _requestAdvice,
             onEntryChanged: (e) => setState(() => _result = e),
@@ -372,11 +376,6 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
           )
         else
           PageHeader(
-            kicker:
-                ref.watch(sessionProvider).isLoggedIn &&
-                    !ref.watch(sessionProvider).isPreview
-                ? 'Job seeker'
-                : 'Testing mode',
             title: 'Resume analysis',
             subtitle: 'Upload a resume, choose the job you are aiming for, and see how it fits.',
             trailing: StatusChip(

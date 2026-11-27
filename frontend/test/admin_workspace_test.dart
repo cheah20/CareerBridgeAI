@@ -5,13 +5,16 @@ import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
+import 'package:careerbridge_ai/core/widgets/glass.dart';
 import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/admin/account_controls.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
+import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -32,10 +35,27 @@ Future<void> showPage(
   UserRole role = UserRole.admin,
   double textScale = 1,
   bool desktopLayout = false,
+  double? width,
 }) async {
-  tester.view.physicalSize = Size(desktopLayout ? 1280 : 1440, 1400);
+  tester.view.physicalSize = Size(width ?? (desktopLayout ? 1280 : 1440), 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  if (width == 1366) {
+    await tester.runAsync(() async {
+      final fonts = FontLoader(appFont)
+        ..addFont(
+          rootBundle.load(
+            'assets/fonts/atkinson/AtkinsonHyperlegible-Regular.ttf',
+          ),
+        )
+        ..addFont(
+          rootBundle.load(
+            'assets/fonts/atkinson/AtkinsonHyperlegible-Bold.ttf',
+          ),
+        );
+      await fonts.load();
+    });
+  }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -384,10 +404,60 @@ void main() {
     );
     expect(find.text('Company checks'), findsOneWidget);
     expect(find.text('0'), findsNWidgets(2));
-    expect(find.text('Usage unavailable'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not read this month’s preparation usage. Refresh to try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Admin'), findsNothing);
     expect(find.text('Patrol findings unavailable.'), findsOneWidget);
     expect(find.textContaining('Requests: 0'), findsNothing);
     expect(find.textContaining('session:'), findsNothing);
+  });
+
+  testWidgets('monitoring aligns cards and explains known empty usage', (
+    tester,
+  ) async {
+    await showPage(
+      tester,
+      const OwnerPageTheme(child: AdminWorkspace(page: 'monitoring')),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        final data = switch (request.url.path) {
+          '/admin/patrol' => {'last_pass': null},
+          '/admin/dashboard' => {
+            'pending_companies': 1,
+            'pending_jobs': 2,
+            'ai_usage': {'available': true, 'requests': 0},
+          },
+          _ => fail('Unexpected request to ${request.url.path}'),
+        };
+        return http.Response(jsonEncode(data), 200);
+      }),
+      desktopLayout: true,
+      width: 1366,
+    );
+    Rect card(String title) => tester.getRect(
+      find.ancestor(of: find.text(title), matching: find.byType(GlassCard)),
+    );
+    final reviews = card('What needs attention?');
+    final usage = card('Preparation usage');
+    final patrol = card('Last patrol check');
+    expect(usage.top, reviews.top);
+    expect(usage.bottom, reviews.bottom);
+    expect(patrol.left, reviews.left);
+    expect(patrol.right, usage.right);
+    expect(patrol.top, greaterThan(reviews.bottom));
+    expect(
+      find.text('No preparation runs recorded this month yet.'),
+      findsOneWidget,
+    );
+    final header = find.widgetWithText(PageHeader, 'Alerts & API usage');
+    final refresh = find.textContaining('Last successful refresh:');
+    expect(find.descendant(of: header, matching: refresh), findsOneWidget);
+    expect(tester.widget<Text>(refresh).style?.fontSize, 14);
+    expect(tester.takeException(), isNull);
   });
 
   for (final page in [
@@ -554,7 +624,27 @@ void main() {
           200,
         );
       });
-      await showPage(tester, const AdminWorkspace(page: 'reviews'), client);
+      await showPage(
+        tester,
+        const OwnerPageTheme(child: AdminWorkspace(page: 'reviews')),
+        client,
+        desktopLayout: true,
+        width: 1366,
+      );
+      final tables = tester
+          .widgetList<DataTable>(find.byType(DataTable))
+          .toList();
+      expect(tables.map((table) => table.rows.length), [1, 1]);
+      for (final table in tables) {
+        final dateColumn = table.columns.indexWhere(
+          (column) => (column.label as Text).data == 'Submitted',
+        );
+        final date = table.rows.single.cells[dateColumn].child as Text;
+        expect(date.maxLines, 1);
+        expect(date.softWrap, isFalse);
+      }
+      expect(find.text('Admin'), findsNothing);
+      expect(tester.takeException(), isNull);
       expect(find.text('Review list'), findsOneWidget);
       expect(find.text('Synthetic Birch'), findsOneWidget);
       expect(find.text('Analyst'), findsOneWidget);
@@ -1173,11 +1263,46 @@ void main() {
       client,
       role: UserRole.recruiter,
     );
+    expect(find.text('Account'), findsNothing);
     expect(find.text('Your job was approved'), findsOneWidget);
     await tester.tap(find.text('Mark all as read'));
     await tester.pumpAndSettle();
     expect(reads, contains('/recruiter/notifications/notice/read'));
     expect(reads.any((path) => path.startsWith('/seeker')), isFalse);
+  });
+
+  testWidgets('account settings and empty notifications have no kicker', (
+    tester,
+  ) async {
+    await showPage(
+      tester,
+      const AccountControls(page: 'settings'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/account/deletion-request');
+        return http.Response('{"requested":false}', 200);
+      }),
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Account settings'), findsOneWidget);
+    expect(find.text('Account'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await showPage(
+      tester,
+      const AccountControls(page: 'notifications'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/recruiter/notifications');
+        return http.Response('[]', 200);
+      }),
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Account'), findsNothing);
+    expect(
+      find.text('Check back after an application or account update.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('admin selects a trace and sees safe steps', (tester) async {
@@ -1190,6 +1315,13 @@ void main() {
               'id': 'run',
               'kind': 'recruitment',
               'receipt_marker': 'Prepared automatically',
+              'updated_at': '2026-11-27T13:03:00Z',
+            },
+            {
+              'id': 'other-run',
+              'kind': 'analysis',
+              'status': 'completed',
+              'updated_at': '2026-11-26T06:30:00Z',
             },
           ]),
           200,
@@ -1199,8 +1331,32 @@ void main() {
       expectSync(request.method, 'GET');
       return detail.future;
     });
-    await showPage(tester, const AdminWorkspace(page: 'trace'), client);
-    await tester.tap(find.text('View steps'));
+    await showPage(
+      tester,
+      const OwnerPageTheme(child: AdminWorkspace(page: 'trace')),
+      client,
+      desktopLayout: true,
+      width: 1366,
+    );
+    final table = tester.widget<DataTable>(find.byType(DataTable));
+    expect(table.rows, hasLength(2));
+    final dateColumn = table.columns.indexWhere(
+      (column) => (column.label as Text).data == 'Last activity',
+    );
+    for (final (index, row) in table.rows.indexed) {
+      final date = row.cells[dateColumn].child as Text;
+      expect(date.maxLines, 1);
+      expect(date.softWrap, isFalse);
+      expect(
+        date.data,
+        displayDate(['2026-11-27T13:03:00Z', '2026-11-26T06:30:00Z'][index]),
+      );
+    }
+    expect(find.text('Admin'), findsNothing);
+    expect(tester.takeException(), isNull);
+    final action = find.text('View steps').first;
+    expect(tester.getRect(action).right, lessThanOrEqualTo(1366 - 40));
+    await tester.tap(action);
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.text('Run steps'), findsNothing);
@@ -1223,10 +1379,94 @@ void main() {
     expect(find.text('Run steps'), findsNothing);
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'View steps'))
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'View steps').first,
+          )
           .onPressed,
       isNotNull,
     );
+  });
+
+  for (final (page, path, message) in [
+    (
+      'trace',
+      'agent-traces',
+      'Refresh after a preparation run starts to see its recorded steps.',
+    ),
+    (
+      'bug-reports',
+      'bug-reports',
+      'Refresh to check for newly submitted reports.',
+    ),
+    (
+      'standing-rules',
+      'standing-rules',
+      'Refresh to check whether any rules have been configured.',
+    ),
+  ]) {
+    testWidgets('$page has no kicker and explains what to do when empty', (
+      tester,
+    ) async {
+      await showPage(
+        tester,
+        AdminWorkspace(page: page),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/$path');
+          return http.Response('[]', 200);
+        }),
+      );
+      expect(find.text('Admin'), findsNothing);
+      expect(find.text(message), findsOneWidget);
+      expect(find.byType(DataTable), findsNothing);
+    });
+  }
+
+  testWidgets('a bug report row keeps triage behind confirmation', (
+    tester,
+  ) async {
+    final writes = <http.Request>[];
+    var status = 'open';
+    await showPage(
+      tester,
+      const OwnerPageTheme(child: AdminWorkspace(page: 'bug-reports')),
+      MockClient((request) async {
+        if (request.method == 'POST') {
+          expectSync(request.url.path, '/admin/bug-reports/example/triage');
+          expectSync(jsonDecode(request.body), {'status': 'resolved'});
+          writes.add(request);
+          status = 'resolved';
+          return http.Response('{}', 200);
+        }
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/bug-reports');
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'example',
+              'description': 'A saved setting did not appear.',
+              'status': status,
+              'severity': 'low',
+            },
+          ]),
+          200,
+        );
+      }),
+      desktopLayout: true,
+      width: 1366,
+    );
+    expect(tester.widget<DataTable>(find.byType(DataTable)).rows, hasLength(1));
+    expect(find.widgetWithText(StatusChip, 'Open'), findsOneWidget);
+    await tester.tap(find.text('View report'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectableText), findsOneWidget);
+    await tester.tap(find.text('Resolved'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(writes, hasLength(1));
+    expect(find.widgetWithText(StatusChip, 'Resolved'), findsOneWidget);
   });
 
   testWidgets('recruiter cannot open admin traces', (tester) async {

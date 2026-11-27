@@ -19,12 +19,14 @@ class AnalysisResultView extends StatelessWidget {
   const AnalysisResultView({
     super.key,
     required this.entry,
+    this.showKicker = true,
     this.adviceLoading = false,
     this.onRequestAdvice,
     this.onEntryChanged,
   });
 
   final Map<String, dynamic> entry;
+  final bool showKicker;
   final bool adviceLoading;
   final VoidCallback? onRequestAdvice;
   final ValueChanged<Map<String, dynamic>>? onEntryChanged;
@@ -33,8 +35,8 @@ class AnalysisResultView extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const PageHeader(
-        kicker: 'Resume analysis',
+      PageHeader(
+        kicker: showKicker ? 'Resume analysis' : '',
         title: 'Your results',
         subtitle: 'Review the resume evidence and decide what to improve next.',
       ),

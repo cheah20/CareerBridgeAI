@@ -7,9 +7,10 @@ import 'glass.dart';
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
-    required this.kicker,
+    this.kicker = '',
     required this.title,
     this.subtitle,
+    this.refreshNote,
     this.trailing,
     this.contextStatus,
   });
@@ -18,6 +19,7 @@ class PageHeader extends StatelessWidget {
   final Widget? contextStatus;
   final String title;
   final String? subtitle;
+  final String? refreshNote;
   final Widget? trailing;
 
   @override
@@ -49,6 +51,13 @@ class PageHeader extends StatelessWidget {
           if (subtitle != null) ...[
             const SizedBox(height: 6),
             Text(subtitle!, style: theme.textTheme.bodyMedium),
+          ],
+          if (refreshNote != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              refreshNote!,
+              style: TextStyle(fontSize: 14, color: t.textSub),
+            ),
           ],
         ],
       ),

@@ -13,15 +13,19 @@ extension _AdminOverview on _AdminWorkspaceState {
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
             if (_failedSources.contains(key))
-              const Text('Not refreshed. Source unavailable.'),
-            if (!_sources.containsKey(key))
+              Text(
+                widget.page == 'monitoring'
+                    ? 'Could not refresh this information. Try Refresh again.'
+                    : 'Not refreshed. Source unavailable.',
+              ),
+            if (_sources.containsKey(key))
+              content(_sources[key])
+            else if (!_failedSources.contains(key) || widget.page == 'overview')
               Text(
                 _busy && !_failedSources.contains(key)
                     ? 'Loading source...'
                     : 'Source unavailable.',
-              )
-            else
-              content(_sources[key]),
+              ),
           ],
         ),
       );
@@ -36,14 +40,9 @@ extension _AdminOverview on _AdminWorkspaceState {
         runSpacing: Gaps.card,
         children: [
           for (final card in [
-            if (widget.page != 'overview')
-              _source('reviews', 'What needs attention?', _reviewSummary),
-            if (widget.page == 'overview') ...[
-              _source('trace', 'What was prepared?', _traceSummary),
-              _source('rules', 'What is allowed?', _ruleSummary),
-              _source('models', 'Which model is live?', _modelSummary),
-            ] else
-              _usage(),
+            _source('trace', 'What was prepared?', _traceSummary),
+            _source('rules', 'What is allowed?', _ruleSummary),
+            _source('models', 'Which model is live?', _modelSummary),
             _source('patrol', 'Last patrol check', _patrolSummary),
           ])
             SizedBox(width: width, child: card),
@@ -56,12 +55,10 @@ extension _AdminOverview on _AdminWorkspaceState {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 12,
     children: [
-      KeyFactsGrid(
-        facts: {
-          'Company checks': data['pending_companies'] ?? 'Unavailable',
-          'Job reviews': data['pending_jobs'] ?? 'Unavailable',
-        },
-      ),
+      _monitoringFacts({
+        'Company checks': data['pending_companies'],
+        'Job reviews': data['pending_jobs'],
+      }),
       FilledButton(
         onPressed: () => context.go('/admin/reviews'),
         child: const Text('Open review list'),
@@ -177,8 +174,11 @@ extension _AdminOverview on _AdminWorkspaceState {
               'Recorded findings': (pass['findings'] as List).length,
           },
         ),
-        if (pass is! Map || pass['findings'] is! List)
+        if (pass is! Map || pass['findings'] is! List) ...[
           const Text('Patrol findings unavailable.'),
+          if (widget.page == 'monitoring')
+            const Text('Refresh after the next patrol check.'),
+        ],
         const Text('Findings reset when the server restarts.'),
       ],
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/status_palette.dart';
 
 class StatusChip extends StatelessWidget {
@@ -491,93 +492,95 @@ class NotificationListItem extends StatelessWidget {
       'JOB' => StatusPalette.warning,
       _ => StatusPalette.info,
     };
-    return Material(
-      color: Colors.white,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: StatusPalette.hoverSurface,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.$1,
-                  borderRadius: BorderRadius.circular(12),
+    return OwnerFocusRing(
+      child: Material(
+        color: Colors.white,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: StatusPalette.hoverSurface,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.$1,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(switch (kind) {
+                    'INT' => Icons.event_outlined,
+                    'REP' => Icons.flag_outlined,
+                    'JOB' => Icons.work_outline,
+                    _ => Icons.notifications_outlined,
+                  }, color: colors.$2),
                 ),
-                child: Icon(switch (kind) {
-                  'INT' => Icons.event_outlined,
-                  'REP' => Icons.flag_outlined,
-                  'JOB' => Icons.work_outline,
-                  _ => Icons.notifications_outlined,
-                }, color: colors.$2),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontWeight: unread
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    ),
-                    if (marker != null)
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        marker!,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (body.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        body,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: StatusPalette.secondaryText,
+                        title,
+                        style: TextStyle(
+                          fontWeight: unread
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                         ),
                       ),
+                      if (marker != null)
+                        Text(
+                          marker!,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      if (body.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          body,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: StatusPalette.secondaryText,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: StatusPalette.mutedText,
-                    ),
                   ),
-                  if (unread)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      // its own node, so a screen reader hears it after the item
-                      child: Semantics(
-                        label: 'Unread',
-                        container: true,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: StatusPalette.linkText,
-                            shape: BoxShape.circle,
+                ),
+                const SizedBox(width: 16),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      time,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: StatusPalette.mutedText,
+                      ),
+                    ),
+                    if (unread)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        // its own node, so a screen reader hears it after the item
+                        child: Semantics(
+                          label: 'Unread',
+                          container: true,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              color: StatusPalette.linkText,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

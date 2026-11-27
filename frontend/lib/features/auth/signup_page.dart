@@ -17,8 +17,8 @@ class SignUpPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const PublicFrame(
       centerContent: true,
+      panel: false,
       child: AuthLayout(
-        kicker: 'Create your account',
         title: 'Join CareerBridge',
         subtitle: 'Choose how you will use CareerBridge. You can add your resume or company details after signing up.',
         form: _SignUpForm(),
@@ -64,7 +64,9 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
     });
     final email = _email.text.trim();
     try {
-      final needsConfirmation = await ref.read(sessionProvider.notifier).signUp(
+      final needsConfirmation = await ref
+          .read(sessionProvider.notifier)
+          .signUp(
             email: email,
             password: _password.text,
             fullName: _name.text.trim(),
@@ -82,7 +84,8 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    final title = Theme.of(context).textTheme.titleLarge?.copyWith(color: t.text, fontWeight: FontWeight.w600);
+    final title = Theme.of(context).textTheme.titleLarge
+        ?.copyWith(color: t.text, fontWeight: FontWeight.w600);
 
     if (_sentTo != null) {
       return GlassCard(
@@ -100,7 +103,10 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 20),
-            FilledButton(onPressed: () => context.go('/login'), child: const Text('Go to log in')),
+            FilledButton(
+              onPressed: () => context.go('/login'),
+              child: const Text('Go to log in'),
+            ),
           ],
         ),
       );
@@ -116,19 +122,35 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
             children: [
               Text('Sign up', style: title),
               const SizedBox(height: 16),
-              Text('I am a', style: TextStyle(fontSize: 12.5, color: t.textSub)),
+              Text(
+                'I am a',
+                style: TextStyle(fontSize: 12.5, color: t.textSub),
+              ),
               const SizedBox(height: 8),
               SegmentedButton<UserRole>(
                 key: const Key('signup-role'),
                 segments: const [
-                  ButtonSegment(value: UserRole.jobSeeker, label: Text('Job seeker'), icon: Icon(Icons.person_search_outlined)),
-                  ButtonSegment(value: UserRole.recruiter, label: Text('Recruiter'), icon: Icon(Icons.apartment_outlined)),
+                  ButtonSegment(
+                    value: UserRole.jobSeeker,
+                    label: Text('Job seeker'),
+                    icon: Icon(Icons.person_search_outlined),
+                  ),
+                  ButtonSegment(
+                    value: UserRole.recruiter,
+                    label: Text('Recruiter'),
+                    icon: Icon(Icons.apartment_outlined),
+                  ),
                 ],
                 selected: {_role},
-                onSelectionChanged: _busy ? null : (s) => setState(() => _role = s.first),
+                onSelectionChanged: _busy
+                    ? null
+                    : (s) => setState(() => _role = s.first),
               ),
               const SizedBox(height: 18),
-              if (_error != null) ...[FormMessage(text: _error!), const SizedBox(height: 16)],
+              if (_error != null) ...[
+                FormMessage(text: _error!),
+                const SizedBox(height: 16),
+              ],
               TextFormField(
                 key: const Key('signup-name'),
                 controller: _name,
@@ -136,7 +158,9 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
                 autofillHints: const [AutofillHints.name],
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(labelText: 'Full name'),
-                validator: (v) => (v == null || v.trim().length < 2) ? 'Enter your full name.' : null,
+                validator: (v) => (v == null || v.trim().length < 2)
+                    ? 'Enter your full name.'
+                    : null,
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -162,11 +186,18 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
                   helperText: 'At least 8 characters',
                   suffixIcon: IconButton(
                     tooltip: _hidePassword ? 'Show password' : 'Hide password',
-                    icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                    icon: Icon(
+                      _hidePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () =>
+                        setState(() => _hidePassword = !_hidePassword),
                   ),
                 ),
-                validator: (v) => (v == null || v.length < 8) ? 'Use at least 8 characters.' : null,
+                validator: (v) => (v == null || v.length < 8)
+                    ? 'Use at least 8 characters.'
+                    : null,
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -175,8 +206,11 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
                 enabled: !_busy,
                 obscureText: _hidePassword,
                 onFieldSubmitted: (_) => _submit(),
-                decoration: const InputDecoration(labelText: 'Confirm password'),
-                validator: (v) => v != _password.text ? 'Passwords do not match.' : null,
+                decoration: const InputDecoration(
+                  labelText: 'Confirm password',
+                ),
+                validator: (v) =>
+                    v != _password.text ? 'Passwords do not match.' : null,
               ),
               const SizedBox(height: 20),
               FilledButton(

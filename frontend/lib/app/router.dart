@@ -1,3 +1,5 @@
+import 'theme/app_theme.dart';
+
 import '../features/admin/admin_workspace.dart';
 import '../features/admin/account_controls.dart';
 
@@ -298,7 +300,24 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
 CustomTransitionPage<void> _fade(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
-    child: child,
+    child: switch (state.uri.path) {
+      '/' ||
+      '/login' ||
+      '/signup' => OwnerPageTheme(child: SelectionArea(child: child)),
+      '/seeker/analyse' ||
+      '/recruiter' ||
+      '/admin/reviews' ||
+      '/admin/monitoring' ||
+      '/admin/standing-rules' ||
+      '/admin/trace' ||
+      '/admin/bug-reports' ||
+      '/seeker/notifications' ||
+      '/recruiter/notifications' ||
+      '/admin/notifications' ||
+      '/seeker/settings' ||
+      '/recruiter/settings' => OwnerPageTheme(child: child),
+      _ => child,
+    },
     transitionDuration: const Duration(milliseconds: 260),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
@@ -31,7 +32,6 @@ class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageHeader(
-          kicker: 'Your saved progress',
           title: 'Welcome back',
           subtitle:
               'Discover opportunities and keep track of your career progress.',
@@ -41,11 +41,13 @@ class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
             label: const Text('Upload a resume'),
           ),
         ),
-        TodayCard(
-          onViewDrafts: () {
-            final target = _drafts.currentContext;
-            if (target != null) Scrollable.ensureVisible(target);
-          },
+        OwnerPageTheme(
+          child: TodayCard(
+            onViewDrafts: () {
+              final target = _drafts.currentContext;
+              if (target != null) Scrollable.ensureVisible(target);
+            },
+          ),
         ),
         const SizedBox(height: Gaps.card),
         Row(
