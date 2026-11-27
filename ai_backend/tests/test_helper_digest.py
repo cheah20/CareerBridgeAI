@@ -53,7 +53,30 @@ def api(monkeypatch):
                            role="job_seeker" if current[0] == "other" else current[0],
                            account_status="active", access_token="")
 
+    latest = {
+        "id": str(uuid4()), "role": "Synthetic analyst",
+        "skills": [{"name": "SQL", "core": True, "found": None, "gain": 6}],
+    }
+
     def send(method, path, **kwargs):
+        if method == "GET":
+            assert path == "/rest/v1/resume_analyses"
+            assert kwargs["params"] == {
+                "owner_id": db.eq(ids[current[0]]), "state": "eq.completed",
+                "order": "created_at.desc,id.desc", "limit": "1",
+                "select": "id,result",
+            }
+            assert scope.current().user_id == ids[current[0]]
+            row = {
+                "id": latest["id"],
+                "result": {
+                    "role": {"title": latest["role"]},
+                    "assessment": {
+                        "skills_detail": [{**latest["skills"][0], "evidence": {"text": "private proof"}}],
+                    },
+                },
+            }
+            return httpx.Response(200, json=[row] if current[0] == "job_seeker" else [])
         assert method == "POST"
         body = kwargs["json"]
         assert body["actor"] == ids[current[0]]
@@ -90,7 +113,7 @@ def api(monkeypatch):
         def request(method, path, actor="job_seeker", **kwargs):
             current[0] = actor
             return client.request(method, path, **kwargs)
-        yield SimpleNamespace(request=request, calls=calls, ids=ids)
+        yield SimpleNamespace(request=request, calls=calls, ids=ids, latest=latest)
 
 
 def test_today_keeps_catalogue_spelling_for_returned_skills_only(api):
@@ -98,6 +121,13 @@ def test_today_keeps_catalogue_spelling_for_returned_skills_only(api):
     assert result["skill_labels"] == {"sql": "SQL", "power bi": "Power BI"}
     assert result["suggestions"][0]["reason"]["missing_skills"] == ["power bi"]
     assert "skill_labels" not in api.request("GET", "/seeker/today", "other").json()
+
+
+def test_today_latest_analysis_is_owner_scoped(api):
+    assert api.request("GET", "/seeker/today").json()["latest_analysis"] == api.latest
+    response = api.request("GET", "/seeker/today?actor=" + api.ids["job_seeker"], "other")
+    assert response.status_code == 200
+    assert response.json()["latest_analysis"] is None
 
 
 def test_today_advice_is_existing_text_and_owner_scoped(api):

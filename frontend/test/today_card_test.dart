@@ -6,11 +6,15 @@ import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/features/seeker/today_card.dart';
+import 'package:careerbridge_ai/features/testing/skill_comparison.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'fakes.dart';
 
 void main() {
   Map<String, dynamic> content({bool loaded = false}) => {
@@ -61,12 +65,28 @@ void main() {
       MockClient(respond),
       () => const String.fromEnvironment('TEST_ACCESS_TOKEN'),
     );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) =>
+              const Scaffold(body: SingleChildScrollView(child: TodayCard())),
+        ),
+        GoRoute(
+          path: '/seeker/analyse',
+          builder: (_, state) => Scaffold(
+            body: Text("Analysis ${state.uri.queryParameters['analysis']}"),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [seekerApiProvider.overrideWithValue(api)],
-        child: MaterialApp(
+        child: MaterialApp.router(
           theme: buildAppTheme(GlassTokens.paper),
-          home: const Scaffold(body: SingleChildScrollView(child: TodayCard())),
+          routerConfig: router,
         ),
       ),
     );
@@ -87,6 +107,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Not for me'), findsNothing);
+    expect(find.text('Analyse a resume'), findsOneWidget);
   });
 
   testWidgets('loaded today gives reasons and all preparation types', (
@@ -114,6 +135,42 @@ void main() {
       tester.getTopLeft(marker).dx,
       greaterThan(tester.getTopRight(find.text('Today')).dx),
     );
+  });
+
+  testWidgets('today shows core proof states and opens the latest analysis', (
+    tester,
+  ) async {
+    final entry = sampleEntryV2();
+    await mount(tester, (request) async {
+      expectSync(request.url.path, '/seeker/today');
+      return http.Response(
+        jsonEncode({
+          ...content(),
+          'latest_analysis': {
+            'id': entry['id'],
+            'role': entry['role']['title'],
+            'skills': entry['assessment']['skills_detail'],
+          },
+        }),
+        200,
+      );
+    });
+    expect(
+      find.text(
+        'You show 2 of 3 core skills for Data Analyst. Showing Tableau is the step worth most: +6 points.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widgetList<SkillProofSlot>(find.byType(SkillProofSlot))
+          .map((slot) => slot.found),
+      ['work', 'listed', null],
+    );
+    expect(find.text('Python'), findsNothing);
+    await tester.tap(find.text('See the whole gap'));
+    await tester.pumpAndSettle();
+    expect(find.text("Analysis ${entry['id']}"), findsOneWidget);
   });
 
   testWidgets('error retries without inventing an empty summary', (

@@ -350,6 +350,22 @@ class HelperPreference(Input):
 @router.get("/seeker/today", dependencies=[Depends(signed_in_seeker)])
 def helper_today(user: Seeker):
     result = db.rpc("read_helper_today", actor=str(user.id))
+    latest = db.one(
+        "resume_analyses", owner_id=db.eq(str(user.id)), state="eq.completed",
+        order="created_at.desc,id.desc", select="id,result",
+    )
+    result["latest_analysis"] = None
+    if latest is not None:
+        entry = latest["result"]
+        skills = entry.get("assessment", {}).get("skills_detail")
+        result["latest_analysis"] = {
+            "id": latest["id"],
+            "role": entry["role"]["title"],
+            "skills": None if skills is None else [
+                {key: skill[key] for key in ("name", "core", "found", "gain") if key in skill}
+                for skill in skills
+            ],
+        }
     skills = {
         skill for row in result["suggestions"]
         for key in ("shared_skills", "missing_skills") for skill in row["reason"][key]

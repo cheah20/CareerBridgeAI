@@ -225,7 +225,15 @@ void main() {
 
     expect(container.read(sessionProvider).isLoggedIn, isFalse);
     expect(
-      find.text('Find the career your resume is ready for'),
+      find.text('See which skills stand between your resume and the job.'),
+      findsOneWidget,
+    );
+    expect(find.text('Example'), findsOneWidget);
+    expect(find.text('Used at work'), findsNWidgets(2));
+    expect(find.text('Listed only'), findsOneWidget);
+    expect(find.text('Not shown'), findsNWidgets(2));
+    expect(
+      find.text('Learn next: SQL, asked in 58% of these ads · +6 points'),
       findsOneWidget,
     );
   });

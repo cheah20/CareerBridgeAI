@@ -236,6 +236,11 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/seeker/resume' => const ResumeProfilePage(),
     '/seeker/roadmap' => const MissionPage(),
     '/seeker/interview' => const MissionPage(interview: true),
+    '/seeker/analyse' when state.uri.queryParameters['analysis'] != null =>
+      LogbookPage(
+        key: ValueKey(state.uri.queryParameters['analysis']),
+        initialAnalysis: state.uri.queryParameters['analysis'],
+      ),
     '/seeker/analyse' => ResumeAnalysisPage(
       key: ValueKey(state.uri.queryParameters['role']),
       initialRole: state.uri.queryParameters['role'],

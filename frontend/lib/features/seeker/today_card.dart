@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/theme/glass_tokens.dart';
+import '../testing/skill_comparison.dart';
 
 import '../jobs/job_widgets.dart';
 
@@ -185,18 +189,20 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                 final labels = data['skill_labels'] as Map? ?? const {};
                 String skillLabel(dynamic skill) =>
                     labels['$skill'] as String? ?? _skillLabel(skill);
-                return Column(
+                final right = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if ([
-                      suggestions,
-                      drafts,
-                      steps,
-                      updates,
-                      advice,
-                    ].every((rows) => rows.isEmpty))
-                      const Text(
-                        'Nothing needs your attention today. Go at your own pace.',
+                    if (steps.isNotEmpty) _section('Steps due'),
+                    for (final row in steps.cast<Map>())
+                      ListTile(
+                        leading: Checkbox(
+                          value: row['status'] == 'done',
+                          onChanged: null,
+                        ),
+                        title: Text(_sentence(row['task'])),
+                        subtitle: Text(
+                          'Due: ${displayDate(row['due'] ?? row['due_at'] ?? row['due_date'])}',
+                        ),
                       ),
                     if (suggestions.isNotEmpty) _section('Suggested jobs'),
                     for (final row in suggestions.cast<Map>())
@@ -205,7 +211,16 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                         children: [
                           Row(
                             children: [
-                              Expanded(child: Text('${row['title']}')),
+                              Expanded(
+                                child: row['job_id'] is String
+                                    ? TextButton(
+                                        onPressed: () => context.push(
+                                          '/seeker/jobs/${Uri.encodeComponent(row['job_id'] as String)}',
+                                        ),
+                                        child: Text('${row['title']}'),
+                                      )
+                                    : Text('${row['title']}'),
+                              ),
                               OutlinedButton(
                                 onPressed: _busy
                                     ? null
@@ -244,6 +259,44 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                           ),
                         ],
                       ),
+                  ],
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: SkillGapTokens.sectionGap,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final gap = _TodayGap(
+                          analysis: data['latest_analysis'] as Map?,
+                        );
+                        if (constraints.maxWidth <
+                            SkillGapTokens.todayBreakpoint) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [gap, right],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: SkillGapTokens.todayColumnGap,
+                          children: [
+                            Expanded(flex: 11, child: gap),
+                            Expanded(flex: 10, child: right),
+                          ],
+                        );
+                      },
+                    ),
+                    if ([
+                      suggestions,
+                      drafts,
+                      steps,
+                      updates,
+                      advice,
+                    ].every((rows) => rows.isEmpty))
+                      const Text(
+                        'Nothing needs your attention today. Go at your own pace.',
+                      ),
                     if ((preferences['ignored_skill_gaps'] as List).isNotEmpty)
                       Text(
                         'Acknowledged skill gaps: ${(preferences['ignored_skill_gaps'] as List).map(skillLabel).join(', ')}',
@@ -267,18 +320,6 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                                 child: const Text('Review your drafts below'),
                               ),
                       ),
-                    if (steps.isNotEmpty) _section('Steps due'),
-                    for (final row in steps.cast<Map>())
-                      ListTile(
-                        leading: Checkbox(
-                          value: row['status'] == 'done',
-                          onChanged: null,
-                        ),
-                        title: Text(_sentence(row['task'])),
-                        subtitle: Text(
-                          'Due: ${displayDate(row['due'] ?? row['due_at'] ?? row['due_date'])}',
-                        ),
-                      ),
                     for (final row in updates.cast<Map>())
                       ListTile(
                         title: const Text('Application update'),
@@ -301,3 +342,77 @@ class _TodayCardState extends ConsumerState<TodayCard> {
 
 String _sentence(dynamic value) =>
     "${'${value ?? ''}'.trim().replaceAll(RegExp(r'[.]{2,}'), '.').replaceAll(RegExp(r'[.]+$'), '')}.";
+
+class _TodayGap extends StatelessWidget {
+  const _TodayGap({required this.analysis});
+  final Map? analysis;
+
+  @override
+  Widget build(BuildContext context) {
+    final latest = analysis;
+    final skills = (latest?['skills'] as List? ?? const []).cast<Map>();
+    final core = skills.where((skill) => skill['core'] == true);
+    final shown = core.where((skill) => skill['found'] != null).length;
+    final top = topMissingSkill(skills);
+    final gain = top?['gain'];
+    final summary =
+        'You show $shown of ${core.length} core skills for ${latest?['role']}.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: SkillGapTokens.sectionGap,
+      children: [
+        if (latest == null) ...[
+          const Text('Analyse a resume to see which skills it shows.'),
+          OutlinedButton(
+            onPressed: () => context.go('/seeker/analyse'),
+            child: const Text('Analyse a resume'),
+          ),
+        ] else ...[
+          if (latest['skills'] == null)
+            Text(
+              'Open your analysis for ${latest['role']} to see your results.',
+            )
+          else
+            Text(
+              gain == null
+                  ? summary
+                  : '$summary Showing ${top!['name']} is the step worth most: +$gain points.',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          if (core.isNotEmpty)
+            Wrap(
+              spacing: SkillGapTokens.gap,
+              runSpacing: SkillGapTokens.gap,
+              children: [
+                for (final skill in core)
+                  Semantics(
+                    label: switch (skill['found']) {
+                      'work' => 'Used at work',
+                      'listed' => 'Listed only',
+                      _ => 'Not shown',
+                    },
+                    child: SkillProofSlot(
+                      compact: true,
+                      found: skill['found'],
+                      child: Text(
+                        '${skill['name']}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          OutlinedButton(
+            onPressed: () => context.push(
+              Uri(
+                path: '/seeker/analyse',
+                queryParameters: {'analysis': latest['id'] as String},
+              ).toString(),
+            ),
+            child: const Text('See the whole gap'),
+          ),
+        ],
+      ],
+    );
+  }
+}
