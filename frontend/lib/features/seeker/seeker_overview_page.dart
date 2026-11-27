@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../admin/job_helper_settings.dart';
 import '../auth/session.dart';
@@ -98,38 +99,53 @@ class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
             ),
           ],
         ),
-        const CardHeader(title: 'Top recommended jobs'),
-        ref
-            .watch(homeRecommendationsProvider)
-            .when(
-              loading: () => const LinearProgressIndicator(),
-              error: (e, _) => RetryMessage(
-                '$e',
-                () => ref.invalidate(homeRecommendationsProvider),
-              ),
-              data: (rows) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (rows.isEmpty)
-                    const Text(
-                      'No recommendations yet. Review your resume profile or browse jobs.',
+        const SizedBox(height: Gaps.card),
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CardHeader(title: 'Top recommended jobs'),
+              ref
+                  .watch(homeRecommendationsProvider)
+                  .when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) => RetryMessage(
+                      '$e',
+                      () => ref.invalidate(homeRecommendationsProvider),
                     ),
-                  for (final row in rows.take(3))
-                    ListTile(
-                      title: Text('${row['title']}'),
-                      subtitle: Text(
-                        '${row['company_name'] ?? ''} · ${row['location'] ?? ''}',
-                      ),
-                      trailing: OutlinedButton(
-                        onPressed: () => context.go(
-                          '/seeker/jobs/${Uri.encodeComponent('${row['id']}')}',
-                        ),
-                        child: const Text('View job'),
-                      ),
+                    data: (rows) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (rows.isEmpty)
+                          const Text(
+                            'No recommendations yet. Review your resume profile or browse jobs.',
+                          ),
+                        for (final (index, row) in rows.take(3).indexed) ...[
+                          if (index > 0) const Divider(height: Gaps.card),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('${row['title']}'),
+                            subtitle: Text(
+                              [row['company_name'], row['location']]
+                                  .where(
+                                    (value) => value != null && value != '',
+                                  )
+                                  .join(' · '),
+                            ),
+                            trailing: OutlinedButton(
+                              onPressed: () => context.go(
+                                '/seeker/jobs/${Uri.encodeComponent('${row['id']}')}',
+                              ),
+                              child: const Text('View job'),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                ],
-              ),
-            ),
+                  ),
+            ],
+          ),
+        ),
         const SizedBox(height: Gaps.card),
         HelperDraftsCard(key: _drafts),
         if (session.isLoggedIn && !session.isPreview) ...[

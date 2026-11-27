@@ -1,31 +1,19 @@
 part of 'admin_workspace.dart';
 
 extension _AdminUsers on _AdminWorkspaceState {
-  Widget _userRecord(Map row) => _recordCard(
-    title: _text(row['full_name']),
-    status: statusChip(row['account_status']),
-    reference: row['id'],
-    facts: {
-      'Role': fieldLabel(row['role']),
-      'Created': displayDate(row['created_at']),
-    },
-    actions: [
-      if (row['role'] != 'admin') ...[
-        for (final value in ['enable', 'disable'])
-          _recordAction(
-            row,
-            value == 'enable' ? 'Enable account' : 'Disable account',
-            '/admin/users/${row['id']}/change',
-            {'action': value},
-          ),
-        for (final role in ['job_seeker', 'recruiter'])
-          _recordAction(
-            row,
-            'Change to ${role == 'job_seeker' ? 'job seeker' : 'recruiter'}',
-            '/admin/users/${row['id']}/change',
-            {'action': 'role', 'role': role},
-          ),
-      ],
-    ],
+  Widget _users(List rows) => AdminUsersPage(
+    key: ValueKey(_offset),
+    rows: rows.whereType<Map>().toList(),
+    busy: _busy,
+    onChange: (row, action, role) => _act(
+      row,
+      switch (action) {
+        'enable' => 'Enable account',
+        'disable' => 'Disable account',
+        _ => 'Change to ${fieldLabel(role)}',
+      },
+      '/admin/users/${row['id']}/change',
+      {'action': action, 'role': ?role},
+    ),
   );
 }

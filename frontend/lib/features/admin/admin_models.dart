@@ -176,7 +176,7 @@ extension _AdminModels on _AdminWorkspaceState {
         if (accuracy && scores['accuracy'] is num) ...[
           Text(percent(scores['accuracy'])),
           SizedBox(
-            width: 130,
+            width: 90,
             child: LinearProgressIndicator(
               value: (scores['accuracy'] as num).toDouble().clamp(0, 1),
             ),
@@ -284,20 +284,30 @@ extension _AdminModels on _AdminWorkspaceState {
                       ),
                     ),
                     const SizedBox(width: 16),
-                    DropdownButton<String>(
-                      value: _pipeline,
-                      items: [
-                        const DropdownMenuItem(
-                          value: 'all',
-                          child: Text('All pipelines'),
+                    SizedBox(
+                      width: 208,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _pipeline,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Pipeline',
                         ),
-                        for (final pipeline in pipelines)
-                          DropdownMenuItem(
-                            value: pipeline,
-                            child: Text(pipeline),
+                        items: [
+                          const DropdownMenuItem(
+                            value: 'all',
+                            child: Text('All pipelines'),
                           ),
-                      ],
-                      onChanged: _filterPipeline,
+                          for (final pipeline in pipelines)
+                            DropdownMenuItem(
+                              value: pipeline,
+                              child: Text(
+                                pipeline,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _filterPipeline,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     SizedBox(
@@ -354,7 +364,7 @@ extension _AdminModels on _AdminWorkspaceState {
                                 cells: [
                                   DataCell(
                                     SizedBox(
-                                      width: 160,
+                                      width: 225,
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 12,
@@ -364,20 +374,27 @@ extension _AdminModels on _AdminWorkspaceState {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Chip(
-                                              label: Text(
-                                                '${row['version']}',
-                                                style: const TextStyle(
-                                                  fontFamily: 'monospace',
+                                            Row(
+                                              children: [
+                                                Chip(
+                                                  label: Text(
+                                                    '${row['version']}',
+                                                  ),
                                                 ),
-                                              ),
-                                            ),
-                                            TextButton(
-                                              onPressed: () =>
-                                                  _modelDetails(row),
-                                              child: Text(
-                                                '${row['algorithm'] ?? 'Not recorded'}',
-                                              ),
+                                                Expanded(
+                                                  child: TextButton(
+                                                    onPressed: () =>
+                                                        _modelDetails(row),
+                                                    style: _reviewNameStyle,
+                                                    child: Text(
+                                                      '${row['algorithm'] ?? 'Not recorded'}',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                             Text(
                                               'Dataset: ${row['dataset'] ?? 'Not recorded'}',
@@ -389,7 +406,7 @@ extension _AdminModels on _AdminWorkspaceState {
                                   ),
                                   DataCell(
                                     SizedBox(
-                                      width: 100,
+                                      width: 150,
                                       child: text(row['pipeline']),
                                     ),
                                   ),
@@ -401,7 +418,7 @@ extension _AdminModels on _AdminWorkspaceState {
                                   ),
                                   DataCell(
                                     SizedBox(
-                                      width: 125,
+                                      width: 80,
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 12,

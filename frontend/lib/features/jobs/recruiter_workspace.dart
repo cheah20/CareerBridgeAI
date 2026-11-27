@@ -47,6 +47,8 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   List memberships = [];
   bool membershipsLoaded = false;
   Map? company;
+  String? uploadedProofCompany;
+  String? uploadedProofName;
   List jobs = [];
   List applicants = [];
   List arrivals = [];

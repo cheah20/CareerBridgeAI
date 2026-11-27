@@ -387,9 +387,11 @@ Future<ProviderContainer> pumpPage(
   bool company = true,
   double textScale = 1,
   bool desktopLayout = false,
+  Size? viewport,
   UserRole role = UserRole.recruiter,
 }) async {
-  tester.view.physicalSize = Size(desktopLayout ? 1280 : 1400, 1800);
+  tester.view.physicalSize =
+      viewport ?? Size(desktopLayout ? 1280 : 1400, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final client = MockClient(server.respond);
@@ -727,13 +729,70 @@ void main() {
     expect(server.writes, isEmpty);
   });
 
+  for (final page in ['applicants', 'interviews']) {
+    testWidgets(
+      '$page table fits beside the applicant preview at 1366 pixels',
+      (tester) async {
+        final server = ContractServer();
+        if (page == 'interviews') server.status = 'interview';
+        await pumpPage(
+          tester,
+          recruiter(page),
+          server,
+          desktopLayout: true,
+          viewport: const Size(1366, 900),
+        );
+        final viewport = find.ancestor(
+          of: find.byType(DataTable),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is SingleChildScrollView &&
+                widget.scrollDirection == Axis.horizontal,
+          ),
+        );
+        final bounds = tester.getRect(viewport);
+        final table = find.byType(DataTable);
+        final columns = tester.widget<DataTable>(table).columns;
+        final expectedHeadings = [
+          'Applicant',
+          'Applied',
+          'Stage',
+          if (page == 'applicants') 'Skill evidence' else 'Interview date',
+        ];
+        expect(
+          columns.map((column) => (column.label as Text).data),
+          expectedHeadings,
+        );
+        for (final text in [
+          for (final column in columns) find.byWidget(column.label),
+          find.descendant(
+            of: table,
+            matching: find.text(
+              page == 'applicants'
+                  ? '1 of 1 skills shown'
+                  : displayDate('2026-12-01T09:00:00Z'),
+            ),
+          ),
+        ]) {
+          expect(text, findsOneWidget);
+          final rect = tester.getRect(text);
+          expect(rect.left, greaterThanOrEqualTo(bounds.left));
+          expect(rect.right, lessThanOrEqualTo(bounds.right));
+          expect(rect.bottom, lessThanOrEqualTo(900));
+        }
+        expect(tester.getRect(table).right, lessThanOrEqualTo(bounds.right));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('interviews load company applicants with interview status only', (
     tester,
   ) async {
     final server = ContractServer()..status = 'interview';
     await pumpPage(tester, recruiter('interviews'), server);
     expect(find.text('Interviews'), findsOneWidget);
-    expect(find.text('Interview at'), findsOneWidget);
+    expect(find.text('Interview date'), findsOneWidget);
     expect(find.text(displayDate('2026-12-01T09:00:00Z')), findsWidgets);
     expect(find.text('Synthetic Rowan'), findsWidgets);
     final reads = server.seen.where(

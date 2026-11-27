@@ -11,10 +11,18 @@ abstract final class Gaps {
 
 /// Main content with a side column; stacks into one column when narrow.
 class TwoPane extends StatelessWidget {
-  const TwoPane({super.key, required this.main, required this.side});
+  const TwoPane({
+    super.key,
+    required this.main,
+    required this.side,
+    this.mainFlex = 3,
+    this.sideFlex = 2,
+  });
 
   final Widget main;
   final Widget side;
+  final int mainFlex;
+  final int sideFlex;
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +41,9 @@ class TwoPane extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(flex: 3, child: main),
+            Expanded(flex: mainFlex, child: main),
             const SizedBox(width: Gaps.block),
-            Expanded(flex: 2, child: side),
+            Expanded(flex: sideFlex, child: side),
           ],
         );
       },

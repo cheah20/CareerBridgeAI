@@ -386,6 +386,7 @@ class ReviewDataTable extends StatelessWidget {
     required this.rows,
     required this.total,
     this.start = 0,
+    this.columnSpacing = 20,
     this.onPrevious,
     this.onNext,
   });
@@ -393,6 +394,7 @@ class ReviewDataTable extends StatelessWidget {
   final List<List<Widget>> rows;
   final int total;
   final int start;
+  final double columnSpacing;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
 
@@ -411,7 +413,7 @@ class ReviewDataTable extends StatelessWidget {
                 headingRowHeight: 44,
                 dataRowMinHeight: 72,
                 dataRowMaxHeight: double.infinity,
-                columnSpacing: 20,
+                columnSpacing: columnSpacing,
                 horizontalMargin: 20,
                 headingTextStyle: const TextStyle(
                   fontSize: 13,

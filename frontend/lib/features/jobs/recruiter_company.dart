@@ -19,6 +19,9 @@ extension _RecruiterCompany on _RecruiterState {
         bytes,
         file.name.split('.').last.toLowerCase(),
       );
+      if (!mounted || companyId != selected) return;
+      uploadedProofCompany = selected;
+      uploadedProofName = file.name;
       _showNotice('Proof uploaded for Admin review.');
       await refresh();
     });
@@ -118,14 +121,23 @@ extension _RecruiterCompany on _RecruiterState {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const CardHeader(title: 'Proof of registration'),
-                  const ListTile(
+                  ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.insert_drive_file_outlined),
-                    title: Text('Proof details unavailable'),
+                    leading: const Icon(Icons.insert_drive_file_outlined),
+                    title: Text(
+                      uploadedProofCompany == companyId &&
+                              uploadedProofName != null
+                          ? uploadedProofName!
+                          : '${company!['proof_file_name'] ?? 'Registration document'}',
+                    ),
                   ),
                   if (company!['rejection_reason'] != null)
                     Text('${company!['rejection_reason']}'),
-                  button('Replace proof', uploadProof),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: button('Replace proof', uploadProof),
+                  ),
+                  const SizedBox(height: 8),
                   const Text(
                     'One PDF or image up to 10 MB. A new upload replaces the previous proof.',
                   ),
@@ -134,19 +146,27 @@ extension _RecruiterCompany on _RecruiterState {
             ),
             const SizedBox(height: Gaps.card),
             GlassCard(
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: autoReports?['enabled'] == true,
-                onChanged: busy || autoReports == null ? null : setAutoReports,
-                title: const Text(
-                  'Prepare evidence reports when applications arrive',
-                ),
-                subtitle: Text(
-                  autoReports?['enabled'] == true &&
-                          autoReports?['by_me'] != true
-                      ? 'Turned on by another member of your company.'
-                      : 'Rules only, every application, in arrival order. Nothing is sent to candidates.',
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CardHeader(title: 'Evidence reports'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: autoReports?['enabled'] == true,
+                    onChanged: busy || autoReports == null
+                        ? null
+                        : setAutoReports,
+                    title: const Text(
+                      'Prepare evidence reports when applications arrive',
+                    ),
+                    subtitle: Text(
+                      autoReports?['enabled'] == true &&
+                              autoReports?['by_me'] != true
+                          ? 'Turned on by another member of your company.'
+                          : 'Rules only, every application, in arrival order. Nothing is sent to candidates.',
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

@@ -515,12 +515,18 @@ class _JobFormPageState extends State<JobFormPage> {
                   runSpacing: 8,
                   children: [
                     OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(132, 44),
+                      ),
                       onPressed: _checking || _saving
                           ? null
                           : () => _save(submit: false),
                       child: const Text('Save as draft'),
                     ),
                     FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(132, 44),
+                      ),
                       onPressed: _checking || _saving
                           ? null
                           : () => _save(submit: true),

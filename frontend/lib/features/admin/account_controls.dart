@@ -310,7 +310,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(sessionProvider);
+    final recruiter = ref.watch(sessionProvider).role == UserRole.recruiter;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -416,7 +416,11 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const CardHeader(title: 'Report a problem'),
+                  CardHeader(
+                    title: recruiter
+                        ? 'Submit support ticket'
+                        : 'Report a problem',
+                  ),
                   const Text(
                     'Describe what happened and what you expected. Leave out private information.',
                   ),
@@ -443,7 +447,9 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   ),
                   const SizedBox(height: 16),
                   Align(
-                    alignment: Alignment.centerRight,
+                    alignment: recruiter
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
                     child: FilledButton(
                       onPressed: _busy
                           ? null
@@ -470,7 +476,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
               ),
             ),
             const SizedBox(height: 24),
-            const CardHeader(title: 'Your reports'),
+            CardHeader(title: recruiter ? 'Previous reports' : 'Your reports'),
           ],
           if (!_busy && _rows.isEmpty && _message == null)
             JobEmptyState(

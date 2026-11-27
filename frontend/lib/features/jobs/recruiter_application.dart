@@ -176,7 +176,7 @@ extension _RecruiterApplication on _RecruiterState {
                 bytes: response.bodyBytes,
               );
             },
-            child: const Text('Download resume'),
+            child: const Text('Download original file'),
           ),
         ],
       ),
@@ -355,7 +355,7 @@ extension _RecruiterApplication on _RecruiterState {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const CardHeader(title: 'History'),
+                    const CardHeader(title: 'Application status history'),
                     if (history.isEmpty)
                       Text('Applied · ${displayDate(a['applied_at'])}'),
                     for (final h in history)

@@ -11,6 +11,60 @@ import 'package:http/testing.dart';
 import 'admin_workspace_test.dart' show showPage;
 
 void main() {
+  testWidgets('registration number and submitted date fit their cells', (
+    tester,
+  ) async {
+    const registration = 'DEMO-202401-0001';
+    final client = MockClient((request) async {
+      expectSync(request.method, 'GET');
+      expectSync(request.url.path, '/admin/companies');
+      expectSync(request.url.queryParameters['status'], 'all');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'company',
+            'name': 'Example Company',
+            'registration_no': registration,
+            'contact_person': 'Example Contact',
+            'created_at': '2026-10-22T00:00:00',
+            'verification_status': 'verified',
+          },
+        ]),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'companies'),
+      client,
+      desktopLayout: true,
+    );
+    final label = find.descendant(
+      of: find.byType(Chip),
+      matching: find.text(registration),
+    );
+    expect(label, findsOneWidget);
+    final text = tester.widget<Text>(label);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: registration,
+        style: DefaultTextStyle.of(tester.element(label)).style
+            .merge(text.style),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    expect(
+      tester.getSize(label).width,
+      greaterThanOrEqualTo(painter.width - 0.5),
+    );
+    painter.dispose();
+    expect(find.text('22 Oct 2026, 12:00 am'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'View'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final verified in [false, true]) {
     testWidgets(
       'job approval requires a note for ${verified ? 'findings' : 'an unverified company'}',
@@ -140,7 +194,10 @@ void main() {
       );
       ordered('First arrival', 'Second arrival');
       expect(find.text('No findings'), findsOneWidget);
-      expect(find.text('Prepared automatically'), findsOneWidget);
+      expect(
+        find.textContaining('Prepared automatically · Zero findings'),
+        findsOneWidget,
+      );
       for (final text in tester.widgetList<Text>(find.byType(Text))) {
         expect(
           text.data?.toLowerCase() ?? '',

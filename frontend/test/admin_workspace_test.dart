@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/admin/account_controls.dart';
@@ -332,8 +333,9 @@ void main() {
       return http.Response(jsonEncode(response), 200);
     });
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
-    expect(find.text('What needs attention?'), findsOneWidget);
-    expect(find.text('Company checks'), findsOneWidget);
+    expect(find.text('Users per role'), findsOneWidget);
+    expect(find.text('System operations'), findsOneWidget);
+    expect(find.text('Company reviews'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.textContaining('Prepare an evidence request'), findsNothing);
     expect(find.textContaining('Open an incident'), findsOneWidget);
@@ -343,7 +345,7 @@ void main() {
     fail = true;
     await tester.tap(find.text('Refresh'));
     await tester.pumpAndSettle();
-    expect(find.text('Company checks'), findsOneWidget);
+    expect(find.text('Company reviews'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.textContaining('Not refreshed.'), findsWidgets);
     expect(find.textContaining('Open an incident'), findsNothing);
@@ -382,6 +384,7 @@ void main() {
     'standing-rules',
     'models',
     'bug-reports',
+    'deletion-requests',
   ]) {
     testWidgets('non-admin cannot read $page', (tester) async {
       await showPage(
@@ -408,8 +411,12 @@ void main() {
               {
                 'id': 'account',
                 'full_name': 'Synthetic Rowan',
-                'role': 'job_seeker',
+                if (page == 'users') 'role': 'job_seeker',
                 'account_status': 'active',
+                if (page == 'deletion-requests') ...{
+                  'deletion_requested_at': '2026-11-13T15:03:02Z',
+                  'disable_after': '2026-12-13T15:03:02Z',
+                },
               },
             ]),
             200,
@@ -417,6 +424,10 @@ void main() {
         }),
       );
       expect(find.text('Synthetic Rowan'), findsOneWidget);
+      if (page == 'deletion-requests') {
+        expect(find.text('Requested'), findsOneWidget);
+        expect(find.text('Disable after'), findsOneWidget);
+      }
     });
   }
   testWidgets(
@@ -588,7 +599,7 @@ void main() {
     expect(find.text('Input tokens: 60'), findsOneWidget);
     final reviewTotals = find.ancestor(
       of: find.text('Job reviews'),
-      matching: find.byType(KeyFactsGrid),
+      matching: find.byType(StatStrip),
     );
     final jobReviews = find
         .ancestor(of: find.text('Job reviews'), matching: find.byType(Column))
@@ -861,6 +872,61 @@ void main() {
     expect(calls.where((request) => request.method != 'GET'), isEmpty);
   });
 
+  testWidgets('signed-in users show a table and confirm role changes', (
+    tester,
+  ) async {
+    var writes = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'POST') {
+        expectSync(request.url.path, '/admin/users/example-user/change');
+        expectSync(jsonDecode(request.body), {
+          'action': 'role',
+          'role': 'recruiter',
+        });
+        writes++;
+        return http.Response('{}', 200);
+      }
+      expectSync(request.method, 'GET');
+      expectSync(request.url.path, '/admin/users');
+      expectSync(request.url.queryParameters, {'limit': '50', 'offset': '0'});
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'example-user',
+            'full_name': 'Example User',
+            'role': writes == 0 ? 'job_seeker' : 'recruiter',
+            'account_status': 'active',
+          },
+        ]),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    await showPage(tester, const AdminWorkspace(page: 'users'), client);
+    expect(find.text('User management list'), findsOneWidget);
+    for (final heading in ['Name', 'Role', 'Status', 'Actions']) {
+      expect(find.text(heading), findsWidgets);
+    }
+    expect(find.text('Example User'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Job seeker'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Active'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+
+    for (final button in ['Cancel', 'Confirm']) {
+      await tester.tap(find.text('Change role'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Make recruiter'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('Selected: Example User'), findsOneWidget);
+      expect(writes, 0);
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+    }
+    expect(writes, 1);
+    expect(find.widgetWithText(StatusChip, 'Recruiter'), findsOneWidget);
+  });
+
   testWidgets('rule conflict reloads current version', (tester) async {
     var reads = 0;
     Map<String, dynamic>? saved;
@@ -912,6 +978,8 @@ void main() {
   ) async {
     var reads = 0;
     final client = MockClient((request) async {
+      expectSync(request.method, 'GET');
+      expectSync(request.url.path, '/admin/users');
       reads++;
       return http.Response(reads == 1 ? '{}' : '[]', reads == 1 ? 503 : 200);
     });
@@ -920,6 +988,9 @@ void main() {
     expect(find.text('Sample data'), findsNothing);
     await tester.tap(find.text('Refresh'));
     await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(find.textContaining('unavailable'), findsNothing);
+    expect(find.text('Sample data'), findsNothing);
     expect(find.text('Nothing to review.'), findsOneWidget);
   });
 

@@ -36,7 +36,8 @@ extension _AdminOverview on _AdminWorkspaceState {
         runSpacing: Gaps.card,
         children: [
           for (final card in [
-            _source('reviews', 'What needs attention?', _reviewSummary),
+            if (widget.page != 'overview')
+              _source('reviews', 'What needs attention?', _reviewSummary),
             if (widget.page == 'overview') ...[
               _source('trace', 'What was prepared?', _traceSummary),
               _source('rules', 'What is allowed?', _ruleSummary),

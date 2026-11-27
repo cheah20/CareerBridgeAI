@@ -86,10 +86,13 @@ extension _RecruiterApplicants on _RecruiterState {
           ),
         const SizedBox(height: 16),
         TwoPane(
+          mainFlex: 7,
+          sideFlex: 3,
           main: ReviewDataTable(
+            columnSpacing: 12,
             headings: [
               'Applicant',
-              'Applied date',
+              'Applied',
               'Stage',
               if (widget.page == 'interviews')
                 'Interview date'
@@ -114,7 +117,7 @@ extension _RecruiterApplicants on _RecruiterState {
               for (final a in applicants)
                 [
                   SizedBox(
-                    width: 180,
+                    width: 140,
                     child: InkWell(
                       onTap: () => _selectApplicant(a as Map),
                       child: NameCell(
@@ -124,17 +127,20 @@ extension _RecruiterApplicants on _RecruiterState {
                       ),
                     ),
                   ),
-                  Text(displayDate(a['applied_at'])),
+                  Text(displayDate(a['applied_at']).split(',').first),
                   statusChip(a['status']),
                   if (widget.page == 'interviews')
-                    Text(
-                      (a['interview'] as Map?)?['interview_at'] == null
-                          ? 'Not scheduled'
-                          : displayDate(a['interview']['interview_at']),
+                    SizedBox(
+                      width: 174,
+                      child: Text(
+                        (a['interview'] as Map?)?['interview_at'] == null
+                            ? 'Not scheduled'
+                            : displayDate(a['interview']['interview_at']),
+                      ),
                     )
                   else
                     SizedBox(
-                      width: 150,
+                      width: 120,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,17 +178,22 @@ extension _RecruiterApplicants on _RecruiterState {
                         '${selected['applicant_name'] ?? 'Applicant unavailable'}',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      statusChip(selected['status']),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: statusChip(selected['status']),
+                      ),
                       const SizedBox(height: 12),
                       for (final skill in selected['skills'] as List? ?? [])
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
-                            '${skill['skill']}: ${fieldLabel('${skill['evidence_level']}')}',
+                            '• ${skill['skill']}: ${fieldLabel('${skill['evidence_level']}')}',
                           ),
                         ),
                       Text('Applied ${displayDate(selected['applied_at'])}'),
-                      if (widget.page == 'interviews') ...[
+                      if (widget.page == 'interviews' &&
+                          selected['interview'] is Map) ...[
                         const SizedBox(height: 12),
                         recordText(selected['interview'] as Map, [
                           'interview_at',

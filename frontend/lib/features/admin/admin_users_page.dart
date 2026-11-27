@@ -16,12 +16,13 @@ enum _Role {
 }
 
 class _User {
-  _User(this.name, this.email, this.role, this.active);
+  _User(this.name, this.email, this.role, this.active, {this.record});
 
   final String name;
   final String email;
   _Role role;
   bool active;
+  final Map? record;
 }
 
 // Made-up people for the sample list (real accounts arrive in Phase 5).
@@ -40,13 +41,26 @@ List<_User> _sampleUsers() {
     'Jason',
     'Farah',
   ];
-  const last = ['Rahman', 'Tan', 'Lim', 'Raj', 'Wong', 'Ismail', 'Lee', 'Abdullah', 'Chong', 'Nair'];
+  const last = [
+    'Rahman',
+    'Tan',
+    'Lim',
+    'Raj',
+    'Wong',
+    'Ismail',
+    'Lee',
+    'Abdullah',
+    'Chong',
+    'Nair',
+  ];
   return [
     for (var i = 0; i < 240; i++)
       _User(
         '${first[i % first.length]} ${last[(i * 7) % last.length]}',
         '${first[i % first.length].toLowerCase().replaceAll(' ', '')}.${last[(i * 7) % last.length].toLowerCase()}$i@example.com',
-        i % 60 == 0 ? _Role.admin : (i % 5 == 1 ? _Role.recruiter : _Role.seeker),
+        i % 60 == 0
+            ? _Role.admin
+            : (i % 5 == 1 ? _Role.recruiter : _Role.seeker),
         i % 60 == 0 || i % 9 != 4,
       ),
   ];
@@ -54,7 +68,16 @@ List<_User> _sampleUsers() {
 
 /// Admin list of all accounts: search, filter by role, change role, turn access on or off.
 class AdminUsersPage extends StatefulWidget {
-  const AdminUsersPage({super.key});
+  const AdminUsersPage({
+    super.key,
+    this.rows,
+    this.onChange,
+    this.busy = false,
+  });
+
+  final List<Map>? rows;
+  final void Function(Map row, String action, String? role)? onChange;
+  final bool busy;
 
   @override
   State<AdminUsersPage> createState() => _AdminUsersPageState();
@@ -63,7 +86,24 @@ class AdminUsersPage extends StatefulWidget {
 class _AdminUsersPageState extends State<AdminUsersPage> {
   static const _pageSize = 20;
 
-  final _users = _sampleUsers();
+  late final _samples = _sampleUsers();
+
+  List<_User> get _users => widget.rows == null
+      ? _samples
+      : [
+          for (final row in widget.rows!)
+            _User(
+              '${row['full_name'] ?? 'Name unavailable'}',
+              '${row['email'] ?? ''}',
+              switch (row['role']) {
+                'admin' => _Role.admin,
+                'recruiter' => _Role.recruiter,
+                _ => _Role.seeker,
+              },
+              row['account_status'] == 'active',
+              record: row,
+            ),
+        ];
   String _query = '';
   _Role? _roleFilter;
   int _page = 0;
@@ -72,20 +112,37 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     final q = _query.trim().toLowerCase();
     return _users
         .where((u) => _roleFilter == null || u.role == _roleFilter)
-        .where((u) => q.isEmpty || u.name.toLowerCase().contains(q) || u.email.contains(q))
+        .where(
+          (u) =>
+              q.isEmpty ||
+              u.name.toLowerCase().contains(q) ||
+              u.email.toLowerCase().contains(q),
+        )
         .toList();
   }
 
   // Ask first, because these changes lock people out or give them new rights.
-  Future<void> _confirm(String title, String message, String action, String done, VoidCallback onYes) async {
+  Future<void> _confirm(
+    String title,
+    String message,
+    String action,
+    String done,
+    VoidCallback onYes,
+  ) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
         ],
       ),
     );
@@ -95,29 +152,45 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     }
   }
 
-  void _toggle(_User u) => u.active
-      ? _confirm(
-          'Disable ${u.name}?',
-          'They will not be able to log in until you enable the account again.',
-          'Disable',
-          '${u.name} is disabled.',
-          () => u.active = false,
-        )
-      : _confirm(
-          'Enable ${u.name}?',
-          'They will be able to log in again.',
-          'Enable',
-          '${u.name} is enabled.',
-          () => u.active = true,
-        );
+  void _toggle(_User u) {
+    if (u.record != null) {
+      widget.onChange?.call(u.record!, u.active ? 'disable' : 'enable', null);
+      return;
+    }
+    u.active
+        ? _confirm(
+            'Disable ${u.name}?',
+            'They will not be able to log in until you enable the account again.',
+            'Disable',
+            '${u.name} is disabled.',
+            () => u.active = false,
+          )
+        : _confirm(
+            'Enable ${u.name}?',
+            'They will be able to log in again.',
+            'Enable',
+            '${u.name} is enabled.',
+            () => u.active = true,
+          );
+  }
 
-  void _changeRole(_User u, _Role role) => _confirm(
-    'Make ${u.name} a ${role.label.toLowerCase()}?',
-    'Their menu and pages change the next time they log in.',
-    'Change role',
-    '${u.name} is now a ${role.label.toLowerCase()}.',
-    () => u.role = role,
-  );
+  void _changeRole(_User u, _Role role) {
+    if (u.record != null) {
+      widget.onChange?.call(
+        u.record!,
+        'role',
+        role == _Role.seeker ? 'job_seeker' : 'recruiter',
+      );
+      return;
+    }
+    _confirm(
+      'Make ${u.name} a ${role.label.toLowerCase()}?',
+      'Their menu and pages change the next time they log in.',
+      'Change role',
+      '${u.name} is now a ${role.label.toLowerCase()}.',
+      () => u.role = role,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -132,18 +205,31 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PageHeader(
-          kicker: 'Admin',
-          title: 'Users and roles',
-          subtitle: 'Find an account, change its role, or turn its access off and on.',
-          trailing: StatusChip(label: 'Sample data'),
-        ),
+        if (widget.rows == null)
+          const PageHeader(
+            kicker: 'Admin',
+            title: 'Users and roles',
+            subtitle: 'Find an account, change its role, or turn its access off and on.',
+            trailing: StatusChip(label: 'Sample data'),
+          ),
         StatStrip(
           items: [
-            StatItem('Total users', '${_users.length}', 'All accounts'),
+            StatItem(
+              widget.rows == null ? 'Total users' : 'Loaded users',
+              '${_users.length}',
+              widget.rows == null ? 'All accounts' : 'On this server page',
+            ),
             StatItem('Active', '${count((u) => u.active)}', 'Can log in'),
-            StatItem('Recruiters', '${count((u) => u.role == _Role.recruiter)}', 'Employer accounts'),
-            StatItem('Admins', '${count((u) => u.role == _Role.admin)}', 'Granted by the developer'),
+            StatItem(
+              'Recruiters',
+              '${count((u) => u.role == _Role.recruiter)}',
+              'Employer accounts',
+            ),
+            StatItem(
+              'Admins',
+              '${count((u) => u.role == _Role.admin)}',
+              'Granted by the developer',
+            ),
           ],
         ),
         const SizedBox(height: Gaps.card),
@@ -151,13 +237,16 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const CardHeader(title: 'User management list'),
               Row(
                 children: [
                   Expanded(
                     child: TextField(
                       key: const Key('user-search'),
-                      decoration: const InputDecoration(
-                        labelText: 'Search by name or email',
+                      decoration: InputDecoration(
+                        labelText: widget.rows == null
+                            ? 'Search by name or email'
+                            : 'Search loaded accounts by name',
                         prefixIcon: Icon(Icons.search),
                       ),
                       onChanged: (v) => setState(() {
@@ -174,8 +263,12 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                       initialValue: _roleFilter,
                       decoration: const InputDecoration(labelText: 'Role'),
                       items: [
-                        const DropdownMenuItem(value: null, child: Text('All roles')),
-                        for (final r in _Role.values) DropdownMenuItem(value: r, child: Text(r.label)),
+                        const DropdownMenuItem(
+                          value: null,
+                          child: Text('All roles'),
+                        ),
+                        for (final r in _Role.values)
+                          DropdownMenuItem(value: r, child: Text(r.label)),
                       ],
                       onChanged: (v) => setState(() {
                         _roleFilter = v;
@@ -196,24 +289,38 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                     style: TextStyle(fontSize: 15, color: t.textSub),
                   ),
                 ),
-              for (final u in slice) _UserRow(user: u, onToggle: () => _toggle(u), onRole: (r) => _changeRole(u, r)),
+              for (final u in slice)
+                _UserRow(
+                  user: u,
+                  onToggle: widget.busy ? null : () => _toggle(u),
+                  onRole: widget.busy ? null : (r) => _changeRole(u, r),
+                ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   Text(
-                    shown.isEmpty ? '0 accounts' : 'Showing ${start + 1}–${start + slice.length} of ${shown.length}',
+                    shown.isEmpty
+                        ? '0 accounts'
+                        : 'Showing ${start + 1}–${start + slice.length} of ${shown.length}',
                     style: TextStyle(fontSize: 14, color: t.textSub),
                   ),
                   const Spacer(),
                   IconButton(
                     tooltip: 'Previous page',
-                    onPressed: page > 0 ? () => setState(() => _page = page - 1) : null,
+                    onPressed: page > 0
+                        ? () => setState(() => _page = page - 1)
+                        : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
-                  Text('Page ${page + 1} of $pages', style: TextStyle(fontSize: 14, color: t.text)),
+                  Text(
+                    'Page ${page + 1} of $pages',
+                    style: TextStyle(fontSize: 14, color: t.text),
+                  ),
                   IconButton(
                     tooltip: 'Next page',
-                    onPressed: page < pages - 1 ? () => setState(() => _page = page + 1) : null,
+                    onPressed: page < pages - 1
+                        ? () => setState(() => _page = page + 1)
+                        : null,
                     icon: const Icon(Icons.chevron_right),
                   ),
                 ],
@@ -235,7 +342,11 @@ class _HeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    final style = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.textSub);
+    final style = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      color: t.textSub,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -243,7 +354,12 @@ class _HeaderRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (i, label) in ['Name', 'Role', 'Status', 'Actions'].indexed)
+          for (final (i, label) in [
+            'Name',
+            'Role',
+            'Status',
+            'Actions',
+          ].indexed)
             Expanded(
               flex: _flex[i],
               child: Text(label, style: style),
@@ -255,11 +371,15 @@ class _HeaderRow extends StatelessWidget {
 }
 
 class _UserRow extends StatelessWidget {
-  const _UserRow({required this.user, required this.onToggle, required this.onRole});
+  const _UserRow({
+    required this.user,
+    required this.onToggle,
+    required this.onRole,
+  });
 
   final _User user;
-  final VoidCallback onToggle;
-  final ValueChanged<_Role> onRole;
+  final VoidCallback? onToggle;
+  final ValueChanged<_Role>? onRole;
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +388,9 @@ class _UserRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: t.cardEdge.withValues(alpha: 0.5))),
+        border: Border(
+          bottom: BorderSide(color: t.cardEdge.withValues(alpha: 0.5)),
+        ),
       ),
       child: Row(
         children: [
@@ -279,58 +401,101 @@ class _UserRow extends StatelessWidget {
               children: [
                 Text(
                   user.name,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.text),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: t.text,
+                  ),
                 ),
-                Text(
-                  user.email,
-                  style: TextStyle(fontSize: 14, color: t.textSub),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                if (user.email.isNotEmpty)
+                  Text(
+                    user.email,
+                    style: TextStyle(fontSize: 14, color: t.textSub),
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
           Expanded(
             flex: _flex[1],
-            child: Text(user.role.label, style: TextStyle(fontSize: 15, color: t.text)),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: StatusChip(label: user.role.label),
+            ),
           ),
           Expanded(
             flex: _flex[2],
             child: Align(
               alignment: Alignment.centerLeft,
-              child: StatusChip(label: user.active ? 'Active' : 'Disabled'),
+              child: StatusChip(
+                label:
+                    user.active && user.record?['deletion_requested_at'] != null
+                    ? 'Deletion requested'
+                    : user.active
+                    ? 'Active'
+                    : 'Disabled',
+              ),
             ),
           ),
           Expanded(
             flex: _flex[3],
             // Admin accounts are managed by the developer, so they cannot be changed here.
             child: isAdmin
-                ? Text('Protected', style: TextStyle(fontSize: 14, color: t.textFaint))
+                ? Text(
+                    'Protected',
+                    style: TextStyle(fontSize: 14, color: t.textFaint),
+                  )
                 : Wrap(
                     spacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       // Fixed width so "Change role" lines up on every row.
                       TextButton(
-                        onPressed: onToggle,
+                        onPressed:
+                            !user.active &&
+                                user.record?['deletion_requested_at'] != null
+                            ? null
+                            : onToggle,
                         style: TextButton.styleFrom(
                           minimumSize: const Size(84, 40),
                           foregroundColor: user.active ? t.danger : t.success,
-                          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          textStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        child: Text(user.active ? 'Disable' : 'Enable'),
+                        child: Text(
+                          user.record == null
+                              ? (user.active ? 'Disable' : 'Enable')
+                              : (user.active
+                                    ? 'Disable account'
+                                    : 'Enable account'),
+                        ),
                       ),
                       PopupMenuButton<_Role>(
                         tooltip: 'Change role',
+                        enabled: onRole != null,
                         onSelected: onRole,
                         itemBuilder: (context) => [
                           for (final r in [_Role.seeker, _Role.recruiter])
-                            if (r != user.role) PopupMenuItem(value: r, child: Text('Make ${r.label.toLowerCase()}')),
+                            if (r != user.role)
+                              PopupMenuItem(
+                                value: r,
+                                child: Text('Make ${r.label.toLowerCase()}'),
+                              ),
                         ],
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           child: Text(
                             'Change role',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.accent),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: t.accent,
+                            ),
                           ),
                         ),
                       ),

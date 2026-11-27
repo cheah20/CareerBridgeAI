@@ -14,6 +14,8 @@ import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
 import '../jobs/resume_viewer.dart';
 import 'helper_oversight_card.dart';
+import 'admin_users_page.dart';
+import 'admin_overview_page.dart';
 part 'admin_trace.dart';
 part 'admin_users.dart';
 part 'admin_bug_reports.dart';
@@ -550,17 +552,20 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           Text(
             'Showing ${total == 0 ? 0 : current * _pageSize + 1} to ${(current * _pageSize + _pageSize).clamp(0, total)} of $total',
           ),
-          const Text('Rows per page'),
-          DropdownButton<int>(
-            value: _pageSize,
-            items: [
-              for (final size in [5, 10, 20])
-                DropdownMenuItem(value: size, child: Text('$size')),
-            ],
-            onChanged: (size) => setState(() {
-              _pageSize = size!;
-              _page = 0;
-            }),
+          SizedBox(
+            width: 150,
+            child: DropdownButtonFormField<int>(
+              initialValue: _pageSize,
+              decoration: const InputDecoration(labelText: 'Rows per page'),
+              items: [
+                for (final size in [5, 10, 20])
+                  DropdownMenuItem(value: size, child: Text('$size')),
+              ],
+              onChanged: (size) => setState(() {
+                _pageSize = size!;
+                _page = 0;
+              }),
+            ),
           ),
           OutlinedButton(
             onPressed: current == 0
@@ -604,6 +609,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           message: 'Records appear here when they are available.',
         );
       }
+      if (widget.page == 'users') return _users(value);
       if (widget.page == 'standing-rules') return _rules(value);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -613,7 +619,25 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             switch (widget.page) {
               'trace' => _traceRecord(row),
               'bug-reports' => _bugRecord(row),
-              _ => _userRecord(row),
+              'deletion-requests' => GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    CardHeader(
+                      title: '${row['full_name'] ?? 'Name unavailable'}',
+                      status: statusChip(row['account_status']),
+                    ),
+                    KeyFactsGrid(
+                      facts: {
+                        'Requested': displayDate(row['deletion_requested_at']),
+                        'Disable after': displayDate(row['disable_after']),
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              _ => const Text('Records unavailable.'),
             },
           ],
         ],
@@ -676,7 +700,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'jobs' => 'Job review',
             'trace' => 'Agent traces',
             'models' => 'AI models & datasets',
-            'overview' => 'Admin overview',
+            'overview' => 'Admin dashboard',
+            'users' => 'Users and roles',
             'monitoring' => 'Alerts & API usage',
             'standing-rules' => 'Standing rules',
             'bug-reports' => 'Bug reports',
@@ -724,6 +749,24 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               'Last successful refresh: ${displayDate(refreshed.toIso8601String())}',
             ),
           ),
+        if (widget.page == 'overview') ...[
+          if (_failedSources.contains('reviews'))
+            const Text('Not refreshed. Dashboard source unavailable.'),
+          AdminOverviewPage(
+            dashboard: _sources['reviews'] as Map?,
+            models: _sources['models'] as Map?,
+            live: true,
+          ),
+          const SizedBox(height: Gaps.card),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              onPressed: () => context.go('/admin/reviews'),
+              child: const Text('Open review list'),
+            ),
+          ),
+          const SizedBox(height: Gaps.card),
+        ],
         if (widget.page == 'overview' || widget.page == 'monitoring')
           _connected(),
         if (widget.page == 'overview' &&

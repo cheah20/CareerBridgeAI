@@ -57,7 +57,7 @@ extension _AdminCompanyVerification on _AdminWorkspaceState {
                 OutlinedButton(
                   onPressed: () {
                     Navigator.pop(context);
-                    _act(
+                    _review(
                       row,
                       approve ? 'Approve' : 'Reject',
                       '/admin/companies/${row['id']}/review',

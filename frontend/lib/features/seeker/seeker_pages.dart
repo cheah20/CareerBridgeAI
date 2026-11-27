@@ -137,6 +137,9 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                                   : '${row[name.key] ?? ''}',
                               decoration: InputDecoration(
                                 labelText: name.value,
+                                fillColor: Theme.of(context)
+                                    .inputDecorationTheme
+                                    .fillColor,
                               ),
                               onChanged: (value) {
                                 row[name.key] = name.key == 'end_year'
@@ -154,38 +157,36 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      foregroundColor: Theme.of(context).colorScheme.error,
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                  child: IconButton(
+                    tooltip: 'Remove entry',
+                    visualDensity: VisualDensity.compact,
+                    color: Theme.of(context).colorScheme.error,
+                    icon: const Icon(Icons.close, size: 18),
                     onPressed: busy
                         ? null
                         : () => setState(() {
                             rows.removeAt(index);
                             save();
                           }),
-                    child: const Text('Remove entry'),
                   ),
                 ),
               ],
             ),
           ),
-        TextButton(
-          onPressed: busy
-              ? null
-              : () => setState(() {
-                  rows.add({});
-                  save();
-                }),
-          child: Text('Add ${key == 'education' ? 'education' : 'experience'}'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.add, size: 18),
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                    rows.add({});
+                    save();
+                  }),
+            label: Text(
+              'Add ${key == 'education' ? 'education' : 'experience'}',
+            ),
+          ),
         ),
       ],
     );
@@ -241,9 +242,14 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                     type: MaterialType.transparency,
                     child: ListTile(
                       title: Text(row['file_name'] as String),
-                      subtitle: row['file_removed'] == true
-                          ? const Text('Photo removed after analysis')
-                          : null,
+                      subtitle: Text(
+                        [
+                          if (row['created_at'] != null)
+                            'Uploaded ${displayDate(row['created_at']).split(',').first}',
+                          if (row['file_removed'] == true)
+                            'Photo removed after analysis',
+                        ].join(' · '),
+                      ),
                       trailing: IconButton(
                         tooltip: 'Delete resume',
                         icon: const Icon(Icons.delete_outline),

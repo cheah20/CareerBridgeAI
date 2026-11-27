@@ -196,6 +196,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
     Widget mono(dynamic value) => Chip(
       label: Text(
         '${value ?? 'Not recorded'}',
+        softWrap: false,
         style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
       ),
     );
@@ -203,6 +204,11 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
       spacing: 6,
       runSpacing: 6,
       children: [
+        if (companies)
+          OutlinedButton(
+            onPressed: _busy ? null : () => _proof(row),
+            child: Text(waiting(row) ? 'Review' : 'View'),
+          ),
         if (waiting(row))
           for (final approve in [true, false])
             OutlinedButton(
@@ -272,20 +278,27 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                     ),
                     const SizedBox(width: 16),
                     if (!companies)
-                      DropdownButton<String>(
-                        value: _findingsFilter,
-                        items: const [
-                          DropdownMenuItem(value: 'all', child: Text('All')),
-                          DropdownMenuItem(
-                            value: 'has',
-                            child: Text('Has findings'),
+                      SizedBox(
+                        width: 160,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _findingsFilter,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Check findings',
                           ),
-                          DropdownMenuItem(
-                            value: 'none',
-                            child: Text('No findings'),
-                          ),
-                        ],
-                        onChanged: _filterFindings,
+                          items: const [
+                            DropdownMenuItem(value: 'all', child: Text('All')),
+                            DropdownMenuItem(
+                              value: 'has',
+                              child: Text('Has findings'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'none',
+                              child: Text('No findings'),
+                            ),
+                          ],
+                          onChanged: _filterFindings,
+                        ),
                       ),
                     const SizedBox(width: 12),
                     SizedBox(
@@ -303,22 +316,30 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                   ],
                 ),
                 if (!companies) ...[
-                  const Text('Prepared automatically'),
-                  const Text(
-                    'Zero findings means no implemented check triggered.',
+                  const SizedBox(height: 12),
+                  Text(
+                    'Prepared automatically · Zero findings means no implemented check triggered.',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: StatusPalette.mutedText),
                   ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () => _sortByFindings(true),
-                        child: const Text('Sort by check findings'),
-                      ),
-                      TextButton(
-                        onPressed: () => _sortByFindings(false),
-                        child: const Text('Reset to arrival order'),
-                      ),
-                    ],
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(
+                          value: true,
+                          label: Text('Sort by check findings'),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          label: Text('Reset to arrival order'),
+                        ),
+                      ],
+                      selected: {_sortFindings},
+                      onSelectionChanged: (value) =>
+                          _sortByFindings(value.single),
+                    ),
                   ),
                 ],
                 if (rows.isEmpty)
@@ -345,8 +366,8 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                       ];
                       final fractions = companies
                           ? (contact
-                                ? [0.20, 0.13, 0.12, 0.13, 0.13, 0.11, 0.18]
-                                : [0.23, 0.15, 0.15, 0.14, 0.12, 0.21])
+                                ? [0.13, 0.17, 0.10, 0.10, 0.19, 0.10, 0.21]
+                                : [0.19, 0.17, 0.13, 0.19, 0.11, 0.21])
                           : [0.25, 0.13, 0.28, 0.12, 0.22];
                       final usable = width - 20 - 12 * (headings.length - 1);
                       Widget cell(int index, Widget child) => SizedBox(
@@ -390,7 +411,14 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                                         cell(
                                           1,
                                           companies
-                                              ? mono(row['registration_no'])
+                                              ? FittedBox(
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  fit: BoxFit.scaleDown,
+                                                  child: mono(
+                                                    row['registration_no'],
+                                                  ),
+                                                )
                                               : text(row['location']),
                                         ),
                                       ),
@@ -453,12 +481,16 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                                         DataCell(
                                           cell(
                                             contact ? 4 : 3,
-                                            Text(
-                                              displayDate(
-                                                row['submitted_at'] ??
-                                                    row['created_at'],
-                                              ).replaceFirst(', ', '\n'),
-                                              softWrap: false,
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                displayDate(
+                                                  row['submitted_at'] ??
+                                                      row['created_at'],
+                                                ),
+                                                softWrap: false,
+                                              ),
                                             ),
                                           ),
                                         ),

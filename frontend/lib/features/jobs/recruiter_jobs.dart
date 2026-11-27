@@ -97,12 +97,14 @@ extension _RecruiterJobs on _RecruiterState {
         if (index > 0) const SizedBox(height: Gaps.card),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CardHeader(title: '${row['title']}'),
-                statusChip(row['status']),
+                CardHeader(
+                  title: '${row['title']}',
+                  status: statusChip(row['status']),
+                ),
                 const SizedBox(height: 12),
                 KeyFactsGrid(
                   facts: {
@@ -118,18 +120,40 @@ extension _RecruiterJobs on _RecruiterState {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    button(
+                      'Applicants',
+                      primary: ![
+                        'draft',
+                        'rejected',
+                        'closed',
+                      ].contains(row['status']),
+                      () =>
+                          context.go('/recruiter/applicants?job=${row['id']}'),
+                    ),
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Edit job',
+                        () => editJob(row as Map),
+                        enabled: ['draft', 'rejected'].contains(row['status']),
+                      ),
+                    if (row['status'] == 'published')
+                      button(
+                        'Close job',
+                        () => jobAction(row as Map, 'close'),
+                        enabled: row['status'] == 'published',
+                      ),
+                    if (row['status'] == 'draft')
+                      button(
+                        'Delete draft',
+                        () => jobAction(row as Map, 'delete'),
+                        enabled: row['status'] == 'draft',
+                      ),
                     if (['draft', 'published'].contains(row['status']))
                       button(
                         'Preview talent pool',
                         () => context.go(
                           '/recruiter/talent-pool?job=${row['id']}',
                         ),
-                      ),
-                    if (['draft', 'rejected'].contains(row['status']))
-                      button(
-                        'Edit job',
-                        () => editJob(row as Map),
-                        enabled: ['draft', 'rejected'].contains(row['status']),
                       ),
                     if (['draft', 'rejected'].contains(row['status']))
                       button(
@@ -144,28 +168,6 @@ extension _RecruiterJobs on _RecruiterState {
                           }
                         }),
                       ),
-                    if (row['status'] == 'published')
-                      button(
-                        'Close job',
-                        () => jobAction(row as Map, 'close'),
-                        enabled: row['status'] == 'published',
-                      ),
-                    if (row['status'] == 'draft')
-                      button(
-                        'Delete draft',
-                        () => jobAction(row as Map, 'delete'),
-                        enabled: row['status'] == 'draft',
-                      ),
-                    button(
-                      'Applicants',
-                      primary: ![
-                        'draft',
-                        'rejected',
-                        'closed',
-                      ].contains(row['status']),
-                      () =>
-                          context.go('/recruiter/applicants?job=${row['id']}'),
-                    ),
                     if (['draft', 'rejected'].contains(row['status']))
                       button(
                         'Submit for review',
