@@ -294,7 +294,7 @@ def applications(limit: Limit = 20, offset: Offset = 0, status: s.ApplicationSta
                "limit": str(limit), "offset": str(offset)}
     if status:
         filters["status"] = eq(status)
-    return [store.application_names(row) for row in db.select("applications", **filters)]
+    return [store.seeker_application(row) for row in db.select("applications", **filters)]
 
 
 @seeker.post("/applications", response_model=s.Application)

@@ -35,6 +35,7 @@ class UserChange(Input):
 class BugReport(Input):
     severity: Literal["low", "medium", "high", "critical"]
     description: str = Field(min_length=1, max_length=4000)
+    subject: str | None = Field(default=None, min_length=1, max_length=160)
 
 
 class Triage(Input):
@@ -103,12 +104,17 @@ def change_user(target: UUID, body: UserChange, user: Admin):
 
 @router.post("/bug-reports")
 def report_bug(body: BugReport, user: User):
-    return db.rpc("file_bug_report", actor=str(user.id), severity=body.severity, description=body.description)
+    fields = {"actor": str(user.id), "severity": body.severity, "description": body.description}
+    if body.subject is not None:
+        if not body.subject.strip() or not body.description.strip():
+            raise HTTPException(422, "Enter a subject and message.")
+        return db.rpc("file_bug_report_with_subject", **fields, subject=body.subject.strip())
+    return db.rpc("file_bug_report", **fields)
 
 
 @router.get("/bug-reports")
 def my_bugs(user: User):
-    return db.select("bug_reports", owner_id=db.eq(user.id), select="id,severity,description,status,created_at",
+    return db.select("bug_reports", owner_id=db.eq(user.id), select="id,severity,subject,description,status,created_at",
                      order="created_at.desc,id", limit="100")
 
 

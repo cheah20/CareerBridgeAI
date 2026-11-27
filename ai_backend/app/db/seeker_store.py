@@ -223,6 +223,13 @@ def get_mission(mission_id: str) -> dict | None:
         return None
     steps = db.select("mission_steps", mission_id=eq(row["id"]), order="n",
                       select="n,task,due,status,evidence,evidence_level")
+    pack = row.get("practice") or {}
+    if pack.get("state") == "ready":
+        row = dict(row, practice=dict(pack, skills=[
+            dict(item, tip=item.get("tip") or item.get("exercise") or
+                 f"Use a short example to explain how you practised {item['skill']} and what you learned.")
+            for item in pack["skills"]
+        ]))
     return dict(row, steps=steps)
 
 
@@ -247,6 +254,10 @@ _PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "education
 def get_profile() -> dict:
     row = db.one("seeker_profiles", user_id=eq(_uid()), select=",".join(_PROFILE_DEFAULTS))
     return {key: (row or {}).get(key, value) for key, value in _PROFILE_DEFAULTS.items()}
+
+
+def skill_coverage(required: list[str]) -> dict:
+    return db.rpc("seeker_skill_coverage", actor=_uid(), required=required)
 
 
 def save_profile(changes: dict) -> dict:

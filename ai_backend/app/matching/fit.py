@@ -65,7 +65,8 @@ def requirements_for(role: dict, level: str) -> list[tuple[str, float, str]]:
         for s in skills["market_core"] + skills["market_common"]:
             reqs.append((s["name"], s["by_level"].get(level, s["share"]), "market"))
     else:
-        reqs += [(name, 0.30, "essential") for name in skills["essential"][:10]]
+        reqs += [(item["name"] if isinstance(item, dict) else item, 0.30, "essential")
+                 for item in skills["essential"][:10]]
         reqs += [(name, 0.10, "optional") for name in skills["optional"][:5]]
     reqs += [(s["name"], s["weight"], "llm") for s in skills.get("llm_drafted", [])]
     tool_weight = 0.12 if reqs else 0.25

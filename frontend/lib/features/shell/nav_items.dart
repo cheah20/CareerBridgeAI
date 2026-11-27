@@ -118,6 +118,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       phase: 'Phase 3',
     ),
     NavItem(
+      path: '/seeker/twin',
+      label: 'Career digital twin',
+      icon: Icons.insights_outlined,
+      group: 'Grow',
+    ),
+    NavItem(
       path: '/seeker/support',
       label: 'Help & bug report',
       icon: Icons.support_agent_outlined,

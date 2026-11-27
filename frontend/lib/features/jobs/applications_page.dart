@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
+import '../seeker/fathiyah_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
 
@@ -91,184 +92,326 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) => JobDataView(
-    loading: busy,
-    error: error,
-    retry: selected == null ? load : () => open(selected!),
-    header: PageHeader(
-      kicker: selected == null ? 'Job seeker' : 'Applications',
-      title: selected == null
-          ? 'Applications'
-          : '${selected!['job_title'] ?? 'Job unavailable'}',
-      subtitle: selected == null
-          ? 'View your applications and reply to shared evidence requests.'
-          : 'Review the status history and any requests from the recruiter.',
-      trailing: selected == null
-          ? FilledButton(
-              onPressed: () => context.go('/seeker/jobs'),
-              child: const Text('Browse jobs'),
-            )
-          : OutlinedButton.icon(
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('Back to applications'),
-              onPressed: busy
-                  ? null
-                  : () {
-                      setState(() {
-                        selected = null;
-                        history = [];
-                        requests = [];
-                      });
-                      load();
-                    },
-            ),
-    ),
+  bool canWithdraw(Map row) =>
+      !['withdrawn', 'rejected', 'hired'].contains(row['status']);
+
+  Future<void> withdraw(Map row) async {
+    if (busy ||
+        !await confirmJobAction(
+          context,
+          'Withdraw application?',
+          'This withdraws your application from this job.',
+        )) {
+      return;
+    }
+    if (!mounted || busy) return;
+    await act(() async {
+      final data =
+          await ref
+                  .read(jobsApiProvider)
+                  .call(
+                    '/seeker/applications/${row['id']}/withdraw',
+                    method: 'POST',
+                  )
+              as Map;
+      if (!mounted) return;
+      final updated = {
+        ...row,
+        ...data,
+        'job_title': row['job_title'],
+        'company_name': row['company_name'],
+      };
+      setState(() {
+        rows = [
+          for (final item in rows) item['id'] == row['id'] ? updated : item,
+        ];
+        if (selected?['id'] == row['id']) selected = updated;
+      });
+    });
+    if (mounted && error == null && selected != null) await open(selected!);
+  }
+
+  Widget feedback(Map row) => Container(
+    padding: const EdgeInsets.all(SeekerColors.inset),
+    color: SeekerColors.soft,
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (selected == null) ...[
-          if (!busy && rows.isEmpty && error == null)
-            JobEmptyState(
-              title: 'You have no applications yet.',
-              message:
-                  'Browse jobs and choose a role you would like to apply for.',
-            ),
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0) const SizedBox(height: Gaps.card),
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                title: Text(
-                  '${row['job_title'] ?? 'Job unavailable'}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  '${row['company_name'] ?? 'Company unavailable'} · ${displayDate(row['applied_at'])}',
-                ),
-                trailing: statusChip(row['status']),
-                onTap: busy ? null : () => open(row as Map),
-              ),
-            ),
-          ],
-          const SizedBox(height: Gaps.card),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AvailableAction(
-                label: 'Previous',
-                onPressed: busy || offset == 0
-                    ? null
-                    : () {
-                        offset -= 20;
-                        load();
-                      },
-              ),
-              AvailableAction(
-                label: 'Next',
-                onPressed: busy || rows.length < 20
-                    ? null
-                    : () {
-                        offset += 20;
-                        load();
-                      },
-              ),
-            ],
-          ),
-        ] else ...[
-          Text('${selected!['company_name'] ?? 'Company unavailable'}'),
-          statusChip(selected!['status']),
-          const SizedBox(height: 12),
-          FactsCard(
-            facts: {
-              'Applied': displayDate(selected!['applied_at']),
-              if (selected!['interview_at'] != null) ...{
-                'Interview': displayDate(selected!['interview_at']),
-                if (selected!['interview_mode'] != null)
-                  'Interview mode': fieldLabel(selected!['interview_mode']),
-                'Interview place': selected!['interview_place'],
-                'Interview link': selected!['interview_link'],
-                'Interview note': selected!['interview_note'],
-              },
-            },
-          ),
-          const SizedBox(height: Gaps.card),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AvailableAction(
-              label: 'Withdraw application',
-              destructive: true,
-              onPressed:
-                  busy ||
-                      [
-                        'withdrawn',
-                        'rejected',
-                        'hired',
-                      ].contains(selected!['status'])
-                  ? null
-                  : () async {
-                      if (!await confirmJobAction(
-                        context,
-                        'Withdraw application?',
-                        'This withdraws your application from this job.',
-                      )) {
-                        return;
-                      }
-                      if (!mounted) return;
-                      await act(() async {
-                        final row = await ref
-                            .read(jobsApiProvider)
-                            .call(
-                              '/seeker/applications/${selected!['id']}/withdraw',
-                              method: 'POST',
-                            );
-                        if (mounted) setState(() => selected = row as Map);
-                      });
-                      if (mounted && error == null) await open(selected!);
-                    },
-            ),
-          ),
-          if (selected!['status'] == 'rejected' &&
-              selected!['rejection_advice'] != null)
-            Text('${selected!['rejection_advice']}'),
-          const SizedBox(height: 24),
-          const CardHeader(title: 'Status history'),
-          for (final row in history)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  statusChip(row['to_status']),
-                  const SizedBox(width: 8),
-                  Text(displayDate(row['changed_at'])),
-                ],
-              ),
-            ),
-          const SizedBox(height: 24),
-          const CardHeader(title: 'Evidence requests'),
-          if (requests.isEmpty) const Text('No evidence requests.'),
-          for (final r in requests)
-            ListTile(
-              title: Text('${r['draft']}'),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Shared: ${displayDate(r['shared_at'])}'),
-                  Text('${r['reply'] ?? 'Awaiting your response'}'),
-                ],
-              ),
-              trailing: AvailableAction(
-                label: 'Answer',
-                primary: true,
-                onPressed:
-                    busy || r['replied_at'] != null || r['shared_at'] == null
-                    ? null
-                    : () => reply(r as Map),
-              ),
-            ),
+        if (row['rejection_reason'] != null)
+          Text('Reason: ${fieldLabel(row['rejection_reason'])}'),
+        if (row['rejection_advice'] != null) ...[
+          const Text('Helpful tip'),
+          FathiyahMuted('${row['rejection_advice']}'),
         ],
       ],
+    ),
+  );
+
+  Widget applicationStatus(Map row) {
+    final (color, fill) = switch (row['status']) {
+      'under_review' => (SeekerColors.amber, SeekerColors.amberFill),
+      'interview' => (SeekerColors.accent, SeekerColors.blueFill),
+      'rejected' => (SeekerColors.red, SeekerColors.redFill),
+      'hired' => (SeekerColors.green, SeekerColors.greenFill),
+      _ => (SeekerColors.muted, SeekerColors.soft),
+    };
+    return seekerTag(fieldLabel(row['status']), color, fill);
+  }
+
+  @override
+  Widget build(BuildContext context) => FathiyahFrame(
+    child: JobDataView(
+      loading: busy,
+      error: error,
+      retry: selected == null ? load : () => open(selected!),
+      header: PageHeader(
+        kicker: selected == null ? '' : 'Applications',
+        title: selected == null
+            ? 'My Applications'
+            : '${selected!['job_title'] ?? 'Job unavailable'}',
+        subtitle: selected == null
+            ? 'Track your job applications and check their latest status.'
+            : 'Review the status history and any requests from the recruiter.',
+        trailing: selected == null
+            ? FilledButton(
+                onPressed: () => context.go('/seeker/jobs'),
+                child: const Text('Browse jobs'),
+              )
+            : OutlinedButton.icon(
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Back to applications'),
+                onPressed: busy
+                    ? null
+                    : () {
+                        setState(() {
+                          selected = null;
+                          history = [];
+                          requests = [];
+                        });
+                        load();
+                      },
+              ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (selected == null) ...[
+            if (!busy && rows.isEmpty && error == null)
+              JobEmptyState(
+                title: 'You have no applications yet.',
+                message: 'Browse jobs and choose a role you would like to apply for.',
+              ),
+            if (rows.isNotEmpty) ...[
+              if (offset > 0 || rows.length == 20)
+                const FathiyahMuted('Summary for this page'),
+              Wrap(
+                spacing: SeekerColors.gap,
+                runSpacing: SeekerColors.gap,
+                children: [
+                  for (final (label, status) in const [
+                    ('Total Applications', null),
+                    ('Under Review', 'under_review'),
+                    ('Interview', 'interview'),
+                    ('Rejected', 'rejected'),
+                  ])
+                    SizedBox(
+                      width: 180,
+                      child: FathiyahCard(
+                        title: label,
+                        children: [
+                          Text(
+                            '${status == null ? rows.length : rows.where((r) => r['status'] == status).length}',
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Gaps.card),
+              FathiyahCard(
+                title: 'Application History',
+                children: [
+                  const FathiyahMuted(
+                    'View your submitted applications and their current status.',
+                  ),
+                  LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: constraints.maxWidth,
+                        ),
+                        child: DataTable(
+                          headingRowColor: const WidgetStatePropertyAll(
+                            SeekerColors.soft,
+                          ),
+                          columns: [
+                            for (final label in const [
+                              'Job Title',
+                              'Company',
+                              'Date Applied',
+                              'Status',
+                              'Action',
+                            ])
+                              DataColumn(label: Text(label)),
+                          ],
+                          rows: [
+                            for (final row in rows.cast<Map>())
+                              DataRow(
+                                cells: [
+                                  DataCell(
+                                    Text(
+                                      '${row['job_title'] ?? 'Job unavailable'}',
+                                    ),
+                                    onTap: busy ? null : () => open(row),
+                                  ),
+                                  DataCell(
+                                    Text(
+                                      '${row['company_name'] ?? 'Company unavailable'}',
+                                    ),
+                                  ),
+                                  DataCell(
+                                    Text(displayDate(row['applied_at'])),
+                                  ),
+                                  DataCell(applicationStatus(row)),
+                                  DataCell(
+                                    canWithdraw(row)
+                                        ? OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: SeekerColors.red,
+                                            ),
+                                            onPressed: busy
+                                                ? null
+                                                : () => withdraw(row),
+                                            child: const Text('Withdraw'),
+                                          )
+                                        : const FathiyahMuted('Not available'),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (rows.any((row) => row['status'] == 'rejected')) ...[
+                const SizedBox(height: Gaps.card),
+                FathiyahCard(
+                  title: 'Application Feedback',
+                  children: [
+                    const FathiyahMuted(
+                      'Feedback from employers can help you prepare for future opportunities.',
+                    ),
+                    for (final row
+                        in rows
+                            .where((r) => r['status'] == 'rejected')
+                            .cast<Map>()) ...[
+                      Text(
+                        '${row['job_title'] ?? 'Job unavailable'} · ${row['company_name'] ?? 'Company unavailable'}',
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: applicationStatus(row),
+                      ),
+                      feedback(row),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+            const SizedBox(height: Gaps.card),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                AvailableAction(
+                  label: 'Previous',
+                  onPressed: busy || offset == 0
+                      ? null
+                      : () {
+                          offset -= 20;
+                          load();
+                        },
+                ),
+                AvailableAction(
+                  label: 'Next',
+                  onPressed: busy || rows.length < 20
+                      ? null
+                      : () {
+                          offset += 20;
+                          load();
+                        },
+                ),
+              ],
+            ),
+          ] else ...[
+            Text('${selected!['company_name'] ?? 'Company unavailable'}'),
+            statusChip(selected!['status']),
+            const SizedBox(height: 12),
+            FactsCard(
+              facts: {
+                'Applied': displayDate(selected!['applied_at']),
+                if (selected!['interview_at'] != null) ...{
+                  'Interview': displayDate(selected!['interview_at']),
+                  if (selected!['interview_mode'] != null)
+                    'Interview mode': fieldLabel(selected!['interview_mode']),
+                  'Interview place': selected!['interview_place'],
+                  'Interview link': selected!['interview_link'],
+                  'Interview note': selected!['interview_note'],
+                },
+              },
+            ),
+            const SizedBox(height: Gaps.card),
+            if (canWithdraw(selected!))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AvailableAction(
+                  label: 'Withdraw application',
+                  destructive: true,
+                  onPressed: busy ? null : () => withdraw(selected!),
+                ),
+              ),
+            if (selected!['status'] == 'rejected') feedback(selected!),
+            const SizedBox(height: 24),
+            const CardHeader(title: 'Status history'),
+            for (final row in history)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    statusChip(row['to_status']),
+                    const SizedBox(width: 8),
+                    Text(displayDate(row['changed_at'])),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 24),
+            const CardHeader(title: 'Evidence requests'),
+            if (requests.isEmpty) const Text('No evidence requests.'),
+            for (final r in requests)
+              ListTile(
+                title: Text('${r['draft']}'),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Shared: ${displayDate(r['shared_at'])}'),
+                    Text('${r['reply'] ?? 'Awaiting your response'}'),
+                  ],
+                ),
+                trailing: AvailableAction(
+                  label: 'Answer',
+                  primary: true,
+                  onPressed:
+                      busy || r['replied_at'] != null || r['shared_at'] == null
+                      ? null
+                      : () => reply(r as Map),
+                ),
+              ),
+          ],
+        ],
+      ),
     ),
   );
 }

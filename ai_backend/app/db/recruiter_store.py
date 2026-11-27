@@ -77,14 +77,20 @@ def job(job_id, company=None, public=False):
     return job_company_name(row) if public else row
 
 
+def seeker_application(row):
+    from app.services.rejection import ADVICE
+
+    row = dict(row)
+    if row["status"] == "rejected":
+        row["rejection_advice"] = ADVICE.get(row.get("rejection_reason"))
+    return application_names(row)
+
+
 def application(application_id, company=None):
     if company is None:
-        from app.services.rejection import ADVICE
-
-        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()),
-                                  select=APPLICATION_COLUMNS + ",jobs(title,companies(name))")))
-        row["rejection_advice"] = ADVICE.get(row.get("rejection_reason")) if row["status"] == "rejected" else None
-        return application_names(row)
+        return seeker_application(required(db.one(
+            "applications", id=eq(application_id), seeker_id=eq(uid()),
+            select=APPLICATION_COLUMNS + ",jobs(title,companies(name))")))
     membership(company)
     row = required(db.one("applications", id=eq(application_id), **{"jobs.company_id": eq(company)},
                           select=APPLICATION_COLUMNS + ",jobs!inner(company_id)"))

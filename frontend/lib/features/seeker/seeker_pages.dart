@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../../core/widgets/redesign_parts.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +10,8 @@ import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../jobs/job_widgets.dart';
 import 'seeker_api.dart';
+
+export 'mission_page.dart';
 
 class ResumeProfilePage extends ConsumerStatefulWidget {
   const ResumeProfilePage({super.key});
@@ -414,173 +414,6 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
       ],
     );
   }
-}
-
-class MissionPage extends ConsumerStatefulWidget {
-  const MissionPage({super.key, this.interview = false});
-  final bool interview;
-
-  @override
-  ConsumerState<MissionPage> createState() => _MissionPageState();
-}
-
-class _MissionPageState extends ConsumerState<MissionPage> {
-  bool busy = false;
-  String? message;
-
-  Future<void> done(String path, Map<String, dynamic> body) async {
-    setState(() {
-      busy = true;
-      message = null;
-    });
-    try {
-      await ref
-          .read(seekerApiProvider)
-          .request(path, method: 'POST', body: body);
-    } catch (error) {
-      if (mounted) setState(() => message = '$error');
-    }
-    ref.invalidate(missionsProvider);
-    if (mounted) setState(() => busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PageHeader(
-        kicker: 'Your confirmed plans',
-        title: widget.interview ? 'Interview prep' : 'Learning roadmap',
-        subtitle: widget.interview
-            ? 'Practise questions and exercises from your confirmed plans.'
-            : 'Track the learning steps you chose in your confirmed plans.',
-        trailing: AvailableAction(
-          label: 'Refresh',
-          onPressed: busy ? null : () => ref.invalidate(missionsProvider),
-        ),
-      ),
-      if (message != null) Text(message!),
-      ref
-          .watch(missionsProvider)
-          .when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) =>
-                RetryMessage('$e', () => ref.invalidate(missionsProvider)),
-            data: (rows) => Column(
-              children: [
-                if (rows.isEmpty)
-                  const JobEmptyState(
-                    title: 'Confirm a plan with your coach to get started.',
-                    message: 'Your confirmed plans appear here.',
-                  ),
-                for (final mission in rows)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: Gaps.card),
-                    child: GlassCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          CardHeader(
-                            title: mission['goal'] as String,
-                            status: mission['status'] == 'active'
-                                ? const StatusChip(label: 'Active')
-                                : null,
-                          ),
-                          KeyFactsGrid(
-                            facts: {'Target role': mission['target_role']},
-                          ),
-                          if (!widget.interview)
-                            for (final step in mission['steps'] as List)
-                              Material(
-                                type: MaterialType.transparency,
-                                child: ListTile(
-                                  title: Text(step['task'] as String),
-                                  subtitle: Text(
-                                    step['due'] == null
-                                        ? 'No date'
-                                        : 'Due: ${displayDate(step['due'])}',
-                                  ),
-                                  trailing: step['status'] == 'done'
-                                      ? const StatusChip(label: 'Done')
-                                      : OutlinedButton(
-                                          style: OutlinedButton.styleFrom(
-                                            minimumSize: const Size(0, 32),
-                                          ),
-                                          onPressed:
-                                              busy ||
-                                                  mission['status'] != 'active'
-                                              ? null
-                                              : () => done(
-                                                  '/missions/${mission['id']}/steps/${step['n']}/done',
-                                                  {
-                                                    'version':
-                                                        mission['steps_version'],
-                                                  },
-                                                ),
-                                          child: const Text('Mark done'),
-                                        ),
-                                ),
-                              ),
-                          if (widget.interview) ...[
-                            if (mission['practice']['state'] != 'ready')
-                              const Text(
-                                'Your practice pack is being prepared. You can review your resume or continue your learning steps, then refresh here.',
-                              ),
-                            if (mission['practice']['state'] == 'ready') ...[
-                              Text(
-                                mission['practice']['receipt']?['model_used'] ==
-                                        true
-                                    ? 'AI-assisted preparation'
-                                    : 'Prepared automatically',
-                              ),
-                              for (final skill
-                                  in mission['practice']['skills'] as List)
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      skill['skill'] as String,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
-                                    ),
-                                    for (final question
-                                        in skill['questions'] as List)
-                                      Padding(
-                                        padding: const EdgeInsets.all(8),
-                                        child: Text('$question'),
-                                      ),
-                                    if (skill['exercise'] != null)
-                                      Text('${skill['exercise']}'),
-                                    TextButton(
-                                      onPressed:
-                                          busy ||
-                                              skill['practised_at'] != null ||
-                                              mission['status'] != 'active'
-                                          ? null
-                                          : () => done(
-                                              '/agents/missions/${mission['id']}/practice/${Uri.encodeComponent(skill['skill'] as String)}/done',
-                                              {},
-                                            ),
-                                      child: Text(
-                                        skill['practised_at'] != null
-                                            ? 'Practised'
-                                            : 'Mark practised',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                            ],
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-    ],
-  );
 }
 
 class RetryMessage extends StatelessWidget {

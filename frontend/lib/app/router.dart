@@ -27,6 +27,8 @@ import '../features/recruiter/company_profile_page.dart';
 import '../features/recruiter/job_form_page.dart';
 import '../features/recruiter/job_posts_page.dart';
 import '../features/recruiter/recruiter_overview_page.dart';
+import '../features/seeker/digital_twin_page.dart';
+import '../features/seeker/seeker_support_page.dart';
 import '../features/seeker/seeker_overview_page.dart';
 import '../features/seeker/seeker_pages.dart';
 import '../features/testing/logbook_page.dart';
@@ -232,7 +234,11 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/seeker/resume' => const ResumeProfilePage(),
     '/seeker/roadmap' => const MissionPage(),
     '/seeker/interview' => const MissionPage(interview: true),
-    '/seeker/analyse' => const ResumeAnalysisPage(),
+    '/seeker/analyse' => ResumeAnalysisPage(
+      key: ValueKey(state.uri.queryParameters['role']),
+      initialRole: state.uri.queryParameters['role'],
+    ),
+    '/seeker/twin' => const DigitalTwinPage(),
     '/seeker/logbook' => const LogbookPage(),
     '/admin/users' => const AdminWorkspace(
       page: 'users',
@@ -253,7 +259,7 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/admin/reviews' => const AdminWorkspace(page: 'reviews'),
     '/admin/trace' => const AdminWorkspace(page: 'trace'),
     '/admin/models' => const AdminWorkspace(page: 'models'),
-    '/seeker/support' ||
+    '/seeker/support' => const SeekerSupportPage(),
     '/recruiter/support' ||
     '/admin/support' => const AccountControls(page: 'support'),
     '/seeker/settings' ||

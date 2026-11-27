@@ -89,6 +89,13 @@ class FakeSupabase:
             self.tables["resumes"].remove(row)
             self.tables["resume_analyses"][:] = [r for r in self.tables["resume_analyses"] if r["id"] not in analyses]
             return True
+        if name == "seeker_skill_coverage":
+            row = next((r for r in self.tables["seeker_profiles"] if r["user_id"] == a["actor"]), {})
+            owned = {name.strip(" ").lower() for name in row.get("skills", [])}
+            return {
+                "matched": [name for name in a["required"] if name.strip(" ").lower() in owned],
+                "missing": [name for name in a["required"] if name.strip(" ").lower() not in owned],
+            }
         if name == "save_seeker_profile":
             row = next((r for r in self.tables["seeker_profiles"] if r["user_id"] == a["actor"]), None)
             if row is None:
@@ -540,6 +547,7 @@ def test_a_seeker_can_finish_the_saved_resume_and_practice_journey(api):
 def routes(task_id, entry_id, run_id, mission_id, resume_id):
     return [
         ("GET", "/seeker/catalog", None),
+        ("GET", "/seeker/twin/data-analyst", None),
         ("POST", "/seeker/tasks", None),
         ("GET", f"/seeker/tasks/{task_id}", None),
         ("GET", "/seeker/usage", None),
@@ -591,7 +599,8 @@ def test_every_foreign_id_is_missing_and_other_users_lists_are_empty(api):
     resume = api.db.tables["resumes"][0]
     before = copy.deepcopy(api.db.tables)
     for method, path, body in routes(task["id"], task["entry_id"], run["id"], mission["id"], resume["id"]):
-        if path in {"/seeker/catalog", "/seeker/tasks", "/seeker/usage", "/seeker/logbook", "/seeker/resumes", "/seeker/missions", "/seeker/profile"}:
+        if path in {"/seeker/catalog", "/seeker/tasks", "/seeker/usage", "/seeker/logbook", "/seeker/resumes", "/seeker/missions", "/seeker/profile",
+                    "/seeker/twin/data-analyst"}:
             continue
         response = request(api, method, path, actor=api.b, json=body)
         assert response.status_code == 404, (method, path, response.text)
@@ -1181,3 +1190,18 @@ def test_delete_dependency_is_a_store_exception_not_an_http_error(api):
     with scope.use(scope.Scope(api.a, "job_seeker")):
         with pytest.raises(db.Refused):
             seeker_store.delete_resume(resume["id"])
+
+
+def test_twin_uses_only_the_signed_in_seekers_saved_skills(api):
+    api.db.add("seeker_profiles", {"user_id": api.b, "skills": ["Python"]})
+    api.db.add("seeker_profiles", {"user_id": api.a, "skills": [" sql ", "SQL", "unlisted"]})
+    path = "/seeker/twin/data-analyst"
+    assert request(api, "GET", path).json() == {
+        "matched": ["SQL"], "missing": ["Python", "Statistics", "Excel", "Tableau"],
+    }
+    assert request(api, "GET", path, api.b).json()["matched"] == ["Python"]
+    assert request(api, "GET", path, api.recruiter).status_code == 403
+    assert api.client.get(path).status_code == 401
+    assert request(api, "GET", "/seeker/twin/unknown").status_code == 404
+    api.db.down = True
+    assert request(api, "GET", path).status_code == 503

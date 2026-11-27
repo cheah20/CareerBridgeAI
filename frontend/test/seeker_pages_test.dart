@@ -192,8 +192,8 @@ void main() {
   for (final (title, page) in <(String, Widget)>[
     ('Welcome back', const SeekerOverviewPage()),
     ('Resume profile', const ResumeProfilePage()),
-    ('Learning roadmap', const MissionPage()),
-    ('Interview prep', const MissionPage(interview: true)),
+    ('Your Learning Roadmap', const MissionPage()),
+    ('Interview Practice Questions', const MissionPage(interview: true)),
   ]) {
     testWidgets('$title fits beside the sidebar at 1280 pixels', (
       tester,
@@ -342,10 +342,14 @@ void main() {
     final api = FakeSeekerApi();
     await showPage(tester, api, const MissionPage());
     expect(find.text('Build a query'), findsOneWidget);
-    await tester.tap(find.text('Mark done'));
+    await tester.ensureVisible(find.text('Build a query'));
+    await tester.tap(find.text('Build a query'));
     await tester.pumpAndSettle();
     expect(api.writes.single['path'], '/missions/mission/steps/1/done');
-    expect(find.text('Done'), findsOneWidget);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
   });
 
   testWidgets('practice displays questions and records practice', (

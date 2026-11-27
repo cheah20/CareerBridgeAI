@@ -20,10 +20,12 @@ class ResumeAnalysisPage extends ConsumerStatefulWidget {
   const ResumeAnalysisPage({
     super.key,
     this.scan = false,
+    this.initialRole,
     this.photoPicker = pickPhoto,
   });
 
   final bool scan;
+  final String? initialRole;
   final Future<({String name, Uint8List bytes})?> Function(bool) photoPicker;
 
   @override
@@ -35,6 +37,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   Uint8List? _bytes;
   String? _field;
   String? _roleId;
+  bool _initialRoleApplied = false;
   String _level = 'junior';
   bool _useLlm = false;
   bool _busy = false;
@@ -160,7 +163,6 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final catalog = ref.watch(catalogProvider);
-    final ready = _bytes != null && _roleId != null && !_busy;
 
     final form = GlassCard(
       child: catalog.when(
@@ -180,6 +182,17 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
           ],
         ),
         data: (cat) {
+          if (!_initialRoleApplied) {
+            _initialRoleApplied = true;
+            for (final field in cat.fields) {
+              if (field.roles.any((role) => role.id == widget.initialRole)) {
+                _field = field.name;
+                _roleId = widget.initialRole;
+                break;
+              }
+            }
+          }
+          final ready = _bytes != null && _roleId != null && !_busy;
           final roles = cat.fields
               .where((f) => f.name == _field)
               .expand((f) => f.roles)

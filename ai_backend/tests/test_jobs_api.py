@@ -791,6 +791,9 @@ def test_rejection_requires_fixed_reason_and_stays_with_owner(journey):
     response = call("GET", f"/seeker/applications/{a}", "job_seeker")
     assert response.json()["rejection_advice"] == ADVICE["skills"]
     assert response.json()["rejection_reason"] == "skills"
+    listing = call("GET", "/seeker/applications", "job_seeker").json()
+    assert [(row["rejection_reason"], row["rejection_advice"]) for row in listing] == [
+        ("skills", ADVICE["skills"])]
     assert call("GET", f"/seeker/applications/{a}", "other").status_code == 404
     assert call("PUT", path, json=body).status_code == 400
     history = database.tables["application_status_history"]

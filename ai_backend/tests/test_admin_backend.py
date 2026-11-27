@@ -66,8 +66,10 @@ class Gateway:
                 target["status"] = "disabled" if a["action"] == "disable" else "active"
             self.audit.append((actor, a["target"], a["action"]))
             return {"saved": True}
-        if name == "file_bug_report":
+        if name in {"file_bug_report", "file_bug_report_with_subject"}:
             row = {"id": uid(), "owner_id": actor, "severity": a["severity"], "description": a["description"], "status": "open"}
+            if name == "file_bug_report_with_subject":
+                row["subject"] = a["subject"]
             self.bugs.append(row)
             return row
         if name == "triage_bug_report":
@@ -620,3 +622,15 @@ def test_deletion_status_never_falls_back_to_local_data(api, monkeypatch):
 
     monkeypatch.setattr(db, "_send", unavailable)
     assert api.request("GET", "/account/deletion-request", "job_seeker").status_code == 503
+
+
+def test_report_subject_is_separate_and_owned(api):
+    body = {"severity": "medium", "subject": "  Resume upload  ", "description": "The upload did not finish."}
+    response = api.request("POST", "/bug-reports", "job_seeker", json=body)
+    assert response.status_code == 200
+    assert response.json()["subject"] == "Resume upload"
+    assert response.json()["description"] == body["description"]
+    assert api.request("GET", "/bug-reports", "job_seeker").json() == [response.json()]
+    assert api.request("GET", "/bug-reports", "recruiter").json() == []
+    assert api.request("POST", "/bug-reports", "job_seeker", json={**body, "subject": " "}).status_code == 422
+    assert api.request("POST", "/bug-reports", "job_seeker", json={**body, "description": " "}).status_code == 422

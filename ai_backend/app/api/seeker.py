@@ -9,6 +9,8 @@ from app.api import agents, testing
 from app.core import scope
 from app.core.security import require_role
 from app.db import seeker_store
+from app.matching.fit import requirements_for
+from app.matching.roles import load_roles
 from app.schemas.user import CurrentUser, UserRole
 
 
@@ -107,6 +109,15 @@ def step_done(mission_id: str, n: int, body: StepDone) -> dict:
 @router.get("/profile")
 def profile() -> dict:
     return seeker_store.get_profile()
+
+
+@router.get("/twin/{role_id}")
+def twin(role_id: str) -> dict:
+    role = next((item for item in load_roles() if item["id"] == role_id), None)
+    if role is None:
+        raise HTTPException(404, "Target job not found.")
+    required = [name for name, _, _ in requirements_for(role, "junior")]
+    return seeker_store.skill_coverage(required)
 
 
 @router.put("/profile")

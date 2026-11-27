@@ -127,13 +127,35 @@ def test_write_refusals(catalog, method, table, params, body):
         write_query(catalog, table, method, params, body)
 
 
+def test_rpc_allowlist_matches_reviewed_names():
+    assert RPCS == set("""
+    admin_change_user admin_maintenance admin_read apply_admin_rule
+    apply_to_job approve_application_request auto_report_allowed backup_counts
+    change_application_status claim_agent_task claim_application_emails claim_helper_digest_mail
+    complete_agent_task complete_mission_step complete_practice_skill complete_resume_upload
+    confirm_coach_plan contact_preparation_allowed delete_seeker_resume deliver_recruiter_notifications
+    draft_preparation_request edit_admin_rule edit_helper_preference enqueue_helper_drafts
+    enqueue_job_scout file_bug_report file_bug_report_with_subject finish_application_email
+    finish_helper_digest_mail helper_oversight manage_company_job notify_patrol_rule_required
+    pending_auto_reports pending_helper_notice_owners prepare_helper_digests prepare_helper_nudges
+    publish_helper_notice queue_application_email read_admin_agent_traces read_applicant_names
+    read_company_auto_reports read_helper_drafts read_helper_today read_recruiter_notifications
+    read_seeker_notifications recommended_jobs record_company_proof_view record_model_change
+    reject_application rejection_trends reply_application_request request_account_deletion
+    reserve_resume retry_agent_task review_checked_job review_company
+    save_application_request save_coach_run save_company_job save_company_profile
+    save_recruitment_run save_seeker_profile scout_task_source seeker_email_settings
+    seeker_reminder_settings seeker_skill_coverage set_company_auto_reports set_company_proof
+    set_job_helper_settings share_application_request start_application_preparation submit_company_job
+    talent_pool triage_bug_report undo_helper_preference withdraw_application
+    """.split())
+
+
 @pytest.mark.parametrize("name", ["unknown", "pg_sleep", "apply_to_job;drop table jobs"])
 def test_rpc_allowlist_does_not_expand(name):
     catalog = RpcCatalog.__new__(RpcCatalog)
-    catalog.functions = {}
-    assert len(RPCS) == 74
-    assert {"read_applicant_names", "talent_pool"} <= RPCS
-    with pytest.raises(Refused):
+    catalog.functions = {name: ([], 0, False, False, False)}
+    with pytest.raises(Refused, match="^unsupported_rpc$"):
         catalog.query(name, {})
 
 
