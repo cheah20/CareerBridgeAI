@@ -199,9 +199,28 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
                     const FathiyahMuted('No target jobs are available yet.'),
                   ];
                 }
+                final plans = ref.watch(missionsProvider);
+                final profile = ref.watch(profileProvider);
+                final latest = plans.value?.whereType<Map>().firstOrNull;
+                final target = latest?['target_role'] as String?;
+                final targetTitle = target?.trim().toLowerCase();
+                final plannedRole = roles
+                    .where(
+                      (item) =>
+                          item.id == target ||
+                          item.title.toLowerCase() == targetTitle,
+                    )
+                    .firstOrNull;
+                final headline = (profile.value?['headline'] as String?)
+                    ?.trim()
+                    .toLowerCase();
+                final profileRole = roles
+                    .where((item) => item.title.toLowerCase() == headline)
+                    .firstOrNull;
                 final role = roles.any((item) => item.id == selected)
-                    ? selected!
-                    : roles.first.id;
+                    ? selected
+                    : plannedRole?.id ??
+                          (plans.isLoading ? null : profileRole?.id);
                 return [
                   FathiyahCard(
                     title: 'Select Your Target Job',
@@ -212,6 +231,7 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
                       DropdownButtonFormField<String>(
                         key: ValueKey(role),
                         initialValue: role,
+                        hint: const Text('Choose a target job'),
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Target Job',
@@ -227,21 +247,22 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
                       ),
                     ],
                   ),
-                  ...ref
-                      .watch(_coverageProvider(role))
-                      .when(
-                        loading: () => [const LinearProgressIndicator()],
-                        error: (_, _) => [
-                          TextButton(
-                            onPressed: () =>
-                                ref.invalidate(_coverageProvider(role)),
-                            child: const Text(
-                              'Skill coverage is unavailable. Try again',
+                  if (role != null)
+                    ...ref
+                        .watch(_coverageProvider(role))
+                        .when(
+                          loading: () => [const LinearProgressIndicator()],
+                          error: (_, _) => [
+                            TextButton(
+                              onPressed: () =>
+                                  ref.invalidate(_coverageProvider(role)),
+                              child: const Text(
+                                'Skill coverage is unavailable. Try again',
+                              ),
                             ),
-                          ),
-                        ],
-                        data: (data) => coverage(role, data),
-                      ),
+                          ],
+                          data: (data) => coverage(role, data),
+                        ),
                 ];
               },
             ),

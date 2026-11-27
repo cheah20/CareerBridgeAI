@@ -54,6 +54,12 @@ ThemeData buildAppTheme(GlassTokens t) {
     fontFamily: appFont,
   );
 
+  final bodyStyle = text.bodyLarge?.copyWith(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    height: 1.5,
+  );
+
   final pillShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(10),
   );
@@ -78,11 +84,8 @@ ThemeData buildAppTheme(GlassTokens t) {
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
       ),
-      titleMedium: text.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        fontSize: 20,
-      ),
-      bodyLarge: text.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
+      titleMedium: bodyStyle,
+      bodyLarge: bodyStyle,
       bodyMedium: text.bodyMedium?.copyWith(
         color: t.textSub,
         fontSize: 16,

@@ -168,7 +168,7 @@ class _ResumeCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Submitted resume',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.sectionHeading,
                 ),
               ),
               StatusChip(label: 'Shared with you'),

@@ -89,7 +89,7 @@ extension _RecruiterApplicants on _RecruiterState {
           mainFlex: 7,
           sideFlex: 3,
           main: ReviewDataTable(
-            columnSpacing: 12,
+            columnSpacing: 8,
             headings: [
               'Applicant',
               'Applied',
@@ -117,7 +117,7 @@ extension _RecruiterApplicants on _RecruiterState {
               for (final a in applicants)
                 [
                   SizedBox(
-                    width: 140,
+                    width: 144,
                     child: InkWell(
                       onTap: () => _selectApplicant(a as Map),
                       child: NameCell(
@@ -131,7 +131,7 @@ extension _RecruiterApplicants on _RecruiterState {
                   statusChip(a['status']),
                   if (widget.page == 'interviews')
                     SizedBox(
-                      width: 174,
+                      width: 144,
                       child: Text(
                         (a['interview'] as Map?)?['interview_at'] == null
                             ? 'Not scheduled'
@@ -140,7 +140,7 @@ extension _RecruiterApplicants on _RecruiterState {
                     )
                   else
                     SizedBox(
-                      width: 120,
+                      width: 144,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,7 +176,7 @@ extension _RecruiterApplicants on _RecruiterState {
                       const SizedBox(height: 16),
                       Text(
                         '${selected['applicant_name'] ?? 'Applicant unavailable'}',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.sectionHeading,
                       ),
                       const SizedBox(height: 8),
                       Align(

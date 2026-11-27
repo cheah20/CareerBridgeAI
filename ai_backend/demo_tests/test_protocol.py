@@ -129,7 +129,7 @@ def test_write_refusals(catalog, method, table, params, body):
 
 def test_rpc_allowlist_matches_reviewed_names():
     assert RPCS == set("""
-    admin_change_user admin_maintenance admin_read apply_admin_rule
+    admin_change_user admin_maintenance admin_read search_admin_users apply_admin_rule
     apply_to_job approve_application_request auto_report_allowed backup_counts
     change_application_status claim_agent_task claim_application_emails claim_helper_digest_mail
     complete_agent_task complete_mission_step complete_practice_skill complete_resume_upload

@@ -77,12 +77,15 @@ extension _AdminStandingRules on _AdminWorkspaceState {
   Widget _rules(List rows) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text('Current rules'),
+      Text('Current rules', style: Theme.of(context).textTheme.sectionHeading),
       for (final row in rows.whereType<Map>().where(
         (row) => !_expired(row),
       )) ...[const SizedBox(height: Gaps.card), _ruleRecord(row)],
       const SizedBox(height: Gaps.card),
-      const Text('Expired or expiry unavailable'),
+      Text(
+        'Expired or expiry unavailable',
+        style: Theme.of(context).textTheme.sectionHeading,
+      ),
       for (final row in rows.whereType<Map>().where(_expired)) ...[
         const SizedBox(height: Gaps.card),
         _ruleRecord(row),

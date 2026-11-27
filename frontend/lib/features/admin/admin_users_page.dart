@@ -13,6 +13,7 @@ enum _Role {
 
   const _Role(this.label);
   final String label;
+  String get value => this == seeker ? 'job_seeker' : name;
 }
 
 class _User {
@@ -71,11 +72,17 @@ class AdminUsersPage extends StatefulWidget {
   const AdminUsersPage({
     super.key,
     this.rows,
+    this.totals,
+    this.onSearch,
+    this.onRoleFilter,
     this.onChange,
     this.busy = false,
   });
 
   final List<Map>? rows;
+  final Map? totals;
+  final ValueChanged<String>? onSearch;
+  final ValueChanged<String?>? onRoleFilter;
   final void Function(Map row, String action, String? role)? onChange;
   final bool busy;
 
@@ -195,12 +202,15 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    final shown = _shown;
+    final sample = widget.rows == null;
+    final shown = sample ? _shown : _users;
     final pages = (shown.length / _pageSize).ceil().clamp(1, 1 << 20);
     final page = _page.clamp(0, pages - 1);
     final start = page * _pageSize;
-    final slice = shown.skip(start).take(_pageSize).toList();
-    int count(bool Function(_User) test) => _users.where(test).length;
+    final slice = sample ? shown.skip(start).take(_pageSize).toList() : shown;
+    String count(String key, bool Function(_User) test) => sample
+        ? '${_users.where(test).length}'
+        : '${widget.totals?[key] ?? '…'}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -215,19 +225,23 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
         StatStrip(
           items: [
             StatItem(
-              widget.rows == null ? 'Total users' : 'Loaded users',
-              '${_users.length}',
-              widget.rows == null ? 'All accounts' : 'On this server page',
+              'Total users',
+              count('users', (_) => true),
+              'All accounts',
             ),
-            StatItem('Active', '${count((u) => u.active)}', 'Can log in'),
+            StatItem(
+              'Active',
+              count('active_users', (u) => u.active),
+              'Can log in',
+            ),
             StatItem(
               'Recruiters',
-              '${count((u) => u.role == _Role.recruiter)}',
+              count('recruiters', (u) => u.role == _Role.recruiter),
               'Employer accounts',
             ),
             StatItem(
               'Admins',
-              '${count((u) => u.role == _Role.admin)}',
+              count('admins', (u) => u.role == _Role.admin),
               'Granted by the developer',
             ),
           ],
@@ -243,16 +257,20 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   Expanded(
                     child: TextField(
                       key: const Key('user-search'),
+                      maxLength: sample ? null : 160,
                       decoration: InputDecoration(
-                        labelText: widget.rows == null
+                        labelText: sample
                             ? 'Search by name or email'
-                            : 'Search loaded accounts by name',
+                            : 'Search by name',
+                        counterText: '',
                         prefixIcon: Icon(Icons.search),
                       ),
-                      onChanged: (v) => setState(() {
-                        _query = v;
-                        _page = 0;
-                      }),
+                      onChanged:
+                          widget.onSearch ??
+                          (v) => setState(() {
+                            _query = v;
+                            _page = 0;
+                          }),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -270,17 +288,20 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                         for (final r in _Role.values)
                           DropdownMenuItem(value: r, child: Text(r.label)),
                       ],
-                      onChanged: (v) => setState(() {
-                        _roleFilter = v;
-                        _page = 0;
-                      }),
+                      onChanged: (v) {
+                        setState(() {
+                          _roleFilter = v;
+                          _page = 0;
+                        });
+                        widget.onRoleFilter?.call(v?.value);
+                      },
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 20),
               const _HeaderRow(),
-              if (slice.isEmpty)
+              if (slice.isEmpty && !widget.busy)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Text(
@@ -295,36 +316,38 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   onToggle: widget.busy ? null : () => _toggle(u),
                   onRole: widget.busy ? null : (r) => _changeRole(u, r),
                 ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Text(
-                    shown.isEmpty
-                        ? '0 accounts'
-                        : 'Showing ${start + 1}–${start + slice.length} of ${shown.length}',
-                    style: TextStyle(fontSize: 14, color: t.textSub),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Previous page',
-                    onPressed: page > 0
-                        ? () => setState(() => _page = page - 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Text(
-                    'Page ${page + 1} of $pages',
-                    style: TextStyle(fontSize: 14, color: t.text),
-                  ),
-                  IconButton(
-                    tooltip: 'Next page',
-                    onPressed: page < pages - 1
-                        ? () => setState(() => _page = page + 1)
-                        : null,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
+              if (sample) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(
+                      shown.isEmpty
+                          ? '0 accounts'
+                          : 'Showing ${start + 1}–${start + slice.length} of ${shown.length}',
+                      style: TextStyle(fontSize: 14, color: t.textSub),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Previous page',
+                      onPressed: page > 0
+                          ? () => setState(() => _page = page - 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text(
+                      'Page ${page + 1} of $pages',
+                      style: TextStyle(fontSize: 14, color: t.text),
+                    ),
+                    IconButton(
+                      tooltip: 'Next page',
+                      onPressed: page < pages - 1
+                          ? () => setState(() => _page = page + 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

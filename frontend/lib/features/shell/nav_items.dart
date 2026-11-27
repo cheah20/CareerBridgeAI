@@ -276,12 +276,6 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       phase: 'Phase 6',
     ),
     NavItem(
-      path: '/admin/support',
-      label: 'Help and bug reports',
-      icon: Icons.help_outline,
-      group: 'System',
-    ),
-    NavItem(
       path: '/admin/bug-reports',
       label: 'Bug reports',
       icon: Icons.bug_report_outlined,

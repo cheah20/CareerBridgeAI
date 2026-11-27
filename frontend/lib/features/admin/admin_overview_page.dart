@@ -42,14 +42,14 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
 
   // Sample counts per application status; they add up to the active total.
   static const _statuses = [
-    ('Applied', 1420),
-    ('Under review', 980),
-    ('Shortlisted', 512),
-    ('Interview', 301),
-    ('Offer', 96),
-    ('Hired', 74),
-    ('Rejected', 88),
-    ('Withdrawn', 20),
+    ('applied', 'Applied', 1420),
+    ('under_review', 'Under review', 980),
+    ('shortlisted', 'Shortlisted', 512),
+    ('interview', 'Interview', 301),
+    ('offer', 'Offer', 96),
+    ('hired', 'Hired', 74),
+    ('rejected', 'Rejected', 88),
+    ('withdrawn', 'Withdrawn', 20),
   ];
 
   String get _time {
@@ -60,9 +60,14 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    final total = _statuses.fold<int>(0, (sum, s) => sum + s.$2);
-    final most = _statuses.map((s) => s.$2).reduce((a, b) => a > b ? a : b);
     final dashboard = widget.dashboard ?? const {};
+    final breakdown = dashboard['applications_by_status'] as Map?;
+    final statuses = [
+      for (final (status, label, sample) in _statuses)
+        (label, widget.live ? (breakdown?[status] as int?) ?? 0 : sample),
+    ];
+    final total = statuses.fold<int>(0, (sum, s) => sum + s.$2);
+    final most = statuses.fold<int>(0, (max, s) => s.$2 > max ? s.$2 : max);
     final models = widget.models ?? const {};
     final deployed = models['deployed'];
     final model = (models['versions'] as List? ?? [])
@@ -157,14 +162,14 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const CardHeader(title: 'Applications by status'),
-                if (widget.live)
-                  const Text('Breakdown unavailable.')
+                if (widget.live && breakdown == null)
+                  const Text('No status counts to display.')
                 else
-                  for (final (label, count) in _statuses)
+                  for (final (label, count) in statuses)
                     _StatusRow(
                       label: label,
                       count: count,
-                      share: count / most,
+                      share: most == 0 ? 0 : count / most,
                       color: _statusColor(t, label),
                     ),
               ],

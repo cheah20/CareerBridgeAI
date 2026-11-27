@@ -86,6 +86,13 @@ void main() {
         expectSync(request.method, 'GET');
         final Object data = switch (request.url.path) {
           '/admin/dashboard' => {
+            'users': 15,
+            'job_seekers': 10,
+            'recruiters': 4,
+            'admins': 1,
+            'active_users': 14,
+            'applications': 28,
+            'applications_by_status': {'applied': 23, 'under_review': 5},
             'pending_companies': 2,
             'pending_jobs': 3,
             'ai_usage': {'available': false},
@@ -128,6 +135,11 @@ void main() {
         desktopLayout: true,
       );
       expect(tester.takeException(), isNull);
+      if (page == 'overview') {
+        expect(find.text('Applications by status'), findsOneWidget);
+        expect(find.text('Under review'), findsOneWidget);
+        expect(find.text('23'), findsOneWidget);
+      }
     });
   }
 
@@ -850,6 +862,13 @@ void main() {
     final calls = <http.Request>[];
     final client = MockClient((request) async {
       calls.add(request);
+      if (request.url.path == '/admin/dashboard') {
+        return http.Response(
+          '{"users":1,"active_users":1,"recruiters":0,"admins":0}',
+          200,
+        );
+      }
+      expectSync(request.url.path, '/admin/users');
       return http.Response(
         jsonEncode([
           {
@@ -887,6 +906,12 @@ void main() {
         return http.Response('{}', 200);
       }
       expectSync(request.method, 'GET');
+      if (request.url.path == '/admin/dashboard') {
+        return http.Response(
+          '{"users":72,"active_users":60,"recruiters":12,"admins":2}',
+          200,
+        );
+      }
       expectSync(request.url.path, '/admin/users');
       expectSync(request.url.queryParameters, {'limit': '50', 'offset': '0'});
       return http.Response(
@@ -904,6 +929,8 @@ void main() {
     addTearDown(client.close);
     await showPage(tester, const AdminWorkspace(page: 'users'), client);
     expect(find.text('User management list'), findsOneWidget);
+    expect(find.text('72'), findsOneWidget);
+    expect(find.text('Search by name'), findsOneWidget);
     for (final heading in ['Name', 'Role', 'Status', 'Actions']) {
       expect(find.text(heading), findsWidgets);
     }
@@ -973,12 +1000,61 @@ void main() {
     );
   });
 
+  testWidgets(
+    'user name search queries the server and stays available after no matches',
+    (tester) async {
+      final queries = <String?>[];
+      final client = MockClient((request) async {
+        expectSync(request.method, 'GET');
+        if (request.url.path == '/admin/dashboard') {
+          return http.Response(
+            '{"users":70,"active_users":69,"recruiters":3,"admins":1}',
+            200,
+          );
+        }
+        expectSync(request.url.path, '/admin/users');
+        final params = request.url.queryParameters;
+        expectSync(params['offset'], '0');
+        expectSync(params['limit'], '50');
+        final query = params['q'];
+        queries.add(query);
+        return http.Response(
+          jsonEncode([
+            if (query == 'Rowan %')
+              {
+                'id': 'rowan',
+                'full_name': 'Example Rowan %',
+                'role': 'job_seeker',
+                'account_status': 'active',
+              },
+          ]),
+          200,
+        );
+      });
+      await showPage(tester, const AdminWorkspace(page: 'users'), client);
+      final field = find.byKey(const Key('user-search'));
+      await tester.enterText(field, 'Missing');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No accounts match'), findsOneWidget);
+      await tester.enterText(field, ' Rowan % ');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(queries, [null, 'Missing', 'Rowan %']);
+      expect(find.text('Example Rowan %'), findsOneWidget);
+      expect(find.text('70'), findsOneWidget);
+    },
+  );
+
   testWidgets('service failure offers retry and never shows sample users', (
     tester,
   ) async {
     var reads = 0;
     final client = MockClient((request) async {
       expectSync(request.method, 'GET');
+      if (request.url.path == '/admin/dashboard') {
+        return http.Response('{}', 200);
+      }
       expectSync(request.url.path, '/admin/users');
       reads++;
       return http.Response(reads == 1 ? '{}' : '[]', reads == 1 ? 503 : 200);
@@ -991,7 +1067,10 @@ void main() {
     expect(reads, 2);
     expect(find.textContaining('unavailable'), findsNothing);
     expect(find.text('Sample data'), findsNothing);
-    expect(find.text('Nothing to review.'), findsOneWidget);
+    expect(
+      find.text('No accounts match. Try a shorter search or another role.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('bug report requires text and uses explicit submit', (

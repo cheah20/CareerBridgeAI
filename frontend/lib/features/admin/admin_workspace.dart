@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 
 import '../../core/widgets/glass.dart';
@@ -47,10 +50,14 @@ class AdminWorkspace extends ConsumerStatefulWidget {
 
 class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   final _queueScroll = ScrollController();
+  Timer? _userSearchTimer;
+  String? _userRole;
+  Map? _userTotals;
 
   @override
   void dispose() {
     _queueScroll.dispose();
+    _userSearchTimer?.cancel();
     super.dispose();
   }
 
@@ -88,6 +95,26 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     _page = 0;
   });
 
+  void _searchUsers(String value) {
+    _userSearchTimer?.cancel();
+    _generation++;
+    setState(() {
+      _search = value;
+      _offset = 0;
+      _busy = true;
+    });
+    _userSearchTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => _load(refreshUserTotals: false),
+    );
+  }
+
+  void _filterUserRole(String? role) {
+    _userRole = role;
+    _offset = 0;
+    _load(refreshUserTotals: false);
+  }
+
   void _filterFindings(String? value) => setState(() {
     _findingsFilter = value!;
     _page = 0;
@@ -124,6 +151,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ? 'pending'
           : widget.reviewStatus ?? 'all';
       _search = '';
+      _userSearchTimer?.cancel();
+      _userRole = null;
+      _userTotals = null;
       _sortFindings = false;
       _findingsFilter = 'all';
       _pipeline = 'all';
@@ -138,7 +168,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refreshUserTotals = true}) async {
+    _userSearchTimer?.cancel();
     final generation = ++_generation;
     if (widget.page == 'overview' &&
         (_sourceTimes.isNotEmpty || _failedSources.isNotEmpty)) {
@@ -155,6 +186,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         () => _data = switch (widget.page) {
           'overview' || 'monitoring' => {
             'users': 3,
+            'active_users': 3,
+            'job_seekers': 1,
+            'recruiters': 1,
+            'admins': 1,
+            'applications': 0,
+            'applications_by_status': <String, int>{},
             'pending_companies': 1,
             'pending_jobs': 1,
             'ai_usage': {
@@ -233,7 +270,17 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       return;
     }
     try {
-      final path = '$_path?limit=50&offset=$_offset';
+      final path = Uri(
+        path: _path,
+        queryParameters: {
+          'limit': '50',
+          'offset': '$_offset',
+          if (widget.page == 'users') ...{
+            if (_search.trim().isNotEmpty) 'q': _search.trim(),
+            'role': ?_userRole,
+          },
+        },
+      ).toString();
       final dynamic data;
       if (['companies', 'jobs'].contains(widget.page)) {
         final rows = await api.all('$_path?status=all');
@@ -251,6 +298,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           _data = data;
           _refreshed = DateTime.now();
         });
+      }
+      if (current() &&
+          widget.page == 'users' &&
+          (refreshUserTotals || _userTotals == null)) {
+        final totals = await api.call('/admin/dashboard') as Map;
+        if (current()) setState(() => _userTotals = totals);
       }
     } catch (e) {
       if (current()) setState(() => _error = e.toString());
@@ -432,7 +485,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             children: [
               Text(
                 title,
-                style: Theme.of(context).textTheme.titleMedium
+                style: Theme.of(context).textTheme.sectionHeading
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
               ?status,
@@ -603,13 +656,13 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   Widget _value(dynamic value) {
     if (value is List) {
+      if (widget.page == 'users') return _users(value);
       if (value.isEmpty) {
         return const JobEmptyState(
           title: 'Nothing to review.',
           message: 'Records appear here when they are available.',
         );
       }
-      if (widget.page == 'users') return _users(value);
       if (widget.page == 'standing-rules') return _rules(value);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -753,7 +806,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           if (_failedSources.contains('reviews'))
             const Text('Not refreshed. Dashboard source unavailable.'),
           AdminOverviewPage(
-            dashboard: _sources['reviews'] as Map?,
+            dashboard: (_sources['reviews'] ?? _data) as Map?,
             models: _sources['models'] as Map?,
             live: true,
           ),
@@ -791,17 +844,19 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                     ? null
                     : () {
                         _offset -= 50;
-                        _load();
+                        _load(refreshUserTotals: false);
                       },
               ),
               AvailableAction(
                 label: 'Next',
                 onPressed:
-                    _busy || (_data as List).length < 50 || _offset >= 10000
+                    _busy ||
+                        (_data as List).length < 50 ||
+                        (widget.page != 'users' && _offset >= 10000)
                     ? null
                     : () {
                         _offset += 50;
-                        _load();
+                        _load(refreshUserTotals: false);
                       },
               ),
             ],

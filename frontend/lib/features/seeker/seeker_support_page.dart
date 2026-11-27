@@ -96,9 +96,7 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
             seekerTag(label, color, fill),
           ],
         ),
-        FathiyahMuted(
-          "Report ID: ${row['id']} · Submitted: ${displayDate(row['created_at'])}",
-        ),
+        FathiyahMuted("Submitted: ${displayDate(row['created_at'])}"),
         Text('${row['description']}'),
         if (note != null && note.trim().isNotEmpty)
           Container(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../jobs/job_widgets.dart';
 import 'testing_api.dart';
@@ -64,7 +65,7 @@ class _WritingSectionState extends ConsumerState<WritingSection> {
         children: [
           Text(
             'Writing draft for this job',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(context).textTheme.sectionHeading,
           ),
           const Text(
             'Make it your own before copying. Nothing is sent or saved to an application.',

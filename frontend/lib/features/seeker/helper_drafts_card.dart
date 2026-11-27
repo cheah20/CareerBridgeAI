@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/redesign_parts.dart';
@@ -57,7 +58,7 @@ class HelperDraftsCard extends ConsumerWidget {
                       children: [
                         Text(
                           '${row['job_title']}',
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: Theme.of(context).textTheme.sectionHeading,
                         ),
                         Text('${row['marker']}'),
                         if (row['state'] == 'stale')

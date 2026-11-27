@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../jobs/job_widgets.dart' show displayDate;
 import '../../core/widgets/page_parts.dart';
 import 'fathiyah_parts.dart';
@@ -96,7 +97,7 @@ class _MissionPageState extends ConsumerState<MissionPage> {
     return [
       Text(
         '${mission['goal']}',
-        style: Theme.of(context).textTheme.titleMedium,
+        style: Theme.of(context).textTheme.sectionHeading,
       ),
       if (weeks.length < 2)
         for (final step in steps) stepTile(mission, step)
@@ -187,7 +188,7 @@ class _MissionPageState extends ConsumerState<MissionPage> {
             for (final mission in rows.cast<Map>()) ...[
               Text(
                 '${mission['goal']}',
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.sectionHeading,
               ),
               ...practice(mission),
             ],

@@ -158,7 +158,8 @@ class CardHeader extends StatelessWidget {
     final t = GlassTokens.of(context);
     final heading = Text(
       title,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(color: t.text),
+      style: Theme.of(context).textTheme.sectionHeading
+          ?.copyWith(color: t.text),
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),

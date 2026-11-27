@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../app/theme/status_palette.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
@@ -103,6 +105,8 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
           const SizedBox(height: 24),
           Text('${filtered.length} applicants'),
           TwoPane(
+            mainFlex: 7,
+            sideFlex: 3,
             main: ReviewDataTable(
               headings: const [
                 'Applicant',
@@ -136,7 +140,11 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${count(a)} of ${skills.length} skills shown'),
+                          Text(
+                            '${count(a)} of ${skills.length} skills shown',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           const SizedBox(height: 8),
                           LinearProgressIndicator(
                             value: skills.isEmpty
@@ -164,7 +172,7 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
                         const SizedBox(height: 16),
                         Text(
                           selected.name,
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: Theme.of(context).textTheme.sectionHeading,
                         ),
                         Text('Applied ${shortDate(selected.appliedAt)}'),
                         StatusChip(label: selected.status.label),

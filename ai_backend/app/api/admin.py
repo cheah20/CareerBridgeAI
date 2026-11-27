@@ -93,8 +93,15 @@ def dashboard(user: Admin):
 
 
 @router.get("/admin/users", response_model=list[AdminUser])
-def users(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
-    return admin_store.read(user.id, "users", limit, offset)
+def users(
+    user: Admin,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2147483647),
+    q: str | None = Query(None, max_length=160),
+    role: UserRole | None = None,
+):
+    return db.rpc("search_admin_users", actor=str(user.id), page_size=limit, page_offset=offset,
+                  query=q, selected_role=role)
 
 
 @router.post("/admin/users/{target}/change")

@@ -245,7 +245,13 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                           alignment: Alignment.centerLeft,
                           child: widget.onViewDrafts == null
                               ? const Text('Review your drafts.')
-                              : TextButton(
+                              : OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 36),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                  ),
                                   onPressed: widget.onViewDrafts,
                                   child: const Text('Review your drafts below'),
                                 ),

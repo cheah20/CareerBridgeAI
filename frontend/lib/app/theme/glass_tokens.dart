@@ -206,3 +206,12 @@ class SceneBlob {
   final Rect bounds;
   final Color color;
 }
+
+extension SectionHeadingText on TextTheme {
+  TextStyle? get sectionHeading => titleLarge?.copyWith(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.15,
+    height: 1.5,
+  );
+}

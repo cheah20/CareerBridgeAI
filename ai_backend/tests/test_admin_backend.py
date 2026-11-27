@@ -28,6 +28,7 @@ class Gateway:
         self.calls = []
         self.users = {}
         self.bugs = []
+        self.application_statuses = ["applied", "applied", "interview"]
         self.notifications = []
         self.rules = {}
         self.audit = []
@@ -41,19 +42,42 @@ class Gateway:
     def rpc(self, name, a):
         actor = a["actor"]
         self.active(actor)
-        if name in ("admin_read", "admin_change_user", "triage_bug_report", "edit_admin_rule"):
+        if name in ("admin_read", "search_admin_users", "admin_change_user", "triage_bug_report", "edit_admin_rule"):
             self.active(actor, "admin")
+        if name == "search_admin_users":
+            assert set(a) == {"actor", "page_size", "page_offset", "query", "selected_role"}
+            query = (a["query"] or "").strip().lower()
+            rows = [
+                {"id": key, "full_name": row.get("full_name"), "role": row["role"], "account_status": row["status"]}
+                for key, row in self.users.items()
+                if query in (row.get("full_name") or "").lower()
+                and (a["selected_role"] is None or row["role"] == a["selected_role"])
+            ]
+            return rows[a["page_offset"]:a["page_offset"] + a["page_size"]]
         if name == "admin_read":
-            if a["view_name"] in ("users", "deletions"):
+            if a["view_name"] == "deletions":
                 return [{"id": key, "full_name": row.get("full_name"), "role": row["role"],
                          "account_status": row["status"], "deletion_requested_at": row.get("deletion_requested_at"),
                          "disable_after": row.get("disable_after")}
                         for key, row in self.users.items()
-                        if a["view_name"] == "users" or row.get("deletion_requested_at")]
+                        if row.get("deletion_requested_at")]
             if a["view_name"] == "reviews":
                 return {"companies": [], "jobs": [], "incidents": []}
             if a["view_name"] == "stats":
-                return {"users": len(self.users), "applications": 0, "agent_runs": 0, "errors": 0}
+                return {
+                    "users": len(self.users),
+                    "active_users": sum(row["status"] == "active" for row in self.users.values()),
+                    **{key: sum(row["role"] == role for row in self.users.values())
+                       for key, role in (("job_seekers", "job_seeker"), ("recruiters", "recruiter"), ("admins", "admin"))},
+                    "applications": len(self.application_statuses),
+                    "applications_by_status": {
+                        status: self.application_statuses.count(status)
+                        for status in ("applied", "under_review", "shortlisted", "interview",
+                                       "offer", "hired", "rejected", "withdrawn")
+                    },
+                    "agent_runs": 0,
+                    "errors": 0,
+                }
             if a["view_name"] == "rules":
                 return list(self.rules.values())
             return []
@@ -380,7 +404,32 @@ def test_usage_reads_current_month_without_private_fields(monkeypatch, tmp_path)
 def test_dashboard_uses_database_and_usage_log(api):
     response = api.request("GET", "/admin/dashboard", "admin")
     assert response.status_code == 200
-    assert response.json()["users"] == 4 and response.json()["ai_usage"]["available"] is False
+    assert response.json() == {
+        "users": 4, "active_users": 4, "job_seekers": 2, "recruiters": 1, "admins": 1,
+        "applications": 3, "applications_by_status": {
+            "applied": 2, "under_review": 0, "shortlisted": 0, "interview": 1,
+            "offer": 0, "hired": 0, "rejected": 0, "withdrawn": 0,
+        },
+        "agent_runs": 0, "errors": 0, "ai_usage": {"month": datetime.now(UTC).strftime("%Y-%m"), "available": False},
+    }
+
+
+def test_admin_user_search_filters_before_paging_and_refuses_non_admin(api):
+    api.db.users[api.ids["recruiter"]]["full_name"] = "Rowan Birch"
+    api.db.users[api.ids["other"]]["full_name"] = "Synthetic Rowan"
+    params = {"q": " ROwAn ", "limit": 1, "offset": 1}
+    response = api.request("GET", "/admin/users", "admin", params=params)
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [api.ids["other"]]
+    assert api.db.calls[-1][2]["json"]["query"] == " ROwAn "
+    response = api.request("GET", "/admin/users", "admin", params={"q": "Rowan", "role": "recruiter"})
+    assert [row["id"] for row in response.json()] == [api.ids["recruiter"]]
+    assert api.request("GET", "/admin/users", "admin", params={"q": "%"}).json() == []
+    for role in ("recruiter", "job_seeker"):
+        previous = len(api.db.calls)
+        denied = api.request("GET", "/admin/users", role, params=params)
+        assert denied.status_code == 403
+        assert len(api.db.calls) == previous
 
 
 def test_database_failure_never_falls_back_to_local_files(api, monkeypatch):

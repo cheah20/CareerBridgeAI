@@ -24,6 +24,55 @@ void main() {
     seekerEmail: 'job_seeker',
   });
 
+  testWidgets('a selected dropdown value uses the regular body style', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(GlassTokens.paper),
+        home: Scaffold(
+          body: DropdownButtonFormField<String>(
+            initialValue: 'entry',
+            items: const [
+              DropdownMenuItem(value: 'entry', child: Text('Entry')),
+            ],
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    final rendered = find.descendant(
+      of: find.text('Entry'),
+      matching: find.byType(RichText),
+    );
+    final style = tester.widget<RichText>(rendered).text.style;
+    expect(style?.fontSize, 16);
+    expect(style?.fontWeight, FontWeight.w400);
+  });
+
+  testWidgets('admin sidebar has one destination for bug reports', (
+    tester,
+  ) async {
+    const adminEmail = 'admin@example.test';
+    final container = await pumpApp(
+      tester,
+      desktop,
+      auth: FakeAuthBackend(savedToken: adminEmail),
+      profiles: FakeProfileApi({adminEmail: 'admin'}),
+    );
+    container.read(routerProvider).go('/admin/bug-reports');
+    await tester.pumpAndSettle();
+    final sidebar = find.byType(ListView);
+    expect(
+      find.descendant(of: sidebar, matching: find.text('Bug reports')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sidebar, matching: find.text('Help and bug reports')),
+      findsNothing,
+    );
+  });
+
   testWidgets('stacked cards align with the page header', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -4,6 +4,7 @@ import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/jobs/applications_page.dart';
 import 'package:careerbridge_ai/features/seeker/digital_twin_page.dart';
+import 'package:careerbridge_ai/features/seeker/fathiyah_parts.dart';
 import 'package:careerbridge_ai/features/seeker/mission_page.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_support_page.dart';
@@ -22,7 +23,7 @@ Future<void> show(
   http.Response Function(http.Request) respond, {
   TestingApi? catalog,
 }) async {
-  tester.view.physicalSize = const Size(1280, 900);
+  tester.view.physicalSize = const Size(1366, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -40,7 +41,10 @@ Future<void> show(
         theme: buildAppTheme(GlassTokens.paper),
         home: Scaffold(
           body: SingleChildScrollView(
-            child: Padding(padding: const EdgeInsets.all(24), child: page),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(272, 24, 40, 24),
+              child: page,
+            ),
           ),
         ),
       ),
@@ -64,7 +68,7 @@ void main() {
         'id': 'first',
         'job_title': 'Reporting analyst',
         'company_name': 'Example company',
-        'applied_at': '2026-11-18',
+        'applied_at': '2026-11-18T12:34:00Z',
         'status': 'under_review',
       };
       await show(tester, const ApplicationsPage(), (request) {
@@ -81,13 +85,57 @@ void main() {
             ...application,
             'id': 'second',
             'status': 'rejected',
-            'job_title': 'Database analyst',
+            'job_title':
+                'Database analyst for enterprise reporting and data operations',
+            'company_name':
+                'Example enterprise reporting and data services company',
             'rejection_reason': 'skills',
             'rejection_advice':
                 'Try a short project that shows the requested skills.',
           },
         ]);
       });
+      final cards = find.byType(FathiyahCard);
+      final summary = List.generate(
+        4,
+        (index) => tester.getRect(cards.at(index)),
+      );
+      final table = find.byType(DataTable);
+      final viewport = find.ancestor(
+        of: table,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is SingleChildScrollView &&
+              widget.scrollDirection == Axis.horizontal,
+        ),
+      );
+      expect(
+        summary.map((rect) => rect.width),
+        everyElement(closeTo(summary.first.width, 0.01)),
+      );
+      expect(
+        summary.map((rect) => rect.height),
+        everyElement(summary.first.height),
+      );
+      expect(summary.first.left, tester.getRect(cards.at(4)).left);
+      expect(summary.last.right, tester.getRect(cards.at(4)).right);
+      final label = tester.widget<Text>(find.text('Total Applications'));
+      expect(label.style?.color, SeekerColors.muted);
+      final number = tester.widget<Text>(
+        find.descendant(of: cards.first, matching: find.text('2')),
+      );
+      expect(number.style?.fontSize, 34);
+      expect(number.style?.fontWeight, FontWeight.w700);
+      expect(tester.getRect(table).right, tester.getRect(viewport).right);
+      expect(
+        tester.getRect(find.text('Action')).right,
+        lessThan(tester.getRect(viewport).right),
+      );
+      expect(
+        tester.getRect(find.text('Withdraw')).right,
+        lessThan(tester.getRect(viewport).right),
+      );
+      expect(find.text('None'), findsOneWidget);
       expect(find.text('Reason: Skills'), findsOneWidget);
       expect(
         find.text('Try a short project that shows the requested skills.'),
@@ -224,6 +272,7 @@ void main() {
       expect(find.text('Pending'), findsOneWidget);
       expect(find.text('In progress'), findsOneWidget);
       expect(find.text('Admin response\nWe are checking.'), findsOneWidget);
+      expect(find.textContaining('Report ID'), findsNothing);
     },
   );
 
@@ -241,6 +290,7 @@ void main() {
             {
               'field': 'Data',
               'roles': [
+                {'id': 'accounts', 'title': 'Accounts Assistant'},
                 {'id': 'analyst', 'title': 'Data Analyst'},
               ],
             },
@@ -253,6 +303,15 @@ void main() {
     );
     await show(tester, const DigitalTwinPage(), (request) {
       expectSync(request.method, 'GET');
+      if (request.url.path == '/seeker/missions') {
+        return payload([
+          {'target_role': 'analyst'},
+          {'target_role': 'accounts'},
+        ]);
+      }
+      if (request.url.path == '/seeker/profile') {
+        return payload({'headline': 'Accounts Assistant'});
+      }
       expectSync(request.url.path, '/seeker/twin/analyst');
       return payload({
         'matched': ['SQL', 'Excel'],
@@ -260,6 +319,7 @@ void main() {
       });
     }, catalog: catalog);
     expect(find.text('Data Analyst'), findsOneWidget);
+    expect(find.text('Accounts Assistant'), findsNothing);
     expect(find.text('67%'), findsOneWidget);
     expect(find.text('2 out of 3 required skills'), findsOneWidget);
     expect(find.text('SQL'), findsOneWidget);
@@ -269,4 +329,62 @@ void main() {
     expect(find.text('Prepared automatically'), findsOneWidget);
     expect(find.textContaining(RegExp(r'\bAI\b')), findsNothing);
   });
+
+  for (final (target, headline, selected) in [
+    ('removed', ' data ANALYST ', 'analyst'),
+    ('removed', 'Outside the catalog', null),
+    ('Data Analyst', 'Accounts Assistant', 'analyst'),
+  ]) {
+    testWidgets('twin picks ${selected ?? 'no role'} for headline $headline', (
+      tester,
+    ) async {
+      final catalog = HttpTestingApi(
+        'https://catalog.example.test',
+        prefix: '/seeker',
+        client: MockClient((request) async {
+          expectSync(request.url.path, '/seeker/catalog');
+          return payload({
+            'fields': [
+              {
+                'field': 'Data',
+                'roles': [
+                  {'id': 'accounts', 'title': 'Accounts Assistant'},
+                  {'id': 'analyst', 'title': 'Data Analyst'},
+                ],
+              },
+            ],
+            'levels': <Object>[],
+          });
+        }),
+      );
+      final coverageReads = <String>[];
+      await show(tester, const DigitalTwinPage(), (request) {
+        switch (request.url.path) {
+          case '/seeker/missions':
+            return payload([
+              {'target_role': target},
+              {'target_role': 'accounts'},
+            ]);
+          case '/seeker/profile':
+            return payload({'headline': headline});
+          default:
+            expectSync(request.url.path, '/seeker/twin/$selected');
+            coverageReads.add(request.url.path);
+            return payload({
+              'matched': ['SQL'],
+              'missing': <String>[],
+            });
+        }
+      }, catalog: catalog);
+      if (selected == null) {
+        expect(find.text('Choose a target job'), findsOneWidget);
+        expect(find.text('Your Skill Coverage'), findsNothing);
+        expect(coverageReads, isEmpty);
+      } else {
+        expect(find.text('Data Analyst'), findsOneWidget);
+        expect(find.text('Your Skill Coverage'), findsOneWidget);
+        expect(coverageReads, ['/seeker/twin/analyst']);
+      }
+    });
+  }
 }

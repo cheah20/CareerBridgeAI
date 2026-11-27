@@ -69,8 +69,17 @@ class FathiyahFrame extends StatelessWidget {
 }
 
 class FathiyahCard extends StatelessWidget {
-  const FathiyahCard({super.key, required this.title, required this.children});
+  const FathiyahCard({
+    super.key,
+    required this.title,
+    required this.children,
+    this.titleStyle = const TextStyle(
+      fontSize: FiqzPalette.section,
+      fontWeight: FontWeight.w700,
+    ),
+  });
   final String title;
+  final TextStyle titleStyle;
   final List<Widget> children;
 
   @override
@@ -85,13 +94,7 @@ class FathiyahCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: SeekerColors.smallGap,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: FiqzPalette.section,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text(title, style: titleStyle),
         ...children,
       ],
     ),

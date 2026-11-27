@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/redesign_parts.dart';
 
 import '../../core/widgets/glass.dart';
@@ -252,7 +253,7 @@ class JobEmptyState extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Text(title, style: Theme.of(context).textTheme.sectionHeading),
         const SizedBox(height: 6),
         Text(message),
         ?action,

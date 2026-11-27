@@ -9,7 +9,7 @@ extension _AdminOverview on _AdminWorkspaceState {
           children: [
             Text(
               title,
-              style: Theme.of(context).textTheme.titleMedium
+              style: Theme.of(context).textTheme.sectionHeading
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
             if (_failedSources.contains(key))

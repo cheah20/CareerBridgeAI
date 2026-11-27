@@ -10,7 +10,7 @@ extension _AdminReviewList on _AdminWorkspaceState {
           'companies' => 'Company checks',
           'jobs' => 'Job reviews',
           _ => 'Patrol notices',
-        }, style: Theme.of(context).textTheme.titleMedium),
+        }, style: Theme.of(context).textTheme.sectionHeading),
         const SizedBox(height: 12),
         if ((data[section] as List? ?? []).isEmpty)
           const JobEmptyState(

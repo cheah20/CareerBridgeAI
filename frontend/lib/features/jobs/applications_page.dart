@@ -204,28 +204,38 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             if (rows.isNotEmpty) ...[
               if (offset > 0 || rows.length == 20)
                 const FathiyahMuted('Summary for this page'),
-              Wrap(
-                spacing: SeekerColors.gap,
-                runSpacing: SeekerColors.gap,
-                children: [
-                  for (final (label, status) in const [
-                    ('Total Applications', null),
-                    ('Under Review', 'under_review'),
-                    ('Interview', 'interview'),
-                    ('Rejected', 'rejected'),
-                  ])
-                    SizedBox(
-                      width: 180,
-                      child: FathiyahCard(
-                        title: label,
-                        children: [
-                          Text(
-                            '${status == null ? rows.length : rows.where((r) => r['status'] == status).length}',
+              IntrinsicHeight(
+                child: Row(
+                  spacing: SeekerColors.gap,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (label, status) in const [
+                      ('Total Applications', null),
+                      ('Under Review', 'under_review'),
+                      ('Interview', 'interview'),
+                      ('Rejected', 'rejected'),
+                    ])
+                      Expanded(
+                        child: FathiyahCard(
+                          title: label,
+                          titleStyle: const TextStyle(
+                            color: SeekerColors.muted,
+                            fontSize: 15,
                           ),
-                        ],
+                          children: [
+                            Text(
+                              '${status == null ? rows.length : rows.where((r) => r['status'] == status).length}',
+                              style: const TextStyle(
+                                fontSize: 34,
+                                fontWeight: FontWeight.w700,
+                                height: 1.1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: Gaps.card),
               FathiyahCard(
@@ -235,64 +245,84 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                     'View your submitted applications and their current status.',
                   ),
                   LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: constraints.maxWidth,
-                        ),
-                        child: DataTable(
-                          headingRowColor: const WidgetStatePropertyAll(
-                            SeekerColors.soft,
+                    builder: (context, constraints) {
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(16) / 16;
+                      final minWidth = 880 * scale;
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: constraints.maxWidth < minWidth
+                              ? minWidth
+                              : constraints.maxWidth,
+                          child: DataTable(
+                            horizontalMargin: 12,
+                            columnSpacing: 16,
+                            dataRowMaxHeight: double.infinity,
+                            headingRowColor: const WidgetStatePropertyAll(
+                              SeekerColors.soft,
+                            ),
+                            columns: [
+                              for (final (label, width)
+                                  in <(String, TableColumnWidth)>[
+                                    ('Job Title', const FlexColumnWidth()),
+                                    ('Company', const FlexColumnWidth()),
+                                    (
+                                      'Date Applied',
+                                      FixedColumnWidth(194 * scale),
+                                    ),
+                                    ('Status', FixedColumnWidth(154 * scale)),
+                                    ('Action', const IntrinsicColumnWidth()),
+                                  ])
+                                DataColumn(
+                                  label: Text(label),
+                                  columnWidth: width,
+                                ),
+                            ],
+                            rows: [
+                              for (final row in rows.cast<Map>())
+                                DataRow(
+                                  cells: [
+                                    DataCell(
+                                      Text(
+                                        '${row['job_title'] ?? 'Job unavailable'}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onTap: busy ? null : () => open(row),
+                                    ),
+                                    DataCell(
+                                      Text(
+                                        '${row['company_name'] ?? 'Company unavailable'}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    DataCell(
+                                      Text(displayDate(row['applied_at'])),
+                                    ),
+                                    DataCell(applicationStatus(row)),
+                                    DataCell(
+                                      canWithdraw(row)
+                                          ? OutlinedButton(
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor:
+                                                    SeekerColors.red,
+                                              ),
+                                              onPressed: busy
+                                                  ? null
+                                                  : () => withdraw(row),
+                                              child: const Text('Withdraw'),
+                                            )
+                                          : const FathiyahMuted('None'),
+                                    ),
+                                  ],
+                                ),
+                            ],
                           ),
-                          columns: [
-                            for (final label in const [
-                              'Job Title',
-                              'Company',
-                              'Date Applied',
-                              'Status',
-                              'Action',
-                            ])
-                              DataColumn(label: Text(label)),
-                          ],
-                          rows: [
-                            for (final row in rows.cast<Map>())
-                              DataRow(
-                                cells: [
-                                  DataCell(
-                                    Text(
-                                      '${row['job_title'] ?? 'Job unavailable'}',
-                                    ),
-                                    onTap: busy ? null : () => open(row),
-                                  ),
-                                  DataCell(
-                                    Text(
-                                      '${row['company_name'] ?? 'Company unavailable'}',
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Text(displayDate(row['applied_at'])),
-                                  ),
-                                  DataCell(applicationStatus(row)),
-                                  DataCell(
-                                    canWithdraw(row)
-                                        ? OutlinedButton(
-                                            style: OutlinedButton.styleFrom(
-                                              foregroundColor: SeekerColors.red,
-                                            ),
-                                            onPressed: busy
-                                                ? null
-                                                : () => withdraw(row),
-                                            child: const Text('Withdraw'),
-                                          )
-                                        : const FathiyahMuted('Not available'),
-                                  ),
-                                ],
-                              ),
-                          ],
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),

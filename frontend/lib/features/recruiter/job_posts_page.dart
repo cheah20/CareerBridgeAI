@@ -49,7 +49,12 @@ class JobPostsPage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text('Your jobs', style: Theme.of(context).textTheme.titleMedium)),
+                      Expanded(
+                        child: Text(
+                          'Your jobs',
+                          style: Theme.of(context).textTheme.sectionHeading,
+                        ),
+                      ),
                       FilledButton.icon(
                         onPressed: () => context.go('/recruiter/jobs/new'),
                         icon: const Icon(Icons.add, size: 18),

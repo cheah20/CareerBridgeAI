@@ -346,7 +346,7 @@ class _JobFormPageState extends State<JobFormPage> {
         const BackLink(label: 'Back to job postings', path: '/recruiter/jobs'),
         const SizedBox(height: 8),
         PageHeader(
-          kicker: 'Recruiter',
+          kicker: _job == null ? '' : 'Recruiter',
           title: _job == null ? 'Post a job' : 'Edit job',
           subtitle:
               'Describe the work and the skills applicants need for the role.',
@@ -447,13 +447,14 @@ class _JobFormPageState extends State<JobFormPage> {
                 ),
                 const SizedBox(height: 16),
                 FieldPair(
-                  const Text('Choose when applications close.'),
+                  const SizedBox.shrink(),
                   InkWell(
                     onTap: _pickDate,
                     borderRadius: BorderRadius.circular(8),
                     child: InputDecorator(
                       decoration: InputDecoration(
                         labelText: 'Closing date *',
+                        helperText: 'Choose when applications close.',
                         suffixIcon: const Icon(Icons.event_outlined),
                         errorText: _submitting && _closing == null
                             ? 'Choose a date before submitting.'
