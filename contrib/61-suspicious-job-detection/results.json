@@ -1,0 +1,63 @@
+{
+  "dataset": "fake_job_postings.csv",
+  "dataset_mode": "EMSCAD",
+  "summary": {
+    "total_rows": 17880,
+    "real_rows": 17014,
+    "fake_rows": 866,
+    "train_rows": 14304,
+    "test_rows": 3576
+  },
+  "results": {
+    "Logistic Regression": {
+      "accuracy": 0.970917225950783,
+      "precision": 0.6419753086419753,
+      "recall": 0.9017341040462428,
+      "f1": 0.75
+    },
+    "Random Forest": {
+      "accuracy": 0.9821029082774049,
+      "precision": 1.0,
+      "recall": 0.630057803468208,
+      "f1": 0.7730496453900709
+    }
+  },
+  "best_model_by_f1": "Random Forest",
+  "top_signals": [
+    "link",
+    "earn",
+    "data entry",
+    "aptitude",
+    "phone",
+    "000",
+    "email",
+    "money",
+    "clerk",
+    "work home",
+    "cash",
+    "administrative",
+    "hospital",
+    "customer service",
+    "tx houston"
+  ],
+  "sample_mistakes": [
+    {
+      "input": "Sales Associate — LEARN TO EARN AN EXECUTIVE LEVEL INCOMEFULL TRAINING AND SUPPORT FROM EXPERIENCED PROFESSI",
+      "expected": "fake",
+      "got": "real",
+      "error_type": "False Negative (missed scam)"
+    },
+    {
+      "input": "Lead Business Analyst — Job Title: Lead Business AnalystLocation: NYC, NYDuration: 6+ Months Contract In-person in",
+      "expected": "fake",
+      "got": "real",
+      "error_type": "False Negative (missed scam)"
+    },
+    {
+      "input": "Web Developer   — Apply using below link#URL_3fd69c66d9c4b82a75b75a28d2ee24a68c44c3daf0041ded92ee685dc326ce3",
+      "expected": "fake",
+      "got": "real",
+      "error_type": "False Negative (missed scam)"
+    }
+  ]
+}
