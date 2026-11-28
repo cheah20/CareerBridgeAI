@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareerBridge – Bug Reports</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="layout">
+    <!-- Left navigation menu for Admin role -->
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../31-admin-dashboard/index.html">Dashboard</a>
+      <a href="../32-users-and-roles/index.html">Users &amp; Roles</a>
+      <a href="../54-company-verification/index.html">Company Verification</a>
+      <a href="../55-job-review/index.html">Job Review</a>
+      <a href="../56-ai-models-and-datasets/index.html">AI Models &amp; Datasets</a>
+      <a href="../57-alerts-and-errors/index.html">Alerts &amp; Errors</a>
+      <a href="../58-bug-reports/index.html" class="active">Bug Reports</a>
+      <a href="../59-rejection-reasons-trends/index.html">Rejection Trends</a>
+    </nav>
+
+    <!-- Main Content for Task #58: Bug Reports (Kanban Board + Table View) -->
+    <main>
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Bug reports</h1>
+          <p class="page-sub" style="margin-bottom: 0;">Triage user-submitted bugs across CareerBridge. Drag cards across columns or switch to Table View for bulk browsing.</p>
+        </div>
+
+        <!-- View Switcher: Kanban Board (default) vs Paginated Table View -->
+        <div class="view-switcher" role="group" aria-label="Switch layout view">
+          <button type="button" id="view-board-btn" class="view-btn active">🗂 Kanban Board</button>
+          <button type="button" id="view-table-btn" class="view-btn">📋 Table View</button>
+        </div>
+      </div>
+
+      <!-- Compact Jira-style Filter & Status Strip -->
+      <section class="card filter-strip">
+        <div class="filter-strip-left">
+          <button type="button" id="high-only-btn" class="quick-pill" title="Toggle High-Priority unresolved bugs only">
+            🔥 High-Priority Open: <strong id="summary-high-open">0</strong>
+          </button>
+          <span class="muted" id="summary-total-shown" style="font-size: 13px;">Showing 0 of 0 bugs</span>
+        </div>
+
+        <div class="toolbar-controls">
+          <select id="priority-select" title="Filter by Priority">
+            <option value="all">All Priorities</option>
+            <option value="High">High Priority</option>
+            <option value="Medium">Medium Priority</option>
+            <option value="Low">Low Priority</option>
+          </select>
+
+          <select id="role-select" title="Filter by Reporter Role">
+            <option value="all">All Reporters</option>
+            <option value="Job Seeker">Job Seeker</option>
+            <option value="Recruiter">Recruiter</option>
+            <option value="QA / Admin">QA / Admin</option>
+          </select>
+
+          <div class="search-box">
+            <input type="search" id="search-input" placeholder="Search ID, title, module, reporter..." />
+            <button type="button" id="clear-search-btn" class="clear-search" hidden title="Clear search">✕</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Feedback Banner (Positioned above workspace for instant visibility) -->
+      <p id="message" class="feedback-bar muted"></p>
+
+      <!-- VIEW 1: Three-Column Jira-Style Kanban Board -->
+      <section id="kanban-section" class="kanban-board" aria-label="Bug reports Kanban board">
+        <!-- Column 1: Open -->
+        <div class="kanban-col col-open" data-drop-status="Open">
+          <div class="kanban-col-header">
+            <div class="col-title-wrap">
+              <span class="col-dot dot-open"></span>
+              <h3>Open</h3>
+            </div>
+            <span class="col-count" id="count-open">0</span>
+          </div>
+          <div class="kanban-cards" id="col-open">
+            <!-- Open bug cards rendered by script.js -->
+          </div>
+        </div>
+
+        <!-- Column 2: In Progress -->
+        <div class="kanban-col col-progress" data-drop-status="In Progress">
+          <div class="kanban-col-header">
+            <div class="col-title-wrap">
+              <span class="col-dot dot-progress"></span>
+              <h3>In Progress</h3>
+            </div>
+            <span class="col-count" id="count-progress">0</span>
+          </div>
+          <div class="kanban-cards" id="col-progress">
+            <!-- In Progress bug cards rendered by script.js -->
+          </div>
+        </div>
+
+        <!-- Column 3: Resolved -->
+        <div class="kanban-col col-resolved" data-drop-status="Resolved">
+          <div class="kanban-col-header">
+            <div class="col-title-wrap">
+              <span class="col-dot dot-resolved"></span>
+              <h3>Resolved</h3>
+            </div>
+            <span class="col-count" id="count-resolved">0</span>
+          </div>
+          <div class="kanban-cards" id="col-resolved">
+            <!-- Resolved bug cards rendered by script.js -->
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Paginated Table View (Hidden by default; toggle via View Switcher) -->
+      <section id="table-section" class="card" hidden>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Bug ID &amp; Summary</th>
+                <th>Priority</th>
+                <th>Reporter &amp; Module</th>
+                <th>Submitted</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bugs-tbody">
+              <!-- Populated dynamically by script.js -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Numbered Pagination Bar (Prev, 1, 2, 3, Next) -->
+        <div class="pagination-bar">
+          <div class="pagination-info">
+            <span id="pagination-summary" class="muted">Showing 0–0 of 0</span>
+            <label for="page-size-select" class="page-size-label">
+              Rows per page:
+              <select id="page-size-select">
+                <option value="5" selected>5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+              </select>
+            </label>
+          </div>
+          <div class="pagination-pages" id="pagination-controls"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal 1: Bug Report Details & Reproduction Steps Inspector -->
+  <div id="bug-detail-modal" class="modal-backdrop" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="det-title">Bug Report Details</h3>
+          <p class="muted" id="det-sub" style="margin: 0;"></p>
+        </div>
+        <button type="button" class="btn sm" id="close-detail-btn">✕ Close</button>
+      </div>
+
+      <!-- 4 metadata boxes -->
+      <div class="detail-meta-grid">
+        <div class="meta-box">
+          <span class="meta-label">Reporter</span>
+          <strong id="det-reporter">—</strong>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">Affected Page</span>
+          <strong id="det-module">—</strong>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">Priority</span>
+          <span id="det-priority">—</span>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">Current Status</span>
+          <span id="det-status">—</span>
+        </div>
+      </div>
+
+      <label>Environment / Device</label>
+      <div class="env-pill-box" id="det-env">—</div>
+
+      <label>Steps to Reproduce</label>
+      <ol class="repro-steps-list" id="det-steps"></ol>
+
+      <div class="behavior-grid">
+        <div class="behavior-box expected">
+          <span class="meta-label">Expected Behavior</span>
+          <p id="det-expected" style="margin: 6px 0 0;"></p>
+        </div>
+        <div class="behavior-box actual">
+          <span class="meta-label">Actual Behavior</span>
+          <p id="det-actual" style="margin: 6px 0 0;"></p>
+        </div>
+      </div>
+
+      <div id="det-resolution-wrap" hidden>
+        <label>Recorded Resolution Note</label>
+        <div class="resolution-callout" id="det-resolution-text"></div>
+      </div>
+
+      <div class="modal-actions" style="justify-content: space-between;">
+        <span class="muted" id="det-submitted" style="font-size: 13px;"></span>
+        <div class="action-btns">
+          <button type="button" class="btn sm inv-btn" id="det-start-btn">Start Fix</button>
+          <button type="button" class="btn sm ok-btn" id="det-resolve-btn">Resolve Bug...</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Resolve Bug Confirmation Modal (Mandatory Resolution Note & Checkbox) -->
+  <div id="resolve-modal" class="modal-backdrop" hidden>
+    <div class="modal">
+      <h3>Confirm bug resolution</h3>
+      <p class="muted" id="resolve-modal-sub" style="margin-top: 0;"></p>
+
+      <!-- Red verification callout shown specifically when closing a High-Priority bug -->
+      <div id="high-priority-warning" class="high-alert-box" hidden>
+        <strong>⚠️ High-Priority Bug Verification Safeguard</strong>
+        <p style="margin: 4px 0 0; font-size: 13px;">
+          Business Rule: Before closing a High-Priority bug, ensure the reproduction steps have been re-tested and record the fix details below.
+        </p>
+      </div>
+
+      <label for="resolve-category">Resolution outcome</label>
+      <select id="resolve-category">
+        <option value="Fixed & verified in frontend">Fixed &amp; verified in frontend</option>
+        <option value="Fixed & verified in FastAPI backend">Fixed &amp; verified in FastAPI backend</option>
+        <option value="Fixed in AI / PDF processing pipeline">Fixed in AI / PDF processing pipeline</option>
+        <option value="Duplicate of existing bug report">Duplicate of existing bug report</option>
+        <option value="Cannot reproduce / Working as intended">Cannot reproduce / Working as intended</option>
+      </select>
+
+      <label for="resolve-note-input">Fix summary / verification notes <span style="color:var(--bad)">*</span></label>
+      <textarea id="resolve-note-input" rows="3" placeholder="Required (min 10 chars): Explain how the bug was fixed and verified..."></textarea>
+
+      <label class="checkbox-label" for="resolve-confirm-check">
+        <input type="checkbox" id="resolve-confirm-check" />
+        <span>I confirm that this bug report has been verified and is ready to be marked as Resolved.</span>
+      </label>
+      <p id="resolve-error" class="error-text" hidden></p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" id="cancel-resolve-btn">Cancel</button>
+        <button type="button" class="btn ok-btn" id="confirm-resolve-btn">Confirm Resolve</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

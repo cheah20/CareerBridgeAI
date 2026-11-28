@@ -1,0 +1,221 @@
+[
+  {
+    "id": "BUG-301",
+    "title": "Two-column resume PDF causes skills section to merge into one line",
+    "module": "Resume X-Ray (#62)",
+    "reporterName": "Aina Sofea",
+    "reporterRole": "Job Seeker",
+    "priority": "High",
+    "status": "Open",
+    "submittedAt": "2026-11-26 11:05",
+    "environment": "Chrome 131 • Windows 11 • PDF (2-column Canva export)",
+    "steps": [
+      "Log in as a Job Seeker and open Resume Profile (#36).",
+      "Upload a two-column PDF resume generated from Canva.",
+      "Click 'Run Resume X-Ray' to preview extracted skills."
+    ],
+    "expected": "Left sidebar skills and right column work experience should be parsed separately, with a two-column layout warning.",
+    "actual": "Words from left and right columns are concatenated on the same line, causing 'Python' and '2024' to merge.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-302",
+    "title": "Create Job form submits duplicate posting when clicking Publish twice",
+    "module": "Create Job (#35)",
+    "reporterName": "Farah Nabila",
+    "reporterRole": "Recruiter",
+    "priority": "High",
+    "status": "Open",
+    "submittedAt": "2026-11-26 09:40",
+    "environment": "Edge 130 • macOS Sonoma • Desktop 1440px",
+    "steps": [
+      "Open Recruiter 'Create Job' page (#35) and fill all required fields.",
+      "Double-click the 'Publish Job' button rapidly before the loading indicator finishes.",
+      "Check 'My Job Posts' (#34) and Admin 'Job Review' (#55)."
+    ],
+    "expected": "Publish button disables after the first click and only 1 job record is created.",
+    "actual": "Two identical job postings appear in the #55 Job Review queue.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-303",
+    "title": "Company Profile PDF upload silently fails for files over 5 MB",
+    "module": "Company Profile (#33)",
+    "reporterName": "Ir. Razak Hamzah",
+    "reporterRole": "Recruiter",
+    "priority": "High",
+    "status": "In Progress",
+    "submittedAt": "2026-11-25 19:22",
+    "environment": "Chrome 131 • Windows 11 • Corporate-Profile.pdf (7.4 MB)",
+    "steps": [
+      "Navigate to Company Profile (#33) as a new Recruiter.",
+      "Select a 7.4 MB corporate profile PDF and click Save.",
+      "Observe the page feedback area."
+    ],
+    "expected": "Show a clear error banner: 'File exceeds maximum 5 MB limit. Please compress your PDF.'",
+    "actual": "Request returns 413 Payload Too Large in console, but UI stays stuck on 'Uploading...'.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-304",
+    "title": "Rejection reason dropdown allows empty selection when rejecting applicant",
+    "module": "Applicant Detail (#37)",
+    "reporterName": "Syafiq Azman",
+    "reporterRole": "Recruiter",
+    "priority": "Medium",
+    "status": "Open",
+    "submittedAt": "2026-11-25 16:15",
+    "environment": "Firefox 132 • Ubuntu 24.04",
+    "steps": [
+      "Open an applicant detail view (#37) and click Reject.",
+      "Leave the fixed rejection reason dropdown on '-- Select reason --' and click Confirm."
+    ],
+    "expected": "Form blocks submission because #59 Rejection Trends requires a valid fixed reason category.",
+    "actual": "Applicant is marked Rejected with an empty reason string.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-305",
+    "title": "Interview time slot picker shows UTC instead of Malaysia Time (MYT +08)",
+    "module": "Interview Scheduler (#38)",
+    "reporterName": "Lim Wei Kang",
+    "reporterRole": "Recruiter",
+    "priority": "Medium",
+    "status": "In Progress",
+    "submittedAt": "2026-11-25 13:50",
+    "environment": "Safari 18 • iPhone 15 iOS 18",
+    "steps": [
+      "Schedule an interview for 10:00 AM MYT on #38 Interview page.",
+      "Refresh the page and view the saved interview card."
+    ],
+    "expected": "Interview time displays as 10:00 AM MYT (+08:00).",
+    "actual": "Displays as 02:00 AM because timezone offset is stripped before formatting.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-306",
+    "title": "Search input on Job Matches does not clear when pressing Escape",
+    "module": "Job Matches",
+    "reporterName": "Daniel Tan",
+    "reporterRole": "Job Seeker",
+    "priority": "Low",
+    "status": "Open",
+    "submittedAt": "2026-11-25 10:08",
+    "environment": "Chrome 131 • Android 14 (POCO F6)",
+    "steps": [
+      "Type 'Data Analyst' in the Job Matches search bar.",
+      "Tap the clear icon or press Escape."
+    ],
+    "expected": "Search box clears and full job recommendations reload immediately.",
+    "actual": "Input clears visually, but the filtered list remains stuck until Enter is pressed.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-307",
+    "title": "Contact Admin form loses typed message if attachment validation fails",
+    "module": "Contact Admin (#39)",
+    "reporterName": "Nurul Huda",
+    "reporterRole": "Recruiter",
+    "priority": "Medium",
+    "status": "Open",
+    "submittedAt": "2026-11-24 21:30",
+    "environment": "Chrome 131 • Windows 11",
+    "steps": [
+      "Open Contact Admin (#39) and write a 3-paragraph support message.",
+      "Attach a .zip file (unsupported type) and click Send."
+    ],
+    "expected": "Show unsupported file type error while preserving the typed message text.",
+    "actual": "Entire form resets and erases the recruiter's typed message.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-308",
+    "title": "Users & Roles pagination bar overflows horizontally on 768px tablet screens",
+    "module": "Users & Roles (#32)",
+    "reporterName": "Ong Wei Sean",
+    "reporterRole": "QA / Admin",
+    "priority": "Low",
+    "status": "Open",
+    "submittedAt": "2026-11-24 17:45",
+    "environment": "Chrome DevTools • iPad Mini 768px viewport",
+    "steps": [
+      "Open Admin Users & Roles (#32) with 1,000 users loaded.",
+      "Resize browser width to 768px and scroll to the pagination buttons."
+    ],
+    "expected": "Pagination buttons wrap cleanly onto a second line without horizontal scroll.",
+    "actual": "Right-most page numbers extend past the card border.",
+    "resolutionNote": ""
+  },
+  {
+    "id": "BUG-309",
+    "title": "Admin Dashboard Warning Alerts pill turned green when count was 3",
+    "module": "Admin Dashboard (#31)",
+    "reporterName": "Ong Wei Sean",
+    "reporterRole": "QA / Admin",
+    "priority": "Medium",
+    "status": "Resolved",
+    "submittedAt": "2026-11-24 14:10",
+    "environment": "Chrome 131 • Windows 11",
+    "steps": [
+      "Open Admin Dashboard (#31) with 3 warning alerts in dashboard-data.json.",
+      "Check the color of the Warning Alerts status badge."
+    ],
+    "expected": "Badge should render in amber (status warn) whenever warningAlerts > 0.",
+    "actual": "Threshold check used '> 5' instead of '> 0', showing green (status ok) for 3 alerts.",
+    "resolutionNote": "Fixed & verified in frontend — Updated threshold in 31-admin-dashboard/script.js so any warning count > 0 displays amber status warn."
+  },
+  {
+    "id": "BUG-310",
+    "title": "Unverified company job post could be approved without warning in #55",
+    "module": "Job Review (#55)",
+    "reporterName": "Cheah Chee Fong",
+    "reporterRole": "QA / Admin",
+    "priority": "High",
+    "status": "Resolved",
+    "submittedAt": "2026-11-23 20:05",
+    "environment": "Chrome 131 • Ubuntu 24.04",
+    "steps": [
+      "Open Job Review (#55) and locate a low-risk job from an unverified employer.",
+      "Click Approve directly."
+    ],
+    "expected": "System warns admin that the company is still Waiting in #54 and requires an override note.",
+    "actual": "Job was published immediately without flagging the unverified employer.",
+    "resolutionNote": "Fixed & verified in frontend — Added Dual Approval Safeguard in 55-job-review/script.js requiring a >= 10 char justification for High-Risk or Unverified employers."
+  },
+  {
+    "id": "BUG-311",
+    "title": "Seeker Home greeting displays 'Hello, undefined' before profile finishes loading",
+    "module": "Seeker Home (#35)",
+    "reporterName": "Fathiyah",
+    "reporterRole": "QA / Admin",
+    "priority": "Low",
+    "status": "Resolved",
+    "submittedAt": "2026-11-23 11:20",
+    "environment": "Chrome 131 • Windows 11",
+    "steps": [
+      "Throttle network to Slow 3G in Chrome DevTools.",
+      "Reload Seeker Home page."
+    ],
+    "expected": "Display 'Welcome back' placeholder until user name arrives.",
+    "actual": "Briefly flashes 'Hello, undefined' for 800ms.",
+    "resolutionNote": "Fixed & verified in frontend — Added null-coalescing fallback ('Welcome back') while profile JSON loads."
+  },
+  {
+    "id": "BUG-312",
+    "title": "CSV export broke on user names containing a comma suffix (e.g., 'Jr.')",
+    "module": "Users & Roles (#32)",
+    "reporterName": "Ong Wei Sean",
+    "reporterRole": "QA / Admin",
+    "priority": "Low",
+    "status": "Resolved",
+    "submittedAt": "2026-11-22 15:40",
+    "environment": "Excel / LibreOffice Calc • Windows 11",
+    "steps": [
+      "Export filtered users CSV from #32 Users & Roles.",
+      "Open exported CSV in Excel when a user name contains a comma."
+    ],
+    "expected": "Name stays inside a single Name column.",
+    "actual": "Comma split the name across Name and Email columns.",
+    "resolutionNote": "Fixed & verified in frontend — Wrapped exported name fields in double quotes with escaped quotes in 32-users-and-roles/script.js."
+  }
+]
