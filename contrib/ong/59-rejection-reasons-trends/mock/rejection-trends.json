@@ -1,0 +1,114 @@
+{
+  "fixedReasons": [
+    {
+      "id": "skills_gap",
+      "label": "Missing Required Technical Skills",
+      "shortLabel": "Skills Gap",
+      "color": "#2F6FDB"
+    },
+    {
+      "id": "experience_gap",
+      "label": "Insufficient Relevant Experience",
+      "shortLabel": "Experience Gap",
+      "color": "#7C3AED"
+    },
+    {
+      "id": "role_filled",
+      "label": "Position Filled / Headcount Closed",
+      "shortLabel": "Role Filled",
+      "color": "#0891B2"
+    },
+    {
+      "id": "salary_mismatch",
+      "label": "Salary Expectation Mismatch",
+      "shortLabel": "Salary Mismatch",
+      "color": "#D97706"
+    },
+    {
+      "id": "resume_layout",
+      "label": "Unreadable / Poor Resume Layout",
+      "shortLabel": "Resume Layout",
+      "color": "#E11D48"
+    },
+    {
+      "id": "location_auth",
+      "label": "Location / Work Auth Mismatch",
+      "shortLabel": "Location / Auth",
+      "color": "#4B5563"
+    }
+  ],
+  "monthlyCounts": [
+    {
+      "month": "2026-06",
+      "label": "Jun 2026",
+      "counts": {
+        "skills_gap": 48,
+        "experience_gap": 36,
+        "role_filled": 28,
+        "salary_mismatch": 22,
+        "resume_layout": 26,
+        "location_auth": 12
+      }
+    },
+    {
+      "month": "2026-07",
+      "label": "Jul 2026",
+      "counts": {
+        "skills_gap": 52,
+        "experience_gap": 41,
+        "role_filled": 30,
+        "salary_mismatch": 25,
+        "resume_layout": 29,
+        "location_auth": 14
+      }
+    },
+    {
+      "month": "2026-08",
+      "label": "Aug 2026",
+      "counts": {
+        "skills_gap": 58,
+        "experience_gap": 39,
+        "role_filled": 34,
+        "salary_mismatch": 21,
+        "resume_layout": 24,
+        "location_auth": 15
+      }
+    },
+    {
+      "month": "2026-09",
+      "label": "Sep 2026",
+      "counts": {
+        "skills_gap": 61,
+        "experience_gap": 44,
+        "role_filled": 31,
+        "salary_mismatch": 27,
+        "resume_layout": 19,
+        "location_auth": 13
+      }
+    },
+    {
+      "month": "2026-10",
+      "label": "Oct 2026",
+      "counts": {
+        "skills_gap": 55,
+        "experience_gap": 42,
+        "role_filled": 37,
+        "salary_mismatch": 29,
+        "resume_layout": 15,
+        "location_auth": 16
+      }
+    },
+    {
+      "month": "2026-11",
+      "label": "Nov 2026",
+      "counts": {
+        "skills_gap": 64,
+        "experience_gap": 47,
+        "role_filled": 35,
+        "salary_mismatch": 31,
+        "resume_layout": 11,
+        "location_auth": 14
+      }
+    }
+  ]
+}
