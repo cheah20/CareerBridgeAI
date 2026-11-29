@@ -1,6 +1,10 @@
 """Normalized Markdown for a resume and a copy without personal details."""
 
+import calendar
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 
 SECTION_WORDS = (
     "summary", "profile", "objective", "about me", "experience", "employment", "work history", "career history",
@@ -26,7 +30,6 @@ _ADDRESS = re.compile(
     r"negeri sembilan|pahang|penang|pulau pinang|perak|perlis|sabah|sarawak|selangor|terengganu|kuala lumpur|"
     r"putrajaya|labuan)\b|\bsingapore\s*\d{6}\b", re.IGNORECASE)
 _CREDENTIALS = re.compile(r",?\s*\b(?:CA|CFA|CPA|ACCA|CIMA|CMA|MBA|PhD|Ph\.D|PE|Ir|Ts|Dr|Prof)\b\.?", re.IGNORECASE)
-_NAME_LINE = re.compile(r"^[A-Za-z][A-Za-z'.\-]*(?:\s+[A-Za-z][A-Za-z'.\-]*){0,4}$")
 _JOB_WORDS = re.compile(r"\b(engineer|manager|developer|executive|analyst|officer|assistant|designer|consultant|"
                         r"specialist|accountant|nurse|teacher|lecturer|intern|student|graduate|director|clerk|"
                         r"technician|scientist|architect|supervisor|coordinator|representative|curriculum vitae|resume)\b",
@@ -36,9 +39,15 @@ _JOB_WORDS = re.compile(r"\b(engineer|manager|developer|executive|analyst|office
 _SMALL_WORDS = {"of", "and", "&", "the", "in", "for", "to", "/"}
 
 
+# referee headings, matched as the whole line so "Reference Data Management" stays a skill
+_REFEREE_HEADING = re.compile(r"(references?|referees?)(\s*(&|and)\s*(references?|referees?))?", re.IGNORECASE)
+
+
 def is_heading(line: str) -> bool:
     """A section title such as "WORK EXPERIENCE" or "Key Skills" (not a sentence that mentions experience)."""
     s = line.strip().rstrip(":").strip()
+    if _REFEREE_HEADING.fullmatch(s):
+        return True
     if not s or len(s) > 40 or _BULLET.match(line) or any(ch.isdigit() for ch in s) or s[-1] in ".,;":
         return False
     words = s.split()
@@ -96,7 +105,7 @@ def _is_phone(match: str) -> bool:
     return 8 <= len(digits) <= 15 and not _YEAR_RANGE.match(match.strip())
 
 
-_PERSONAL_SECTIONS = ("reference", "referee", "personal details", "personal information", "personal particulars",
+_PERSONAL_SECTIONS = ("personal details", "personal information", "personal particulars",
                       "personal data", "contact")
 # Where someone lives, written as "City, State" or "City, Country" in the resume header.
 _LOCATION = re.compile(r"^[A-Z][A-Za-z.' ]{1,25},\s*[A-Z][A-Za-z.' ]{1,25}$")
@@ -104,19 +113,91 @@ _LOCATION = re.compile(r"^[A-Z][A-Za-z.' ]{1,25},\s*[A-Z][A-Za-z.' ]{1,25}$")
 
 def _is_personal_section(heading: str) -> bool:
     h = heading.strip().lower()
-    return h in ("details", "info", "my details") or any(w in h for w in _PERSONAL_SECTIONS)
+    return (h in ("details", "info", "my details") or bool(_REFEREE_HEADING.fullmatch(h))
+            or any(w in h for w in _PERSONAL_SECTIONS))
+
+
+@lru_cache(maxsize=1)
+def _catalog_names() -> set[str]:
+    catalog = Path(__file__).resolve().parents[2] / "data" / "catalog" / "roles.json"
+    names = set()
+
+    def collect(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in ("title", "name", "aka", "essential", "optional", "tools"):
+                    names.update(x.casefold() for x in ([item] if isinstance(item, str) else item)
+                                 if isinstance(x, str))
+                else:
+                    collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+    collect(json.loads(catalog.read_text()))
+    return names
+
+
+_CALENDAR_WORDS = {word.casefold() for words in (calendar.month_name, calendar.month_abbr,
+                                               calendar.day_name, calendar.day_abbr) for word in words if word}
+_PLACE_START = re.compile(r"^(?:kuala|johor|pulau|bukit|kampung|bandar|tanjung|sungai)\b", re.I)
+_NAME_CONTEXT = re.compile(r"\b(project|optimisation|optimization|university|college|sdn|bhd|skills)\b", re.I)
+_NAME_LINKS = {"bin", "binti", "bt", "b.", "a/l", "a/p", "s/o", "d/o", "@"}
+
+
+def name_from_line(line: str) -> str:
+    bare = _CREDENTIALS.sub("", line.strip().lstrip("#").strip()).strip(" ,")
+    words = bare.split()
+    if (not 2 <= len(words) <= 7 or bare.casefold() in _catalog_names() or _PLACE_START.search(bare) or is_heading(bare)
+            or _JOB_WORDS.search(bare) or _NAME_CONTEXT.search(bare)
+            or any(w.casefold() in _SMALL_WORDS for w in words)):
+        return ""
+    if not all(w == "@" or re.fullmatch(r"[A-Za-z][A-Za-z'./-]*", w) for w in words):
+        return ""
+    return bare
+
+
+def candidate_names(text: str) -> list[str]:
+    names = []
+    first = True
+    for line in _clean_ocr(text).splitlines():
+        bare = line.strip().lstrip("#").strip()
+        if is_heading(bare) and not _is_personal_section(bare):
+            break
+        name = name_from_line(line)
+        if name and (first or any(w.casefold() in _NAME_LINKS for w in name.split())):
+            names.append(name)
+        if bare and not is_heading(bare) and bare.casefold() not in {"resume", "cv", "curriculum vitae"}:
+            if not (_JOB_WORDS.search(bare) or bare.casefold() in _catalog_names()):
+                first = False
+    return names
+
+
+def remove_names(text: str, names: list[str]) -> str:
+    for name in sorted(set(names), key=len, reverse=True):
+        words = name.split()
+        given = []
+        for word in words:
+            if word.lower() in _NAME_LINKS:
+                break
+            given.append(word)
+        variants = {name}
+        if len(given) >= 2:
+            variants.add(" ".join(given))
+        for variant in sorted(variants, key=len, reverse=True):
+            text = re.sub(r"(?<!\w)" + re.escape(variant) + r"(?!\w)", "[NAME]", text, flags=re.I)
+        for word in given:
+            if word.islower():
+                word = word.capitalize()
+            if len(word) > 1 and word[0].isupper() and word.casefold() not in _CALENDAR_WORDS:
+                for spelling in {word, word.capitalize(), word.upper()}:
+                    text = re.sub(r"(?<!\w)" + re.escape(spelling) + r"(?!\w)(?!\s*\d)", "[NAME]", text)
+    return text
 
 
 def without_personal_details(markdown: str) -> str:
     lines = markdown.split("\n")
-    # Name line: one of the first two lines, 1-3 capital words, not a job title.
-    top = [i for i, l in enumerate(lines) if l.strip()][:2]
-    def looks_like_name(line: str) -> bool:
-        bare = _CREDENTIALS.sub("", line).strip(" ,")  # "JOHN SIM, CA" -> "JOHN SIM"
-        return (bool(bare) and bool(_NAME_LINE.match(bare)) and len(bare.split()) <= 3
-                and all(w[0].isupper() for w in bare.split()) and not _JOB_WORDS.search(bare))
-
-    name_lines = {i for i in top if looks_like_name(lines[i].strip())}
+    names = candidate_names(markdown)
+    name_lines = {i for i, line in enumerate(lines) if name_from_line(line) in names}
     # Lines before the first real section (the header) may hold the home city.
     first_section = next((i for i, l in enumerate(lines) if l.startswith("## ") and not _is_personal_section(l[3:])),
                          len(lines))
@@ -138,4 +219,4 @@ def without_personal_details(markdown: str) -> str:
         if i < first_section and _LOCATION.match(s) and not _JOB_WORDS.search(s):
             continue
         out.append(line)
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() + "\n"
+    return re.sub(r"\n{3,}", "\n\n", remove_names("\n".join(out), names)).strip() + "\n"

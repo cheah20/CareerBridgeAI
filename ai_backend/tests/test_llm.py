@@ -34,6 +34,8 @@ def test_known_names_are_removed_anywhere():
 
 @pytest.fixture
 def llm(tmp_path, monkeypatch):
+    from app.agents import activity
+    monkeypatch.setattr(activity, "ACTIVITY_FILE", tmp_path / "activity.jsonl")
     monkeypatch.setattr(client, "LLM_DIR", tmp_path)
     monkeypatch.setattr(client, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(client, "USAGE_LOG", tmp_path / "usage.jsonl")
@@ -48,7 +50,7 @@ def llm(tmp_path, monkeypatch):
 
     monkeypatch.setattr(client.httpx, "post", fake_post)
     settings = Settings(supabase_url="https://x.supabase.co", supabase_publishable_key="k",
-                        deepseek_api_key="sk-test", llm_monthly_budget_usd=1.0)
+                        deepseek_api_key="sk-test", llm_monthly_budget_usd=1.0, testing_mode=False)
     return settings, calls
 
 
@@ -110,3 +112,35 @@ def test_cached_answers_do_not_use_the_daily_limit(llm):
     client.chat_json(MESSAGES, purpose="test", user_id="u1", settings=settings)  # same question, from the cache
     assert len(calls) == 1
     assert client.user_status("u1", settings) == {"used_today": 1, "daily_limit": 1, "left_today": 0}
+
+
+@pytest.mark.parametrize("request_type", ["json", "tools"])
+def test_testing_mode_skips_the_daily_limit(llm, request_type):
+    settings, calls = llm
+    settings.testing_mode = True
+    settings.llm_daily_requests_per_user = 1
+    for n in range(2):
+        messages = [{"role": "user", "content": f"Reply in json {n}"}]
+        if request_type == "json":
+            client.chat_json(messages, purpose="test", user_id="u1", settings=settings)
+        else:
+            client.chat_tools(messages, [], purpose="test", user_id="u1", settings=settings)
+    assert len(calls) == 2
+    assert client.user_status("u1", settings) == {"used_today": 2, "daily_limit": None, "left_today": None}
+    assert [json.loads(line)["status"] for line in client.USAGE_LOG.read_text().splitlines()] == ["ok", "ok"]
+    settings.testing_mode = False
+    with pytest.raises(client.DailyLimitReached):
+        client._guard(settings, "test", "u1", essential=False)
+
+
+def test_testing_mode_keeps_the_monthly_limit(llm):
+    settings, calls = llm
+    settings.testing_mode = True
+    settings.llm_daily_requests_per_user = 0
+    client.USAGE_LOG.write_text(json.dumps({
+        "timestamp": client.datetime.now(client.UTC).isoformat(), "cost_usd": 1.5,
+    }) + "\n")
+    with pytest.raises(client.BudgetExceeded):
+        client.chat_tools(MESSAGES, [], purpose="test", user_id="u1", settings=settings)
+    assert calls == []
+    assert json.loads(client.USAGE_LOG.read_text().splitlines()[-1])["status"] == "blocked_budget"

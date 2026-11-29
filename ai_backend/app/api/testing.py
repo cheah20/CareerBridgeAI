@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, BeforeValidator, Field
 
+from app.agents.activity import record
 from app.llm.advice import coach
 from app.llm.client import LLMUnavailable, budget_status, user_status
 from app.llm.profile_extract import extract_profile, from_dict
@@ -19,7 +20,7 @@ from app.matching.fit import LEVEL_LABELS, score_fit
 from app.matching.roles import load_roles
 from app.ml.predict import NoDeployedModel, suggest_careers
 from app.services import logbook
-from app.services.resume_markdown import to_markdown, without_personal_details
+from app.services.resume_markdown import candidate_names, to_markdown, without_personal_details
 from app.services.resume_text import MAX_FILE_BYTES, UnsupportedFile, extract_text
 
 MIN_DIRECTION = 0.05
@@ -86,14 +87,30 @@ def _check_choice(role_id: str, level: str) -> dict:
     return role
 
 
+def _observe(function, action, summary, flow_id=None):
+    started = time.perf_counter()
+    try:
+        result = action()
+    except Exception:
+        record("job_seeker", function, "failed", "Function unavailable", flow_id=flow_id,
+               ms=round((time.perf_counter() - started) * 1000))
+        raise
+    record("job_seeker", function, "ok", summary(result), flow_id=flow_id,
+           ms=round((time.perf_counter() - started) * 1000))
+    return result
+
+
 def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
          step: Callable[[str], None] = lambda _: None) -> dict:
     """The whole analysis of one resume. `step` is told which part is running."""
+    flow_id = logbook.new_id()
     timings = {}
     t0 = time.perf_counter()
     step("Reading the file")
     try:
-        extracted = extract_text(data)
+        extracted = _observe("read_file", lambda: extract_text(data), lambda x: f"{x.pages} pages read", flow_id)
+        if extracted.ocr_pages > 0:
+            record("job_seeker", "ocr", "ok", f"{extracted.ocr_pages} pages read", flow_id=flow_id)
     except UnsupportedFile as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
     markdown = to_markdown(extracted.text)
@@ -105,30 +122,36 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
     profile, profile_error = None, None
     step("Reading the details with AI")
     try:
-        profile = extract_profile(clean, user_id=TESTER_ID)
+        profile = _observe("profile_extract", lambda: extract_profile(clean, user_id=TESTER_ID),
+                           lambda x: f"{len(x.skills)} skills found", flow_id)
     except LLMUnavailable as exc:
         profile_error = str(exc)
     timings["profile_ms"] = round((time.perf_counter() - t0) * 1000)
 
     step("Scoring the fit")
     t0 = time.perf_counter()
-    if profile is not None:
-        result = assess(profile, clean, role, level).to_dict()
-    else:
-        fit = score_fit(clean, role, level)
-        result = {"role": fit.role, "level": level, "score": fit.score, "label": fit.label, "basic_mode": True,
-                  "parts": {k: {"score": v, "weight": w, "reasons": []} for (k, v), w in
-                            zip(fit.parts.items(), (0.7, 0.2, 0.1))},
-                  "core_found": [r.name for r in fit.matched], "core_missing": [r.name for r in fit.missing],
-                  "bonus_found": [], "bonus_missing": [], "soft_skills": fit.soft_skills_found,
-                  "relevant_years": fit.years_estimate, "total_years": fit.years_estimate,
-                  "suggested_level": None, "notes": fit.notes}
+    def score():
+        if profile is not None:
+            result = assess(profile, clean, role, level).to_dict()
+        else:
+            fit = score_fit(clean, role, level)
+            result = {"role": fit.role, "level": level, "score": fit.score, "label": fit.label, "basic_mode": True,
+                      "parts": {k: {"score": v, "weight": w, "reasons": []} for (k, v), w in
+                                zip(fit.parts.items(), (0.7, 0.2, 0.1))},
+                      "core_found": [r.name for r in fit.matched], "core_missing": [r.name for r in fit.missing],
+                      "bonus_found": [], "bonus_missing": [], "soft_skills": fit.soft_skills_found,
+                      "relevant_years": fit.years_estimate, "total_years": fit.years_estimate,
+                      "suggested_level": None, "notes": fit.notes}
+        return result
+
+    result = _observe("match_job", score, lambda x: f"{x['score']}% coverage", flow_id)
     timings["score_ms"] = round((time.perf_counter() - t0) * 1000)
 
     step("Finding career directions")
     t0 = time.perf_counter()
     try:
-        version, suggestions = suggest_careers(extracted.text, top=3)
+        version, suggestions = _observe("career_model", lambda: suggest_careers(extracted.text, top=3),
+                                        lambda x: f"Top direction: {x[1][0].name}" if x[1] else "No directions found", flow_id)
         # A direction under 5% is noise, not a suggestion ("Arts 1%" for an AI engineer).
         suggestions = suggestions[:1] + [x for x in suggestions[1:] if x.probability >= MIN_DIRECTION]
         directions = {"model_version": version,
@@ -139,7 +162,7 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
 
     entry = {
         "format": 2,
-        "id": logbook.new_id(),
+        "id": flow_id,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "file": {"name": file_name, "kind": str(extracted.kind), "method": extracted.method,
                  "pages": extracted.pages, "ocr_pages": extracted.ocr_pages, "warnings": extracted.warnings,
@@ -256,8 +279,9 @@ def advice(entry_id: str) -> dict:
     role = _role(entry["role"]["id"])
     t0 = time.perf_counter()
     try:
-        entry["advice"] = coach(role, entry["level_label"], entry["assessment"], from_dict(entry["profile"]).to_dict(),
-                                thinking=True, user_id=TESTER_ID).data
+        entry["advice"] = _observe("coach_tips", lambda: coach(role, entry["level_label"], entry["assessment"], from_dict(entry["profile"]).to_dict(),
+                                thinking=True, user_id=TESTER_ID,
+                                known_names=candidate_names(entry.get("markdown", ""))).data, lambda _: "Coaching tips ready", entry["id"])
         entry["advice_error"] = None
         entry["advice_stale"] = False
     except LLMUnavailable as exc:

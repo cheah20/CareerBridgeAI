@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareerBridge Agent brain</title>
+<style>
+:root { color-scheme:dark; font:15px/1.5 'Atkinson Hyperlegible','Segoe UI',sans-serif; color:#e9edf6; background:#0b1224; }
+* { box-sizing:border-box; }
+body { margin:0; }
+header { height:70px; display:flex; align-items:center; justify-content:space-between; padding:0 28px; border-bottom:1px solid #24324f; gap:20px; }
+.brand { display:flex; align-items:center; gap:12px; }
+.logo { width:32px; height:32px; border-radius:9px; background:conic-gradient(#c9a3ff,#46c79a,#8aa8ff,#c9a3ff); }
+nav,.actions,.path { display:flex; gap:8px; flex-wrap:wrap; }
+nav { padding:5px; background:#121c33; border:1px solid #24324f; border-radius:12px; }
+button,input,select,textarea { font:inherit; color:inherit; background:#18243b; border:1px solid #293955; border-radius:8px; padding:9px 12px; }
+button { cursor:pointer; }
+button:hover,button[aria-selected=true] { background:#2c3d63; }
+button:focus-visible,input:focus-visible,svg [role=button]:focus-visible { outline:2px solid #c9a3ff; outline-offset:3px; }
+button:disabled { opacity:.5; cursor:wait; }
+nav button { border:0; }
+h2,h3,p { margin:0 0 12px; }
+.muted,small { color:#94a5c3; }
+.sample { color:#a9b4cc; font-size:13px; }
+#Brain { display:grid; grid-template-columns:minmax(0,1fr) 380px; min-height:calc(100vh - 70px); }
+.stage { display:flex; flex-direction:column; min-width:0; background:radial-gradient(ellipse at 30% 50%,#172752,transparent 68%); }
+.path { padding:12px 24px 0; min-height:45px; }
+.path button { padding:3px 8px; font-size:13px; background:transparent; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.path button.has-new { border-color:#c9a3ff; color:#c9a3ff; }
+.legend { padding:12px 28px; display:flex; gap:16px; flex-wrap:wrap; color:#a9b4cc; font-size:12px; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--color); margin-right:6px; }
+.graph-wrap { position:relative; flex:1; overflow:auto; }
+#flight { position:absolute; inset:0; pointer-events:none; min-width:760px; }
+#activity { padding:0 28px; font-size:12px; color:#a9b4cc; }
+#activity span { display:block; }
+#trace-form { padding:8px 28px; font-size:12px; }
+#trace-id { width:240px; }
+#trace-result { white-space:pre-wrap; overflow-wrap:anywhere; }
+.flight-path { fill:none; stroke-width:4; filter:drop-shadow(0 0 7px currentColor); stroke-dasharray:1; stroke-dashoffset:1; animation:travel .7s linear forwards; }
+.flight-chip { animation:chip .7s ease-out forwards; }
+@keyframes travel { to { stroke-dashoffset:0; } }
+@keyframes chip { 0%,75% { opacity:1; } 100% { opacity:0; } }
+#graph { flex:1; min-height:560px; overflow:auto; }
+svg { width:100%; min-width:760px; height:100%; min-height:560px; }
+svg text { fill:#e9edf6; font-family:inherit; }
+svg .sub { fill:#94a5c3; font-size:12px; }
+svg .edge { fill:none; stroke:#8aa8ff; stroke-width:1.5; }
+svg .fan { stroke:url(#fan); stroke-width:1; }
+svg [role=button] { cursor:pointer; }
+svg .card { fill:#18243b; stroke:#293955; }
+svg .selected { stroke:#f0d58a; fill:#2a2e3c; filter:drop-shadow(0 0 7px #f0d58a44); }
+.side { border-left:1px solid #24324f; padding:18px; background:#0e1629; overflow-wrap:anywhere; }
+.panel,.tile { background:#121c33; border:1px solid #24324f; border-radius:13px; padding:17px; margin-bottom:14px; }
+.stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.tile b { display:block; font-size:25px; }
+.online { color:#46c79a; border:1px solid #46c79a; border-radius:6px; padding:4px 10px; display:inline-block; }
+.recent { display:flex; gap:9px; padding:18px 24px; align-items:center; }
+.recent button { flex:1; text-align:left; background:#121c33; font-size:13px; }
+.recent strong { display:block; }
+.columns { display:grid; grid-template-columns:1.3fr 1fr; gap:20px; }
+section:not(#Brain) { padding:28px; }
+label { display:block; margin:14px 0; }
+input:not([type=checkbox]),textarea,select { display:block; width:100%; margin-top:5px; }
+textarea { min-height:95px; }
+.error { color:#ffb9b9; background:#3b202d; padding:12px; }
+#error:empty { display:none; }
+.step { border-bottom:1px solid #293955; padding:12px 0; overflow-wrap:anywhere; }
+.bar { height:10px; min-width:3px; border-radius:3px; background:var(--color,#75819c); margin:8px 0; }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
+section[hidden] { display:none !important; }
+@media(max-width:1000px) { #Brain { grid-template-columns:1fr; } .side { border-top:1px solid #24324f; } .columns { grid-template-columns:1fr; } header { height:auto; flex-wrap:wrap; padding:16px; } }
+.pulse { animation:pulse 1.8s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+.blink { animation:pulse .6s ease-in-out; }
+.new-run { animation:glow 1.5s ease-out; }
+.replay-edge { fill:none; stroke:#f0d58a; stroke-width:3; }
+.retry-flash { animation:glow .4s ease-out; background:#e6ae4f22; }
+.waiting-step { border-color:#c9a3ff; }
+@keyframes pulse { 50% { opacity:.45; transform:scale(.96); } }
+@keyframes glow { 50% { filter:drop-shadow(0 0 12px #e6ae4f); } }
+@media(prefers-reduced-motion:reduce) {
+  .pulse,.blink,.new-run,.retry-flash { animation:none; }
+}
+#trail-wrap { height:calc(100vh - 150px); overflow-y:auto; overflow-x:hidden; background:radial-gradient(ellipse at 15% 45%,#172752,transparent 60%); }
+#trail-canvas { position:relative; padding:30px 16px 40px 0; min-height:600px; }
+.trail-orb { position:absolute; left:0; width:200px; height:180px; z-index:2; }
+.trail-orb svg { min-width:0; min-height:0; width:200px; height:180px; overflow:visible; }
+#trail-lines,#trail-comets { position:absolute; inset:0; pointer-events:none; overflow:visible; min-width:0; min-height:0; z-index:1; }
+#trail-lines path { fill:none; filter:drop-shadow(0 0 3px currentColor); }
+#trail-comets { z-index:4; }
+.trail-section { position:relative; margin-left:380px; margin-bottom:26px; min-height:46px; }
+.trail-section h3 { position:absolute; left:-90px; top:50%; transform:translate(-50%,-50%); margin:0; font-size:13px; white-space:nowrap; z-index:3; text-shadow:0 0 4px #0b1224,0 0 8px #0b1224,0 0 12px #0b1224; }
+.trail-section h3::after { content:''; display:block; margin:5px auto 0; width:24px; height:24px; border:2px solid var(--hub); border-radius:50%; background:#0b1224; box-shadow:0 0 7px var(--hub); }
+.trail-group { min-width:0; }
+.trail-row { margin-left:0; }
+.trail-lane { display:flex; align-items:center; gap:12px; height:46px; cursor:pointer; border-radius:17px; padding:0 6px; width:max-content; max-width:100%; }
+.trail-lane:hover { background:#18243b; }
+.trail-lane:focus-visible { outline:2px solid #c9a3ff; }
+.trail-label { width:116px; flex:none; font-size:14px; }
+.trail-dot,.trail-bead { display:inline-block; border-radius:50%; background:var(--status); flex:none; }
+.trail-dot { width:10px; height:10px; box-shadow:0 0 6px var(--status); }
+.trail-beads { display:flex; gap:10px; align-items:center; position:relative; }
+.trail-beads::before { content:''; position:absolute; height:2px; background:var(--status); opacity:.5; left:-12px; right:0; }
+.trail-bead { width:12px; height:12px; border:2px solid #0b1224; z-index:1; }
+.trail-more { font-size:11px; z-index:1; background:#121c33; border-radius:12px; padding:0 3px; }
+.trail-info { font-size:12px; white-space:nowrap; }
+.trail-strip { overflow-x:auto; overflow-y:hidden; height:188px; margin-left:6px; cursor:grab; user-select:none; }
+.trail-strip.dragging { cursor:grabbing; }
+.trail-strip svg { display:block; min-width:0; min-height:0; height:180px; overflow:visible; }
+.trail-card { cursor:pointer; }
+.receipt { border:1px solid #94a5c3; border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+.receipt p { margin:4px 0; }
+.trail-card:focus-visible rect { stroke:#fff; stroke-width:2; }
+.trail-unfold .trail-strand { stroke-dasharray:5000; stroke-dashoffset:5000; animation:trail-draw .9s ease forwards; }
+.trail-unfold .trail-card { animation:trail-fade .35s ease both; }
+.bead-new { transform-box:fill-box; transform-origin:center; animation:trail-pop .5s ease; }
+@keyframes trail-draw { to { stroke-dashoffset:0; } }
+@keyframes trail-fade { from { opacity:0; } to { opacity:1; } }
+@keyframes trail-pop { 0% { transform:scale(0); } 70% { transform:scale(1.6); } 100% { transform:scale(1); } }
+@media(prefers-reduced-motion:reduce) { .trail-comet { display:none; } .trail-unfold .trail-strand,.trail-unfold .trail-card,.bead-new { animation:none; stroke-dashoffset:0; opacity:1; } }
+</style>
+<header><div class="brand"><span class="logo"></span><span class="muted">Admin /</span><b>Agent brain</b></div><nav aria-label="Tabs" id="tabs"></nav><span class="sample">Testing mode · sample data</span></header>
+<div id="error" role="alert"></div>
+<main>
+<section id="Brain">
+<div class="stage"><div class="path"><button id="trail-view">Trail</button><button id="explore-view">Explore</button><button id="trail-now">Now</button><span id="trail-news" class="sr-only" aria-live="polite"></span><button id="trail-out" aria-label="Zoom out">−</button><button id="trail-in" aria-label="Zoom in">+</button></div>
+<div id="trail-wrap" tabindex="0" aria-label="Persistent activity trail"><div style="padding:12px 28px 0"><strong>Brain trail</strong><span class="sub"> · click a line to unfold its steps</span><div style="font-size:12px;padding-top:6px"><span style="color:#46c79a">● done</span> · <span style="color:#8aa8ff">● running</span> · <span style="color:#c9a3ff">● waiting</span> · <span style="color:#e6ae4f">● blocked</span> · <span style="color:#75819c">● reviewed</span> · <span style="color:#ef7d7d">● failed</span></div></div><div id="trail-canvas"><div class="trail-orb" id="trail-orb"><svg viewBox="0 0 200 180" aria-label="CareerBridge brain, Online"><circle data-orb="true" cx="100" cy="65" r="20" fill="#c9a3ff" style="filter:drop-shadow(0 0 15px #c9a3ff)"/><text x="100" y="130" text-anchor="middle" font-weight="700">CareerBridge brain</text><text x="100" y="150" text-anchor="middle" style="fill:#46c79a">● Online</text></svg></div><svg id="trail-lines" aria-label="Trail neural connections"></svg><div id="trail-comets" aria-hidden="true"></div></div></div><div id="explore-wrap"><div id="path" class="path"></div><div class="legend" id="legend"></div><form id="trace-form"><label for="trace-id">Find a trace</label> <input id="trace-id" maxlength="64" placeholder="Request id"><button>Find</button><pre id="trace-result" aria-live="polite"></pre></form><div id="activity" aria-live="polite"></div><div class="graph-wrap"><div id="graph"></div><div id="flight" aria-hidden="true"></div></div><div id="recent" class="recent"></div></div></div>
+<aside class="side"><div id="overview"></div><section id="review-inbox" class="panel" aria-label="Needs your review"></section><div id="details" class="panel"></div></aside>
+</section>
+<section id="Coach" hidden>
+<div class="columns">
+<form id="coach-form" class="panel">
+<h2>Career Coach</h2>
+<label>Sample resume<select id="coach-resume" required>
+</select>
+</label>
+<label>Your goal<input id="goal" required minlength="3" maxlength="300" value="Become a junior data analyst">
+</label>
+<label>
+<input id="fail" type="checkbox"> Fail one tool once</label>
+<button>Start</button>
+</form>
+<div id="coach-run" class="panel">Start a conversation.</div>
+</div>
+</section>
+<section id="Recruitment" hidden>
+<div class="columns">
+<form id="recruit-form" class="panel">
+<h2>Recruitment</h2>
+<label>Job title<input id="title" required maxlength="120" value="Junior Data Analyst">
+</label>
+<label>Description<textarea id="description" required minlength="20" maxlength="6000">Example Sdn Bhd seeks a junior analyst to prepare weekly reports using Python, SQL and Excel.</textarea>
+</label>
+<label>Skills, separated by commas<input id="skills" value="Python, SQL, Excel">
+</label>
+<label>Sample resume<select id="recruit-resume" required>
+</select>
+</label>
+<button>Start</button>
+</form>
+<div id="recruit-run" class="panel">Start an evidence report.</div>
+</div>
+</section>
+<section id="Events" hidden>
+<div class="panel">
+<h2>Initiative events</h2>
+<p class="sample">Simulated time</p>
+<label>
+<input id="coach-on" type="checkbox"> Coach notifications on</label>
+<p id="settings-state" class="muted">Loading settings…</p>
+<form id="tick-form">
+<label>Tick date (simulated time)<input id="date" type="date">
+</label>
+<button>Tick</button>
+</form>
+<div id="counts">
+</div>
+</div>
+<div class="panel">
+<h3>Notifications</h3>
+<div id="notifications">
+</div>
+</div>
+</section>
+</main>
+<script>
+
+const base = '/testing/agents', $ = id => document.getElementById(id);
+const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const colors = {reviewed:'#75819c',ok:'#46c79a',refused:'#e6ae4f',blocked:'#e6ae4f',retry:'#e6ae4f',waiting:'#c9a3ff',failed:'#ef7d7d',unused:'#75819c'};
+let system, selectedInterface = null, selectedTool = null, selectedRun = null;
+let inspection = 0, pollTimer = null, loadingBrain = false, replayTimer = null, replay = null;
+let newInterfaces = new Set();
+const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let stepsLoaded = false, flightQueue = [], flightTimer = null, flightCount = 0;
+motion.addEventListener?.('change', () => { if (motion.matches) stopFlights(); });
+const seenSteps = new Set();
+let graphHeight = 700, graphLeaves = [];
+function stopFlights() {
+  clearTimeout(flightTimer);
+  flightTimer = null;
+  flightQueue = [];
+  $('flight').innerHTML = '';
+}
+function flyNext() {
+  if (motion.matches || $('Brain').hidden || document.hidden) { stopFlights(); return; }
+  const step = flightQueue.shift();
+  if (!step) { flightTimer = null; $('flight').innerHTML = ''; return; }
+  const index = system.interfaces.findIndex(item => item.id === step.interface_id);
+  if (index < 0) { flyNext(); return; }
+  const y = 100 + index * (graphHeight - 200) / 3, middle = graphHeight / 2;
+  const leaf = selectedInterface?.id === step.interface_id && !selectedTool
+    ? graphLeaves.findIndex(item => item.id === step.tool) : -1;
+  const end = leaf < 0 ? y : (graphHeight - graphLeaves.length * 62) / 2 + leaf * 62 + 31;
+  const route = `M215 ${middle} C290 ${middle},270 ${y},350 ${y} L620 ${y} C690 ${y},660 ${end},730 ${end}`;
+  const color = statusColor(step.status);
+  $('flight').innerHTML = `<svg viewBox="0 0 1040 ${graphHeight}" style="color:${color}">
+    <path class="flight-path" pathLength="1" d="${route}" stroke="${color}"/>
+    ${leaf < 0 ? `<g class="flight-chip"><rect class="card" x="730" y="${end - 20}" width="290" height="40" rx="8"/><text x="742" y="${end + 5}" font-size="12">${escape(functionName(step.tool))}</text></g>` : ''}
+    <circle r="7" fill="${color}" style="filter:drop-shadow(0 0 10px ${color})"><animateMotion dur=".7s" path="${route}" fill="freeze"/></circle></svg>`;
+  flightCount++;
+  flightTimer = setTimeout(flyNext, 700);
+}
+function functionName(name) {
+  return name.startsWith('/') ? name.split('/').filter(part => part && !part.startsWith('{')).pop() : name;
+}
+$('trace-form').onsubmit = event => {
+  event.preventDefault();
+  safely(async () => {
+    const rows = await api('/testing/agents/trace/' + encodeURIComponent($('trace-id').value.trim()));
+    $('trace-result').textContent = rows.length ? rows.map(row =>
+      `${row.tool} · ${row.status} · ${row.ms ?? 0} ms · ${row.result_summary}`).join('\n') : 'No activity found.';
+  });
+};
+function updateActivity() {
+  const rows = system.recent_steps || [];
+  $('activity').innerHTML = '<strong>Latest activity</strong>' + rows.slice(0, 5).map(step =>
+    `<span title="${escape(step.request_id || '')}" style="color:${statusColor(step.status)}">${escape(step.agent)} · ${escape(step.tool)} · ${escape(step.result_summary)}</span>`).join('');
+  const fresh = [];
+  for (const step of rows) {
+    const key = JSON.stringify(step.id ? ["activity", step.id] : [step.run_id, step.n]);
+    if (!seenSteps.has(key) && stepsLoaded) fresh.push(step);
+    seenSteps.add(key);
+  }
+  stepsLoaded = true;
+  if (motion.matches) { stopFlights(); return; }
+  if (brainView === 'trail') return;
+  flightQueue.push(...fresh.reverse());
+  if (!flightTimer) flyNext();
+}
+const working = run => ['running','paused_for_user','paused_for_approval'].includes(run.status);
+function stopReplay() {
+  clearTimeout(replayTimer);
+  replay = null;
+}
+function pollBrain() {
+  if ($('Brain').hidden || document.hidden) { stopFlights(); clearTrailComets(); }
+  clearInterval(pollTimer);
+  pollTimer = null;
+  if (!$('Brain').hidden && !document.hidden) pollTimer = setInterval(() => safely(loadBrain), 1500);
+}
+document.addEventListener('visibilitychange', pollBrain);
+async function api(path, method = 'GET', body) {
+  const response = await fetch(path, {method, headers:{'Content-Type':'application/json'},
+    ...(body === undefined ? {} : {body:JSON.stringify(body)})});
+  const data = await response.json();
+  if (!response.ok) throw Error(typeof data?.detail === 'string' ? data.detail : 'Request failed (' + response.status + ')');
+  return data;
+}
+async function safely(work) {
+  $('error').textContent = '';
+  try { await work(); } catch (error) { $('error').textContent = error.message; }
+}
+function button(text, action, parent) {
+  const node = document.createElement('button');
+  node.type = 'button';
+  node.textContent = text;
+  node.onclick = () => safely(action);
+  parent.append(node);
+  return node;
+}
+for (const name of ['Brain','Coach','Recruitment','Events']) {
+  button(name, async () => {
+    for (const tab of ['Brain','Coach','Recruitment','Events']) $(tab).hidden = tab !== name;
+    for (const item of $('tabs').children) item.setAttribute('aria-selected', String(item.textContent === name));
+    stopReplay();
+    inspection++;
+    pollBrain();
+    if (name === 'Brain') await loadBrain();
+    if (name === 'Events') await loadNotifications();
+  }, $('tabs'));
+}
+$('tabs').firstElementChild.setAttribute('aria-selected', 'true');
+function statusColor(status) {
+  if (status === 'running') return '#8aa8ff';
+  if (colors[status]) return colors[status];
+  if (/fail|error/.test(status || '')) return colors.failed;
+  if (/paused|wait/.test(status || '')) return colors.waiting;
+  return status ? colors.ok : colors.unused;
+}
+function steps(run, count = Infinity, brain = false) {
+  const rows = run.steps || [], total = Math.max(1, ...rows.map(s => Number(s.ms) || 0));
+  return '<h3>Steps</h3>' + rows.slice(0, count).map((s, i) => `<div class="step ${brain && s.status === 'waiting' ? 'waiting-step pulse' : brain && s.status === 'retry' && i === count - 1 ? 'retry-flash' : ''}">
+    <strong>${escape(s.tool)}</strong> · ${escape(s.status)} · ${Number(s.ms) || 0} ms
+    <div class="bar" style="--color:${statusColor(s.status)};margin-left:${Math.min(i * 2, 20)}%;width:${Math.max(1, (Number(s.ms) || 0) / total * 75)}%"></div>
+    <p>${escape(s.result_summary)}</p><small>${escape(s.why_next)}</small></div>`).join('');
+}
+function state(run) {
+  const waiting = run.waiting_for ?? run.checkpoint?.waiting_for;
+  return `<h3>${escape(run.goal)}</h3><p style="color:${statusColor(run.status)}">${escape(run.status)}</p>
+    <p>Waiting for ${escape(waiting || 'nothing')}</p>
+    <p class="muted">${Number(run.model_calls) || 0} model calls · ${Number(run.tokens_used ?? run.tokens) || 0} tokens</p>`;
+}
+async function loadBrain() {
+  if (loadingBrain) return;
+  loadingBrain = true;
+  try {
+    const next = await api(base + '/system');
+    const known = new Set((system?.runs || []).map(run => run.id));
+    newInterfaces = new Set();
+    if (system) for (const run of next.runs || []) {
+      if (!known.has(run.id)) {
+        const role = {career_coach:'job_seeker', recruitment:'recruiter'}[run.agent];
+        if (role) newInterfaces.add(role);
+        for (const item of next.interfaces) {
+          if (item.tools.some(tool => next.tools[tool]?.runs?.includes(run.id))) newInterfaces.add(item.id);
+        }
+      }
+    }
+    system = next;
+    const roles = [['job_seeker','Job Seeker'],['recruiter','Recruiter'],['admin','Admin'],['shared','Shared core']];
+    system.interfaces = roles.map(([id, title]) => ({id, title, tools:[], power:'No functions reported.',
+      ...system.interfaces.find(item => item.id === id || item.title === title), oversight:id === 'admin'}));
+    if (selectedInterface) selectedInterface = system.interfaces.find(item => item.id === selectedInterface.id);
+    await loadTrail();
+    drawBrain(Boolean(replay));
+    updateActivity();
+    if (brainView === 'explore' && selectedRun && !replay && !$('Brain').hidden) await inspect(selectedRun, false);
+  } finally { loadingBrain = false; }
+}
+function drawBrain(keepReplay = false) {
+  if (!keepReplay) stopReplay();
+  inspection++;
+  const path = $('path'), runs = system.runs || [];
+  path.replaceChildren();
+  button('Brain', () => { selectedInterface = selectedTool = selectedRun = null; drawBrain(); }, path);
+  if (selectedInterface) button('› ' + selectedInterface.title, () => { selectedTool = selectedRun = null; drawBrain(); }, path);
+  if (selectedTool) button('› ' + selectedTool, () => { selectedRun = null; drawBrain(); }, path);
+  if (selectedRun) {
+    button('› run ' + selectedRun.slice(0, 8), () => inspect(selectedRun), path);
+    button('Replay run', replayRun, path);
+  }
+  $('legend').innerHTML = Object.entries(colors).map(([name, color]) => `<span><i class="dot" style="--color:${color}"></i>${name === 'ok' ? 'live / used' : name === 'unused' ? 'never used' : name}</span>`).join('') + '<span>Dashed line: oversight only</span><span><i class="dot blink" style="--color:#46c79a"></i>Live</span>';
+  const today = new Date().toISOString().slice(0, 10);
+  const rolesOpen = $('role-powers')?.open || false;
+  $('overview').innerHTML = `<div class="panel"><p class="muted">System core · connects every role</p><h2>One brain for Job Seekers, Recruiters and Admins</h2><span class="online">Online</span></div>
+    <div class="stats"><div class="tile"><b>${runs.filter(r => (r.started_at || '').slice(0, 10) === today).length}</b><small>runs today</small></div>
+    <div class="tile"><b>${runs.filter(r => r.waiting_for).length}</b><small>waiting for a seeker or recruiter</small></div></div>
+    <details class="panel" id="role-powers"><summary>What the brain may do</summary><p class="muted">What the brain may do for each role</p>${system.interfaces.map(item => `<p><b>${escape(item.title)}:</b> ${escape(item.power)}</p>`).join('')}<small>Hiring decisions stay with people.</small></details>`;
+  $('role-powers').open = rolesOpen;
+  if (brainView === 'explore' && !selectedRun) $('details').innerHTML = selectedInterface
+    ? `<h3>${escape(selectedInterface.title)}</h3><p>${selectedInterface.tools.length} AI functions</p><p>${escape(selectedInterface.power)}</p><small>Select a function, then a run to see its steps.</small>`
+    : '<h3>Explore the brain</h3><p>Select a role to see its AI functions.</p>';
+  const leaves = selectedInterface ? (selectedTool ? (system.tools[selectedTool]?.runs || []).map(id => {
+    const run = runs.find(r => r.id === id);
+    return {id, title:run?.agent || 'Run', sub:(run?.goal || id).slice(0, 32), status:run?.status};
+  }) : selectedInterface.tools.map(name => ({id:name, title:name, sub:(system.tools[name]?.uses || 0) + ' uses · ' + (system.tools[name]?.last_status || 'never used'), status:system.tools[name]?.last_status}))) : [];
+  const height = Math.max(700, leaves.length * 62 + 140), middle = height / 2;
+  graphHeight = height;
+  graphLeaves = leaves;
+  let svg = `<svg viewBox="0 0 1040 ${height}" aria-label="Brain and four interfaces">
+    <defs><radialGradient id="orb"><stop stop-color="#eee4ff"/><stop offset=".25" stop-color="#b49bff"/><stop offset=".65" stop-color="#655bd8"/><stop offset="1" stop-color="#171b57"/></radialGradient>
+    <radialGradient id="halo"><stop stop-color="#8275ff" stop-opacity=".5"/><stop offset="1" stop-color="#8275ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fan"><stop stop-color="#f0d58a"/><stop offset="1" stop-color="#f0d58a" stop-opacity=".15"/></linearGradient>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset=".08" stop-color="white"/><stop offset=".92" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="leaves"><rect x="700" width="340" height="${height}" fill="url(#fade)"/></mask></defs>
+    <circle cx="150" cy="${middle}" r="145" fill="url(#halo)"/>
+    <circle cx="150" cy="${middle}" r="110" fill="none" stroke="#5469bd" opacity=".25"/>
+    <circle class="${runs.some(working) ? 'pulse' : ''}" data-orb="true" cx="150" cy="${middle}" r="65" fill="url(#orb)"/>
+    <text x="150" y="${middle - 130}" text-anchor="middle" font-weight="700">CareerBridge brain</text>
+    <text class="sub" x="150" y="${middle - 108}" text-anchor="middle">one orchestrator · tools by role</text>
+    <text x="150" y="${middle + 108}" text-anchor="middle" style="fill:#46c79a">Online</text>`;
+  system.interfaces.forEach((item, i) => {
+    const y = 100 + i * (height - 200) / 3;
+    svg += `<path class="edge" d="M215 ${middle} C290 ${middle},270 ${y},350 ${y}" ${item.oversight ? 'stroke-dasharray="6 5"' : ''}/>
+      <g class="${newInterfaces.has(item.id) ? 'new-run' : ''}" role="button" tabindex="0" data-card="${i}" aria-label="${escape(item.title)}"><rect class="card ${selectedInterface?.id === item.id ? 'selected' : ''}" x="350" y="${y - 32}" width="270" height="64" rx="12"/>
+      <circle cx="368" cy="${y}" r="5" fill="#46c79a"/><text x="386" y="${y - 2}" font-size="20" font-weight="700">${item.tools.length}</text>
+      <text class="sub" x="386" y="${y + 19}">${escape(item.title)}${item.oversight ? ' · oversight only' : ' · AI functions'}</text></g>`;
+    if (selectedInterface?.id === item.id) leaves.forEach((leaf, n) => {
+      const ly = (height - leaves.length * 62) / 2 + n * 62 + 31;
+      svg += `<path class="edge fan" d="M620 ${y} C690 ${y},660 ${ly},730 ${ly}"/>
+        <g mask="url(#leaves)"><g role="button" tabindex="0" data-leaf="${n}" aria-label="${escape(leaf.title + ', ' + leaf.sub)}"><rect class="card" x="730" y="${ly - 24}" width="295" height="48" rx="8"/>
+        <circle class="${working(leaf) ? 'pulse' : ''}" cx="746" cy="${ly}" r="4" fill="${statusColor(leaf.status)}"/><text x="760" y="${ly - 4}" font-size="12">${escape(leaf.title)}</text>
+        <text class="sub" x="760" y="${ly + 14}">${escape(leaf.sub)}</text></g></g>`;
+    });
+  });
+  if (selectedTool && !leaves.length) svg += `<text class="sub" x="730" y="${middle}">No runs used this function yet.</text>`;
+  if (replay) {
+    const labels = [replay.role, replay.tool, replay.run.agent];
+    for (let i = 0; i < 3; i++) {
+      const x = 270 + i * 245;
+      svg += `<path class="${replay.frame > i ? 'replay-edge' : 'edge'}" d="${i === 0 ? `M215 ${middle} C240 ${middle},220 42,270 42` : `M${x - 105} 42 L${x} 42`}"/>
+        <rect class="card" x="${x}" y="20" width="140" height="44" rx="8"/>
+        <text x="${x + 8}" y="47" font-size="11">${escape(labels[i])}</text>`;
+    }
+  }
+  $('graph').innerHTML = svg + '</svg>';
+  function bind(selector, action) {
+    for (const node of $('graph').querySelectorAll(selector)) {
+      node.onclick = () => safely(() => action(node));
+      node.onkeydown = event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); node.onclick(); }
+      };
+    }
+  }
+  bind('[data-card]', node => {
+    selectedInterface = system.interfaces[Number(node.dataset.card)];
+    selectedTool = selectedRun = null;
+    drawBrain();
+  });
+  bind('[data-leaf]', async node => {
+    const leaf = leaves[Number(node.dataset.leaf)];
+    if (selectedTool) { selectedRun = leaf.id; drawBrain(); await inspect(leaf.id); }
+    else { selectedTool = leaf.id; selectedRun = null; drawBrain(); }
+  });
+  $('recent').replaceChildren();
+  const label = document.createElement('strong');
+  label.textContent = 'Recent runs';
+  $('recent').append(label);
+  for (const run of runs.slice(0, 2)) {
+    const recent = button(run.agent + ' · ' + run.goal.slice(0, 35), async () => {
+    selectedInterface = selectedTool = null;
+    selectedRun = run.id;
+    drawBrain();
+    await inspect(run.id);
+  }, $('recent'));
+    recent.insertAdjacentHTML('afterbegin', `<i class="dot ${working(run) ? 'pulse' : ''}" style="--color:${statusColor(run.status)}"></i>`);
+  }
+}
+async function replayRun() {
+  const id = selectedRun, request = ++inspection;
+  stopReplay();
+  const run = await api(base + '/runs/' + encodeURIComponent(id));
+  if (request !== inspection || id !== selectedRun || $('Brain').hidden) return;
+  const tool = selectedTool || run.steps?.find(step => system.tools[step.tool]?.runs?.includes(id))?.tool;
+  const role = system.interfaces.find(item => item.tools.includes(tool));
+  replay = {run, tool:tool || 'No function recorded', role:role?.title || 'No interface recorded', frame:0};
+  const advance = () => {
+    if (!replay) return;
+    if (motion.matches) replay.frame = 3 + (run.steps || []).length;
+    drawBrain(true);
+    $('details').innerHTML = state(run) + steps(run, Math.max(0, replay.frame - 3), true);
+    if (replay.frame < 3 + (run.steps || []).length) {
+      replayTimer = setTimeout(() => { replay.frame++; advance(); }, 400);
+    } else replay = null;
+  };
+  advance();
+}
+async function inspect(id, loading = true) {
+  if (loading) stopReplay();
+  const request = ++inspection;
+  if (loading) $('details').textContent = 'Loading run…';
+  const run = await api(base + '/runs/' + encodeURIComponent(id));
+  if (request === inspection) $('details').innerHTML = state(run) + steps(run, Infinity, true);
+}
+function reportHtml(report) {
+  return `<h3>Evidence report</h3>${report.skills.map(s => `<div class="step">
+    <strong>${escape(s.skill)}</strong> · ${escape(s.evidence_level)}
+    <p>${escape(s.proof || 'No proof recorded.')}</p></div>`).join('')}
+    <h3>Candidate reply</h3><pre>${escape(JSON.stringify(report.candidate_reply, null, 2) || 'No reply.')}</pre>
+    <p>${escape(report.summary)}</p><p>${escape(report.note)}</p>`;
+}
+function showRun(run, target) {
+  const host = $(target), waiting = run.waiting_for ?? run.checkpoint?.waiting_for;
+  host.innerHTML = state(run) + `<p>${escape(run.reply)}</p>` + steps(run);
+  if (run.context?.report) host.insertAdjacentHTML('beforeend', reportHtml(run.context.report));
+  const controls = document.createElement('div');
+  controls.className = 'actions';
+  host.append(controls);
+  const send = async (action, data) => {
+    const result = await api(base + '/runs/' + encodeURIComponent(run.id) + '/' + action, 'POST', data);
+    showRun(result.run || result, target);
+  };
+  function field(label, multiline = false) {
+    const wrapper = document.createElement('label');
+    wrapper.textContent = label;
+    const input = document.createElement(multiline ? 'textarea' : 'input');
+    input.maxLength = multiline ? 1000 : 300;
+    wrapper.append(input);
+    host.append(wrapper);
+    return input;
+  }
+  if (['reply','user'].includes(waiting)) {
+    const answer = field('Your answer', true);
+    button('Send answer', () => send('reply', {text:answer.value}), controls);
+  }
+  if (waiting === 'plan') {
+    host.insertAdjacentHTML('beforeend', `<h3>Draft plan</h3><pre>${escape(JSON.stringify(run.draft, null, 2))}</pre>`);
+    const changes = field('Changes to the plan', true);
+    button('Confirm', () => send('confirm'), controls);
+    button('Ask for changes', () => send('revise', {text:changes.value}), controls);
+  }
+  if (waiting === 'approval') {
+    host.insertAdjacentHTML('beforeend', `<h3>Draft question</h3><p>${escape(run.draft?.question)}</p>`);
+    button('Approve', () => send('approve', {approve:true}), controls);
+    button('Reject', () => send('approve', {approve:false}), controls);
+  }
+  if (waiting === 'candidate') {
+    host.insertAdjacentHTML('beforeend', `<p>${escape(run.context.evidence_request.question)}</p>
+      <p class="muted">Due ${escape(run.context.evidence_request.due)}</p>`);
+    const reply = field('Candidate reply', true), link = field('Evidence link');
+    button('Send reply', () => send('candidate', {reply:reply.value, link:link.value || null}), controls);
+    button('Decline', () => send('candidate', {declined:true}), controls);
+    button('Expire', () => send('expire'), controls);
+  }
+}
+async function start(form, target, path, payload) {
+  const submit = form.querySelector('button');
+  submit.disabled = true;
+  $(target).textContent = 'Working. Steps appear when the request returns.';
+  try {
+    showRun(await api(base + path, 'POST', payload), target);
+  } catch (error) {
+    $(target).textContent = 'The request could not finish. Check the message above.';
+    throw error;
+  } finally {
+    submit.disabled = false;
+  }
+}
+$('coach-form').onsubmit = event => {
+  event.preventDefault();
+  safely(() => start(event.target, 'coach-run', '/coach', {
+    entry_id:$('coach-resume').value, goal:$('goal').value,
+    fail_once:$('fail').checked ? 'read_resume' : null
+  }));
+};
+$('recruit-form').onsubmit = event => {
+  event.preventDefault();
+  safely(() => start(event.target, 'recruit-run', '/recruitment', {
+    entry_id:$('recruit-resume').value, job_title:$('title').value,
+    job_description:$('description').value,
+    skills:$('skills').value.split(',').map(skill => skill.trim()).filter(Boolean)
+  }));
+};
+async function loadNotifications() {
+  const rows = await api(base + '/notifications');
+  $('notifications').innerHTML = rows.length ? rows.map(row => `<article class="step">
+    <strong>${escape(row.title)}</strong><p>${escape(row.body)}</p>
+    <small>${escape(row.created_at)}</small></article>`).join('') : 'No notifications yet.';
+}
+$('coach-on').onchange = () => safely(async () => {
+  const saved = await api(base + '/settings', 'PUT', {coach_on:$('coach-on').checked});
+  $('coach-on').checked = saved.coach_on;
+  $('settings-state').textContent = saved.coach_on ? 'Coach notifications on.' : 'Coach notifications off.';
+});
+$('tick-form').onsubmit = event => {
+  event.preventDefault();
+  safely(async () => {
+    const data = await api(base + '/events/tick', 'POST', {today:$('date').value || null});
+    const rows = [['Notified', data.notified],
+      ...Object.entries(data.skipped).map(([reason, n]) => ['Skipped: ' + reason, n]), ['Expired', data.expired]];
+    const max = Math.max(1, ...rows.map(row => row[1]));
+    $('counts').innerHTML = `<p>${data.emitted} emitted · ${data.processed} processed</p>` +
+      rows.map(([name, n]) => `<div>${escape(name)}: ${n}
+        <div class="bar" style="--color:#46c79a;width:${n / max * 100}%"></div></div>`).join('');
+    await loadNotifications();
+  });
+};
+safely(async () => {
+  const entries = await api('/testing/logbook');
+  const samples = entries.filter(entry => String(entry.file_name || '').toLowerCase().includes('sample'));
+  for (const id of ['coach-resume','recruit-resume']) {
+    const select = $(id);
+    for (const entry of samples) {
+      const option = document.createElement('option');
+      option.value = entry.id;
+      option.textContent = entry.file_name;
+      select.append(option);
+    }
+    if (!samples.length) {
+      const option = document.createElement('option');
+      option.value = '';
+      option.textContent = 'No sample resumes available';
+      select.append(option);
+      select.closest('form').querySelector('button').disabled = true;
+    }
+  }
+});
+let brainView = 'trail', trailAfter = '', trailLoaded = false, trailZoom = 1, trailFollow = true;
+const trailRows = new Map(), trailSeen = new Set(), trailSections = new Map(), trailCounts = new Map();
+const trailNames = {analysis:'Analysis', career_coach:'Coach', recruitment:'Recruitment', assessment:'Assessment', request:'Requests', admin_patrol:'Admin patrol'};
+function setBrainView(view) {
+  brainView = view;
+  // a hidden trail never moves on its own
+  if (view !== 'trail') holdTrail();
+  $('trail-wrap').hidden = view !== 'trail';
+  $('explore-wrap').hidden = view !== 'explore';
+  if (view === 'trail') { stopFlights(); drawTrailLines(); }
+  else { clearTrailComets(); if (system) drawBrain(); }
+}
+$('trail-view').onclick = () => setBrainView('trail');
+$('explore-view').onclick = () => setBrainView('explore');
+function followTrail() {
+  $('trail-wrap').scrollLeft = 0;
+  $('trail-wrap').scrollTop = 0;
+  for (const row of trailRows.values()) if (row.strip) row.strip.scrollLeft = 0;
+  drawTrailLines();
+}
+function holdTrail() {
+  trailFollow = false;
+}
+// new activity waits behind the button while someone is reading
+let trailNew = false;
+function markNewActivity(on) {
+  if (on && !trailNew) $('trail-news').textContent = 'New activity is waiting. Choose New activity to see it.';
+  if (!on) $('trail-news').textContent = '';
+  trailNew = on;
+  $('trail-now').textContent = on ? 'New activity' : 'Now';
+  $('trail-now').classList.toggle('has-new', on);
+}
+$('trail-now').onclick = () => { trailFollow = true; markNewActivity(false); followTrail(); };
+for (const [id, change] of [['trail-in', .1], ['trail-out', -.1]]) $(id).onclick = () => {
+  trailZoom = Math.max(.4, Math.min(2, trailZoom + change));
+  $('trail-canvas').style.zoom = trailZoom;
+  drawTrailLines();
+};
+$('trail-wrap').onwheel = holdTrail;
+$('trail-wrap').onpointerdown = holdTrail;
+$('trail-wrap').onkeydown = event => {
+  if (['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End','Enter',' '].includes(event.key)) holdTrail();
+};
+const trailRoutes = new Map();
+function drawTrailLines() {
+  const canvas = $('trail-canvas').getBoundingClientRect();
+  const point = node => {
+    const rect = node.getBoundingClientRect();
+    return [(rect.left - canvas.left) / trailZoom, (rect.top - canvas.top + rect.height / 2) / trailZoom];
+  };
+  const height = $('trail-canvas').scrollHeight;
+  const origin = [120, height / 2];
+  $('trail-orb').style.top = (origin[1] - 65) + 'px';
+  let lines = '';
+  trailRoutes.clear();
+  for (const section of trailSections.values()) {
+    const box = point(section.node), hub = [290, box[1] + 10];
+    const root = `M${origin} C205 ${origin[1]},205 ${hub[1]},${hub}`;
+    const dash = section.id === 'admin' ? 'stroke-dasharray="6 5"' : '';
+    lines += `<path data-link="interface" d="${root}" stroke="${section.color}" style="color:${section.color}" stroke-width="2.2" ${dash}/>`;
+    for (const row of section.lanes || []) {
+      if (row.node.hidden) continue;
+      const end = point(row.title), c = statusColor(row.items.at(-1).status);
+      const branch = ` C335 ${hub[1]},335 ${end[1]},${end[0] + 11} ${end[1]}`;
+      lines += `<path data-link="hub" d="M${hub}${branch}" stroke="${c}" style="color:${c}" stroke-width="1.6" ${dash}/>`;
+      trailRoutes.set(row, root + branch + ` L${end[0] + 160 + Math.min(14,row.items.length)*22} ${end[1]}`);
+    }
+  }
+  $('trail-lines').innerHTML = lines;
+  $('trail-lines').setAttribute('width', '100%');
+  $('trail-lines').setAttribute('height', height);
+}
+window.addEventListener?.('resize', drawTrailLines);
+// same marker as the app: who did it, why, and what waits for a person
+function receiptHtml(receipt, reviewed = false) {
+  if (!receipt) return '';
+  const label = receipt.model_used ? 'AI-assisted preparation' : 'Prepared automatically';
+  const seen = receipt.checked || {}, trigger = {'scheduled patrol': 'Regular check'}[receipt.trigger] || receipt.trigger;
+  const looked = [seen.runs != null && `${seen.runs} agent runs`, seen.requests != null && `${seen.requests} recent requests`]
+    .filter(Boolean).join(' and ');
+  return `<div class="receipt"><b>${label} · ${escape(receipt.actor)}</b>
+    <p class="muted">${escape(trigger)} · ${escape((receipt.finished_at || '').slice(0, 16).replace('T', ' '))}
+    · ${escape(reviewed ? 'Admin review done' : receipt.next_decision ? 'Waiting for ' + receipt.next_decision : 'Nothing waits')}</p>
+    <details><summary>How this was found</summary><p>${looked ? 'Looked at ' + escape(looked) + '.' : 'What was checked was not recorded.'}</p>
+    <p>Based on: ${(receipt.sources || []).map(s => escape(`${s.type} ${String(s.id).slice(0, 8)}`)).join(', ') || 'nothing saved'}</p>
+    <p>${receipt.policy ? escape(`Rule ${receipt.policy.id} (version ${receipt.policy.version}) acted on this.`) : 'No automatic rule acted. This is only shown to you.'}</p>
+    <p>${receipt.model_used ? 'AI was used.' : 'No AI was used. This check follows fixed rules.'}</p></details></div>`;
+}
+// what an admin sees for a patrol finding
+function plainHtml(item) {
+  const words = item.plain;
+  return `<h3>${escape(words.title)}</h3><p>${escape(words.detail)}</p>
+    <p><b>What to do:</b> ${escape(words.next)}</p>`;
+}
+function trailDetails(item, label) {
+  inspection++;
+  const panel = $('details');
+  if (item.plain) {
+    // seen is not the same as fixed, so say both
+    const review = item.reviewed_at
+      ? `<p>Reviewed on ${escape(item.reviewed_at.slice(0, 16).replace('T', ' '))}. This still happened; reviewing only records that you saw it.</p>`
+      : `<button id="review-patrol">Mark as reviewed</button>
+        <p class="muted">Marks every finding from this check as seen. It does not fix or change anything.</p>
+        <p id="review-patrol-error" role="alert"></p>`;
+    panel.innerHTML = plainHtml(item) + review + receiptHtml(item.receipt, Boolean(item.reviewed_at));
+    if (item.source_type === 'run') button('Open the run', () => inspect(item.target_id), panel);
+    const reviewButton = panel.querySelector('#review-patrol');
+    if (reviewButton) reviewButton.onclick = async () => {
+      reviewButton.disabled = true;
+      const request = inspection;
+      try {
+        const record = await api(base + '/patrol/records/' + encodeURIComponent(item.flow_id) + '/review', 'POST');
+        for (const row of trailRows.values()) {
+          if (row.kind !== 'admin_patrol' || row.items[0].flow_id !== item.flow_id) continue;
+          for (const finding of row.items) {
+            finding.status = 'reviewed';
+            finding.reviewed_at = record.reviewed_at;
+          }
+          row.cards.forEach(card => card.remove());
+          row.cards = [];
+          renderLane(row);
+        }
+        drawTrailLines();
+        await loadInbox();
+        if (request === inspection) trailDetails(item, label);
+      } catch (error) {
+        reviewButton.disabled = false;
+        if (request === inspection) panel.querySelector('#review-patrol-error').textContent = error.message;
+      }
+    };
+    return;
+  }
+  panel.innerHTML = `<h3>${escape(item.tool)}</h3><p>Time: ${escape(item.created_at)}</p>
+    <p>Interface: ${escape(item.interface_id)}</p><p>Flow: ${escape(label)} ${escape(item.flow_id || '')}</p>
+    <p>Function: ${escape(item.tool)}</p><p>Status: ${escape(item.status === 'refused' ? 'blocked (not signed in or not allowed)' : item.status)}</p>
+    <p>${escape(item.result_summary)}</p>${item.ms == null ? '' : `<p>${escape(item.ms)} ms</p>`}
+    <p>Request id: ${escape(item.request_id || 'None')}</p>`;
+  if (item.request_id) button('Copy request id', () => navigator.clipboard.writeText(item.request_id), panel);
+  if (['career_coach','recruitment','assessment'].includes(item.flow_kind)) button('Open run in Explore', async () => {
+    setBrainView('explore');
+    selectedInterface = system.interfaces.find(section => section.id === item.interface_id);
+    selectedTool = item.tool;
+    selectedRun = item.flow_id;
+    drawBrain();
+    await inspect(item.flow_id);
+  }, panel);
+}
+function trailStatus(item) {
+  const patrol = item.flow_kind === 'admin_patrol';
+  if (/fail|error/.test(item.status)) return 'failed';
+  if (/refused|blocked/.test(item.status)) return 'blocked';
+  if (/wait|paused/.test(item.status)) return patrol ? 'to review' : 'waiting';
+  if (item.status === 'running') return 'running';
+  return patrol ? 'reviewed' : 'done';
+}
+function renderLane(row, pop = false) {
+  const n = row.items.length, item = row.items.at(-1), color = statusColor(item.status);
+  row.title.style.setProperty('--status', color);
+  row.title.setAttribute('aria-expanded', String(row.expanded));
+  const unit = row.kind === 'admin_patrol' ? 'finding' : 'step';
+  row.title.setAttribute('aria-label', `${row.label}, ${n} ${unit}s, ${trailStatus(item)}`);
+  const visible = n > 14 ? row.items.slice(-13) : row.items;
+  row.beads.innerHTML = (n > 14 ? `<span class="trail-more">+${n-13}</span>` : '') + visible.map((step,i) =>
+    `<i class="trail-bead${pop && i === visible.length-1 ? ' bead-new' : ''}" style="--status:${statusColor(step.status)}"></i>`).join('');
+  row.info.textContent = `${n} ${unit}${n === 1 ? '' : 's'} · ${trailStatus(item)} ${row.expanded ? '▴' : '▾'}`;
+  if (row.expanded) {
+    if (pop) row.dna.setAttribute('class','');
+    drawDna(row, pop);
+  }
+}
+function drawDna(row, pop) {
+  const svg = row.dna, n = row.items.length, width = n * 150 + 140;
+  svg.setAttribute('width', width);
+  // the page sizes svgs to their box, the strip needs its real width to scroll
+  svg.style.width = width + 'px';
+  if (!row.strands) {
+    row.strands = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    svg.append(row.strands);
+  }
+  const strand = side => {
+    let d = '';
+    for (let x=0; x<=n*150; x+=4) d += `${x ? 'L' : 'M'}${70+x},${90-side*24*Math.cos((x-75)/150*Math.PI)} `;
+    return d;
+  };
+  row.strands.innerHTML = [1,-1].map(side => `<path class="trail-strand" d="${strand(side)}" fill="none" stroke="${side === 1 ? '#c9a3ff' : statusColor(row.items.at(-1).status)}" stroke-width="2.2" style="filter:drop-shadow(0 0 3px currentColor)"/>`).join('');
+  while (row.cards.length < n) {
+    const i = row.cards.length, item = row.items[i], x = 145+i*150, up = i%2 === 0, top = up ? 8 : 126;
+    const color = statusColor(item.status), card = document.createElementNS('http://www.w3.org/2000/svg','g');
+    card.setAttribute('class', 'trail-card' + (pop && i === n-1 ? ' bead-new' : ''));
+    card.setAttribute('role','button'); card.setAttribute('tabindex','0');
+    card.setAttribute('aria-label', `${i+1} ${item.tool}, ${item.status}`);
+    card.innerHTML = `<line data-rung="true" x1="${x}" x2="${x}" y1="66" y2="114" stroke="${color}"/>
+      <line x1="${x}" x2="${x}" y1="${up ? 54 : 114}" y2="${up ? 66 : 126}" stroke="${color}"/><circle cx="${x}" cy="${up ? 66 : 114}" r="6" fill="${color}"/>
+      <rect x="${x-135}" y="${top}" width="270" height="46" rx="10" fill="#121c33" stroke="${color}" opacity=".9"/>
+      <text x="${x-121}" y="${top+20}" fill="#e9edf6" font-size="14" font-weight="700">${i+1} ${escape(item.tool)}</text>
+      <text x="${x-121}" y="${top+38}" fill="#94a5c3" font-size="12">${item.ms == null ? escape((item.result_summary || '').slice(0, 40)) : `${trailStatus(item)} · ${escape(item.ms)} ms`}${item.request_id ? ' · req ' + escape(item.request_id.slice(0,6)) : ''}</text>`;
+    card.onclick = () => trailDetails(item, row.label);
+    card.onkeydown = event => { if (['Enter',' '].includes(event.key)) { event.preventDefault(); card.onclick(); } };
+    svg.append(card); row.cards.push(card);
+  }
+}
+function stripScroll(strip) {
+  // wheel slides the strip sideways, the page scrolls again at either end
+  strip.onwheel = event => {
+    const step = (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * (event.deltaMode === 1 ? 16 : 1);
+    const max = strip.scrollWidth - strip.clientWidth;
+    if (max <= 0 || (step < 0 && strip.scrollLeft <= 0) || (step > 0 && strip.scrollLeft >= max - 1)) return;
+    event.preventDefault();
+    strip.scrollLeft += step;
+  };
+  // drag to slide, a drag is not a card click
+  let drag = null, dragged = false;
+  strip.onpointerdown = event => { if (event.button === 0) { drag = [event.clientX, strip.scrollLeft]; dragged = false; } };
+  strip.onpointermove = event => {
+    if (!drag || Math.abs(event.clientX - drag[0]) < 5) return;
+    dragged = true;
+    strip.classList.add('dragging');
+    strip.scrollLeft = drag[1] - (event.clientX - drag[0]);
+  };
+  strip.onpointerup = strip.onpointerleave = () => { drag = null; strip.classList.remove('dragging'); };
+  strip.addEventListener('click', event => { if (dragged) { event.stopPropagation(); dragged = false; } }, true);
+}
+function toggleLane(row) {
+  row.expanded = !row.expanded;
+  row.strip.hidden = !row.expanded;
+  row.dna.setAttribute('class', row.expanded && !motion.matches ? 'trail-unfold' : '');
+  renderLane(row);
+  drawTrailLines();
+}
+function showTrailLanes(section) {
+  // requests stay at the bottom of each interface
+  section.lanes = [...trailRows.values()].filter(row => row.section === section)
+    .sort((a,b) => (a.kind === 'request') - (b.kind === 'request') || a.time-b.time);
+  section.lanes.forEach((row,i) => {
+    row.node.hidden = !section.older && i < section.lanes.length-30;
+    if (section.rows.children[i] !== row.node) section.rows.insertBefore(row.node, section.rows.children[i] || null);
+  });
+  section.more.hidden = section.older || section.lanes.length <= 30;
+}
+function appendTrail(items, animate) {
+  const arrivals = new Set();
+  for (const item of [...items].sort((a,b) => Date.parse(a.created_at)-Date.parse(b.created_at))) {
+    if (item.tool === '/unmatched') continue;
+    const key = item.id || JSON.stringify([item.flow_id,item.n,item.created_at,item.tool]);
+    if (trailSeen.has(key)) continue;
+    trailSeen.add(key);
+    const section = trailSections.get(item.interface_id) || trailSections.get('shared');
+    const kind = item.flow_id ? item.flow_kind : 'request', rowKey = JSON.stringify([section.id,kind,item.flow_id || null]);
+    let row = trailRows.get(rowKey);
+    if (!row) {
+      const countKey = section.id+kind, count = (trailCounts.get(countKey) || 0)+1;
+      trailCounts.set(countKey,count);
+      const node = document.createElement('div'), title = document.createElement('div');
+      node.className = 'trail-row'; title.className = 'trail-lane';
+      title.setAttribute('role','button'); title.setAttribute('tabindex','0');
+      const label = (trailNames[kind] || kind) + (item.flow_id ? ' #'+count : '');
+      const dot = document.createElement('i'), name = document.createElement('span');
+      dot.className = 'trail-dot'; name.className = 'trail-label'; name.textContent = label;
+      const beads = document.createElement('span'), info = document.createElement('span');
+      beads.className = 'trail-beads'; info.className = 'trail-info';
+      for (const child of [dot,name,beads,info]) title.append(child);
+      const strip = document.createElement('div'), dna = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      strip.className = 'trail-strip'; strip.hidden = true; strip.append(dna); node.append(title); node.append(strip);
+      stripScroll(strip);
+      row = {node,title,label,kind,beads,info,strip,dna,items:[],cards:[],section,time:Date.parse(item.created_at),expanded:false};
+      title.onclick = () => toggleLane(row);
+      title.onkeydown = event => { if (['Enter',' '].includes(event.key)) { event.preventDefault(); toggleLane(row); } };
+      dna.onanimationend = event => { if (event.animationName === 'trail-draw') dna.setAttribute('class',''); };
+      trailRows.set(rowKey,row);
+    }
+    row.items.push(item);
+    row.time = Math.min(row.time,Date.parse(item.created_at));
+    arrivals.add(row);
+  }
+  for (const row of arrivals) renderLane(row, animate && !motion.matches);
+  for (const section of trailSections.values()) showTrailLanes(section);
+  if (arrivals.size && trailFollow) followTrail();
+  else if (arrivals.size && trailLoaded) markNewActivity(true);
+  drawTrailLines();
+  if (animate && brainView === 'trail' && !motion.matches && !$('Brain').hidden && !document.hidden) {
+    for (const row of arrivals) {
+      if (row.node.hidden) continue;
+      const route = trailRoutes.get(row), node = document.createElement('div');
+      node.className = 'trail-comet';
+      node.innerHTML = `<svg width="100%" height="${$('trail-canvas').scrollHeight}" style="position:absolute;inset:0;min-width:0;min-height:0"><circle r="5" fill="#fff"><animateMotion dur=".7s" path="${route}" fill="freeze"/></circle></svg>`;
+      $('trail-comets').append(node);
+      const timer = setTimeout(() => { node.remove(); trailComets.delete(node); },700);
+      trailComets.set(node,timer);
+    }
+  }
+}
+const trailComets = new Map();
+function clearTrailComets() {
+  for (const [node,timer] of trailComets) { clearTimeout(timer); node.remove(); }
+  trailComets.clear();
+}
+motion.addEventListener?.('change', () => { if (motion.matches) clearTrailComets(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTrailComets(); });
+for (const [id,title,color] of [['job_seeker','Job Seeker','#8aa8ff'],['recruiter','Recruiter','#46c79a'],['admin','Admin (oversight)','#c9a3ff'],['shared','Shared core','#94a5c3']]) {
+  const node = document.createElement('div'), header = document.createElement('h3'), rows = document.createElement('div');
+  node.className = 'trail-section'; node.style.setProperty('--hub',color); header.textContent = title; rows.className = 'trail-group';
+  node.append(header); node.append(rows); $('trail-canvas').append(node);
+  const more = document.createElement('button'); more.textContent = 'Show older'; more.hidden = true; node.append(more);
+  const section = {id,node,header,rows,more,color,older:false};
+  more.onclick = () => { section.older = true; showTrailLanes(section); drawTrailLines(); };
+  trailSections.set(id,section);
+}
+let inboxShown = '', inboxTime = null;
+async function loadInbox() {
+  const inbox = await api(base + '/patrol/inbox');
+  syncReviewed(inbox);
+  const panel = $('review-inbox');
+  const message = inbox.last_error === 'patrol_failed' ? 'The last check could not finish'
+    : !inbox.heartbeat_on ? 'Automatic checks are off'
+    : !inbox.last_pass ? 'No check has run yet.' : '';
+  // the time changes every pass, so only the rows decide a redraw and focus stays put
+  const shown = JSON.stringify([message, inbox.open, inbox.groups]);
+  if (shown !== inboxShown) {
+    inboxShown = shown;
+    panel.innerHTML = '<h3>Needs your review</h3>' + (message ? `<p>${escape(message)}</p>` : '')
+      + (!inbox.open && !message ? '<p>All clear. Nothing needs your review.</p>' : '');
+    inboxTime = document.createElement('p');
+    panel.append(inboxTime);
+    for (const group of inbox.groups) {
+      const row = button('', () => openInboxItem(group), panel);
+      row.style.cssText = 'display:block;width:100%;text-align:left;margin-top:8px';
+      row.innerHTML = `<b>${escape(group.title)}</b><p>${escape(group.summary)}</p>
+        <p>${group.open ? escape(group.open) + ' open' : 'Reviewed'}</p><p>What to do: ${escape(group.next)}</p>`;
+    }
+  }
+  inboxTime.textContent = 'Last check: ' + (inbox.last_pass ? new Date(inbox.last_pass).toLocaleString() : 'No check yet');
+}
+// a review made in another tab
+function syncReviewed(inbox) {
+  const reviewed = new Map(inbox.groups.flatMap(group => group.items).filter(item => item.reviewed_at)
+    .map(item => [item.id, item.reviewed_at]));
+  for (const row of trailRows.values()) {
+    if (row.kind !== 'admin_patrol' || !row.items.some(item => reviewed.has(item.id) && item.status !== 'reviewed')) continue;
+    for (const item of row.items) if (reviewed.has(item.id)) Object.assign(item, {status:'reviewed', reviewed_at:reviewed.get(item.id)});
+    row.cards.forEach(card => card.remove());
+    row.cards = [];
+    renderLane(row);
+  }
+}
+function openInboxItem(group) {
+  holdTrail();
+  const target = group.items.find(item => !item.reviewed_at) || group.items[0];
+  for (const row of trailRows.values()) {
+    const index = row.items.findIndex(item => item.id === target.id);
+    if (index < 0) continue;
+    setBrainView('trail');
+    row.section.older = true;
+    showTrailLanes(row.section);
+    row.expanded = true;
+    row.strip.hidden = false;
+    row.dna.setAttribute('class', '');
+    renderLane(row);
+    drawTrailLines();
+    row.cards[index].scrollIntoView({block:'nearest', inline:'center', behavior:'instant'});
+    trailDetails(row.items[index], row.label);
+    return;
+  }
+  $('error').textContent = 'This item is not in the trail yet. Please try again after the next check.';
+}
+async function loadTrail() {
+  let cursor = trailAfter ? new Date(Date.parse(trailAfter) - 1000).toISOString() : '';
+  while (true) {
+    const rows = await api(base + '/trail' + (cursor ? '?after=' + encodeURIComponent(cursor) : ''));
+    appendTrail(rows, trailLoaded);
+    if (rows.length) {
+      const latest = rows[rows.length - 1].created_at;
+      if (!trailAfter || Date.parse(latest) > Date.parse(trailAfter)) trailAfter = latest;
+      if (rows.length === 500 && latest !== cursor) { cursor = latest; continue; }
+    }
+    break;
+  }
+  trailLoaded = true;
+  await loadInbox();
+}
+setBrainView('trail');
+
+safely(loadBrain);
+safely(async () => {
+  const prefs = await api(base + '/settings', 'PUT', {});
+  $('coach-on').checked = prefs.coach_on;
+  $('settings-state').textContent = prefs.coach_on ? 'Coach notifications on.' : 'Coach notifications off.';
+  await loadNotifications();
+});
+pollBrain();
+</script>
+</html>

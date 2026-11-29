@@ -39,6 +39,14 @@ class TestingFailure implements Exception {
 abstract class TestingApi {
   Future<Catalog> catalog();
 
+  Future<Map<String, dynamic>> startCoach(String entryId, String goal);
+
+  Future<Map<String, dynamic>> replyCoach(String id, String text);
+
+  Future<Map<String, dynamic>> reviseCoach(String id, String text);
+
+  Future<Map<String, dynamic>> confirmCoach(String id);
+
   /// Start an analysis in the background; returns the task (id, status, step).
   Future<Map<String, dynamic>> startAnalysis({
     required Uint8List bytes,
@@ -122,7 +130,14 @@ class HttpTestingApi implements TestingApi {
         'Cannot reach the CareerBridge server. Is the backend running with TESTING_MODE=true?',
       );
     }
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    final dynamic body;
+    try {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    } catch (_) {
+      throw const TestingFailure(
+        'The server could not do this. Please try again.',
+      );
+    }
     if (response.statusCode == 200) return body;
     if (response.statusCode == 404 &&
         response.request?.url.path.endsWith('/catalog') == true) {
@@ -135,9 +150,38 @@ class HttpTestingApi implements TestingApi {
 
   static String? _message(dynamic body) {
     if (body is! Map) return null;
+    if (body['detail'] is String) return body['detail'] as String;
     final error = body['error'];
     return error is Map ? error['message'] as String? : null;
   }
+
+  Future<Map<String, dynamic>> _coachPost(
+    String path,
+    Map<String, dynamic> body,
+  ) async => await _send(
+    () => _client.post(
+      _uri('/agents$path'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    ),
+    timeout: const Duration(seconds: 120),
+  ) as Map<String, dynamic>;
+
+  @override
+  Future<Map<String, dynamic>> startCoach(String entryId, String goal) =>
+      _coachPost('/coach', {'entry_id': entryId, 'goal': goal});
+
+  @override
+  Future<Map<String, dynamic>> replyCoach(String id, String text) =>
+      _coachPost('/runs/$id/reply', {'text': text});
+
+  @override
+  Future<Map<String, dynamic>> reviseCoach(String id, String text) =>
+      _coachPost('/runs/$id/revise', {'text': text});
+
+  @override
+  Future<Map<String, dynamic>> confirmCoach(String id) =>
+      _coachPost('/runs/$id/confirm', {});
 
   @override
   Future<Catalog> catalog() async {

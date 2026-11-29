@@ -28,6 +28,8 @@ def make_pdf(text: str = RESUME) -> bytes:
 
 @pytest.fixture
 def local(tmp_path, monkeypatch):
+    from app.agents import activity
+    monkeypatch.setattr(activity, "ACTIVITY_FILE", tmp_path / "activity.jsonl")
     monkeypatch.setattr(logbook, "LOGBOOK_DIR", tmp_path)
     seen = {}
 
@@ -205,7 +207,17 @@ def test_unknown_task_is_404(local):
     assert local.get("/testing/tasks/nope").status_code == 404
 
 
-def test_usage_shows_ai_requests_left_today(local):
+def test_usage_shows_no_daily_limit_in_testing_mode(local, monkeypatch):
+    from app.core.config import Settings
+    from app.llm import client
+
+    settings = Settings(testing_mode=True)
+    monkeypatch.setattr(client, "get_settings", lambda: settings)
+    monkeypatch.setattr(client, "requests_today", lambda user_id: 3)
+    monkeypatch.setattr(testing, "budget_status", lambda: {"used": 0, "alert": False, "limited": False})
     body = local.get("/testing/usage").json()
     assert {"used_today", "daily_limit", "left_today", "monthly_alert"} <= body.keys()
+    assert body["used_today"] == 3
+    assert body["daily_limit"] is None
+    assert body["left_today"] is None
     assert "spent_usd" not in body

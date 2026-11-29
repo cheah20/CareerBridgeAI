@@ -26,6 +26,8 @@ class Settings(BaseSettings):
 
     # Testing mode: analysis without login, saved locally. Keep off in production.
     testing_mode: bool = False
+    # seconds between brain heartbeats in testing mode; 0 turns it off
+    agent_heartbeat_seconds: int = 0
 
     # Browser origins allowed to call the API (Flutter web dev server by default).
     cors_origins: list[str] = ["http://localhost:8080"]

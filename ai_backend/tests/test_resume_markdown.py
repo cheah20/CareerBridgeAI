@@ -1,3 +1,6 @@
+import pytest
+
+from app.llm.redact import redact_personal_info
 from app.services.resume_markdown import is_heading, to_markdown, without_personal_details
 
 RESUME = """MICHELLE YI
@@ -67,3 +70,36 @@ def test_invisible_characters_do_not_hide_the_name():
     clean = without_personal_details(to_markdown("Daniel Lim Wei​\nProduct Engineer\n​\nㅡ​\n\nSKILLS\nHTML"))
     assert "Daniel" not in clean and "​" not in clean and "ㅡ" not in clean
     assert "Product Engineer" in clean and "HTML" in clean
+
+
+# referee sections
+@pytest.mark.parametrize("heading", ["REFERENCE", "References", "REFEREE", "Referees"])
+def test_singular_and_plural_reference_headings_count(heading):
+    assert is_heading(heading)
+
+
+def test_referees_are_removed_from_the_research_cleaner():
+    text = "RESUME\nAina Example\nSoftware Engineer\n\nEXPERIENCE\nBuilt APIs\n\nREFERENCE\nDania Example\nManager, 012-345 6789"
+    out = redact_personal_info(text)
+    assert "Dania" not in out and "012" not in out and "Built APIs" in out
+
+
+def test_a_skill_that_mentions_reference_stays():
+    out = redact_personal_info("RESUME\nAina Example\n\nSKILLS\nCross-reference checks, SQL")
+    assert "Cross-reference checks" in out
+
+
+@pytest.mark.parametrize("text", [
+    "RESUME\nAina Example\n\nSKILLS\nPython\nReference Data Management\nSQL\nExcel\n\nEXPERIENCE\nBuilt APIs",
+    "RESUME\nAina Example\n\nSKILLS\nCross-reference Checks\nSQL\nExcel",
+    "RESUME\nAina Example\n\nReference Data Skills\nSQL\nExcel",
+    "RESUME\nAina Example\n\nSUMMARY\nProvided reference letters for interns. SQL and Excel daily.",
+])
+def test_reference_words_inside_skills_keep_the_text(text):
+    out = redact_personal_info(text)
+    assert "SQL" in out and "Excel" in out
+
+
+@pytest.mark.parametrize("heading", ["Reference Data Management", "Cross-reference Checks"])
+def test_skill_lines_with_reference_are_not_headings(heading):
+    assert not is_heading(heading)

@@ -3,7 +3,7 @@
 import json
 
 from app.llm.client import LLMReply, chat_json
-from app.llm.redact import redact_personal_info
+from app.llm.redact import clean_profile, redact_personal_info
 from app.matching.fit import LEVEL_LABELS, FitResult
 
 MAX_RESUME_CHARS = 6000
@@ -77,14 +77,14 @@ Reply with JSON exactly like:
 Give at most 3 next_skills, 3 interview_questions and 3 roadmap steps."""
 
 
-def coach_messages(role: dict, level_label: str, assessment: dict, profile: dict) -> list[dict]:
+def coach_messages(role: dict, level_label: str, assessment: dict, profile: dict, known_names: list[str] | None = None) -> list[dict]:
     context = {"target_role": role["title"], "field": role["field"], "chosen_level": level_label,
-               "fit": assessment, "resume_profile": profile}
+               "fit": clean_profile(assessment, known_names), "resume_profile": clean_profile(profile, known_names)}
     return [{"role": "system", "content": COACH_PROMPT},
             {"role": "user", "content": "Write the coaching advice as JSON.\n" + json.dumps(context, ensure_ascii=False)}]
 
 
 def coach(role: dict, level_label: str, assessment: dict, profile: dict, thinking: bool = False,
-          user_id: str | None = None) -> LLMReply:
-    return chat_json(coach_messages(role, level_label, assessment, profile), purpose="coach_advice",
+          user_id: str | None = None, known_names: list[str] | None = None) -> LLMReply:
+    return chat_json(coach_messages(role, level_label, assessment, profile, known_names), purpose="coach_advice",
                      max_tokens=1400, temperature=0.4, thinking=thinking, user_id=user_id)
