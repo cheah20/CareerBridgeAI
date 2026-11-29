@@ -10,7 +10,8 @@ NOW = datetime(2026, 11, 20, 1, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
-def fake_events(monkeypatch):
+def fake_events(monkeypatch, tmp_path):
+    monkeypatch.setattr(events, "EVENTS_DIR", tmp_path / "agents")
     calls = []
     monkeypatch.setattr(events, "due_steps", lambda day: calls.append(("due", day)) or 1)
     monkeypatch.setattr(events, "process", lambda now, expire=True: calls.append(("process", expire)) or {"processed": 0})
@@ -107,3 +108,24 @@ def test_stop_then_start_during_a_cycle_keeps_a_timer(monkeypatch):
     time.sleep(0.3)
     assert heartbeat.status()["on"] is True
     assert len(_timers()) >= 1
+
+
+def test_only_admin_switches_are_recorded_for_the_digest():
+    from app.api.agents import heartbeat_switch
+
+    # a server start and stop is not an admin action
+    heartbeat.start(3600)
+    heartbeat.stop()
+    assert "heartbeat_changes" not in events._load()
+    for on in (True, True, False, False):
+        heartbeat_switch(on)
+    changes = events._load()["heartbeat_changes"]
+    assert [row["on"] for row in changes] == [True, False]
+    assert all(datetime.fromisoformat(row["at"]).tzinfo is not None for row in changes)
+
+
+def test_a_simulated_day_does_not_move_the_patrol_clock(monkeypatch):
+    seen = []
+    monkeypatch.setattr(heartbeat, "_patrol", lambda now: seen.append(now))
+    heartbeat.tick(datetime(2027, 1, 31, tzinfo=UTC), expire=True, wait=True)
+    assert abs((seen[0] - datetime.now(UTC)).total_seconds()) < 60

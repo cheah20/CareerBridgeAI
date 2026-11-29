@@ -10,15 +10,15 @@ void main() {
     (tester) async {
       final container = await pumpApp(tester, const Size(1280, 860));
 
-      container.read(routerProvider).go('/seeker/resume');
+      container.read(routerProvider).go('/seeker/applications');
       await tester.pumpAndSettle();
       expect(find.text('Log in to CareerBridge'), findsOneWidget);
 
       await tester.ensureVisible(find.byKey(const Key('preview-seeker')));
       await tester.tap(find.byKey(const Key('preview-seeker')));
       await tester.pumpAndSettle();
-      expect(find.text('Coming in Phase 2'), findsOneWidget);
-      expect(find.text('Resume profile'), findsWidgets);
+      expect(find.text('Coming in Phase 4'), findsOneWidget);
+      expect(find.text('Applications'), findsWidgets);
     },
   );
 

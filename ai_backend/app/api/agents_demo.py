@@ -165,8 +165,13 @@ def patrol_inbox() -> dict:
                     group["latest"] = latest
                 group["count"] += 1
                 group["open"] += not bool(reviewed)
+                source = finding.get("source_type")
+                if source not in {"run", "job", "event", "mission", "requests", "directory"}:
+                    source = None
                 group["items"].append({"id": f"{record['id']}:{n}", "record_id": record["id"],
-                                       "target_id": finding["target_id"], "at": finding.get("at") or latest,
+                                       "target_id": finding["target_id"],
+                                       "source_type": source,
+                                       "at": finding.get("at") or latest,
                                        "reviewed_at": reviewed})
         rows = list(groups.values())
         for group in rows:

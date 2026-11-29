@@ -4,7 +4,7 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from app.agents import activity, patrol_store as storage, store
+from app.agents import activity, events, patrol_store as storage, store
 from app.services import logbook
 
 GRACE = timedelta(minutes=10)
@@ -13,7 +13,8 @@ COOLDOWN = timedelta(hours=1)
 ERROR_MINIMUM = 3
 SIZE_BYTES = 50 * 1024 * 1024
 SIZE_COUNT = 1000
-DUTIES = {"stuck", "failed", "approval", "candidate", "role_guard", "request_errors", "data_size"}
+PREP_LATE = timedelta(minutes=10)
+DUTIES = {"stuck", "failed", "approval", "candidate", "role_guard", "request_errors", "data_size", "prep_late"}
 
 
 def timestamp(value):
@@ -122,6 +123,18 @@ def plain(finding):
                 "detail": f"{f'On {day}, the' if day else 'The'} {name} stopped because {why}. "
                           "The person's saved results were kept.",
                 "next": next_step}
+    if duty == "prep_late" and finding.get("source_type") == "job":
+        return {"title": "Job alert check is late", "summary": "Not ready after 10 minutes",
+                "detail": "A job has waited more than 10 minutes for its private alert check.",
+                "next": "Make sure automatic checks are on."}
+    if duty == "prep_late" and finding.get("source_type") == "event":
+        return {"title": "Preparation is late", "summary": "Not ready after 10 minutes",
+                "detail": "An automatic preparation has waited more than 10 minutes.",
+                "next": "Make sure automatic checks are on, then open the details."}
+    if duty == "prep_late" and finding.get("source_type") == "mission":
+        return {"title": "Practice pack is late", "summary": "Not ready after 10 minutes",
+                "detail": "A saved plan has waited more than 10 minutes for its practice pack.",
+                "next": "Make sure automatic checks are on, then look at the Coach page."}
     return {
         "stuck": {"title": f"{name} seems stuck", "summary": "No progress for 10+ minutes",
                   "detail": f"The {name} has not moved for more than 10 minutes. Nothing was restarted.",
@@ -139,6 +152,10 @@ def plain(finding):
         "request_errors": {"title": "Server errors", "summary": f"{count} errors in 10 minutes",
                            "detail": f"The server could not answer {count} requests in the last 10 minutes.",
                            "next": "Check the server log."},
+        "prep_late": {"title": "Application report is late", "summary": "Not ready after 10 minutes",
+                      "detail": "A new application has waited more than 10 minutes for its evidence report. "
+                                "Reports are prepared by the automatic checks, with or without AI.",
+                      "next": "Make sure automatic checks are on, then look at the Recruitment page."},
         "data_size": {"title": "Test data is large", "summary": f"{count} files in {finding['target_id']}",
                       "detail": f"The {finding['target_id']} test folder has {count} files and is past the size limit.",
                       "next": "Clear old test data."},
@@ -194,6 +211,21 @@ def _scan(now, started):
             if hits:
                 add("role_guard", path.stem, version, "Role guard blocked requests.", hits, **about)
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            checked["malformed"] += 1
+    # preparation still waiting
+    for event in events._load().get("domain_events", []):
+        try:
+            prep = event.get("prep") or {}
+            if (prep.get("state") in {"pending", "working"}
+                    and now - timestamp(event["occurred_at"]) > PREP_LATE):
+                source, agent, title = {
+                    "job.published": ("job", None, "Job alert check is late."),
+                    "mission.created": ("mission", "career_coach", "Practice pack is late."),
+                    "application.created": ("application", "recruitment", "Application report is late."),
+                }.get(event.get("type"), ("event", None, "Preparation is late."))
+                add("prep_late", event["id"], 0, title, source_type=source,
+                    agent=agent, at=event["occurred_at"])
+        except (ValueError, KeyError, TypeError, AttributeError):
             checked["malformed"] += 1
     requests = activity.recent()
     checked["requests"] = len(requests)

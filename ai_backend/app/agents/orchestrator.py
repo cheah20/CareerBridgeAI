@@ -6,11 +6,14 @@ import json
 import re
 import threading
 import time
+from contextvars import copy_context
 from datetime import UTC, date, datetime, timedelta
 
 from pydantic import ValidationError
 
 from app.agents import store
+from app.core import scope
+from app.db import seeker_store as remote
 from app.agents.tools import Tool, ToolError, coverage
 from app.matching.roles import load_roles
 from app.llm.client import BudgetExceeded, DailyLimitReached, LLMUnavailable, chat_tools
@@ -84,7 +87,8 @@ def _call_with_deadline(fn, *args):
         except BaseException as exc:  # noqa: BLE001  handed back to the caller below
             box["error"] = exc
 
-    worker = threading.Thread(target=work, daemon=True)
+    context = copy_context()
+    worker = threading.Thread(target=context.run, args=(work,), daemon=True)
     with _slots:  # take a slot before starting, so parallel runs can't pass the cap
         _stuck.difference_update({t for t in _stuck if not t.is_alive()})
         if len(_stuck) >= MAX_STUCK_TOOLS:
@@ -275,12 +279,21 @@ def revise_plan(run: dict, text: str, tools: list[Tool], system: str, **kw) -> d
 
 
 def confirm_plan(run: dict, save=store.save_run, save_mission=store.save_mission) -> dict:
+    from app.agents import events
+
+    signed_in = scope.current() is not None
     # mission id = run id, so a repeat is safe
     if run["context"].get("mission_id"):
-        return store.get_mission(run["context"]["mission_id"])
+        mission = store.get_mission(run["context"]["mission_id"])
+        if not signed_in:
+            events.mission_created(mission)
+        return mission
     draft = run["checkpoint"].get("draft")
     if run["checkpoint"].get("waiting_for") != PLAN_STATE or not draft:
         raise WrongState("There is no plan waiting for confirmation.")
+    if signed_in:
+        # the database saves the mission, its steps and the practice task together
+        return remote.confirm_plan(run)
     mission = store.get_mission(run["id"])
     if mission is None:
         due, steps = date.today(), []
@@ -297,6 +310,7 @@ def confirm_plan(run: dict, save=store.save_run, save_mission=store.save_mission
                    "current_match": current, "status": "active", "steps": steps,
                    "created_at": datetime.now(UTC).isoformat(timespec="seconds")}
         save_mission(mission)
+    events.mission_created(mission)
     _step(run, "save_mission", f"{len(mission['steps'])} steps", f"saved after the user confirmed, due {mission['deadline']}",
           "ok", "L2: the user confirmed their own plan.")
     retried = any(s["status"] == "retry" for s in run["steps"])

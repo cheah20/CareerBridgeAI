@@ -74,13 +74,14 @@ def test_identical_requests_are_served_from_cache(llm):
     assert len(calls) == 1
 
 
-def test_budget_limit_blocks_non_essential_requests(llm):
+def test_the_monthly_limit_blocks_every_request(llm):
     settings, calls = llm
     client.USAGE_LOG.write_text(json.dumps({"timestamp": client.datetime.now(client.UTC).isoformat(), "cost_usd": 1.5}) + "\n")
     with pytest.raises(client.BudgetExceeded):
-        client.chat_json(MESSAGES, purpose="test", settings=settings)
+        client.chat_json(MESSAGES, purpose="profile_extract", settings=settings)
+    with pytest.raises(client.BudgetExceeded):
+        client.chat_tools(MESSAGES, [], purpose="agent_recruitment", settings=settings)
     assert calls == []
-    assert client.chat_json(MESSAGES, purpose="test", settings=settings, essential=True).data == {"summary": "ok"}
 
 
 def test_missing_key_gives_a_clear_message():
@@ -114,6 +115,16 @@ def test_cached_answers_do_not_use_the_daily_limit(llm):
     assert client.user_status("u1", settings) == {"used_today": 1, "daily_limit": 1, "left_today": 0}
 
 
+def test_zero_means_no_daily_limit(llm):
+    settings, calls = llm
+    settings.testing_mode = False
+    settings.llm_daily_requests_per_user = 0
+    for n in range(3):
+        client.chat_json([{"role": "user", "content": f"Reply in json {n}"}], purpose="test", user_id="u1", settings=settings)
+    assert len(calls) == 3
+    assert client.user_status("u1", settings) == {"used_today": 3, "daily_limit": None, "left_today": None}
+
+
 @pytest.mark.parametrize("request_type", ["json", "tools"])
 def test_testing_mode_skips_the_daily_limit(llm, request_type):
     settings, calls = llm
@@ -130,7 +141,7 @@ def test_testing_mode_skips_the_daily_limit(llm, request_type):
     assert [json.loads(line)["status"] for line in client.USAGE_LOG.read_text().splitlines()] == ["ok", "ok"]
     settings.testing_mode = False
     with pytest.raises(client.DailyLimitReached):
-        client._guard(settings, "test", "u1", essential=False)
+        client._guard(settings, "test", "u1")
 
 
 def test_testing_mode_keeps_the_monthly_limit(llm):

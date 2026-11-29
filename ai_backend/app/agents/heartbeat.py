@@ -1,7 +1,7 @@
 import threading
 from datetime import UTC, datetime
 
-from app.agents import events
+from app.agents import events, store
 
 # manual ticks and timed ticks share this, so two cycles never overlap
 _cycle = threading.Lock()
@@ -30,7 +30,8 @@ def tick(now: datetime | None = None, expire: bool = False, wait: bool = False) 
     try:
         _status["last_start"] = datetime.now(UTC).isoformat(timespec="seconds")
         counts = {"emitted": events.due_steps(now.date()), **events.process(now, expire=expire)}
-        found = _patrol(now)
+        # a simulated day moves events only; the patrol keeps the real clock
+        found = _patrol(datetime.now(UTC))
         counts["patrol"] = bool(found)
         _status.update(last_ok=datetime.now(UTC).isoformat(timespec="seconds"), last_error=None, last_counts=counts)
         _status["cycles"] += 1
@@ -72,3 +73,12 @@ def stop() -> None:
 
 def status() -> dict:
     return dict(_status)
+
+
+def record_switch(on):
+    with store.locked(events._LOCK_ID, events.EVENTS_DIR):
+        data = events._load()
+        changes = data.setdefault("heartbeat_changes", [])
+        changes.append({"on": on, "at": datetime.now(UTC).isoformat()})
+        data["heartbeat_changes"] = changes[-100:]
+        events._save(data)

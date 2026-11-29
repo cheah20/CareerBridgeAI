@@ -1,22 +1,26 @@
 """Testing mode agent api (local only)."""
 
 from datetime import UTC, date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.agents import coach, events, heartbeat, orchestrator, recruitment, store
+from app.agents import (coach, digest, events, heartbeat, job_check, orchestrator, practice, recruitment, store,
+                        worker, writing)
 from app.agents.orchestrator import WrongState
 from app.agents.store import StaleRun
 from app.api.testing import TESTER_ID, local_only
+from app.core import scope
 from app.core.config import get_settings
 
 router = APIRouter(prefix="/testing/agents", tags=["agents"], dependencies=[Depends(local_only)])
 
 
 def _public(run: dict) -> dict:
-    return {k: v for k, v in run.items() if k != "checkpoint"} | {"waiting_for": run["checkpoint"]["waiting_for"],
-                                                                     "draft": run["checkpoint"]["draft"]}
+    # tool results in the context stay on the server for signed-in users
+    hidden = {"checkpoint", "context"} if scope.current() else {"checkpoint"}
+    return {k: v for k, v in run.items() if k not in hidden} | {"waiting_for": run["checkpoint"]["waiting_for"],
+                                                                 "draft": run["checkpoint"]["draft"]}
 
 
 def _get(run_id: str) -> dict:
@@ -30,7 +34,7 @@ def _get(run_id: str) -> dict:
 def start_coach(entry_id: Annotated[str, Body()], goal: Annotated[str, Body(min_length=3, max_length=300)],
                 fail_once: Annotated[str | None, Body()] = None) -> dict:
     try:
-        return _public(coach.start(entry_id, goal, TESTER_ID, fail_once))
+        return _public(coach.start(entry_id, goal, scope.owner(), fail_once))
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found in the logbook.")
 
@@ -74,6 +78,8 @@ def confirm(run_id: str) -> dict:
             mission = orchestrator.confirm_plan(run)
     except (WrongState, StaleRun) as exc:
         raise _conflict(exc)
+    if scope.current():
+        worker.kick()
     return {"run": _public(run), "mission": mission}
 
 
@@ -148,10 +154,14 @@ def heartbeat_status() -> dict:
 
 @router.put("/heartbeat")
 def heartbeat_switch(on: Annotated[bool, Body(embed=True)]) -> dict:
+    was = heartbeat.status()["on"]
     if on:
         heartbeat.start(heartbeat.status()["interval"] or get_settings().agent_heartbeat_seconds or 30)
     else:
         heartbeat.stop()
+    # only a real change by the admin goes in the digest, not server restarts
+    if heartbeat.status()["on"] != was:
+        heartbeat.record_switch(heartbeat.status()["on"])
     return heartbeat.status()
 
 
@@ -177,3 +187,58 @@ def apply(entry_id: Annotated[str, Body()], job_title: Annotated[str, Body(min_l
         return result
     except KeyError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found in the logbook.")
+
+
+@router.get("/recruitment/ready")
+def ready() -> list[dict]:
+    return events.ready(TESTER_ID)
+
+
+@router.get("/missions/{mission_id}/practice")
+def practice_pack(mission_id: str) -> dict:
+    try:
+        pack = practice.get(mission_id)
+        if scope.current() and pack.get("state") == "preparing":
+            worker.kick()
+        return pack
+    except KeyError:
+        raise HTTPException(404, "Practice pack not found.")
+
+
+@router.post("/missions/{mission_id}/practice/{skill:path}/done")
+def practice_done(mission_id: str, skill: str) -> dict:
+    try:
+        return practice.done(mission_id, skill)
+    except KeyError:
+        raise HTTPException(404, "Practice skill not found.")
+
+
+@router.get("/digest")
+def away_digest(viewer: Literal["seeker", "admin"]) -> dict:
+    return digest.get(viewer, TESTER_ID)
+
+
+@router.post("/digest/read")
+def read_digest(viewer: Literal["seeker", "admin"]) -> dict:
+    return digest.mark_read(viewer)
+
+
+@router.post("/jobs/check")
+def check_job(draft: job_check.JobDraft) -> dict:
+    return job_check.check(draft)
+
+
+@router.post("/entries/{entry_id}/draft")
+def writing_draft(entry_id: str, job_title: Annotated[str, Body(max_length=120)] = "",
+                  job_notes: Annotated[str, Body(max_length=1500)] = "") -> dict:
+    try:
+        return writing.prepare(entry_id, job_title, job_notes, scope.owner())
+    except KeyError:
+        raise HTTPException(404, "Resume not found in the logbook.")
+
+
+@router.post("/jobs/publish")
+def publish_job(title: Annotated[str, Body(min_length=2, max_length=120)],
+                description: Annotated[str, Body(min_length=20, max_length=6000)],
+                required_skills: Annotated[list[str], Body(max_length=20)]) -> dict:
+    return events.publish(title, description, required_skills)

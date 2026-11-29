@@ -1,0 +1,64 @@
+import logging
+import threading
+from datetime import UTC, datetime
+
+from app.agents import practice
+from app.core import scope
+from app.db import seeker_store
+from app.db import supabase as db
+from app.db.supabase import eq
+
+logger = logging.getLogger(__name__)
+_one_at_a_time = threading.Lock()
+BATCH = 3
+
+
+def run_due(chat=None) -> dict:
+    counts = {"claimed": 0, "done": 0, "retry": 0}
+    if not _one_at_a_time.acquire(blocking=False):
+        return counts
+    try:
+        now = datetime.now(UTC).isoformat()
+        due = db.select("agent_tasks", select="id", state="eq.pending", next_at=f"lte.{now}", order="next_at,id",
+                        limit=str(BATCH))
+        due += db.select("agent_tasks", select="id", state="eq.running", claim_expiry=f"lte.{now}",
+                         order="claim_expiry,id", limit=str(BATCH))
+        for row in due[:BATCH]:
+            claimed = db.rpc("claim_agent_task", task=row["id"])
+            if not claimed:
+                continue
+            task = claimed[0]
+            counts["claimed"] += 1
+            error = "unavailable"
+            try:
+                with scope.use(scope.Scope(task["owner_id"], "job_seeker")):
+                    mission = seeker_store.get_mission(task["mission_id"])
+                    pack = practice.build(mission, task["attempts"], chat=chat) if mission else None
+                if pack is not None:
+                    if db.rpc("complete_agent_task", task=task["id"], token=task["claim_token"], result=pack):
+                        counts["done"] += 1
+                    continue
+                if mission is None:
+                    error = "stale_source"
+            except db.Refused as exc:
+                errors = {"stale_mission": "stale_source", "inactive_seeker": "inactive_owner",
+                          "invalid_output": "invalid_output", "invalid_practice": "invalid_output"}
+                if exc.code not in errors:
+                    raise
+                error = errors[exc.code]
+            if db.rpc("retry_agent_task", task=task["id"], token=task["claim_token"], error_code=error):
+                counts["retry"] += 1
+        return counts
+    finally:
+        _one_at_a_time.release()
+
+
+def kick() -> None:
+    # start a pass without making the caller wait
+    def work() -> None:
+        try:
+            run_due()
+        except Exception:  # noqa: BLE001  the next kick or tick tries again
+            logger.warning("background pass failed", exc_info=False)
+
+    threading.Thread(target=work, name="agent-worker", daemon=True).start()

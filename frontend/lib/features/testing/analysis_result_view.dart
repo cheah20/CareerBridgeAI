@@ -6,6 +6,7 @@ import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import 'assessment_view.dart';
 import 'coach_section.dart';
+import 'writing_section.dart';
 
 /// Shows one analysis (a logbook entry from the testing API).
 class AnalysisResultView extends StatelessWidget {
@@ -29,6 +30,11 @@ class AnalysisResultView extends StatelessWidget {
       _result(context),
       const SizedBox(height: Gaps.block),
       CoachSection(key: ValueKey(entry['id']), entry: entry),
+      const SizedBox(height: Gaps.block),
+      WritingSection(
+        key: ValueKey('writing-${entry['id']}'),
+        entryId: entry['id'] as String,
+      ),
     ],
   );
 

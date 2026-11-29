@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import agents, agents_demo, health, home, testing, users
+from app.api import agents, agents_demo, health, home, seeker, testing, users
 from app.core.trace import TraceMiddleware
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -33,6 +33,9 @@ register_error_handlers(app)
 app.include_router(health.router)
 app.include_router(users.router)
 app.include_router(home.router)
+app.include_router(seeker.router)
+app.include_router(seeker.agent_router)
+app.include_router(seeker.admin_router)
 
 if settings.testing_mode:  # local testing only; see app/api/testing.py
     app.include_router(testing.router)

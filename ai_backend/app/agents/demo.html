@@ -123,8 +123,8 @@ section[hidden] { display:none !important; }
 <main>
 <section id="Brain">
 <div class="stage"><div class="path"><button id="trail-view">Trail</button><button id="explore-view">Explore</button><button id="trail-now">Now</button><span id="trail-news" class="sr-only" aria-live="polite"></span><button id="trail-out" aria-label="Zoom out">−</button><button id="trail-in" aria-label="Zoom in">+</button></div>
-<div id="trail-wrap" tabindex="0" aria-label="Persistent activity trail"><div style="padding:12px 28px 0"><strong>Brain trail</strong><span class="sub"> · click a line to unfold its steps</span><div style="font-size:12px;padding-top:6px"><span style="color:#46c79a">● done</span> · <span style="color:#8aa8ff">● running</span> · <span style="color:#c9a3ff">● waiting</span> · <span style="color:#e6ae4f">● blocked</span> · <span style="color:#75819c">● reviewed</span> · <span style="color:#ef7d7d">● failed</span></div></div><div id="trail-canvas"><div class="trail-orb" id="trail-orb"><svg viewBox="0 0 200 180" aria-label="CareerBridge brain, Online"><circle data-orb="true" cx="100" cy="65" r="20" fill="#c9a3ff" style="filter:drop-shadow(0 0 15px #c9a3ff)"/><text x="100" y="130" text-anchor="middle" font-weight="700">CareerBridge brain</text><text x="100" y="150" text-anchor="middle" style="fill:#46c79a">● Online</text></svg></div><svg id="trail-lines" aria-label="Trail neural connections"></svg><div id="trail-comets" aria-hidden="true"></div></div></div><div id="explore-wrap"><div id="path" class="path"></div><div class="legend" id="legend"></div><form id="trace-form"><label for="trace-id">Find a trace</label> <input id="trace-id" maxlength="64" placeholder="Request id"><button>Find</button><pre id="trace-result" aria-live="polite"></pre></form><div id="activity" aria-live="polite"></div><div class="graph-wrap"><div id="graph"></div><div id="flight" aria-hidden="true"></div></div><div id="recent" class="recent"></div></div></div>
-<aside class="side"><div id="overview"></div><section id="review-inbox" class="panel" aria-label="Needs your review"></section><div id="details" class="panel"></div></aside>
+<div id="trail-wrap" tabindex="0" aria-label="Persistent activity trail"><div style="padding:12px 28px 0"><strong>Brain trail</strong> <button id="trail-mode">Needs your attention</button><span id="trail-window"></span><p id="trail-summary" aria-live="polite"></p><div id="trail-findings"></div><span class="sub"> · click a line to unfold its steps</span><div style="font-size:12px;padding-top:6px"><span style="color:#46c79a">● done</span> · <span style="color:#8aa8ff">● running</span> · <span style="color:#c9a3ff">● waiting</span> · <span style="color:#e6ae4f">● blocked</span> · <span style="color:#75819c">● reviewed</span> · <span style="color:#ef7d7d">● failed</span></div></div><div id="trail-canvas"><div class="trail-orb" id="trail-orb"><svg viewBox="0 0 200 180" aria-label="CareerBridge brain, Online"><circle data-orb="true" cx="100" cy="65" r="20" fill="#c9a3ff" style="filter:drop-shadow(0 0 15px #c9a3ff)"/><text x="100" y="130" text-anchor="middle" font-weight="700">CareerBridge brain</text><text x="100" y="150" text-anchor="middle" style="fill:#46c79a">● Online</text></svg></div><svg id="trail-lines" aria-label="Trail neural connections"></svg><div id="trail-comets" aria-hidden="true"></div></div></div><div id="explore-wrap"><div id="path" class="path"></div><div class="legend" id="legend"></div><form id="trace-form"><label for="trace-id">Find a trace</label> <input id="trace-id" maxlength="64" placeholder="Request id"><button>Find</button><pre id="trace-result" aria-live="polite"></pre></form><div id="activity" aria-live="polite"></div><div class="graph-wrap"><div id="graph"></div><div id="flight" aria-hidden="true"></div></div><div id="recent" class="recent"></div></div></div>
+<aside class="side"><section id="away-digest" class="panel" aria-label="Since your last visit"></section><div id="overview"></div><section id="review-inbox" class="panel" aria-label="Needs your review"></section><div id="details" class="panel"></div></aside>
 </section>
 <section id="Coach" hidden>
 <div class="columns">
@@ -155,9 +155,13 @@ section[hidden] { display:none !important; }
 <label>Sample resume<select id="recruit-resume" required>
 </select>
 </label>
-<button>Start</button>
+<button>Start</button> <button type="button" id="apply-sample">Send as an application</button>
+<button type="button" id="publish-job">Publish as a new job</button>
+<p class="muted">Job seekers who turned on job alerts may get a private note. You will not see who.</p>
+<p class="muted">Start runs it now for the recruiter. Send as an application acts like a job seeker applying; the report is then prepared in the background.</p>
 </form>
-<div id="recruit-run" class="panel">Start an evidence report.</div>
+<div><section id="ready-list" class="panel" aria-label="Ready for review" aria-live="polite"></section>
+<div id="recruit-run" class="panel">Start an evidence report.</div></div>
 </div>
 </section>
 <section id="Events" hidden>
@@ -283,10 +287,13 @@ for (const name of ['Brain','Coach','Recruitment','Events']) {
     for (const tab of ['Brain','Coach','Recruitment','Events']) $(tab).hidden = tab !== name;
     for (const item of $('tabs').children) item.setAttribute('aria-selected', String(item.textContent === name));
     stopReplay();
+    clearTimeout(readyTimer);
+    readyRequest++;
     inspection++;
     pollBrain();
     if (name === 'Brain') await loadBrain();
     if (name === 'Events') await loadNotifications();
+    if (name === 'Recruitment') await loadReady();
   }, $('tabs'));
 }
 $('tabs').firstElementChild.setAttribute('aria-selected', 'true');
@@ -471,7 +478,7 @@ function reportHtml(report) {
 }
 function showRun(run, target) {
   const host = $(target), waiting = run.waiting_for ?? run.checkpoint?.waiting_for;
-  host.innerHTML = state(run) + `<p>${escape(run.reply)}</p>` + steps(run);
+  host.innerHTML = receiptHtml(run.receipt) + state(run) + `<p>${escape(run.reply)}</p>` + steps(run);
   if (run.context?.report) host.insertAdjacentHTML('beforeend', reportHtml(run.context.report));
   const controls = document.createElement('div');
   controls.className = 'actions';
@@ -541,6 +548,42 @@ $('recruit-form').onsubmit = event => {
     skills:$('skills').value.split(',').map(skill => skill.trim()).filter(Boolean)
   }));
 };
+$('publish-job').onclick = () => safely(async () => {
+  await api(base + '/jobs/publish', 'POST', {
+    title:$('title').value, description:$('description').value,
+    required_skills:$('skills').value.split(',').map(s => s.trim()).filter(Boolean)});
+  $('recruit-run').textContent = 'Job published.';
+});
+$('apply-sample').onclick = () => safely(async () => {
+  await api(base + '/events/apply', 'POST', {
+    entry_id:$('recruit-resume').value, job_title:$('title').value, job_description:$('description').value,
+    skills:$('skills').value.split(',').map(skill => skill.trim()).filter(Boolean)});
+  await loadReady();
+});
+const readyWords = {preparing:'Being prepared', ready:'Ready for review', 'needs your approval':'Needs your approval',
+  'waiting for the candidate':'Waiting for the candidate', 'could not prepare':'Could not be prepared', decided:'Decided'};
+let readyTimer = null, readyRequest = 0;
+// applications in the order they arrived, never by score
+async function loadReady() {
+  clearTimeout(readyTimer);
+  // only the newest answer draws and schedules, so timers never pile up
+  const request = ++readyRequest;
+  const rows = await api(base + '/recruitment/ready'), panel = $('ready-list');
+  if (request !== readyRequest) return;
+  panel.replaceChildren();
+  panel.insertAdjacentHTML('beforeend', '<h3>Ready for review</h3><p class="muted">In the order people applied. Nothing is ranked or hidden.</p>'
+    + (rows.length ? '' : '<p>No applications yet.</p>'));
+  for (const row of rows) {
+    const label = !row.receipt ? '' : row.receipt.model_used ? 'AI-assisted preparation' : 'Prepared automatically';
+    const item = button('', () => safely(async () => showRun(await api(base + '/runs/' + encodeURIComponent(row.run_id)), 'recruit-run')), panel);
+    item.style.cssText = 'display:block;width:100%;text-align:left;margin-top:8px';
+    item.innerHTML = `<b>${escape(row.job_title)}</b>
+      <p>Applied ${escape((row.applied_at || '').slice(0, 16).replace('T', ' '))} · ${escape(readyWords[row.state] || row.state)}</p>
+      ${label ? `<p class="muted">${escape(label)}</p>` : ''}`;
+  }
+  // keep checking while a report is still being prepared
+  if (rows.some(row => row.state === 'preparing') && !$('Recruitment').hidden) readyTimer = setTimeout(() => safely(loadReady), 3000);
+}
 async function loadNotifications() {
   const rows = await api(base + '/notifications');
   $('notifications').innerHTML = rows.length ? rows.map(row => `<article class="step">
@@ -647,7 +690,7 @@ function drawTrailLines() {
     lines += `<path data-link="interface" d="${root}" stroke="${section.color}" style="color:${section.color}" stroke-width="2.2" ${dash}/>`;
     for (const row of section.lanes || []) {
       if (row.node.hidden) continue;
-      const end = point(row.title), c = statusColor(row.items.at(-1).status);
+      const end = point(row.title), c = statusColor(laneStatus(row));
       const branch = ` C335 ${hub[1]},335 ${end[1]},${end[0] + 11} ${end[1]}`;
       lines += `<path data-link="hub" d="M${hub}${branch}" stroke="${c}" style="color:${c}" stroke-width="1.6" ${dash}/>`;
       trailRoutes.set(row, root + branch + ` L${end[0] + 160 + Math.min(14,row.items.length)*22} ${end[1]}`);
@@ -662,8 +705,9 @@ window.addEventListener?.('resize', drawTrailLines);
 function receiptHtml(receipt, reviewed = false) {
   if (!receipt) return '';
   const label = receipt.model_used ? 'AI-assisted preparation' : 'Prepared automatically';
-  const seen = receipt.checked || {}, trigger = {'scheduled patrol': 'Regular check'}[receipt.trigger] || receipt.trigger;
-  const looked = [seen.runs != null && `${seen.runs} agent runs`, seen.requests != null && `${seen.requests} recent requests`]
+  const seen = receipt.checked || {}, trigger = {'scheduled patrol': 'Regular check', 'new application': 'A new application'}[receipt.trigger] || receipt.trigger;
+  const looked = [seen.runs != null && `${seen.runs} agent runs`, seen.requests != null && `${seen.requests} recent requests`,
+    seen.skills != null && `${seen.skills} skills`]
     .filter(Boolean).join(' and ');
   return `<div class="receipt"><b>${label} · ${escape(receipt.actor)}</b>
     <p class="muted">${escape(trigger)} · ${escape((receipt.finished_at || '').slice(0, 16).replace('T', ' '))}
@@ -734,6 +778,7 @@ function trailDetails(item, label) {
 }
 function trailStatus(item) {
   const patrol = item.flow_kind === 'admin_patrol';
+  if (item.status === 'unavailable') return 'Status unavailable';
   if (/fail|error/.test(item.status)) return 'failed';
   if (/refused|blocked/.test(item.status)) return 'blocked';
   if (/wait|paused/.test(item.status)) return patrol ? 'to review' : 'waiting';
@@ -741,7 +786,8 @@ function trailStatus(item) {
   return patrol ? 'reviewed' : 'done';
 }
 function renderLane(row, pop = false) {
-  const n = row.items.length, item = row.items.at(-1), color = statusColor(item.status);
+  const n = row.items.length, item = {...row.items.at(-1), status:laneStatus(row)}, color = statusColor(item.status);
+  const findings = laneFindings(row), review = findings.length ? (findings.some(item => !item.reviewed_at) ? ' · Needs review' : ' · Reviewed') : '';
   row.title.style.setProperty('--status', color);
   row.title.setAttribute('aria-expanded', String(row.expanded));
   const unit = row.kind === 'admin_patrol' ? 'finding' : 'step';
@@ -749,7 +795,7 @@ function renderLane(row, pop = false) {
   const visible = n > 14 ? row.items.slice(-13) : row.items;
   row.beads.innerHTML = (n > 14 ? `<span class="trail-more">+${n-13}</span>` : '') + visible.map((step,i) =>
     `<i class="trail-bead${pop && i === visible.length-1 ? ' bead-new' : ''}" style="--status:${statusColor(step.status)}"></i>`).join('');
-  row.info.textContent = `${n} ${unit}${n === 1 ? '' : 's'} · ${trailStatus(item)} ${row.expanded ? '▴' : '▾'}`;
+  row.info.textContent = `${n} ${unit}${n === 1 ? '' : 's'} · ${item.status === 'unavailable' ? 'Status unavailable' : trailStatus(item)}${review} ${row.expanded ? '▴' : '▾'}`;
   if (row.expanded) {
     if (pop) row.dna.setAttribute('class','');
     drawDna(row, pop);
@@ -769,7 +815,7 @@ function drawDna(row, pop) {
     for (let x=0; x<=n*150; x+=4) d += `${x ? 'L' : 'M'}${70+x},${90-side*24*Math.cos((x-75)/150*Math.PI)} `;
     return d;
   };
-  row.strands.innerHTML = [1,-1].map(side => `<path class="trail-strand" d="${strand(side)}" fill="none" stroke="${side === 1 ? '#c9a3ff' : statusColor(row.items.at(-1).status)}" stroke-width="2.2" style="filter:drop-shadow(0 0 3px currentColor)"/>`).join('');
+  row.strands.innerHTML = [1,-1].map(side => `<path class="trail-strand" d="${strand(side)}" fill="none" stroke="${side === 1 ? '#c9a3ff' : statusColor(laneStatus(row))}" stroke-width="2.2" style="filter:drop-shadow(0 0 3px currentColor)"/>`).join('');
   while (row.cards.length < n) {
     const i = row.cards.length, item = row.items[i], x = 145+i*150, up = i%2 === 0, top = up ? 8 : 126;
     const color = statusColor(item.status), card = document.createElementNS('http://www.w3.org/2000/svg','g');
@@ -814,15 +860,64 @@ function toggleLane(row) {
   renderLane(row);
   drawTrailLines();
 }
+function laneFindings(row) {
+  return (sharedInbox?.groups || []).flatMap(group => group.items).filter(finding =>
+    row.items.some(item => item.id === finding.id ||
+      (row.kind === 'admin_patrol' && item.flow_id === finding.record_id) ||
+      (finding.source_type === 'run' && item.flow_id === finding.target_id) ||
+      (finding.source_type === 'requests' && row.kind === 'request')));
+}
+function laneStatus(row) {
+  const run = system?.runs?.find(run => run.id === row.items[0].flow_id);
+  if (['career_coach','recruitment','assessment'].includes(row.kind)) return run?.status || 'unavailable';
+  return row.items.at(-1).status || 'unavailable';
+}
+function refreshTrail() {
+  for (const row of trailRows.values()) renderLane(row);
+  for (const section of trailSections.values()) showTrailLanes(section);
+  $('trail-summary').textContent = inboxFailed ? 'Review inbox could not load. Requests remain visible.'
+    : sharedInbox ? `${sharedInbox.open} open findings` : 'Loading review inbox…';
+  const panel = $('trail-findings');
+  panel.replaceChildren();
+  for (const group of sharedInbox?.groups || []) {
+    const items = group.items.filter(item => (!attentionOnly || !item.reviewed_at) &&
+      (attentionOnly || Date.parse(item.at) >= Date.now() - 7 * 86400000));
+    if (items.length) button(`${group.title} · ${items.length} findings`, () => openInboxItem({...group, items}), panel);
+  }
+  drawTrailLines();
+}
 function showTrailLanes(section) {
-  // requests stay at the bottom of each interface
-  section.lanes = [...trailRows.values()].filter(row => row.section === section)
-    .sort((a,b) => (a.kind === 'request') - (b.kind === 'request') || a.time-b.time);
-  section.lanes.forEach((row,i) => {
-    row.node.hidden = !section.older && i < section.lanes.length-30;
-    if (section.rows.children[i] !== row.node) section.rows.insertBefore(row.node, section.rows.children[i] || null);
-  });
-  section.more.hidden = section.older || section.lanes.length <= 30;
+  section.lanes = [...trailRows.values()].filter(row => row.section === section).sort((a,b) => a.time-b.time);
+  const groups = section.groups ||= new Map();
+  for (const row of section.lanes) {
+    if (!groups.has(row.kind)) {
+      const node = document.createElement('div'), title = document.createElement('h4');
+      const summary = document.createElement('button'), lanes = document.createElement('div');
+      node.append(title); node.append(summary); node.append(lanes); section.rows.append(node);
+      const group = {node,title,summary,lanes,open:false};
+      summary.onclick = () => { group.open = !group.open; refreshTrail(); };
+      groups.set(row.kind, group);
+    }
+    groups.get(row.kind).lanes.append(row.node);
+  }
+  let total = 0;
+  for (const [kind, group] of groups) {
+    let count = 0, folded = 0;
+    for (const row of section.lanes.filter(row => row.kind === kind)) {
+      const findings = laneFindings(row), open = findings.some(item => !item.reviewed_at);
+      const recent = row.items.some(item => Date.parse(item.created_at) >= Date.now() - 7 * 86400000);
+      const eligible = inboxFailed || (attentionOnly ? open : recent || findings.length > 0);
+      const fold = !inboxFailed && !findings.length && (kind === 'request' || laneStatus(row) === 'completed');
+      row.node.hidden = !eligible || (fold && !group.open);
+      if (eligible) { count++; if (fold) folded += kind === 'request' ? row.items.length : 1; }
+    }
+    group.node.hidden = !count;
+    group.title.textContent = `${trailNames[kind] || kind} · ${count} lanes`;
+    group.summary.hidden = !folded;
+    group.summary.textContent = `${group.open ? 'Hide' : 'Show'} ${folded} ${kind === 'request' ? 'routine requests' : 'completed runs'}`;
+    total += count;
+  }
+  section.header.textContent = `${section.title} · ${total} lanes`;
 }
 function appendTrail(items, animate) {
   const arrivals = new Set();
@@ -887,14 +982,59 @@ for (const [id,title,color] of [['job_seeker','Job Seeker','#8aa8ff'],['recruite
   const node = document.createElement('div'), header = document.createElement('h3'), rows = document.createElement('div');
   node.className = 'trail-section'; node.style.setProperty('--hub',color); header.textContent = title; rows.className = 'trail-group';
   node.append(header); node.append(rows); $('trail-canvas').append(node);
-  const more = document.createElement('button'); more.textContent = 'Show older'; more.hidden = true; node.append(more);
-  const section = {id,node,header,rows,more,color,older:false};
-  more.onclick = () => { section.older = true; showTrailLanes(section); drawTrailLines(); };
+  const section = {id,title,node,header,rows,color};
   trailSections.set(id,section);
 }
-let inboxShown = '', inboxTime = null;
+async function loadDigest() {
+  const data = await api(base + '/digest?viewer=admin');
+  const panel = $('away-digest'), short = value => (value || '').slice(0, 16).replace('T', ' ');
+  panel.innerHTML = '<h3>Since your last visit</h3><p>Prepared automatically</p>'
+    + `<p>${escape(data.window)}, from ${escape(short(data.from))}</p><p>${escape(data.notice)}</p>`;
+  if (!data.items.length) {
+    const empty = document.createElement('p');
+    empty.textContent = data.empty;
+    panel.append(empty);
+  }
+  for (const item of data.items) {
+    const targets = item.targets.filter(target => target.type === 'finding' || target.type === 'run');
+    const open = async target => {
+      if (target.type === 'finding') openInboxItem({items:[{id:target.id}]});
+      else await inspect(target.id);
+    };
+    const text = `${item.count} · ${item.sentence} · ${short(item.at)}`;
+    if (targets.length) {
+      const line = button(text, () => open(targets[0]), panel);
+      line.style.cssText = 'display:block;text-align:left';
+      targets.slice(1).forEach((target, i) => button(`Open #${i + 2}`, () => open(target), panel));
+    } else {
+      const line = document.createElement('p');
+      line.textContent = text;
+      panel.append(line);
+    }
+  }
+  button('Mark as read', () => safely(async () => {
+    await api(base + '/digest/read?viewer=admin', 'POST', {});
+    await loadDigest();
+  }), panel);
+}
+let inboxShown = '', inboxTime = null, sharedInbox = null, inboxFailed = false, attentionOnly = true;
+$('trail-mode').onclick = () => {
+  attentionOnly = !attentionOnly;
+  $('trail-mode').textContent = attentionOnly ? 'Needs your attention' : 'All activity';
+  $('trail-window').textContent = attentionOnly ? '' : ' · Last 7 days';
+  refreshTrail();
+};
 async function loadInbox() {
-  const inbox = await api(base + '/patrol/inbox');
+  let inbox;
+  try {
+    inbox = await api(base + '/patrol/inbox');
+  } catch (error) {
+    sharedInbox = null; inboxFailed = true; inboxShown = '';
+    $('review-inbox').innerHTML = '<h3>Needs your review</h3><p role="alert">Review inbox could not load. Please try again.</p>';
+    refreshTrail();
+    return;
+  }
+  sharedInbox = inbox; inboxFailed = false;
   syncReviewed(inbox);
   const panel = $('review-inbox');
   const message = inbox.last_error === 'patrol_failed' ? 'The last check could not finish'
@@ -908,13 +1048,14 @@ async function loadInbox() {
       + (!inbox.open && !message ? '<p>All clear. Nothing needs your review.</p>' : '');
     inboxTime = document.createElement('p');
     panel.append(inboxTime);
-    for (const group of inbox.groups) {
+    for (const group of inbox.groups.filter(group => group.items.some(item => !item.reviewed_at))) {
       const row = button('', () => openInboxItem(group), panel);
       row.style.cssText = 'display:block;width:100%;text-align:left;margin-top:8px';
       row.innerHTML = `<b>${escape(group.title)}</b><p>${escape(group.summary)}</p>
         <p>${group.open ? escape(group.open) + ' open' : 'Reviewed'}</p><p>What to do: ${escape(group.next)}</p>`;
     }
   }
+  refreshTrail();
   inboxTime.textContent = 'Last check: ' + (inbox.last_pass ? new Date(inbox.last_pass).toLocaleString() : 'No check yet');
 }
 // a review made in another tab
@@ -936,7 +1077,6 @@ function openInboxItem(group) {
     const index = row.items.findIndex(item => item.id === target.id);
     if (index < 0) continue;
     setBrainView('trail');
-    row.section.older = true;
     showTrailLanes(row.section);
     row.expanded = true;
     row.strip.hidden = false;
@@ -947,7 +1087,13 @@ function openInboxItem(group) {
     trailDetails(row.items[index], row.label);
     return;
   }
-  $('error').textContent = 'This item is not in the trail yet. Please try again after the next check.';
+  const panel = $('details');
+  panel.innerHTML = `<h3>${escape(group.title || 'Finding')}</h3><p>${escape(group.summary || '')}</p><p>${escape(group.next || '')}</p>`;
+  if (target.record_id && !target.reviewed_at) button('Mark as reviewed', () => safely(async () => {
+    await api(base + '/patrol/records/' + encodeURIComponent(target.record_id) + '/review', 'POST');
+    await loadInbox();
+    panel.textContent = 'Reviewed. This records that you saw it.';
+  }), panel);
 }
 async function loadTrail() {
   let cursor = trailAfter ? new Date(Date.parse(trailAfter) - 1000).toISOString() : '';
@@ -967,6 +1113,7 @@ async function loadTrail() {
 setBrainView('trail');
 
 safely(loadBrain);
+safely(loadDigest);
 safely(async () => {
   const prefs = await api(base + '/settings', 'PUT', {});
   $('coach-on').checked = prefs.coach_on;

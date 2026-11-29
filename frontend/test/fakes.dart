@@ -90,11 +90,60 @@ class FakeHomeApi implements HomeApi {
 
 /// Stand-in for the testing-mode API.
 class FakeTestingApi implements TestingApi {
+  Map<String, dynamic> writingResult = {
+    'draft': 'A draft to edit',
+    'skills_used': ['Python'],
+    'missing_skills': ['SQL'],
+    'receipt': {
+      'model_used': true,
+      'trigger': 'you asked for a draft',
+      'finished_at': '2026-11-09T12:00:00Z',
+      'next_decision': 'You edit and decide whether to use it',
+    },
+  };
+  bool writingError = false;
+  final writingCalls = <List<String>>[];
+
+  @override
+  Future<Map<String, dynamic>> writingDraft(
+    String id,
+    String title,
+    String notes,
+  ) async {
+    writingCalls.add([id, title, notes]);
+    if (writingError) throw const TestingFailure('Unavailable');
+    return writingResult;
+  }
+
+  Map<String, dynamic> digestData = {'items': []};
+  int digestReads = 0;
+
+  @override
+  Future<Map<String, dynamic>> digest() async => digestData;
+
+  @override
+  Future<Map<String, dynamic>> markDigestRead() async {
+    digestReads++;
+    digestData = {'items': []};
+    return {'read_at': '2026-11-08T12:00:00Z'};
+  }
+
   FakeTestingApi({List<Map<String, dynamic>>? entries})
     : entries = entries ?? [sampleEntry()];
 
   final List<Map<String, dynamic>> entries;
   Map<String, dynamic> coachRun = sampleCoachRun();
+  Map<String, dynamic> restoredCoach = {'run': null, 'mission': null};
+  String? restoreError;
+  final restoredEntries = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> restoreCoach(String entryId) async {
+    restoredEntries.add(entryId);
+    if (restoreError != null) throw TestingFailure(restoreError!);
+    return restoredCoach;
+  }
+
   String? coachError;
   final coachCalls = <Map<String, String>>[];
 
@@ -130,8 +179,36 @@ class FakeTestingApi implements TestingApi {
         'draft': null,
         'reply': 'You can follow your plan now.',
       },
-      'mission': {'deadline': '2027-02-06'},
+      'mission': {'id': 'coach-1', 'deadline': '2027-02-06'},
     };
+  }
+
+  Map<String, dynamic> pack = {'state': 'ready', 'skills': [], 'receipt': null};
+  int practiceCalls = 0;
+  bool practiceFails = false;
+  final practised = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> practicePack(String id) async {
+    practiceCalls++;
+    if (practiceFails) throw Exception('Practice pack unavailable');
+    return pack;
+  }
+
+  @override
+  Future<Map<String, dynamic>> practiseSkill(String id, String skill) async {
+    practised.add(skill);
+    pack = {
+      ...pack,
+      'skills': [
+        for (final row in pack['skills'] as List)
+          {
+            ...row as Map<String, dynamic>,
+            if (row['skill'] == skill) 'practised_at': '2026-11-08',
+          },
+      ],
+    };
+    return pack;
   }
 
   @override

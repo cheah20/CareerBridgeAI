@@ -175,11 +175,17 @@ class Runner:
                    "skills": ["SQL"], "job_description": "SQL is required."}
         first = self.post("/events/apply", **payload)
         again = self.post("/events/apply", **payload)
-        run = self.remember(first["run"])
+        self.post("/events/tick")
+        run = self.get_run(first["run"]["id"])
+        deadline = time.monotonic() + self.seconds
+        while run["status"] == "preparing" and time.monotonic() < deadline:
+            time.sleep(0.25)
+            run = self.get_run(run["id"])
         self.check("AT-01", first["started"] and not again["started"]
                    and first["event"]["id"] == again["event"]["id"] and run["id"] == again["run"]["id"]
                    and run["context"].get("event_id") == first["event"]["id"]
-                   and run["steps"][0]["tool"] == "event", self.trace(run))
+                   and run["steps"][0]["tool"] == "event" and run["status"] != "preparing"
+                   and (run["context"].get("report") or run["waiting_for"] == "approval"), self.trace(run))
 
     def evidence(self):
         run, child = self.recruit("reply")

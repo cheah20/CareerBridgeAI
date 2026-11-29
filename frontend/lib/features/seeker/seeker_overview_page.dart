@@ -1,100 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../app/theme/glass_tokens.dart';
-import '../../core/widgets/glass.dart';
-import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import '../shell/server_status.dart';
+import 'seeker_api.dart';
+import 'seeker_pages.dart';
 
-/// Job Seeker home.
-class SeekerOverviewPage extends StatelessWidget {
+class SeekerOverviewPage extends ConsumerWidget {
   const SeekerOverviewPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final resumes = ref.watch(resumesProvider);
+    final missions = ref.watch(missionsProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PageHeader(
-          kicker: 'Resume v3 analysed',
+          kicker: 'Your saved progress',
           title: 'Your career this week',
-          subtitle: 'Your best direction is Data Analyst. Two new jobs match above 80%, '
-              'and adding Power BI would lift your top match by about 6 points.',
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [ServerStatusChip(), GlassChip(label: 'Sample data')]),
+          trailing: ServerStatusChip(),
         ),
-        const SizedBox(height: Gaps.section),
-        const StatStrip(items: [
-          StatItem('Resume match', '84%', 'Strong Match'),
-          StatItem('New matches', '12', '+4 since Monday'),
-          StatItem('Applications', '5', '2 under review'),
-          StatItem('Skills to build', '3', 'Power BI first'),
-        ]),
-        const SizedBox(height: Gaps.block),
-        TwoPane(
-          main: GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const CardHeader(title: 'Top job matches', trailing: 'Sorted by match'),
-                const GlassListRow(
-                  initials: 'PD',
-                  title: 'Junior Data Analyst',
-                  subtitle: 'Kuala Lumpur, Hybrid, RM 4,500–5,500',
-                  value: '84%', progress: 0.84,
-                  valueCaption: 'Strong',
-                  selected: true,
+        const SizedBox(height: 20),
+        resumes.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (e, _) =>
+              RetryMessage('$e', () => ref.invalidate(resumesProvider)),
+          data: (rows) => Text('Saved resumes: ${rows.length}'),
+        ),
+        missions.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (e, _) =>
+              RetryMessage('$e', () => ref.invalidate(missionsProvider)),
+          data: (rows) {
+            final steps = [for (final m in rows) ...m['steps'] as List];
+            final skills = [
+              for (final m in rows) ...m['practice']['skills'] as List,
+            ];
+            return StatStrip(
+              items: [
+                StatItem(
+                  'Active plans',
+                  '${rows.where((m) => m['status'] == 'active').length}',
+                  'Confirmed by you',
                 ),
-                const GlassListRow(
-                  initials: 'MT',
-                  title: 'Graduate Software Engineer',
-                  subtitle: 'Melaka, On-site, RM 4,000–5,000',
-                  value: '78%', progress: 0.78,
-                  valueCaption: 'Good',
+                StatItem(
+                  'Steps done',
+                  '${steps.where((s) => s['status'] == 'done').length}',
+                  '${steps.length} total steps',
                 ),
-                const GlassListRow(
-                  initials: 'IN',
-                  title: 'AI Engineering Intern',
-                  subtitle: 'Penang, Internship, RM 1,500',
-                  value: '71%', progress: 0.71,
-                  valueCaption: 'Good',
-                ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(onPressed: () {}, child: const Text('View match details')),
+                StatItem(
+                  'Skills practised',
+                  '${skills.where((s) => s['practised_at'] != null).length}',
+                  '${skills.length} prepared skills',
                 ),
               ],
-            ),
-          ),
-          side: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const FocusCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Upcoming interview', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                    SizedBox(height: 12),
-                    FocusEntry(title: 'Junior Data Analyst, Round 1', subtitle: 'Mon, 20 Oct, 10:00–10:45, Online'),
-                    FocusEntry(title: 'Prepare: 8 practice questions', subtitle: 'Generated from the job description', isLast: true),
-                  ],
-                ),
-              ),
-              const SizedBox(height: Gaps.block),
-              GlassCard(
-                child: Column(
-                  children: [
-                    const CardHeader(title: 'Skill gaps', trailing: 'vs. top match'),
-                    LevelBar(label: 'SQL', value: 0.85, color: t.success, caption: 'Good'),
-                    LevelBar(label: 'Power BI', value: 0.35, color: t.warning, caption: 'Weak'),
-                    LevelBar(label: 'Docker', value: 0.1, color: t.danger, caption: 'Missing'),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
+        for (final link in {
+          '/seeker/resume': 'Resume profile',
+          '/seeker/roadmap': 'Learning roadmap',
+          '/seeker/interview': 'Interview prep',
+        }.entries)
+          TextButton(
+            onPressed: () => context.go(link.key),
+            child: Text(link.value),
+          ),
       ],
     );
   }

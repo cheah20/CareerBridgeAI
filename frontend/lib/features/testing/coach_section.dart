@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,7 +28,37 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
   Map<String, dynamic>? _mission;
   String? _error;
   bool _busy = false;
+  bool _restoring = true;
   bool _revising = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  Future<void> _restore() async {
+    setState(() {
+      _restoring = true;
+      _error = null;
+    });
+    try {
+      final result = await ref
+          .read(testingApiProvider)
+          .restoreCoach(widget.entry['id'] as String);
+      if (!mounted) return;
+      setState(() {
+        _run = result['run'] as Map<String, dynamic>?;
+        _mission = result['mission'] as Map<String, dynamic>?;
+        _restoring = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Your saved conversation could not load. Please try again.';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -99,8 +131,14 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _AwayDigest(),
           const CardHeader(title: 'Talk to your coach'),
-          if (_run == null) ...[
+          if (_restoring) ...[
+            Text(_error ?? 'Loading your saved conversation...'),
+            if (_error != null)
+              TextButton(onPressed: _restore, child: const Text('Try again')),
+          ],
+          if (!_restoring && _run == null) ...[
             TextField(
               key: const Key('coach-goal'),
               controller: _goal,
@@ -217,6 +255,7 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
           if (_mission != null) ...[
             const Text('Your plan is saved.'),
             Text('Mission deadline: ${_mission!['deadline']}'),
+            _PracticePack(id: _mission!['id'] as String),
           ],
           if (_error != null)
             Padding(
@@ -302,4 +341,235 @@ class _ReceiptState extends State<_Receipt> {
       ),
     );
   }
+}
+
+class _PracticePack extends ConsumerStatefulWidget {
+  const _PracticePack({required this.id});
+  final String id;
+
+  @override
+  ConsumerState<_PracticePack> createState() => _PracticePackState();
+}
+
+class _PracticePackState extends ConsumerState<_PracticePack> {
+  Timer? _timer;
+  Map<String, dynamic>? _pack;
+  String? _error;
+  bool _open = false;
+  bool _busy = false;
+  int _failures = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    _timer?.cancel();
+    try {
+      final pack = await ref.read(testingApiProvider).practicePack(widget.id);
+      if (!mounted) return;
+      setState(() {
+        _pack = pack;
+        _failures = 0;
+        _error = null;
+      });
+      if (pack['state'] != 'preparing') return;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _failures++;
+        _error = _failures >= 3
+            ? 'Your practice pack could not be loaded. Please try again.'
+            : 'Your practice pack is taking a little longer.';
+      });
+      if (_failures >= 3) return;
+    }
+    if (mounted) _timer = Timer(const Duration(seconds: 3), _load);
+  }
+
+  Future<void> _done(String skill) async {
+    setState(() => _busy = true);
+    try {
+      final pack = await ref
+          .read(testingApiProvider)
+          .practiseSkill(widget.id, skill);
+      if (mounted) setState(() => _pack = pack);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Please try marking this again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final receipt = _pack?['receipt'] as Map?;
+    final finished = receipt?['finished_at'] as String? ?? '';
+    final time = finished
+        .substring(0, finished.length.clamp(0, 16))
+        .replaceFirst('T', ' ');
+    return Card(
+      key: const Key('practice-pack'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(switch (_pack?['state']) {
+              'ready' => 'Your practice pack',
+              'could not prepare' => 'Your practice pack could not be prepared. Please check again later.',
+              _ => 'Your practice pack is being prepared',
+            }),
+            if (receipt != null) ...[
+              Text(
+                receipt['model_used'] == true
+                    ? 'AI-assisted preparation · Career Coach'
+                    : 'Prepared automatically · Career Coach',
+              ),
+              TextButton(
+                key: const Key('practice-receipt'),
+                onPressed: () => setState(() => _open = !_open),
+                child: Text(_open ? 'Hide details' : 'Why this appeared'),
+              ),
+              if (_open) ...[
+                const Text('Started when you saved your plan'),
+                Text('Prepared: $time'),
+                Text(
+                  '${receipt['checked']?['skills'] ?? 0} skills from your saved plan',
+                ),
+                Text('${receipt['next_decision']}'),
+              ],
+            ],
+            for (final row in _pack?['skills'] as List? ?? []) ...[
+              Text(
+                '${row['skill']}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              for (final question in row['questions'] as List)
+                Text('$question'),
+              TextButton(
+                onPressed: _busy || row['practised_at'] != null
+                    ? null
+                    : () => _done(row['skill'] as String),
+                child: Text(
+                  row['practised_at'] != null
+                      ? 'Practised'
+                      : 'Mark as practised',
+                ),
+              ),
+            ],
+            if (_pack?['state'] == 'ready' &&
+                (_pack?['skills'] as List).isEmpty)
+              const Text('No named skills to practise in this plan yet.'),
+            if (_error != null) Text(_error!),
+            if (_failures >= 3)
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    _failures = 0;
+                    _error = null;
+                  });
+                  _load();
+                },
+                child: const Text('Try again'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AwayDigest extends ConsumerStatefulWidget {
+  const _AwayDigest();
+
+  @override
+  ConsumerState<_AwayDigest> createState() => _AwayDigestState();
+}
+
+class _AwayDigestState extends ConsumerState<_AwayDigest> {
+  Map<String, dynamic>? _digest;
+  bool _open = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final result = await ref.read(testingApiProvider).digest();
+      if (mounted) setState(() => _digest = result);
+    } catch (_) {
+      // a quiet card can be loaded on the next visit
+    }
+  }
+
+  Future<void> _read() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(testingApiProvider).markDigestRead();
+      if (mounted) setState(() => _digest = null);
+      await _load();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Please try marking this again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _digest?['items'] as List? ?? [];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Card(
+      key: const Key('away-digest'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('While you were away'),
+            const Text('Prepared automatically'),
+            Text('${_digest!['window']}, from ${_short(_digest!['from'])}'),
+            Text('${_digest!['notice']}'),
+            for (final item in items)
+              Text(
+                '${item['sentence']} (${item['count']}) · ${_short(item['at'])}',
+              ),
+            TextButton(
+              onPressed: () => setState(() => _open = !_open),
+              child: const Text('Why this appeared'),
+            ),
+            if (_open)
+              const Text(
+                'This gathers recorded activity since you last marked it as read. No AI was used.',
+              ),
+            TextButton(
+              onPressed: _busy ? null : _read,
+              child: const Text('Mark as read'),
+            ),
+            if (_error != null) Text(_error!),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// date and minutes, like the receipt
+String _short(Object? value) {
+  final text = '${value ?? ''}';
+  return text.substring(0, text.length.clamp(0, 16)).replaceFirst('T', ' ');
 }

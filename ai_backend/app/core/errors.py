@@ -7,6 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.db.supabase import Refused, StoreUnavailable
+
 logger = logging.getLogger(__name__)
 
 _CODES = {
@@ -44,6 +46,14 @@ def register_error_handlers(app: FastAPI) -> None:
         return error_response(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid request data.", details=details
         )
+
+    @app.exception_handler(StoreUnavailable)
+    async def store_down(_: Request, exc: StoreUnavailable) -> JSONResponse:
+        return error_response(status.HTTP_503_SERVICE_UNAVAILABLE, "The service is busy. Please try again shortly.")
+
+    @app.exception_handler(Refused)
+    async def refused(_: Request, exc: Refused) -> JSONResponse:
+        return error_response(status.HTTP_400_BAD_REQUEST, "This could not be saved. Please check and try again.")
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
