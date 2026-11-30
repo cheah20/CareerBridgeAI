@@ -104,7 +104,9 @@ def _from_pdf(data: bytes) -> ExtractedText:
 
         texts, scores, ocr_pages = [], [], 0
         details = []
-        for page in list(doc)[:MAX_PAGES]:
+        pdf_pages = [doc[index] for index in range(min(page_count, MAX_PAGES))]
+        warnings.extend(pdf_layout_warnings(pdf_pages))
+        for page in pdf_pages:
             text = _pdf_page_text(page)
             if len(text.strip()) >= MIN_TEXT_CHARS_PER_PAGE:
                 texts.append(text)
@@ -130,6 +132,32 @@ def _from_pdf(data: bytes) -> ExtractedText:
         warnings=warnings,
         page_details=details,
     )
+
+
+def pdf_layout_warnings(pages) -> list[str]:
+    word_count = line_count = wide_lines = 0
+    has_table = False
+    for page in pages:
+        has_table = has_table or bool(page.find_tables().tables)
+        words = sorted(page.get_text("words"), key=lambda word: word[1])
+        word_count += len(words)
+        rows = []
+        for word in words:
+            if not rows or word[1] - rows[-1][0][1] > 4.5:
+                rows.append([])
+            rows[-1].append(word)
+        line_count += len(rows)
+        for row in rows:
+            row.sort(key=lambda word: word[0])
+            if any(right[0] - left[2] > page.rect.width * 0.10 for left, right in zip(row, row[1:])):
+                wide_lines += 1
+
+    warnings = []
+    if has_table or (line_count and wide_lines * 100 >= line_count * 15):
+        warnings.append("Two-column or table layout found: some screening systems read it out of order.")
+    if word_count < 40:
+        warnings.append("Fewer than 40 words can be selected. Some screening systems may miss parts of this PDF.")
+    return warnings
 
 
 def _pdf_page_text(page) -> str:

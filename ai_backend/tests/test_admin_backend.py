@@ -199,6 +199,8 @@ def api(monkeypatch, tmp_path):
 ADMIN_ROUTES = [
     ("GET", "/admin/notifications", None),
     ("POST", f"/admin/notifications/{uid()}/read", None),
+    ("GET", "/admin/alerts", None),
+    ("POST", f"/admin/alerts/{uid()}", {"status": "investigating", "expected": "open"}),
     ("GET", "/admin/dashboard", None), ("GET", "/admin/users", None),
     ("POST", f"/admin/users/{uid()}/change", {"action": "disable"}),
     ("GET", "/admin/bug-reports", None),
@@ -683,3 +685,91 @@ def test_report_subject_is_separate_and_owned(api):
     assert api.request("GET", "/bug-reports", "recruiter").json() == []
     assert api.request("POST", "/bug-reports", "job_seeker", json={**body, "subject": " "}).status_code == 422
     assert api.request("POST", "/bug-reports", "job_seeker", json={**body, "description": " "}).status_code == 422
+
+
+def test_alert_state_confirmations_and_disposable_source(api, monkeypatch):
+    source = uid()
+    observed = "2026-11-01T10:00:00Z"
+    patrol = {"at": observed, "findings": [{"source": source, "version": 1, "duty": "prep_late"}]}
+    monkeypatch.setattr(admin_patrol, "status", lambda: {"last_pass": patrol})
+    monkeypatch.setattr(admin.registry, "load", lambda: {"deployed": None, "versions": []})
+    state = {}
+    writes = []
+    original = api.db.send
+
+    def send(method, path, **kw):
+        if path == "/rest/v1/agent_runs":
+            params = kw["params"]
+            assert method == "GET" and params["select"] == "id,version,updated_at"
+            if params["status"] == "eq.running":
+                assert params["updated_at"].startswith("lt.")
+            return httpx.Response(200, json=[])
+        if path == "/rest/v1/agent_tasks":
+            assert method == "GET" and kw["params"]["state"] == "eq.failed"
+            assert kw["params"]["select"] == "id,attempts,finished_at"
+            return httpx.Response(200, json=[])
+        if path == "/rest/v1/admin_alert_states":
+            assert method == "GET" and kw["params"]["select"] == "id,kind,observed_at,status"
+            return httpx.Response(200, json=list(state.values()))
+        if path == "/rest/v1/rpc/change_admin_alert":
+            assert method == "POST"
+            args = kw["json"]
+            assert set(args) == {"actor", "alert", "alert_kind", "observed", "expected", "next_status", "category"}
+            assert args["actor"] == api.ids["admin"] and args["observed"] == observed
+            writes.append(args)
+            state[args["alert"]] = {
+                "id": args["alert"], "kind": args["alert_kind"], "observed_at": args["observed"],
+                "status": args["next_status"],
+            }
+            return httpx.Response(200, json={"saved": True})
+        return original(method, path, **kw)
+
+    monkeypatch.setattr(db, "_send", send)
+    alerts = api.request("GET", "/admin/alerts", "admin").json()
+    alert = next(row for row in alerts if row["kind"] == "prep_late")
+    assert set(alert) == {"id", "kind", "observed_at", "status", "service", "severity", "summary"}
+    assert alert["id"] != source
+    path = "/admin/alerts/" + alert["id"]
+    assert api.request("POST", f"/admin/alerts/{uid()}", "admin",
+                       json={"status": "investigating", "expected": "open"}).status_code == 404
+    body = {"status": "resolved", "expected": "open", "category": "fixed", "note": "Too short", "confirmed": True}
+    assert api.request("POST", path, "admin", json=body).status_code == 422
+    assert writes == []
+    assert api.request("POST", path, "admin",
+                       json={"status": "investigating", "expected": "open"}).status_code == 200
+    body.update(expected="investigating", note="Verified after retrying the task.", confirmed=False)
+    assert api.request("POST", path, "admin", json=body).status_code == 422
+    body["confirmed"] = True
+    assert api.request("POST", path, "admin", json=body).status_code == 200
+    assert api.request("POST", path, "admin", json=body).status_code == 409
+    monkeypatch.setattr(admin_patrol, "status", lambda: {"last_pass": None})
+    assert next(row for row in api.request("GET", "/admin/alerts", "admin").json()
+                if row["id"] == alert["id"])["status"] == "resolved"
+    assert [row["next_status"] for row in writes] == ["investigating", "resolved"]
+
+
+def test_alerts_never_replace_database_failure_with_local_runs(api, monkeypatch):
+    def unavailable(method, path, **kwargs):
+        assert method == "GET" and path == "/rest/v1/agent_runs"
+        raise db.StoreUnavailable(path)
+
+    def unexpected():
+        pytest.fail("should not read the patrol or registry after storage fails")
+
+    monkeypatch.setattr(db, "_send", unavailable)
+    monkeypatch.setattr(admin_patrol, "status", unexpected)
+    monkeypatch.setattr(admin.registry, "load", unexpected)
+    assert api.request("GET", "/admin/alerts", "admin").status_code == 503
+
+
+def test_bug_resolution_requires_all_confirmation_fields(api):
+    report = api.request("POST", "/bug-reports", "job_seeker", json={
+        "severity": "high", "description": "Page did not refresh.",
+    }).json()
+    path = f"/admin/bug-reports/{report['id']}/triage"
+    body = {"status": "resolved", "category": "frontend", "note": "Confirmed refresh works.", "confirmed": True}
+    for key in ("category", "note", "confirmed"):
+        assert api.request("POST", path, "admin", json={k: v for k, v in body.items() if k != key}).status_code == 422
+    assert api.db.audit == []
+    assert api.request("POST", path, "admin", json=body).json()["status"] == "resolved"
+    assert api.db.audit == [(api.ids["admin"], report["id"], "triage")]

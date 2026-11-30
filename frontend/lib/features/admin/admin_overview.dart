@@ -51,21 +51,6 @@ extension _AdminOverview on _AdminWorkspaceState {
     },
   );
 
-  Widget _reviewSummary(dynamic data) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 12,
-    children: [
-      _monitoringFacts({
-        'Company checks': data['pending_companies'],
-        'Job reviews': data['pending_jobs'],
-      }),
-      FilledButton(
-        onPressed: () => context.go('/admin/reviews'),
-        child: const Text('Open review list'),
-      ),
-    ],
-  );
-
   Widget _traceSummary(dynamic data) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: Gaps.card,

@@ -875,8 +875,6 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
       children: [
         SkillComparison(
           key: ValueKey(widget.entry['id']),
-          role: widget.entry['role']['title'] as String,
-          assessment: _saved,
           skills: _skills,
           onPlan: _scrollToCoach,
         ),

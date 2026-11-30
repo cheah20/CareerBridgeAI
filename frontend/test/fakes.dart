@@ -344,7 +344,7 @@ Map<String, dynamic> sampleEntry() => {
   'level_label': 'Junior',
   'fit': {
     'score': 82,
-    'label': 'Strong Match',
+    'label': 'Strong match',
     'parts': {'skills': 0.8, 'experience': 0.9, 'education': 1.0},
     'matched': [
       {'name': 'SQL', 'source': 'market'},
@@ -419,7 +419,7 @@ Map<String, dynamic> sampleEntryV2() => {
   'level_label': 'Junior',
   'assessment': {
     'score': 74,
-    'label': 'Good Match',
+    'label': 'Good match',
     'basic_mode': false,
     'parts': {
       'skills': {
@@ -488,7 +488,7 @@ Map<String, dynamic> sampleEntryV2() => {
       'id': 'business-analyst',
       'title': 'Business Analyst',
       'score': 68,
-      'label': 'Good Match',
+      'label': 'Good match',
       'to_add': ['Requirements'],
     },
   ],

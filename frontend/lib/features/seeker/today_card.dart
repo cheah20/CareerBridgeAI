@@ -291,33 +291,37 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                       ),
                   ],
                 );
+                final gap = _TodayGap(analysis: data['latest_analysis'] as Map?);
+                final hasActivity =
+                    steps.isNotEmpty ||
+                    suggestions.isNotEmpty ||
+                    drafts.isNotEmpty;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: SkillGapTokens.sectionGap,
                   children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final gap = _TodayGap(
-                          analysis: data['latest_analysis'] as Map?,
-                        );
-                        if (constraints.maxWidth <
-                            SkillGapTokens.todayBreakpoint) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                    if (hasActivity)
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth < 800) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: SkillGapTokens.sectionGap,
+                              children: [gap, right],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: SkillGapTokens.sectionGap,
-                            children: [gap, right],
+                            children: [
+                              Expanded(child: gap),
+                              Expanded(child: right),
+                            ],
                           );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: SkillGapTokens.todayColumnGap,
-                          children: [
-                            Expanded(flex: 11, child: gap),
-                            Expanded(flex: 10, child: right),
-                          ],
-                        );
-                      },
-                    ),
+                        },
+                      )
+                    else
+                      gap,
                     if ([
                       suggestions,
                       drafts,

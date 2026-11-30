@@ -23,7 +23,7 @@ LEVEL_LABELS = {
 WEIGHTS = {"skills": 0.7, "experience": 0.2, "education": 0.1}
 
 # Match level names and their minimum scores.
-MATCH_LEVELS = [(80, "Strong Match"), (65, "Good Match"), (45, "Partial Match"), (0, "Low Match")]
+MATCH_LEVELS = [(80, "Strong match"), (65, "Good match"), (45, "Partial match"), (0, "Low match")]
 
 MAX_REQUIREMENTS = 15
 MIN_ADS_FOR_MARKET = 20   # below this, the role's skills come from ESCO / O*NET instead

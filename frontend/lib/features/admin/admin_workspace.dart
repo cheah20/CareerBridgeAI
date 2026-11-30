@@ -19,6 +19,10 @@ import '../jobs/resume_viewer.dart';
 import 'helper_oversight_card.dart';
 import 'admin_users_page.dart';
 import 'admin_overview_page.dart';
+import 'ong_palette.dart';
+import 'trends_export.dart'
+    if (dart.library.js_interop) 'trends_export_web.dart';
+
 part 'admin_trace.dart';
 part 'admin_users.dart';
 part 'admin_bug_reports.dart';
@@ -30,6 +34,7 @@ part 'admin_review_list.dart';
 part 'admin_models.dart';
 part 'admin_overview.dart';
 part 'admin_alerts.dart';
+part 'admin_rejection_trends.dart';
 
 class AdminWorkspace extends ConsumerStatefulWidget {
   const AdminWorkspace({
@@ -226,9 +231,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       );
       if (widget.page == 'monitoring') {
         setState(() {
-          _sources['reviews'] = _data;
           _sources['usage'] = _data;
-          _sources['patrol'] = {'last_pass': null};
+          _sources['alerts'] = <Map>[];
         });
       }
       return;
@@ -250,14 +254,15 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'rules': '/admin/standing-rules?limit=50&offset=0',
             'models': '/admin/models',
             'usage': '/admin/dashboard',
+            'alerts': '/admin/alerts',
           }.entries.where(
             (entry) => widget.page == 'overview'
-                ? entry.key != 'usage'
-                : ['reviews', 'patrol', 'usage'].contains(entry.key),
+                ? !['usage', 'alerts'].contains(entry.key)
+                : ['alerts', 'usage'].contains(entry.key),
           )) {
         try {
           final result = await api.call(entry.value);
-          final listSource = ['trace', 'rules'].contains(entry.key);
+          final listSource = ['trace', 'rules', 'alerts'].contains(entry.key);
           if (listSource
               ? result is! List || result.any((row) => row is! Map)
               : result is! Map) {
@@ -290,8 +295,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         },
       ).toString();
       final dynamic data;
-      if (['companies', 'jobs'].contains(widget.page)) {
-        final rows = await api.all('$_path?status=all');
+      if (['companies', 'jobs', 'bug-reports'].contains(widget.page)) {
+        final rows = await api.all(
+          widget.page == 'bug-reports' ? _path : '$_path?status=all',
+        );
         if (rows.length >= 10100) {
           throw const FormatException(
             'Too many records to load complete totals.',
@@ -696,15 +703,26 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   Widget _value(dynamic value) {
     if (value is List) {
       if (widget.page == 'users') return _users(value);
+      if (widget.page == 'bug-reports') {
+        if (value.isEmpty) {
+          return const JobEmptyState(
+            title: 'No bug reports yet.',
+            message: 'Refresh to check for newly submitted reports.',
+          );
+        }
+        return _BugReports(
+          records: value.whereType<Map>().toList(),
+          busy: _busy,
+          details: _bugDetails,
+          move: _moveBug,
+          table: _bugTable,
+        );
+      }
       if (value.isEmpty && _ownerPage) {
         final (title, message) = switch (widget.page) {
           'trace' => (
             'No preparation runs yet.',
             'Refresh after a preparation run starts to see its recorded steps.',
-          ),
-          'bug-reports' => (
-            'No bug reports yet.',
-            'Refresh to check for newly submitted reports.',
           ),
           _ => (
             'No standing rules yet.',
@@ -722,9 +740,6 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       if (widget.page == 'standing-rules') return _rules(value);
       if (widget.page == 'trace') {
         return _traceTable(value.whereType<Map>().toList());
-      }
-      if (widget.page == 'bug-reports') {
-        return _bugTable(value.whereType<Map>().toList());
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -791,10 +806,25 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         PageHeader(
           kicker:
               _ownerPage ||
-                  ['companies', 'jobs', 'models'].contains(widget.page)
+                  [
+                    'companies',
+                    'jobs',
+                    'models',
+                    'rejection-trends',
+                  ].contains(widget.page)
               ? ''
               : 'Admin',
-          trailing: ['companies', 'jobs', 'models'].contains(widget.page)
+          trailing: widget.page == 'rejection-trends' && _data is List
+              ? FilledButton(
+                  onPressed: () => _exportTrends((_data as List).cast<Map>()),
+                  child: const Text('Export anonymized CSV'),
+                )
+              : [
+                  'companies',
+                  'jobs',
+                  'models',
+                  'rejection-trends',
+                ].contains(widget.page)
               ? null
               : Wrap(
                   spacing: 8,
@@ -821,6 +851,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'standing-rules' => 'Standing rules',
             'bug-reports' => 'Bug reports',
             'reviews' => 'Review list',
+            'rejection-trends' => 'Rejection reasons trends',
             _ =>
               '${widget.page[0].toUpperCase()}${widget.page.substring(1).replaceAll('-', ' ')}',
           },
@@ -843,6 +874,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               'Read reported problems and update their progress.',
             'reviews' =>
               'Open a company check, job review or recorded patrol notice.',
+            'rejection-trends' =>
+              'Counts are aggregated and small groups are hidden.',
             'users' => 'Find an account and review its role and access.',
             _ => 'Review the records for this admin area.',
           },
@@ -859,7 +892,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
         if (!_ownerPage &&
             refreshed != null &&
-            !['companies', 'jobs', 'models'].contains(widget.page))
+            ![
+              'companies',
+              'jobs',
+              'models',
+              'rejection-trends',
+            ].contains(widget.page))
           Padding(
             padding: EdgeInsets.only(
               bottom: widget.page == 'reviews' ? 0 : Gaps.card,
@@ -893,13 +931,26 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           const SizedBox(height: Gaps.card),
           const HelperOversightCard(),
         ],
-        if (_data != null && !['overview', 'monitoring'].contains(widget.page))
+        if (_data != null &&
+            ![
+              'overview',
+              'monitoring',
+              'rejection-trends',
+            ].contains(widget.page))
           widget.page == 'reviews' && _data is Map
               ? _reviews(_data as Map)
               : ['companies', 'jobs'].contains(widget.page)
               ? _queue(_data as List)
               : _value(_data),
-        if (_data is List && !['companies', 'jobs'].contains(widget.page))
+        if (widget.page == 'rejection-trends' && _data is List)
+          _RejectionTrends(records: (_data as List).cast<Map>()),
+        if (_data is List &&
+            ![
+              'companies',
+              'jobs',
+              'rejection-trends',
+              'bug-reports',
+            ].contains(widget.page))
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -929,7 +980,14 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
       ],
     );
-    if (!['companies', 'jobs', 'models'].contains(widget.page)) return page;
+    if (![
+      'companies',
+      'jobs',
+      'models',
+      'rejection-trends',
+    ].contains(widget.page)) {
+      return page;
+    }
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(

@@ -20,14 +20,10 @@ Map? topMissingSkill(Iterable<Map> skills) {
 class SkillComparison extends StatefulWidget {
   const SkillComparison({
     super.key,
-    required this.role,
-    required this.assessment,
     required this.skills,
     required this.onPlan,
   });
 
-  final String role;
-  final Map assessment;
   final List<Map<String, dynamic>> skills;
   final VoidCallback onPlan;
 
@@ -54,10 +50,6 @@ class _SkillComparisonState extends State<SkillComparison> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: SkillGapTokens.sectionGap,
       children: [
-        Text(
-          '${widget.role}: ${widget.assessment['score']} of 100, ${widget.assessment['label']}.',
-          style: theme.headlineSmall,
-        ),
         Text(
           '$answered of ${skills.length} asks are answered; the empty slots on the right are your gap.',
         ),
@@ -114,19 +106,24 @@ class _SkillComparisonState extends State<SkillComparison> {
                   key: ValueKey('comparison-${skill['name']}'),
                   children: [
                     Padding(
-                      padding: SkillGapTokens.cellPadding,
+                      padding: SkillGapTokens.rowPadding,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: SkillGapTokens.gap,
                         children: [
-                          Text('${skill['name']}', style: theme.titleMedium),
+                          Text(
+                            '${skill['name']}',
+                            style: theme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           Text(
                             [
                               skill['core'] == true ? 'Core' : 'Bonus',
                               if (skill['share'] != null)
                                 '${skill['share']}% of ads',
                             ].join(', '),
-                            style: theme.bodySmall,
+                            style: theme.bodyMedium?.copyWith(fontSize: 14),
                           ),
                           if (skill['share'] case final num share)
                             SkillDemandBar(share: share),
@@ -134,7 +131,7 @@ class _SkillComparisonState extends State<SkillComparison> {
                       ),
                     ),
                     Padding(
-                      padding: SkillGapTokens.cellPadding,
+                      padding: SkillGapTokens.rowPadding,
                       child: _Proof(skill: skill),
                     ),
                   ],
@@ -155,7 +152,7 @@ class _Proof extends StatelessWidget {
   Widget build(BuildContext context) {
     final found = skill['found'];
     final evidence = skill['evidence'] as Map?;
-    return SkillProofSlot(
+    final slot = SkillProofSlot(
       found: found,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,16 +165,21 @@ class _Proof extends StatelessWidget {
           }, style: const TextStyle(fontWeight: FontWeight.w700)),
           if (found != null && evidence != null)
             Text('${evidence['where']}: ${evidence['text']}'),
-          if (found == null) ...[
-            if (skill['gain'] != null)
-              Text('Showing it would add ${skill['gain']} points.'),
-            OutlinedButton(
-              onPressed: () => context.push('/seeker/resume'),
-              child: const Text('Add proof'),
-            ),
-          ],
+          if (found == null && skill['gain'] != null)
+            Text('Showing it would add ${skill['gain']} points.'),
         ],
       ),
+    );
+    if (found != null) return slot;
+    return Row(
+      spacing: SkillGapTokens.gap,
+      children: [
+        Expanded(child: slot),
+        OutlinedButton(
+          onPressed: () => context.push('/seeker/resume'),
+          child: const Text('Add proof'),
+        ),
+      ],
     );
   }
 }

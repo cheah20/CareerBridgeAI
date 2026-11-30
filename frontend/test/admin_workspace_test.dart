@@ -95,6 +95,7 @@ void main() {
     'overview',
     'users',
     'monitoring',
+    'rejection-trends',
     'trace',
     'standing-rules',
     'bug-reports',
@@ -117,6 +118,10 @@ void main() {
             'pending_jobs': 3,
             'ai_usage': {'available': false},
           },
+          '/admin/alerts' => <Map>[],
+          '/admin/rejection-trends' => [
+            {'month': '2026-11', 'reason': 'skills', 'count': '6'},
+          ],
           '/admin/patrol' => {'last_pass': null},
           '/admin/models' => {'deployed': null, 'versions': []},
           '/admin/agent-traces' => [
@@ -392,18 +397,17 @@ void main() {
       const AdminWorkspace(page: 'monitoring'),
       MockClient((request) async {
         expectSync(request.method, 'GET');
-        final Object response = request.url.path == '/admin/patrol'
-            ? {'last_pass': null, 'disposable': true}
-            : {
-                'pending_companies': 0,
-                'pending_jobs': 0,
-                'ai_usage': {'available': false, 'month': '2026-11'},
-              };
+        final Object response = switch (request.url.path) {
+          '/admin/alerts' => <Map>[],
+          '/admin/dashboard' => {
+            'ai_usage': {'available': false, 'month': '2026-11'},
+          },
+          _ => fail('Unexpected request to ${request.url.path}'),
+        };
         return http.Response(jsonEncode(response), 200);
       }),
     );
-    expect(find.text('Company checks'), findsOneWidget);
-    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('Active critical'), findsOneWidget);
     expect(
       find.text(
         'Could not read this month’s preparation usage. Refresh to try again.',
@@ -411,21 +415,76 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Admin'), findsNothing);
-    expect(find.text('Patrol findings unavailable.'), findsOneWidget);
+    expect(
+      find.text('Patrol findings reset when the server restarts.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Requests: 0'), findsNothing);
     expect(find.textContaining('session:'), findsNothing);
   });
 
-  testWidgets('monitoring aligns cards and explains known empty usage', (
+  testWidgets('monitoring prioritises unresolved alerts and filters by KPI', (
     tester,
   ) async {
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'monitoring'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        final response = switch (request.url.path) {
+          '/admin/dashboard' => {
+            'ai_usage': {'available': true, 'requests': 0},
+          },
+          '/admin/alerts' => [
+            {
+              'id': 'resolved',
+              'summary': 'Resolved run',
+              'service': 'Agent runs',
+              'severity': 'critical',
+              'status': 'resolved',
+              'observed_at': '2026-11-13T15:03:02Z',
+            },
+            {
+              'id': 'warning',
+              'summary': 'Preparation overdue',
+              'service': 'Patrol',
+              'severity': 'warning',
+              'status': 'open',
+              'observed_at': '2026-11-13T15:03:02Z',
+            },
+            {
+              'id': 'critical',
+              'summary': 'Preparation failed',
+              'service': 'Agent runs',
+              'severity': 'critical',
+              'status': 'investigating',
+              'observed_at': '2026-11-12T15:03:02Z',
+            },
+          ],
+          _ => fail('Unexpected request to ${request.url.path}'),
+        };
+        return http.Response(jsonEncode(response), 200);
+      }),
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Preparation failed'), lessThan(top('Preparation overdue')));
+    expect(top('Preparation overdue'), lessThan(top('Resolved run')));
+    await tester.tap(find.text('Active critical'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preparation failed'), findsOneWidget);
+    expect(find.text('Preparation overdue'), findsNothing);
+    expect(find.text('Resolved run'), findsNothing);
+    expect(find.text('Viewing'), findsOneWidget);
+  });
+
+  testWidgets('monitoring places usage below the KPI row', (tester) async {
     await showPage(
       tester,
       const OwnerPageTheme(child: AdminWorkspace(page: 'monitoring')),
       MockClient((request) async {
         expectSync(request.method, 'GET');
         final data = switch (request.url.path) {
-          '/admin/patrol' => {'last_pass': null},
+          '/admin/alerts' => <Map>[],
           '/admin/dashboard' => {
             'pending_companies': 1,
             'pending_jobs': 2,
@@ -441,14 +500,11 @@ void main() {
     Rect card(String title) => tester.getRect(
       find.ancestor(of: find.text(title), matching: find.byType(GlassCard)),
     );
-    final reviews = card('What needs attention?');
+    final all = card('Active critical');
+    final resolved = card('Resolved');
     final usage = card('Preparation usage');
-    final patrol = card('Last patrol check');
-    expect(usage.top, reviews.top);
-    expect(usage.bottom, reviews.bottom);
-    expect(patrol.left, reviews.left);
-    expect(patrol.right, usage.right);
-    expect(patrol.top, greaterThan(reviews.bottom));
+    expect(all.top, resolved.top);
+    expect(usage.top, greaterThan(all.bottom));
     expect(
       find.text('No preparation runs recorded this month yet.'),
       findsOneWidget,
@@ -1433,7 +1489,12 @@ void main() {
       MockClient((request) async {
         if (request.method == 'POST') {
           expectSync(request.url.path, '/admin/bug-reports/example/triage');
-          expectSync(jsonDecode(request.body), {'status': 'resolved'});
+          expectSync(jsonDecode(request.body), {
+            'status': 'resolved',
+            'category': 'frontend',
+            'note': 'Verified after refreshing.',
+            'confirmed': true,
+          });
           writes.add(request);
           status = 'resolved';
           return http.Response('{}', 200);
@@ -1455,19 +1516,84 @@ void main() {
       desktopLayout: true,
       width: 1366,
     );
+    expect(find.byType(DataTable), findsNothing);
+    expect(find.text('Open (1)'), findsOneWidget);
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
     expect(tester.widget<DataTable>(find.byType(DataTable)).rows, hasLength(1));
-    expect(find.widgetWithText(StatusChip, 'Open'), findsOneWidget);
-    await tester.tap(find.text('View report'));
+    await tester.tap(find.text('Kanban board'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start fix'));
     await tester.pumpAndSettle();
     expect(find.byType(SelectableText), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Resolved'));
     await tester.pumpAndSettle();
     expect(writes, isEmpty);
-    await tester.tap(find.text('Confirm'));
+    final confirm = find.widgetWithText(FilledButton, 'Confirm resolve');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fixed and verified in the frontend').last);
+    await tester.pumpAndSettle();
+    final note = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(note, 'Verified after refreshing.');
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(writes, hasLength(1));
-    expect(find.widgetWithText(StatusChip, 'Resolved'), findsOneWidget);
+    expect(find.text('Resolved (1)'), findsOneWidget);
   });
+
+  testWidgets(
+    'rejection trends omit small counts from visible totals and CSV',
+    (tester) async {
+      String? exported;
+      final channel =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      channel.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          exported = call.arguments['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => channel.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'rejection-trends'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/rejection-trends');
+          return http.Response(
+            jsonEncode([
+              {'month': '2026-10', 'reason': 'skills', 'count': '12'},
+              {'month': '2026-11', 'reason': 'skills', 'count': 'Fewer than 5'},
+              {'month': '2026-11', 'reason': 'experience', 'count': '7'},
+            ]),
+            200,
+          );
+        }),
+      );
+      expect(find.text('Fewer than 5'), findsOneWidget);
+      expect(find.text('19'), findsOneWidget);
+      expect(find.byTooltip('Skills: 12'), findsOneWidget);
+      await tester.tap(find.text('Export anonymized CSV'));
+      await tester.pumpAndSettle();
+      expect(
+        exported,
+        'Month,Reason,Count\r\n2026-10,Skills,12\r\n2026-11,Experience,7\r\n',
+      );
+    },
+  );
 
   testWidgets('recruiter cannot open admin traces', (tester) async {
     final client = MockClient(

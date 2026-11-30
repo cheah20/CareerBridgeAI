@@ -58,6 +58,13 @@ begin
   report := public.file_bug_report(b, 'high', 'Synthetic report text');
   report := public.triage_bug_report(a, report.id, 'investigating');
   reset role;
+  set local role service_role;
+  result := public.admin_read(a, 'bugs');
+  reset role;
+  perform pg_temp.record('admin bug list shows reporter role without owner identity', exists (
+    select 1 from jsonb_array_elements(result) as item(report_row)
+    where report_row ->> 'id' = report.id::text and report_row ->> 'reporter_role' = 'job_seeker'
+      and not (report_row ? 'owner_id')));
   perform pg_temp.record('admin triage is audited', report.status = 'investigating' and exists
     (select 1 from public.admin_audit_events where target_id = report.id and event = 'bug_triaged'));
   perform pg_temp.record('seeker cannot triage', pg_temp.refused(format(

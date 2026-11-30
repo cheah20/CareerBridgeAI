@@ -131,7 +131,7 @@ def test_rpc_allowlist_matches_reviewed_names():
     assert RPCS == set("""
     admin_change_user admin_maintenance admin_read search_admin_users apply_admin_rule
     apply_to_job approve_application_request auto_report_allowed backup_counts
-    change_application_status claim_agent_task claim_application_emails claim_helper_digest_mail
+    change_admin_alert change_application_status claim_agent_task claim_application_emails claim_helper_digest_mail
     complete_agent_task complete_mission_step complete_practice_skill complete_resume_upload
     confirm_coach_plan contact_preparation_allowed delete_seeker_resume deliver_recruiter_notifications
     draft_preparation_request edit_admin_rule edit_helper_preference enqueue_helper_drafts

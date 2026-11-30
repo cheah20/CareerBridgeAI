@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
+from pydantic import BaseModel, Field
 
 from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core import scope
@@ -404,7 +405,13 @@ def continue_report(application_id: UUID, run_id: UUID, company_id: CompanyId, b
     return store.public_report(store.continue_report(application_id, company_id, run_id, body.request_id, body.expected_version))
 
 
-@admin.get("/rejection-trends")
+class RejectionCount(BaseModel):
+    month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    reason: s.RejectionReason
+    count: str = Field(pattern=r"^(Fewer than 5|[5-9]|[1-9][0-9]+)$")
+
+
+@admin.get("/rejection-trends", response_model=list[RejectionCount])
 def rejection_trends():
     return db.rpc("rejection_trends", actor=store.uid())
 

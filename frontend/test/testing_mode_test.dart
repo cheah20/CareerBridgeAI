@@ -162,7 +162,7 @@ void main() {
       ),
     );
 
-    expect(find.text('82%, Strong Match'), findsOneWidget);
+    expect(find.text('82%, Strong match'), findsOneWidget);
     expect(find.text('SQL'), findsOneWidget);
     expect(find.text('Tableau'), findsOneWidget);
     expect(find.text('Data Science'), findsWidgets);
@@ -273,7 +273,7 @@ void main() {
     await tester.tap(find.byKey(const Key('tab-skills')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Data Analyst: 74 of 100, Good Match.'), findsOneWidget);
+    expect(find.text('Data Analyst: 74 of 100, Good match.'), findsNothing);
     expect(
       find.text(
         '2 of 4 asks are answered; the empty slots on the right are your gap.',
@@ -304,6 +304,15 @@ void main() {
     expect(find.text('Add proof'), findsNWidgets(2));
 
     final add = find.text('Add proof').first;
+    final emptySlot = find.text('Nothing yet').first;
+    expect(
+      tester.getTopLeft(add).dx,
+      greaterThan(tester.getTopRight(emptySlot).dx),
+    );
+    expect(
+      (tester.getCenter(add).dy - tester.getCenter(emptySlot).dy).abs(),
+      lessThan(28),
+    );
     await tester.ensureVisible(add);
     await tester.tap(add);
     await tester.pumpAndSettle();
@@ -385,7 +394,7 @@ void main() {
     expect(find.text('1 analyses'), findsOneWidget);
     await tester.tap(find.text('Data Analyst, junior'));
     await tester.pumpAndSettle();
-    expect(find.text('82%, Strong Match'), findsOneWidget);
+    expect(find.text('82%, Strong match'), findsOneWidget);
   });
 
   testWidgets('corrected details are saved and the new result is passed up', (

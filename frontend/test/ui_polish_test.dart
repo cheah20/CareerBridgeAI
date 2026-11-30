@@ -6,8 +6,10 @@ import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/recruiter/job_form_page.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
+import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -64,10 +66,35 @@ void main() {
     container.read(routerProvider).go('/admin/bug-reports');
     await tester.pumpAndSettle();
     final sidebar = find.byType(ListView);
-    expect(
-      find.descendant(of: sidebar, matching: find.text('Bug reports')),
-      findsOneWidget,
+    final reports = find.descendant(
+      of: sidebar,
+      matching: find.text('Bug reports'),
     );
+    final adminItems = navItemsFor(UserRole.admin);
+    expect(
+      adminItems
+          .where(
+            (item) =>
+                item.label == 'Bug reports' ||
+                item.path == '/admin/bug-reports',
+          )
+          .map((item) => (item.label, item.path)),
+      [('Bug reports', '/admin/bug-reports')],
+    );
+    expect(
+      adminItems.map((item) => item.label),
+      isNot(contains('Help and bug reports')),
+    );
+    await tester.scrollUntilVisible(
+      reports,
+      240,
+      scrollable: find.descendant(
+        of: sidebar,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(reports.hitTestable(), findsOneWidget);
     expect(
       find.descendant(of: sidebar, matching: find.text('Help and bug reports')),
       findsNothing,
