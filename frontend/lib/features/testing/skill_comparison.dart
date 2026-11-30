@@ -207,11 +207,15 @@ class SkillProofSlot extends StatelessWidget {
     required this.found,
     required this.child,
     this.compact = false,
+    this.height,
+    this.radius = SkillGapTokens.radius,
   });
 
   final Object? found;
   final Widget child;
   final bool compact;
+  final double? height;
+  final BorderRadius radius;
 
   @override
   Widget build(BuildContext context) {
@@ -228,26 +232,37 @@ class SkillProofSlot extends StatelessWidget {
           'listed' => compact ? null : tokens.selected,
           _ => null,
         },
-        borderRadius: SkillGapTokens.radius,
+        borderRadius: radius,
         border: found == 'listed' ? Border.all(color: color) : null,
       ),
-      child: Padding(
-        padding: compact
+      child: Container(
+        height: height,
+        padding: height != null
+            ? const EdgeInsets.symmetric(horizontal: 10)
+            : compact
             ? SkillGapTokens.compactPadding
             : SkillGapTokens.slotPadding,
         child: DefaultTextStyle.merge(
           style: TextStyle(color: compact ? color : tokens.text),
-          child: child,
+          child: height == null
+              ? child
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1,
+                  child: child,
+                ),
         ),
       ),
     );
     if (found != null) return body;
-    return CustomPaint(painter: _DashedOutline(color), child: body);
+    return CustomPaint(painter: _DashedOutline(color, radius), child: body);
   }
 }
 
 class _DashedOutline extends CustomPainter {
-  const _DashedOutline(this.color);
+  const _DashedOutline(this.color, this.radius);
+
+  final BorderRadius radius;
   final Color color;
 
   @override
@@ -258,7 +273,7 @@ class _DashedOutline extends CustomPainter {
       ..strokeWidth = SkillGapTokens.outlineWidth;
     final path = Path()
       ..addRRect(
-        SkillGapTokens.radius.toRRect(
+        radius.toRRect(
           (Offset.zero & size).deflate(SkillGapTokens.outlineWidth / 2),
         ),
       );
@@ -280,5 +295,6 @@ class _DashedOutline extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedOutline oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(_DashedOutline oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }

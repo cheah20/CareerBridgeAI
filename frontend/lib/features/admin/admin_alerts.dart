@@ -314,37 +314,17 @@ class _AlertQueueState extends State<_AlertQueue> {
                       ],
                     ),
                   ),
-                Row(
-                  spacing: Gaps.card,
-                  children: [
-                    OutlinedButton(
-                      onPressed: page > 0
-                          ? () => setState(() => _page = page - 1)
-                          : null,
-                      child: const Text('Previous'),
-                    ),
-                    Text('Page ${page + 1} of ${last + 1}'),
-                    OutlinedButton(
-                      onPressed: page < last
-                          ? () => setState(() => _page = page + 1)
-                          : null,
-                      child: const Text('Next'),
-                    ),
-                    DropdownButton<int>(
-                      value: _size,
-                      items: [
-                        for (final size in [5, 10, 20])
-                          DropdownMenuItem(
-                            value: size,
-                            child: Text('$size per page'),
-                          ),
-                      ],
-                      onChanged: (size) => setState(() {
-                        _size = size!;
-                        _page = 0;
-                      }),
-                    ),
-                  ],
+                AdminTableFooter(
+                  total: visible.length,
+                  noun: 'alert',
+                  page: page,
+                  pageSize: _size,
+                  sizes: const [5, 10, 20],
+                  onPage: (value) => setState(() => _page = value),
+                  onSize: (size) => setState(() {
+                    _size = size;
+                    _page = 0;
+                  }),
                 ),
               ],
             ),

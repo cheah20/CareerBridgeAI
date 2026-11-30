@@ -241,23 +241,13 @@ class _BugReportsState extends State<_BugReports> {
           )
         else ...[
           widget.table(visible.skip(page * pageSize).take(pageSize).toList()),
-          Row(
-            spacing: Gaps.card,
-            children: [
-              OutlinedButton(
-                onPressed: page > 0
-                    ? () => setState(() => _page = page - 1)
-                    : null,
-                child: const Text('Previous'),
-              ),
-              Text('Page ${page + 1} of ${lastPage + 1}'),
-              OutlinedButton(
-                onPressed: page < lastPage
-                    ? () => setState(() => _page = page + 1)
-                    : null,
-                child: const Text('Next'),
-              ),
-            ],
+          AdminTableFooter(
+            total: visible.length,
+            noun: 'bug report',
+            page: page,
+            pageSize: pageSize,
+            sizes: const [pageSize],
+            onPage: (value) => setState(() => _page = value),
           ),
         ],
       ],

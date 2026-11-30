@@ -4,7 +4,6 @@ import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
-import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/features/seeker/today_card.dart';
 import 'package:careerbridge_ai/features/testing/skill_comparison.dart';
 import 'package:go_router/go_router.dart';
@@ -40,7 +39,7 @@ void main() {
         : [],
     'steps': loaded
         ? [
-            {'task': 'Practise a short example'},
+            {'task': 'Practise a short example', 'due': '2026-11-29'},
           ]
         : [],
     'updates': loaded
@@ -71,8 +70,9 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) =>
-              const Scaffold(body: SingleChildScrollView(child: TodayCard())),
+          builder: (_, _) => Scaffold(
+            body: SingleChildScrollView(child: TodayCard(onViewDrafts: () {})),
+          ),
         ),
         GoRoute(
           path: '/seeker/analyse',
@@ -119,20 +119,25 @@ void main() {
       tester,
       (_) async => http.Response(jsonEncode(content(loaded: true)), 200),
     );
-    expect(find.text('Synthetic engineer'), findsOneWidget);
-    expect(find.text('Shared skills'), findsOneWidget);
-    expect(find.text('Missing skills'), findsOneWidget);
-    expect(find.text('Python'), findsOneWidget);
-    expect(find.text('SQL'), findsOneWidget);
-    expect(find.text('Skill coverage 50%'), findsOneWidget);
+    expect(find.text('Synthetic engineer'), findsNWidgets(2));
+    expect(find.text('Fictional Studio'), findsOneWidget);
+    expect(find.text('Covers 1 of 2 skills: Python'), findsOneWidget);
+    expect(find.text('1 application draft to review'), findsOneWidget);
+    expect(find.text('Due 29 Nov 2026'), findsOneWidget);
     expect(find.text('Drafts ready'), findsOneWidget);
     expect(find.text('Steps due'), findsOneWidget);
     expect(find.text('Application update'), findsOneWidget);
     expect(find.widgetWithText(StatusChip, 'Under review'), findsOneWidget);
     expect(find.text('Keep an example you are proud of.'), findsOneWidget);
     final marker = find.widgetWithText(StatusChip, 'Prepared automatically');
-    final heading = find.widgetWithText(CardHeader, 'Today');
-    expect(find.descendant(of: heading, matching: marker), findsOneWidget);
+    expect(
+      tester.getCenter(marker).dy,
+      tester.getCenter(find.text('Today')).dy,
+    );
+    expect(
+      tester.getCenter(marker).dy,
+      tester.getCenter(find.text('You decide what to do next.')).dy,
+    );
     expect(
       tester.getTopLeft(marker).dx,
       greaterThan(tester.getTopRight(find.text('Today')).dx),
@@ -159,7 +164,7 @@ void main() {
     });
     expect(
       find.text(
-        'You show 2 of 3 core skills for Data Analyst. Showing Tableau is the step worth most: +6 points.',
+        'You show 2 of 3 core skills for Data Analyst. Showing Tableau is worth the most: +6 points.',
       ),
       findsOneWidget,
     );
@@ -199,38 +204,47 @@ void main() {
         OutlinedButton,
         withAnalysis ? 'See the whole gap' : 'Analyse a resume',
       );
-      final gapColumn = find
-          .ancestor(of: action, matching: find.byType(Column))
-          .first;
       final headings = [
         'Steps due',
         'Suggested job',
         'Drafts ready',
       ].map(find.text).toList();
-      final columns = headings
-          .map(
-            (heading) =>
-                find.ancestor(of: heading, matching: find.byType(Column)).first,
-          )
-          .map(tester.getRect)
-          .toList();
+      final headingStyle = tester.widget<Text>(headings.first).style;
+      expect(headingStyle?.fontSize, 14);
+      expect(headingStyle?.fontWeight, FontWeight.w600);
+      expect(headingStyle?.color, GlassTokens.paper.textSub);
+      final columns = headings.map((heading) {
+        expect(tester.widget<Text>(heading).style, headingStyle);
+        return tester.getRect(
+          find.ancestor(of: heading, matching: find.byType(Column)).first,
+        );
+      }).toList();
       expect(columns.first.top, greaterThan(tester.getRect(action).bottom));
-      expect(columns.first.left, tester.getRect(gapColumn).left);
-      expect(
-        columns.last.right,
-        closeTo(tester.getRect(gapColumn).right, 0.01),
-      );
       for (final column in columns) {
         expect(column.top, columns.first.top);
         expect(column.width, closeTo(columns.first.width, 0.01));
+        expect(column.height, columns.first.height);
       }
       expect(columns.first.right, lessThan(columns[1].left));
       expect(columns[1].right, lessThan(columns.last.left));
-      expect(columns.first.height, isNot(columns[1].height));
-      expect(
-        tester.getRect(find.text('You decide what to do next.')).bottom,
-        lessThan(tester.getRect(gapColumn).top),
-      );
+      expect(find.byType(VerticalDivider), findsNWidgets(2));
+      expect(tester.getTopLeft(find.byType(Checkbox)).dx, columns.first.left);
+      final actions = [
+        find.widgetWithText(OutlinedButton, 'View job'),
+        find.widgetWithText(TextButton, 'Not for me'),
+        find.widgetWithText(OutlinedButton, 'Review draft'),
+      ];
+      for (final button in actions) {
+        expect(tester.getSize(button).height, 32);
+        expect(tester.getRect(button).bottom, columns.first.bottom);
+      }
+      for (final slot in find.byType(SkillProofSlot).evaluate()) {
+        expect((slot.renderObject! as RenderBox).size.height, 28);
+        expect(
+          (slot.widget as SkillProofSlot).radius,
+          BorderRadius.circular(6),
+        );
+      }
       expect(tester.takeException(), isNull);
     });
   }
@@ -275,6 +289,60 @@ void main() {
       expect(find.text('Analysis null'), findsOneWidget);
     });
   }
+
+  testWidgets('only the matching active plan step can be checked', (
+    tester,
+  ) async {
+    var completed = false;
+    await mount(tester, (request) async {
+      switch ((request.method, request.url.path)) {
+        case ('GET', '/seeker/today'):
+          return http.Response(
+            jsonEncode({
+              ...content(),
+              'steps': [
+                if (!completed) {'id': 'due-step', 'task': 'Practise SQL'},
+                {'id': 'unknown-step', 'task': 'Review notes'},
+              ],
+            }),
+            200,
+          );
+        case ('GET', '/seeker/missions'):
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'plan',
+                'status': 'active',
+                'steps_version': 3,
+                'steps': [
+                  {
+                    'id': 'due-step',
+                    'n': 2,
+                    'status': completed ? 'done' : 'todo',
+                  },
+                ],
+              },
+            ]),
+            200,
+          );
+        case ('POST', '/seeker/missions/plan/steps/2/done'):
+          expectSync(jsonDecode(request.body), {'version': 3});
+          expectSync(completed, isFalse);
+          completed = true;
+          return http.Response('{}', 200);
+        default:
+          fail('Unexpected request: ${request.method} ${request.url.path}');
+      }
+    });
+    final boxes = find.byType(Checkbox);
+    expect(tester.widget<Checkbox>(boxes.last).onChanged, isNull);
+    expect(completed, isFalse);
+    await tester.tap(boxes.first);
+    await tester.pumpAndSettle();
+    expect(completed, isTrue);
+    expect(find.text('Practise SQL.'), findsNothing);
+    expect(boxes, findsOneWidget);
+  });
 
   testWidgets('error retries without inventing an empty summary', (
     tester,
@@ -347,13 +415,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(writes, ['/seeker/helper-preferences']);
     expect(find.text('Acknowledged skill gaps: SQL'), findsOneWidget);
-    expect(find.text('Synthetic engineer'), findsOneWidget);
+    expect(find.text('Synthetic engineer'), findsNWidgets(2));
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(writes.length, 2);
     expect(find.text('Acknowledged skill gaps: SQL'), findsNothing);
     expect(find.text('Your previous preference was restored.'), findsOneWidget);
-    expect(find.text('Synthetic engineer'), findsOneWidget);
+    expect(find.text('Synthetic engineer'), findsNWidgets(2));
   });
   testWidgets(
     'today uses sections without empty skill labels or double stops at 1280',
@@ -375,16 +443,11 @@ void main() {
       });
       tester.view.physicalSize = const Size(1280, 900);
       await tester.pumpAndSettle();
-      for (final section in [
-        'Suggested job',
-        'Drafts ready',
-        'Steps due',
-        'Advice',
-      ]) {
+      for (final section in ['Suggested job', 'Drafts ready', 'Steps due']) {
         expect(find.text(section), findsOneWidget);
       }
-      expect(find.text('Missing skills'), findsNothing);
-      expect(find.text('Due: 30 Nov 2026'), findsOneWidget);
+      expect(find.text('Advice'), findsNothing);
+      expect(find.text('Due 30 Nov 2026'), findsOneWidget);
       expect(find.byType(Checkbox), findsOneWidget);
       for (final text in tester.widgetList<Text>(find.byType(Text))) {
         expect(text.data ?? '', isNot(contains('..')));

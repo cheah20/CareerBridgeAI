@@ -195,6 +195,93 @@ void main() {
     }
   }
 
+  for (final count in [2, 12]) {
+    testWidgets('model footer fits at 1366 with $count versions', (
+      tester,
+    ) async {
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'models'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/models');
+          return http.Response(
+            jsonEncode({
+              'deployed': null,
+              'versions': [
+                for (var n = 1; n <= count; n++)
+                  {'version': 'v$n', 'algorithm': 'Synthetic classifier'},
+              ],
+            }),
+            200,
+          );
+        }),
+        width: 1366,
+        desktopLayout: true,
+      );
+
+      final previous = find.widgetWithText(OutlinedButton, 'Previous');
+      final next = find.widgetWithText(OutlinedButton, 'Next');
+      final select = find.byType(DropdownButton<int>);
+      if (count == 2) {
+        expect(find.text('2 model versions'), findsOneWidget);
+        expect(previous, findsNothing);
+        expect(next, findsNothing);
+        expect(select, findsNothing);
+        return;
+      }
+      final range = find.text('Showing 1 to 5 of 12');
+      final label = find.text('Rows per page');
+      final footer = find.ancestor(of: label, matching: find.byType(Row)).first;
+      final selectFrame = find
+          .ancestor(of: select, matching: find.byType(Container))
+          .first;
+      final controls = [
+        selectFrame,
+        previous,
+        for (var n = 1; n <= 3; n++)
+          find.descendant(
+            of: footer,
+            matching: find.widgetWithText(OutlinedButton, '$n'),
+          ),
+        next,
+      ];
+      expect(tester.widget<OutlinedButton>(previous).onPressed, isNull);
+      expect(tester.getCenter(label).dy, tester.getCenter(range).dy);
+      final viewport = find
+          .ancestor(of: footer, matching: find.byType(SingleChildScrollView))
+          .first;
+      var right = tester.getRect(label).right;
+      for (final control in controls) {
+        expect(tester.getSize(control).height, 32);
+        expect(tester.getCenter(control).dy, tester.getCenter(range).dy);
+        expect(tester.getRect(control).left, greaterThan(right));
+        right = tester.getRect(control).right;
+      }
+      expect(right, lessThanOrEqualTo(tester.getRect(viewport).right));
+      expect(
+        tester
+            .widget<OutlinedButton>(controls[2])
+            .style
+            ?.backgroundColor
+            ?.resolve({}),
+        GlassTokens.paper.accent,
+      );
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.text('Showing 6 to 10 of 12'), findsOneWidget);
+      await tester.ensureVisible(select);
+      await tester.tap(select);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('20').last);
+      await tester.pumpAndSettle();
+      expect(find.text('12 model versions'), findsOneWidget);
+      expect(next, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'models fit beside the sidebar and never invent missing evaluations',
     (tester) async {
@@ -1233,6 +1320,50 @@ void main() {
       expect(find.text('70'), findsOneWidget);
     },
   );
+
+  testWidgets('admin accounts keep the 50-row page size and exact range', (
+    tester,
+  ) async {
+    final offsets = <int>[];
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'users'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        if (request.url.path == '/admin/dashboard') {
+          return http.Response('{"users":51}', 200);
+        }
+        expectSync(request.url.path, '/admin/users');
+        expectSync(request.url.queryParameters['limit'], '50');
+        final offset = int.parse(request.url.queryParameters['offset']!);
+        expectSync(offset, anyOf(0, 50));
+        offsets.add(offset);
+        return http.Response(
+          jsonEncode([
+            for (var n = offset + 1; n <= (offset == 0 ? 50 : 51); n++)
+              {
+                'id': 'account-$n',
+                'full_name': 'Example account $n',
+                'role': 'job_seeker',
+                'account_status': 'active',
+              },
+          ]),
+          200,
+        );
+      }),
+    );
+    expect(offsets, [0, 50]);
+    expect(find.text('Showing 1 to 50 of 51'), findsOneWidget);
+    expect(find.text('Example account 51'), findsNothing);
+    final next = find.widgetWithText(OutlinedButton, 'Next');
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text('Showing 51 to 51 of 51'), findsOneWidget);
+    expect(find.text('Example account 51'), findsOneWidget);
+    expect(find.text('Example account 50'), findsNothing);
+    expect(tester.widget<OutlinedButton>(next).onPressed, isNull);
+  });
 
   testWidgets('service failure offers retry and never shows sample users', (
     tester,

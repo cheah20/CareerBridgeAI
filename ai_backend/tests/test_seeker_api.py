@@ -896,9 +896,10 @@ def test_saved_languages_are_private_and_require_an_explicit_patch(api):
 def test_mission_steps_check_owner_and_the_displayed_version(api):
     mission = api.db.add("missions", {"owner_id": api.a, "goal": "Learn SQL", "status": "active", "steps_version": 1,
         "practice": {"state": "preparing", "skills": []}})
-    api.db.add("mission_steps", {"mission_id": mission["id"], "n": 1, "task": "Practise SQL", "due": None,
+    step = api.db.add("mission_steps", {"mission_id": mission["id"], "n": 1, "task": "Practise SQL", "due": None,
         "status": "todo", "evidence": None, "evidence_level": None})
     rows = request(api, "GET", "/seeker/missions").json()
+    assert rows[0]["steps"][0]["id"] == step["id"]
     assert rows[0]["steps"][0]["task"] == "Practise SQL"
     assert rows[0]["practice"]["state"] == "preparing"
     assert request(api, "GET", "/seeker/missions", actor=api.b).json() == []

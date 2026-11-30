@@ -500,7 +500,7 @@ extension _AdminModels on _AdminWorkspaceState {
                       ),
                     ),
                   ),
-                _pagination(rows.length),
+                _pagination(rows.length, 'model version'),
               ],
             ),
           ),
@@ -538,7 +538,11 @@ extension _AdminModels on _AdminWorkspaceState {
                           DataColumn(label: Text(heading)),
                       ],
                       rows: [
-                        for (final row in datasets.values)
+                        for (final row in _slice(
+                          datasets.values.toList(),
+                          _datasetPage,
+                          _datasetPageSize,
+                        ))
                           DataRow(
                             cells: [
                               DataCell(
@@ -594,6 +598,15 @@ extension _AdminModels on _AdminWorkspaceState {
                       ],
                     ),
                   ),
+                AdminTableFooter(
+                  total: datasets.length,
+                  noun: 'dataset',
+                  page: _datasetPage,
+                  pageSize: _datasetPageSize,
+                  sizes: const [5, 10, 20],
+                  onPage: _setDatasetPage,
+                  onSize: _setDatasetPageSize,
+                ),
               ],
             ),
           ),

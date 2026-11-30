@@ -523,7 +523,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                       );
                     },
                   ),
-                _pagination(rows.length),
+                _pagination(rows.length, companies ? 'company' : 'job'),
               ],
             ),
           ),

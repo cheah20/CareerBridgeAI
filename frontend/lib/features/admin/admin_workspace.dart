@@ -18,6 +18,7 @@ import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
 import '../jobs/resume_viewer.dart';
 import 'helper_oversight_card.dart';
+import 'admin_table_footer.dart';
 import 'admin_users_page.dart';
 import 'admin_overview_page.dart';
 import 'ong_palette.dart';
@@ -55,6 +56,8 @@ class AdminWorkspace extends ConsumerStatefulWidget {
 }
 
 class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
+  static const _recordPageSize = 50;
+
   final _queueScroll = ScrollController();
   Timer? _userSearchTimer;
   String? _userRole;
@@ -75,13 +78,14 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   String? _error;
   bool _busy = false;
   int _generation = 0;
-  int _offset = 0;
   String _companyStatus = 'all';
   String _search = '';
   bool _sortFindings = false;
   String _findingsFilter = 'all';
   int _page = 0;
   int _pageSize = 5;
+  int _datasetPage = 0;
+  int _datasetPageSize = 5;
   String _pipeline = 'all';
 
   void _showError(String message) {
@@ -106,7 +110,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     _generation++;
     setState(() {
       _search = value;
-      _offset = 0;
+      _page = 0;
       _busy = true;
     });
     _userSearchTimer = Timer(
@@ -117,7 +121,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   void _filterUserRole(String? role) {
     _userRole = role;
-    _offset = 0;
+    _page = 0;
     _load(refreshUserTotals: false);
   }
 
@@ -169,7 +173,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       _sourceTimes.clear();
       _failedSources.clear();
       _refreshed = null;
-      _offset = 0;
+      _datasetPage = 0;
       Future.microtask(_load);
     }
   }
@@ -287,8 +291,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       final path = Uri(
         path: _path,
         queryParameters: {
-          'limit': '50',
-          'offset': '$_offset',
+          'limit': '$_recordPageSize',
+          'offset': '0',
           if (widget.page == 'users') ...{
             if (_search.trim().isNotEmpty) 'q': _search.trim(),
             'role': ?_userRole,
@@ -304,6 +308,27 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           throw const FormatException(
             'Too many records to load complete totals.',
           );
+        }
+        data = rows;
+      } else if (_pagedRecords) {
+        final rows = <dynamic>[];
+        final endpoint = Uri.parse(path);
+        for (var offset = 0; current(); offset += _recordPageSize) {
+          final batch = await api.call(
+            endpoint
+                .replace(
+                  queryParameters: {
+                    ...endpoint.queryParameters,
+                    'offset': '$offset',
+                  },
+                )
+                .toString(),
+          ) as List;
+          rows.addAll(batch);
+          if (batch.length < _recordPageSize ||
+              (widget.page != 'users' && offset == 10000)) {
+            break;
+          }
         }
         data = rows;
       } else {
@@ -598,66 +623,35 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     ),
   );
 
-  Widget _pagination(int total) {
-    final pages = (total / _pageSize).ceil();
-    final current = pages == 0 ? 0 : _page.clamp(0, pages - 1);
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Wrap(
-        spacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            'Showing ${total == 0 ? 0 : current * _pageSize + 1} to ${(current * _pageSize + _pageSize).clamp(0, total)} of $total',
-          ),
-          SizedBox(
-            width: 150,
-            child: DropdownButtonFormField<int>(
-              initialValue: _pageSize,
-              decoration: const InputDecoration(labelText: 'Rows per page'),
-              items: [
-                for (final size in [5, 10, 20])
-                  DropdownMenuItem(value: size, child: Text('$size')),
-              ],
-              onChanged: (size) => setState(() {
-                _pageSize = size!;
-                _page = 0;
-              }),
-            ),
-          ),
-          OutlinedButton(
-            onPressed: current == 0
-                ? null
-                : () => setState(() => _page = current - 1),
-            child: const Text('Prev'),
-          ),
-          for (var page = 0; page < pages; page++)
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                backgroundColor: page == current
-                    ? Theme.of(context).colorScheme.primary
-                    : null,
-                foregroundColor: page == current ? Colors.white : null,
-              ),
-              onPressed: () => setState(() => _page = page),
-              child: Text('${page + 1}'),
-            ),
-          OutlinedButton(
-            onPressed: current + 1 >= pages
-                ? null
-                : () => setState(() => _page = current + 1),
-            child: const Text('Next'),
-          ),
-        ],
-      ),
-    );
-  }
+  bool get _pagedRecords => const [
+    'users',
+    'trace',
+    'standing-rules',
+    'deletion-requests',
+  ].contains(widget.page);
 
-  List<T> _pageRows<T>(List<T> rows) {
-    final pages = (rows.length / _pageSize).ceil();
-    final current = pages == 0 ? 0 : _page.clamp(0, pages - 1);
-    return rows.skip(current * _pageSize).take(_pageSize).toList();
-  }
+  Widget _pagination(int total, String noun) => AdminTableFooter(
+    total: total,
+    noun: noun,
+    plural: noun == 'company' ? 'companies' : null,
+    page: _page,
+    pageSize: _pageSize,
+    sizes: const [5, 10, 20],
+    onPage: (page) => setState(() => _page = page),
+    onSize: (size) => setState(() {
+      _pageSize = size;
+      _page = 0;
+    }),
+  );
+
+  void _setDatasetPage(int page) => setState(() => _datasetPage = page);
+
+  void _setDatasetPageSize(int size) => setState(() {
+    _datasetPageSize = size;
+    _datasetPage = 0;
+  });
+
+  List<T> _pageRows<T>(List<T> rows) => _slice(rows, _page, _pageSize);
 
   Widget _recordTable(List<String> headings, List<DataRow> rows) => Card(
     child: LayoutBuilder(
@@ -946,42 +940,26 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               ? _reviews(_data as Map)
               : ['companies', 'jobs'].contains(widget.page)
               ? _queue(_data as List)
-              : _value(_data),
+              : _value(
+                  _pagedRecords
+                      ? _slice(_data as List, _page, _recordPageSize)
+                      : _data,
+                ),
         if (widget.page == 'rejection-trends' && _data is List)
           _RejectionTrends(records: (_data as List).cast<Map>()),
-        if (_data is List &&
-            ![
-              'companies',
-              'jobs',
-              'rejection-trends',
-              'bug-reports',
-            ].contains(widget.page))
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AvailableAction(
-                label: 'Previous',
-                onPressed: _busy || _offset == 0
-                    ? null
-                    : () {
-                        _offset -= 50;
-                        _load(refreshUserTotals: false);
-                      },
-              ),
-              AvailableAction(
-                label: 'Next',
-                onPressed:
-                    _busy ||
-                        (_data as List).length < 50 ||
-                        (widget.page != 'users' && _offset >= 10000)
-                    ? null
-                    : () {
-                        _offset += 50;
-                        _load(refreshUserTotals: false);
-                      },
-              ),
-            ],
+        if (_data is List && _pagedRecords)
+          AdminTableFooter(
+            total: (_data as List).length,
+            noun: switch (widget.page) {
+              'users' => 'account',
+              'trace' => 'preparation run',
+              'standing-rules' => 'standing rule',
+              _ => 'deletion request',
+            },
+            page: _page,
+            pageSize: _recordPageSize,
+            sizes: const [_recordPageSize],
+            onPage: _busy ? null : (page) => setState(() => _page = page),
           ),
       ],
     );
@@ -1048,3 +1026,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     );
   }
 }
+
+int _lastPage(int total, int size) => total == 0 ? 0 : (total - 1) ~/ size;
+
+List<T> _slice<T>(List<T> rows, int page, int size) => rows
+    .skip(page.clamp(0, _lastPage(rows.length, size)) * size)
+    .take(size)
+    .toList();
