@@ -202,41 +202,77 @@ void main() {
       final gapColumn = find
           .ancestor(of: action, matching: find.byType(Column))
           .first;
-      final steps = find.text('Steps due');
-      final drafts = find.text('Drafts ready');
-      final activityColumn = find
-          .ancestor(of: drafts, matching: find.byType(Column))
-          .first;
-      final title = find.text('Synthetic engineer');
-      final company = find.text('Fictional Studio');
-      final dismiss = find.text('Not for me');
+      final headings = [
+        'Steps due',
+        'Suggested job',
+        'Drafts ready',
+      ].map(find.text).toList();
+      final columns = headings
+          .map(
+            (heading) =>
+                find.ancestor(of: heading, matching: find.byType(Column)).first,
+          )
+          .map(tester.getRect)
+          .toList();
+      expect(columns.first.top, greaterThan(tester.getRect(action).bottom));
+      expect(columns.first.left, tester.getRect(gapColumn).left);
       expect(
-        tester.getBottomLeft(gapColumn).dy,
-        tester.getBottomLeft(action).dy,
+        columns.last.right,
+        closeTo(tester.getRect(gapColumn).right, 0.01),
       );
+      for (final column in columns) {
+        expect(column.top, columns.first.top);
+        expect(column.width, closeTo(columns.first.width, 0.01));
+      }
+      expect(columns.first.right, lessThan(columns[1].left));
+      expect(columns[1].right, lessThan(columns.last.left));
+      expect(columns.first.height, isNot(columns[1].height));
       expect(
-        tester.getTopLeft(steps).dx,
-        greaterThan(tester.getTopRight(gapColumn).dx),
-      );
-      expect(
-        tester.getBottomLeft(activityColumn).dy,
-        tester.getBottomLeft(find.text('Review your drafts.')).dy,
-      );
-      expect(tester.getTopLeft(drafts).dx, tester.getTopLeft(steps).dx);
-      expect(tester.getTopLeft(title).dx, tester.getTopLeft(company).dx);
-      expect(
-        tester.getCenter(title).dy,
-        closeTo(tester.getCenter(dismiss).dy, 1),
-      );
-      expect(
-        tester.getTopLeft(title).dy,
-        greaterThan(tester.getBottomLeft(steps).dy),
-      );
-      expect(
-        tester.getTopLeft(drafts).dy,
-        greaterThan(tester.getBottomLeft(company).dy),
+        tester.getRect(find.text('You decide what to do next.')).bottom,
+        lessThan(tester.getRect(gapColumn).top),
       );
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final skills in [null, <Object>[]]) {
+    testWidgets('basic analysis offers a fresh analysis with skills: $skills', (
+      tester,
+    ) async {
+      final data = content(loaded: true)
+        ..['suggestions'] = []
+        ..['latest_analysis'] = {
+          'id': 'basic-analysis',
+          'role': 'Supply Chain Executive',
+          'skills': skills,
+        };
+      await mount(tester, (_) async => http.Response(jsonEncode(data), 200));
+      expect(
+        find.text(
+          'Your latest analysis for Supply Chain Executive has no skill-by-skill detail. Analyse again to see your gap.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SkillProofSlot), findsNothing);
+      expect(find.text('See the whole gap'), findsNothing);
+      expect(find.text('Suggested job'), findsNothing);
+      final drafts = find.text('Drafts ready');
+      final steps = find.text('Steps due');
+      expect(tester.getRect(drafts).top, tester.getRect(steps).top);
+      final draftsColumn = find
+          .ancestor(of: drafts, matching: find.byType(Column))
+          .first;
+      final stepsColumn = find
+          .ancestor(of: steps, matching: find.byType(Column))
+          .first;
+      expect(
+        tester.getSize(draftsColumn).width,
+        closeTo(tester.getSize(stepsColumn).width, 0.01),
+      );
+      expect(tester.getSize(draftsColumn).width, greaterThan(600));
+      await tester.tap(find.text('Analyse a resume'));
+      await tester.pumpAndSettle();
+      expect(find.text('Analysis null'), findsOneWidget);
     });
   }
 
@@ -340,7 +376,7 @@ void main() {
       tester.view.physicalSize = const Size(1280, 900);
       await tester.pumpAndSettle();
       for (final section in [
-        'Suggested jobs',
+        'Suggested job',
         'Drafts ready',
         'Steps due',
         'Advice',

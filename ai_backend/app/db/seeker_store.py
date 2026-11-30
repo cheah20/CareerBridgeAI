@@ -247,7 +247,7 @@ def practice_done(mission_id: str, skill: str) -> dict:
     return row["practice"]
 
 
-_PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "education": [], "experience": [],
+_PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "languages": [], "education": [], "experience": [],
                      "years_experience": None, "preferred_locations": []}
 
 

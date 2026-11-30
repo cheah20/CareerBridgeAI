@@ -43,16 +43,8 @@ Future<void> showPage(
   if (width == 1366) {
     await tester.runAsync(() async {
       final fonts = FontLoader(appFont)
-        ..addFont(
-          rootBundle.load(
-            'assets/fonts/atkinson/AtkinsonHyperlegible-Regular.ttf',
-          ),
-        )
-        ..addFont(
-          rootBundle.load(
-            'assets/fonts/atkinson/AtkinsonHyperlegible-Bold.ttf',
-          ),
-        );
+        ..addFont(rootBundle.load('assets/fonts/inter/Inter-Regular.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/inter/Inter-Bold.ttf'));
       await fonts.load();
     });
   }
@@ -218,7 +210,7 @@ void main() {
                 {
                   'version': 'v2',
                   'status': 'deployed',
-                  'algorithm': 'Classifier',
+                  'algorithm': 'Synthetic practice classifier',
                   'dataset': 'Fictional examples',
                   'metrics': {},
                 },
@@ -232,6 +224,24 @@ void main() {
       expect(find.textContaining('Not recorded'), findsWidgets);
       expect(find.textContaining('0.71'), findsNothing);
       expect(find.textContaining('%'), findsNothing);
+      final method = find.descendant(
+        of: find.textContaining('Synthetic practice classifier'),
+        matching: find.byType(RichText),
+      );
+      expect(method, findsWidgets);
+      for (final text in tester.widgetList<RichText>(method)) {
+        expect(text.text.style?.fontFamily, 'Inter');
+      }
+      final version = find.descendant(
+        of: find.widgetWithText(Chip, 'v2'),
+        matching: find.text('v2'),
+      );
+      final codeStyle = tester.widget<Text>(version).style!;
+      expect(codeStyle.fontWeight, FontWeight.w600);
+      expect(
+        codeStyle.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -1594,6 +1604,65 @@ void main() {
       );
     },
   );
+
+  testWidgets('monthly matrix and aligned KPIs fit at 1366 pixels', (
+    tester,
+  ) async {
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'rejection-trends'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/rejection-trends');
+        return http.Response(
+          jsonEncode([
+            {'month': '2026-11', 'reason': 'skills', 'count': '12'},
+          ]),
+          200,
+        );
+      }),
+      width: 1366,
+      desktopLayout: true,
+    );
+    final matrix = find.byType(DataTable);
+    final viewport = find
+        .ancestor(of: matrix, matching: find.byType(SingleChildScrollView))
+        .first;
+    for (final label in [
+      'Month',
+      'Skills',
+      'Experience',
+      'Availability',
+      'Role closed',
+      'Other candidate',
+    ]) {
+      final header = find.descendant(of: matrix, matching: find.text(label));
+      expect(header, findsOneWidget);
+      expect(
+        tester.getRect(header).right,
+        lessThanOrEqualTo(tester.getRect(viewport).right),
+      );
+    }
+    final cards = [
+      for (final label in [
+        'Total visible rejections',
+        'Top visible reason',
+        'Latest month change',
+        'Fastest improving issue',
+      ])
+        tester.getRect(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(GlassCard))
+              .first,
+        ),
+    ];
+    for (final card in cards) {
+      expect(card.top, cards.first.top);
+      expect(card.height, cards.first.height);
+    }
+    expect(find.text('Needs two months of data'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('recruiter cannot open admin traces', (tester) async {
     final client = MockClient(

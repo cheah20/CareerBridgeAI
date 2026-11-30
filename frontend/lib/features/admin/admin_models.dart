@@ -379,6 +379,13 @@ extension _AdminModels on _AdminWorkspaceState {
                                                 Chip(
                                                   label: Text(
                                                     '${row['version']}',
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontFeatures: [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                    ),
                                                   ),
                                                 ),
                                                 Expanded(
@@ -388,7 +395,7 @@ extension _AdminModels on _AdminWorkspaceState {
                                                     style: _reviewNameStyle,
                                                     child: Text(
                                                       '${row['algorithm'] ?? 'Not recorded'}',
-                                                      maxLines: 1,
+                                                      maxLines: 2,
                                                       overflow:
                                                           TextOverflow.ellipsis,
                                                     ),

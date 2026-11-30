@@ -1364,7 +1364,6 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
                           fontSize: 13,
                           height: 1.5,
                           color: t.textSub,
-                          fontFamily: 'monospace',
                         ),
                       ),
                     ),

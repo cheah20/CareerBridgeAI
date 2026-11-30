@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/redesign_parts.dart';
@@ -483,6 +484,7 @@ class _UserRow extends StatelessWidget {
                           minimumSize: const Size(84, 40),
                           foregroundColor: user.active ? t.danger : t.success,
                           textStyle: const TextStyle(
+                            fontFamily: appFont,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),

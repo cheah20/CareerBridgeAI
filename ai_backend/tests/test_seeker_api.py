@@ -878,6 +878,21 @@ def test_saved_profiles_are_private_and_only_explicit_changes_are_saved(api):
     assert request(api, "PUT", "/seeker/profile", json={"headline": "Confirmed"}).json()["skills"] == ["SQL"]
 
 
+def test_saved_languages_are_private_and_require_an_explicit_patch(api):
+    path = "/seeker/profile"
+    assert request(api, "GET", path).json()["languages"] == []
+    saved = request(api, "PUT", path, json={"languages": ["Malay"]})
+    assert saved.status_code == 200
+    assert saved.json()["languages"] == ["Malay"]
+    assert request(api, "GET", path, actor=api.b).json()["languages"] == []
+    assert request(api, "PUT", path, actor=api.recruiter, json={"languages": ["English"]}).status_code == 403
+    patched = request(api, "PUT", path, json={"headline": "Analyst"})
+    assert patched.json()["languages"] == ["Malay"]
+    assert request(api, "PUT", path, json={"languages": ["Malay"] * 16}).status_code == 422
+    assert request(api, "GET", path).json()["languages"] == ["Malay"]
+    assert request(api, "PUT", path, json={"languages": []}).json()["languages"] == []
+
+
 def test_mission_steps_check_owner_and_the_displayed_version(api):
     mission = api.db.add("missions", {"owner_id": api.a, "goal": "Learn SQL", "status": "active", "steps_version": 1,
         "practice": {"state": "preparing", "skills": []}})

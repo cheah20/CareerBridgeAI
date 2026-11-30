@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/page_parts.dart';
+import 'package:careerbridge_ai/core/widgets/glass.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_overview_page.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
@@ -161,9 +163,10 @@ class GuestSession extends SessionNotifier {
 Future<void> showPage(
   WidgetTester tester,
   FakeSeekerApi api,
-  Widget page,
-) async {
-  tester.view.physicalSize = const Size(1280, 1600);
+  Widget page, {
+  double width = 1280,
+}) async {
+  tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -201,6 +204,24 @@ void main() {
       final api = FakeSeekerApi();
       await showPage(tester, api, page);
       expect(find.text(title), findsOneWidget);
+      expect(appFont, 'Inter');
+      final titleText = find.descendant(
+        of: find.text(title),
+        matching: find.byType(RichText),
+      );
+      expect(
+        tester.widget<RichText>(titleText).text.style?.fontFamily,
+        'Inter',
+      );
+      for (final element in find.byType(Text).evaluate()) {
+        final paragraph = find.descendant(
+          of: find.byWidget(element.widget),
+          matching: find.byType(RichText),
+        );
+        for (final richText in tester.widgetList<RichText>(paragraph)) {
+          expect(richText.text.style?.fontFamily, anyOf(isNull, 'Inter'));
+        }
+      }
       expect(tester.takeException(), isNull);
       expect(api.writes, isEmpty);
     });
@@ -209,7 +230,24 @@ void main() {
   testWidgets('overview counts come from saved records', (tester) async {
     final api = FakeSeekerApi();
     await showPage(tester, api, const SeekerOverviewPage());
-    expect(find.text('Saved resumes: 1'), findsOneWidget);
+    final strips = tester.widgetList<StatStrip>(find.byType(StatStrip));
+    final activity = strips.singleWhere((strip) => strip.items.length == 4);
+    expect(activity.items.map((item) => item.label), [
+      'Active plans',
+      'Steps done',
+      'Skills practised',
+      'Saved resumes',
+    ]);
+    expect(activity.items.last.value, '1');
+    for (final link in [
+      'My applications',
+      'Browse jobs',
+      'Resume profile',
+      'Learning roadmap',
+      'Interview prep',
+    ]) {
+      expect(find.widgetWithText(TextButton, link), findsNothing);
+    }
     expect(find.text('Latest analysis'), findsOneWidget);
     expect(find.text('73'), findsOneWidget);
     expect(find.text('Applications'), findsOneWidget);
@@ -234,6 +272,65 @@ void main() {
     expect(find.textContaining('Please try again.'), findsWidgets);
     expect(find.text('Applications'), findsNothing);
     expect(api.writes, isEmpty);
+  });
+
+  testWidgets('profile cards and action row fit at 1366 pixels', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi();
+    api.profile['experience'] = [
+      {'title': 'Analyst', 'start': '2024-01', 'end': '2024-10'},
+    ];
+    api.profile['languages'] = ['Malay'];
+    await showPage(tester, api, const ResumeProfilePage(), width: 1366);
+    expect(find.text('Start date: Jan 2024'), findsOneWidget);
+    expect(find.text('End date: Oct 2024'), findsOneWidget);
+    expect(find.text('Malay'), findsOneWidget);
+    await tester.ensureVisible(find.text('Edit experience'));
+    await tester.tap(find.text('Edit experience'));
+    await tester.pumpAndSettle();
+    final add = find.widgetWithText(OutlinedButton, 'Add experience');
+    final years = find.widgetWithText(TextField, 'Years of experience');
+    expect(tester.getRect(add).bottom, lessThan(tester.getRect(years).top));
+    final experience = find
+        .ancestor(of: add, matching: find.byType(GlassCard))
+        .first;
+    final preferences = find
+        .ancestor(of: years, matching: find.byType(GlassCard))
+        .first;
+    expect(
+      tester.getRect(experience).bottom,
+      lessThan(tester.getRect(preferences).top),
+    );
+    final remove = find.widgetWithText(OutlinedButton, 'Remove');
+    final start = find.widgetWithText(OutlinedButton, 'Start date: Jan 2024');
+    expect(tester.getRect(remove).bottom, lessThan(tester.getRect(start).top));
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<int>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Feb').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start date: Feb 2024'), findsOneWidget);
+    expect(api.writes, isEmpty);
+    final compare = find.widgetWithText(
+      OutlinedButton,
+      'Compare latest analysis',
+    );
+    final save = find.widgetWithText(FilledButton, 'Save profile');
+    expect(tester.getCenter(compare).dy, tester.getCenter(save).dy);
+    expect(tester.getRect(compare).right, lessThan(tester.getRect(save).left));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final body = api.writes.single['body'] as Map;
+    expect(body['experience'].single['start'], '2024-02');
+    expect(body['experience'].single['end'], '2024-10');
+    expect(body['languages'], ['Malay']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('profile shows empty sections and read errors without saves', (

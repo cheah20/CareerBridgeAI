@@ -327,10 +327,9 @@ class _AnalysisResultViewState extends State<AnalysisResultView> {
                                 child: SelectableText(
                                   entry['text'] as String? ?? '',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     height: 1.45,
                                     color: t.textSub,
-                                    fontFamily: 'monospace',
                                   ),
                                 ),
                               ),

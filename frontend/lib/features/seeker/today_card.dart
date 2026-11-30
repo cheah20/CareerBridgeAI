@@ -32,13 +32,17 @@ class TodayCard extends ConsumerStatefulWidget {
 class _TodayCardState extends ConsumerState<TodayCard> {
   bool _busy = false;
 
-  Widget _section(String title) => Padding(
-    padding: const EdgeInsets.only(top: 24),
-    child: Text(
-      title,
-      style: Theme.of(context).textTheme.titleLarge
-          ?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
-    ),
+  Widget _section(String title) => Text(
+    title,
+    style: Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontWeight: FontWeight.w600),
+  );
+
+  Widget _activity(List<Widget> children) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: SkillGapTokens.gap,
+    children: children,
   );
 
   String _skillLabel(dynamic skill) => switch ('$skill'.toLowerCase()) {
@@ -175,6 +179,14 @@ class _TodayCardState extends ConsumerState<TodayCard> {
               title: 'Today',
               status: marker is String ? StatusChip(label: marker) : null,
             ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                'You decide what to do next.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: GlassTokens.of(context).textSub),
+              ),
+            ),
             today.when(
               loading: () => const LinearProgressIndicator(),
               error: (e, _) =>
@@ -189,32 +201,32 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                 final labels = data['skill_labels'] as Map? ?? const {};
                 String skillLabel(dynamic skill) =>
                     labels['$skill'] as String? ?? _skillLabel(skill);
-                final right = Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: SkillGapTokens.gap,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (steps.isNotEmpty) _section('Steps due'),
-                    for (final row in steps.cast<Map>())
-                      ListTile(
-                        leading: Checkbox(
-                          value: row['status'] == 'done',
-                          onChanged: null,
+                final activities = [
+                  if (steps.isNotEmpty)
+                    _activity([
+                      _section('Steps due'),
+                      for (final row in steps.cast<Map>())
+                        ListTile(
+                          leading: Checkbox(
+                            value: row['status'] == 'done',
+                            onChanged: null,
+                          ),
+                          title: Text(_sentence(row['task'])),
+                          subtitle: Text(
+                            'Due: ${displayDate(row['due'] ?? row['due_at'] ?? row['due_date'])}',
+                          ),
                         ),
-                        title: Text(_sentence(row['task'])),
-                        subtitle: Text(
-                          'Due: ${displayDate(row['due'] ?? row['due_at'] ?? row['due_date'])}',
-                        ),
-                      ),
-                    if (suggestions.isNotEmpty) _section('Suggested jobs'),
-                    for (final row in suggestions.cast<Map>())
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: row['job_id'] is String
+                    ]),
+                  if (suggestions.isNotEmpty)
+                    _activity([
+                      _section('Suggested job'),
+                      for (final row in suggestions.cast<Map>())
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final title = row['job_id'] is String
                                     ? TextButton(
                                         style: TextButton.styleFrom(
                                           alignment: Alignment.centerLeft,
@@ -225,55 +237,70 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                                         ),
                                         child: Text('${row['title']}'),
                                       )
-                                    : Text('${row['title']}'),
-                              ),
-                              OutlinedButton(
-                                onPressed: _busy
-                                    ? null
-                                    : () => _preference(
-                                        row,
-                                        preferences,
-                                        skillLabel,
-                                      ),
-                                child: const Text('Not for me'),
-                              ),
-                            ],
-                          ),
-                          if (row['company'] case final String company)
-                            Text(
-                              company,
-                              style: Theme.of(context).textTheme.bodySmall,
+                                    : Text('${row['title']}');
+                                final dismiss = OutlinedButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _preference(
+                                          row,
+                                          preferences,
+                                          skillLabel,
+                                        ),
+                                  child: const Text('Not for me'),
+                                );
+                                if (constraints.maxWidth < 255) {
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [title, dismiss],
+                                  );
+                                }
+                                return Row(
+                                  children: [
+                                    Expanded(child: title),
+                                    dismiss,
+                                  ],
+                                );
+                              },
                             ),
-                          const Text('Shared skills'),
-                          Wrap(
-                            spacing: 4,
-                            children: [
-                              for (final skill
-                                  in row['reason']['shared_skills'] as List)
-                                Chip(label: Text(skillLabel(skill))),
-                            ],
-                          ),
-                          if ((row['reason']['missing_skills'] as List)
-                              .isNotEmpty) ...[
-                            const Text('Missing skills'),
+                            if (row['company'] case final String company)
+                              Text(
+                                company,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            const Text('Shared skills'),
                             Wrap(
                               spacing: 4,
                               children: [
                                 for (final skill
-                                    in row['reason']['missing_skills'] as List)
+                                    in row['reason']['shared_skills'] as List)
                                   Chip(label: Text(skillLabel(skill))),
                               ],
                             ),
+                            if ((row['reason']['missing_skills'] as List)
+                                .isNotEmpty) ...[
+                              const Text('Missing skills'),
+                              Wrap(
+                                spacing: 4,
+                                children: [
+                                  for (final skill
+                                      in row['reason']['missing_skills']
+                                          as List)
+                                    Chip(label: Text(skillLabel(skill))),
+                                ],
+                              ),
+                            ],
+                            Text(
+                              'Skill coverage ${(row['reason']['coverage'] as num).toString().replaceFirst(RegExp(r'\.0$'), '')}%',
+                            ),
                           ],
-                          Text(
-                            'Skill coverage ${(row['reason']['coverage'] as num).toString().replaceFirst(RegExp(r'\.0$'), '')}%',
-                          ),
-                        ],
-                      ),
-                    if (drafts.isNotEmpty) _section('Drafts ready'),
-                    for (final row in drafts.cast<Map>())
-                      Text(_sentence(row['title'])),
-                    if (drafts.isNotEmpty)
+                        ),
+                    ]),
+                  if (drafts.isNotEmpty)
+                    _activity([
+                      _section('Drafts ready'),
+                      for (final row in drafts.cast<Map>())
+                        Text(_sentence(row['title'])),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: widget.onViewDrafts == null
@@ -289,39 +316,33 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                                 child: const Text('Review your drafts below'),
                               ),
                       ),
-                  ],
-                );
-                final gap = _TodayGap(analysis: data['latest_analysis'] as Map?);
-                final hasActivity =
-                    steps.isNotEmpty ||
-                    suggestions.isNotEmpty ||
-                    drafts.isNotEmpty;
+                    ]),
+                ];
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: SkillGapTokens.sectionGap,
                   children: [
-                    if (hasActivity)
+                    _TodayGap(analysis: data['latest_analysis'] as Map?),
+                    if (activities.isNotEmpty)
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          if (constraints.maxWidth < 800) {
+                          if (constraints.maxWidth < 720) {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               spacing: SkillGapTokens.sectionGap,
-                              children: [gap, right],
+                              children: activities,
                             );
                           }
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: SkillGapTokens.sectionGap,
                             children: [
-                              Expanded(child: gap),
-                              Expanded(child: right),
+                              for (final activity in activities)
+                                Expanded(child: activity),
                             ],
                           );
                         },
-                      )
-                    else
-                      gap,
+                      ),
                     if ([
                       suggestions,
                       drafts,
@@ -344,7 +365,6 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                     if (advice.isNotEmpty) _section('Advice'),
                     for (final row in advice.cast<Map>())
                       Text(_sentence(row['rejection_advice'])),
-                    const Text('You decide what to do next.'),
                   ],
                 );
               },
@@ -378,24 +398,23 @@ class _TodayGap extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: SkillGapTokens.sectionGap,
       children: [
-        if (latest == null) ...[
-          const Text('Analyse a resume to see which skills it shows.'),
+        if (latest == null || skills.isEmpty) ...[
+          Text(
+            latest == null
+                ? 'Analyse a resume to see which skills it shows.'
+                : 'Your latest analysis for ${latest['role']} has no skill-by-skill detail. Analyse again to see your gap.',
+          ),
           OutlinedButton(
             onPressed: () => context.go('/seeker/analyse'),
             child: const Text('Analyse a resume'),
           ),
         ] else ...[
-          if (latest['skills'] == null)
-            Text(
-              'Open your analysis for ${latest['role']} to see your results.',
-            )
-          else
-            Text(
-              gain == null
-                  ? summary
-                  : '$summary Showing ${top!['name']} is the step worth most: +$gain points.',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+          Text(
+            gain == null
+                ? summary
+                : '$summary Showing ${top!['name']} is the step worth most: +$gain points.',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           if (core.isNotEmpty)
             Wrap(
               spacing: SkillGapTokens.gap,

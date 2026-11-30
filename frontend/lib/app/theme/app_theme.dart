@@ -23,7 +23,7 @@ GlassTokens tokensFor(GlassStyle style) => switch (style) {
   GlassStyle.night => GlassTokens.night,
 };
 
-const appFont = 'Atkinson Hyperlegible';
+const appFont = 'Inter';
 
 /// Material 3 theme with our colours and font.
 ThemeData buildAppTheme(GlassTokens t) {
@@ -54,7 +54,9 @@ ThemeData buildAppTheme(GlassTokens t) {
     fontFamily: appFont,
   );
 
+  const figures = [FontFeature.tabularFigures()];
   final bodyStyle = text.bodyLarge?.copyWith(
+    fontFeatures: figures,
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.5,
@@ -67,30 +69,48 @@ ThemeData buildAppTheme(GlassTokens t) {
   const buttonText = TextStyle(
     fontFamily: appFont,
     fontWeight: FontWeight.w700,
-    fontSize: 15,
+    fontSize: 14,
   );
 
   return base.copyWith(
     scaffoldBackgroundColor: t.sceneBase,
     extensions: [t],
+    dataTableTheme: DataTableThemeData(
+      dataTextStyle: text.bodyMedium?.copyWith(
+        color: t.textSub,
+        fontSize: 14,
+        fontFeatures: figures,
+      ),
+    ),
     textTheme: text.copyWith(
+      displayLarge: text.displayLarge?.copyWith(fontSize: 34),
+      displayMedium: text.displayMedium?.copyWith(fontSize: 34),
       displaySmall: text.displaySmall?.copyWith(
         fontWeight: FontWeight.w700,
         fontSize: 34,
         letterSpacing: -0.6,
         height: 1.12,
       ),
+      headlineLarge: text.headlineLarge?.copyWith(fontSize: 34),
+      headlineMedium: text.headlineMedium?.copyWith(fontSize: 28),
       headlineSmall: text.headlineSmall?.copyWith(
+        fontSize: 28,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
       ),
+      titleLarge: text.titleLarge?.copyWith(fontSize: 20),
       titleMedium: bodyStyle,
+      titleSmall: text.titleSmall?.copyWith(fontSize: 14),
       bodyLarge: bodyStyle,
       bodyMedium: text.bodyMedium?.copyWith(
+        fontFeatures: figures,
         color: t.textSub,
         fontSize: 16,
         height: 1.5,
       ),
+      bodySmall: text.bodySmall?.copyWith(fontSize: 13, fontFeatures: figures),
+      labelLarge: text.labelLarge?.copyWith(fontSize: 14),
+      labelMedium: text.labelMedium?.copyWith(fontSize: 13),
       labelSmall: text.labelSmall?.copyWith(
         color: t.textFaint,
         fontSize: 13,

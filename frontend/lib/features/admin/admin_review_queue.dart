@@ -3,7 +3,11 @@ part of 'admin_workspace.dart';
 final _reviewNameStyle = TextButton.styleFrom(
   padding: EdgeInsets.zero,
   alignment: Alignment.centerLeft,
-  textStyle: const TextStyle(fontWeight: FontWeight.bold),
+  textStyle: const TextStyle(
+    fontFamily: appFont,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+  ),
 );
 
 extension _AdminReviewQueue on _AdminWorkspaceState {
@@ -197,7 +201,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
       label: Text(
         '${value ?? 'Not recorded'}',
         softWrap: false,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+        style: const TextStyle(fontSize: 13),
       ),
     );
     Widget decisions(Map row) => Wrap(

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 
@@ -685,7 +686,11 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   Widget _rowAction(String label, VoidCallback? action) => OutlinedButton(
     style: OutlinedButton.styleFrom(
       minimumSize: const Size(0, 36),
-      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      textStyle: const TextStyle(
+        fontFamily: appFont,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 12),
     ),
     onPressed: action,
@@ -1019,13 +1024,20 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
             textStyle: const WidgetStatePropertyAll(
-              TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              TextStyle(
+                fontFamily: appFont,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
-        dataTableTheme: const DataTableThemeData(
-          headingRowColor: WidgetStatePropertyAll(StatusPalette.tableHeading),
-          headingTextStyle: TextStyle(
+        dataTableTheme: theme.dataTableTheme.copyWith(
+          headingRowColor: const WidgetStatePropertyAll(
+            StatusPalette.tableHeading,
+          ),
+          headingTextStyle: const TextStyle(
+            fontFamily: appFont,
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: StatusPalette.secondaryText,

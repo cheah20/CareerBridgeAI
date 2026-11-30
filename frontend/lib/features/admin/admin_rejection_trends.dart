@@ -101,46 +101,63 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: Gaps.card,
       children: [
-        Row(
-          spacing: Gaps.card,
-          children: [
-            for (final (label, value, detail) in [
-              ('Total visible rejections', '$total', 'Across recorded months'),
-              (
-                'Top visible reason',
-                total == 0 ? 'Unavailable' : _reasons[ranked.first]!,
-                total == 0
-                    ? null
-                    : '${share(ranked.first)} of visible rejections',
-              ),
-              (
-                'Latest month change',
-                months.first.compareTo(previous) <= 0
-                    ? '${latest - prior}'
-                    : 'Unavailable',
-                'Change in visible rejections',
-              ),
-              (
-                'Fastest improving issue',
-                improving == null ? 'Unavailable' : _reasons[improving]!,
-                improving == null
-                    ? null
-                    : '$biggestDrop fewer across the period',
-              ),
-            ])
-              Expanded(
-                child: GlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label),
-                      Text(value, style: theme.titleLarge),
-                      if (detail != null) Text(detail, style: theme.bodySmall),
-                    ],
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Gaps.card,
+            children: [
+              for (final (label, value, detail) in [
+                (
+                  'Total visible rejections',
+                  '$total',
+                  'Across recorded months',
+                ),
+                (
+                  'Top visible reason',
+                  total == 0 ? 'Unavailable' : _reasons[ranked.first]!,
+                  total == 0
+                      ? null
+                      : '${share(ranked.first)} of visible rejections',
+                ),
+                (
+                  'Latest month change',
+                  months.first.compareTo(previous) <= 0
+                      ? '${latest - prior}'
+                      : 'Unavailable',
+                  'Change in visible rejections',
+                ),
+                (
+                  'Fastest improving issue',
+                  months.length < 2
+                      ? 'Needs two months of data'
+                      : improving == null
+                      ? 'Unavailable'
+                      : _reasons[improving]!,
+                  improving == null
+                      ? null
+                      : '$biggestDrop fewer across the period',
+                ),
+              ])
+                Expanded(
+                  child: GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label),
+                        Text(
+                          value,
+                          style: theme.titleLarge?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (detail != null)
+                          Text(detail, style: theme.bodySmall),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
         GlassCard(
           child: Column(
@@ -253,6 +270,8 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
+                        horizontalMargin: 8,
+                        columnSpacing: 12,
                         columns: [
                           const DataColumn(label: Text('Month')),
                           for (final label in _reasons.values)

@@ -19,13 +19,13 @@ begin
   insert into public.missions(id, owner_id, goal, target_role) values (m, a, 'Learn SQL', 'Analyst');
   insert into public.mission_steps(mission_id, n, task) values (m, 1, 'Build a query');
   set local role service_role;
-  perform public.save_seeker_profile(a, '{"headline":"Graduate","skills":["SQL"]}');
+  perform public.save_seeker_profile(a, '{"headline":"Graduate","skills":["SQL"],"languages":["Malay"]}');
   perform public.save_seeker_profile(a, '{"headline":"Analyst"}');
   reset role;
   perform pg_temp.record('patch keeps unselected fields', exists (
-    select 1 from public.seeker_profiles where user_id = a and headline = 'Analyst' and skills = array['SQL']));
+    select 1 from public.seeker_profiles where user_id = a and headline = 'Analyst' and skills = array['SQL'] and languages = array['Malay']));
   perform pg_temp.record('other profile stays unchanged', exists (
-    select 1 from public.seeker_profiles where user_id = b and headline is null));
+    select 1 from public.seeker_profiles where user_id = b and headline is null and languages = array[]::text[]));
   begin
     set local role service_role;
     perform public.complete_mission_step(b, m, 1, 1);
@@ -80,6 +80,10 @@ begin
   select count(*) into n from public.mission_steps where mission_id = m;
   reset role;
   perform pg_temp.record('RLS hides foreign mission steps', n = 0);
+  set local role authenticated;
+  select count(*) into n from public.seeker_profiles where user_id = a and cardinality(languages) > 0;
+  reset role;
+  perform pg_temp.record('RLS hides foreign profile languages', n = 0);
 end;
 $$;
 

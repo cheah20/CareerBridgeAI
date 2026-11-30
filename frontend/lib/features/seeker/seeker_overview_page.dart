@@ -154,12 +154,12 @@ class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
           const SizedBox(height: Gaps.card),
           const JobHelperSettings(),
         ],
-        resumes.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (e, _) =>
-              RetryMessage('$e', () => ref.invalidate(resumesProvider)),
-          data: (rows) => Text('Saved resumes: ${rows.length}'),
-        ),
+        const SizedBox(height: Gaps.card),
+        if (resumes.hasError)
+          RetryMessage(
+            '${resumes.error}',
+            () => ref.invalidate(resumesProvider),
+          ),
         missions.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>
@@ -186,21 +186,19 @@ class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
                   '${skills.where((s) => s['practised_at'] != null).length}',
                   '${skills.length} prepared skills',
                 ),
+                StatItem(
+                  'Saved resumes',
+                  resumes.hasValue
+                      ? '${resumes.value!.length}'
+                      : resumes.hasError
+                      ? 'Unavailable'
+                      : 'Loading',
+                  'In your resume profile',
+                ),
               ],
             );
           },
         ),
-        for (final link in {
-          '/seeker/applications': 'My applications',
-          '/seeker/jobs': 'Browse jobs',
-          '/seeker/resume': 'Resume profile',
-          '/seeker/roadmap': 'Learning roadmap',
-          '/seeker/interview': 'Interview prep',
-        }.entries)
-          TextButton(
-            onPressed: () => context.go(link.key),
-            child: Text(link.value),
-          ),
       ],
     );
   }
