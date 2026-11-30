@@ -41,11 +41,15 @@ _FEE = re.compile(
     re.I,
 )
 _PAY_PROMISE = re.compile(
-    r"\b(?:earn|make|receive|get)\s+(?:up to\s+)?(?:RM\s*\d|\$\s*\d|big money|easy money|cash)"
-    r"|\b(?:easy money|big money|guaranteed (?:pay|earnings|income))\b",
+    r"\b(?:(?:easy|big|quick)\s+money|guaranteed\s+(?:pay|earnings|income)|unlimited\s+earnings"
+    r"|earn\s+cash\s+(?:daily|weekly))\b",
     re.I,
 )
-_EASY_PAY = re.compile(r"\b(?:easy|big money|cash|no experience (?:needed|required))\b", re.I)
+_EARNING_PHRASE = re.compile(
+    r"\b(?:earn|make|receive|get)\s+(?:up\s+to\s+)?(?:RM\s*\d|\$\s*\d|(?:cash|money)\b)",
+    re.I,
+)
+_NO_EXPERIENCE = re.compile(r"\bno\s+experience\s+(?:needed|required)\b", re.I)
 _REMOTE = re.compile(r"\b(?:work(?:ing)? from home|work-from-home|remote)\b", re.I)
 _EXTERNAL_APPLICATION = re.compile(
     r"\b(?:apply|contact|message|call|text|reach out|send (?:your )?(?:resume|cv))\b[^.!?;\n]{0,65}"
@@ -62,11 +66,13 @@ _COMPANY_CONTACT = re.compile(
 def _suspicious_patterns(draft: JobDraft):
     description = draft.description
     terms = f"{draft.title} {description}"
-    pay_promise = _PAY_PROMISE.search(terms)
+    pay_promise = _PAY_PROMISE.search(terms) or (
+        _EARNING_PHRASE.search(terms) and _NO_EXPERIENCE.search(terms)
+    )
     if any(_FEE.search(line) and not re.search(r"\b(?:no (?:application |registration )?(?:fees?|deposits?)|(?:never|do not|don't) (?:pay|send|transfer|buy)|not required)\b", line, re.I)
            for line in re.split(r"[.!?;\n]", terms)):
         yield "Applicants may be asked to pay a fee or buy a starter kit."
-    if pay_promise and (_EASY_PAY.search(terms) or re.search(r"\b(?:earn|make)\b", terms, re.I)):
+    if pay_promise:
         yield "The posting promises earnings. Check that it explains the pay and the work."
     if (_EXTERNAL_APPLICATION.search(description)
             and not _COMPANY_CONTACT.search(f"{description} {draft.location}")
