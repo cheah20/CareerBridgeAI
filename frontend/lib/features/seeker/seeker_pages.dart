@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/fathiyah_palette.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
@@ -25,12 +26,12 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
   static const labels = {
     'headline': 'Headline',
     'summary': 'Summary',
-    'skills': 'Skills (comma separated)',
-    'languages': 'Languages (comma separated)',
+    'skills': 'Skills',
+    'languages': 'Languages',
     'education': 'Education',
     'experience': 'Experience',
     'years_experience': 'Years of experience',
-    'preferred_locations': 'Locations (comma separated)',
+    'preferred_locations': 'Locations',
   };
   final fields = {for (final key in labels.keys) key: TextEditingController()};
   Map<String, dynamic>? diff;
@@ -193,7 +194,14 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
   Widget field(String key) => TextField(
     enabled: !busy,
     controller: fields[key],
-    decoration: InputDecoration(labelText: labels[key]),
+    decoration: InputDecoration(
+      labelText: switch (key) {
+        'skills' ||
+        'languages' ||
+        'preferred_locations' => '${labels[key]} (comma separated)',
+        _ => labels[key],
+      },
+    ),
     maxLines: key == 'summary' ? 3 : 1,
   );
 
@@ -251,7 +259,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
             'start': 'Start date',
             'end': 'End date',
             'type': 'Work type',
-            'highlights': 'Highlights (one per line)',
+            'highlights': 'Highlights',
           };
     void save() => fields[key]!.text = jsonEncode(rows);
     final isEditing = editing.contains(key);
@@ -289,11 +297,18 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                     SizedBox(
                       width: (constraints.maxWidth - 12) / 2,
                       child: switch ((isEditing, name.key)) {
-                        (false, 'start' || 'end') => Text(
-                          '${name.value}: ${display(monthLabel(row[name.key]))}',
-                        ),
-                        (false, _) => Text(
-                          '${name.value}: ${display(row[name.key])}',
+                        (false, _) => profileValue(
+                          switch (name.key) {
+                            'start' || 'end' => monthLabel(row[name.key]),
+                            'highlights' when row[name.key] is List =>
+                              (row[name.key] as List)
+                                  .whereType<String>()
+                                  .where((line) => line.trim().isNotEmpty)
+                                  .join('\n'),
+                            _ => display(row[name.key]),
+                          },
+                          label: name.value,
+                          multiline: name.key == 'highlights',
                         ),
                         (true, 'start' || 'end') => OutlinedButton(
                           style: OutlinedButton.styleFrom(
@@ -328,7 +343,11 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                           initialValue: row[name.key] is List
                               ? (row[name.key] as List).join('\n')
                               : '${row[name.key] ?? ''}',
-                          decoration: InputDecoration(labelText: name.value),
+                          decoration: InputDecoration(
+                            labelText: name.key == 'highlights'
+                                ? '${name.value} (one per line)'
+                                : name.value,
+                          ),
                           maxLines: name.key == 'highlights' ? 3 : 1,
                           onChanged: (value) {
                             row[name.key] = switch (name.key) {
@@ -363,10 +382,26 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
     ], editKey: key);
   }
 
+  Widget profileValue(String value, {String? label, bool multiline = false}) {
+    final empty = value.trim().isEmpty;
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (label != null)
+            TextSpan(text: multiline ? '$label\n' : '$label: '),
+          TextSpan(
+            text: empty ? 'Not added yet' : value,
+            style: empty ? const TextStyle(color: FathiyahPalette.muted) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
   String display(dynamic value) {
-    if (value == null || value == '') return 'None';
+    if (value == null) return '';
     if (value is List) {
-      return value.isEmpty ? 'None' : value.map(display).join('; ');
+      return value.map(display).join('; ');
     }
     if (value is Map) {
       return value.entries
@@ -496,7 +531,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                   if (editing.contains('skills'))
                     field('skills')
                   else
-                    Text(display(fields['skills']!.text)),
+                    profileValue(fields['skills']!.text),
                 ], editKey: 'skills'),
                 records('education'),
                 records('experience'),
@@ -504,7 +539,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                   if (editing.contains('languages'))
                     field('languages')
                   else
-                    Text(display(fields['languages']!.text)),
+                    profileValue(fields['languages']!.text),
                 ], editKey: 'languages'),
                 section('Work preferences', [
                   field('years_experience'),
@@ -564,8 +599,15 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                         title: Text(
                           labels[row['field']] ?? row['field'] as String,
                         ),
-                        subtitle: Text(
-                          'Saved: ${display(row['saved'])}\nRead from resume: ${display(row['extracted'])}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            profileValue(display(row['saved']), label: 'Saved'),
+                            profileValue(
+                              display(row['extracted']),
+                              label: 'Read from resume',
+                            ),
+                          ],
                         ),
                         onChanged: busy
                             ? null

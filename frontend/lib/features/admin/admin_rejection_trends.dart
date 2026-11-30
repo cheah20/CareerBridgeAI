@@ -93,6 +93,7 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
       0,
       (sum, reason) => sum + count(previous, reason),
     );
+    const needsTwoMonths = 'Needs two months of data';
     final theme = Theme.of(context).textTheme;
     String share(String reason) =>
         total == 0 ? '0%' : '${(100 * totals[reason]! / total).round()}%';
@@ -123,13 +124,13 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
                   'Latest month change',
                   months.first.compareTo(previous) <= 0
                       ? '${latest - prior}'
-                      : 'Unavailable',
+                      : needsTwoMonths,
                   'Change in visible rejections',
                 ),
                 (
                   'Fastest improving issue',
                   months.length < 2
-                      ? 'Needs two months of data'
+                      ? needsTwoMonths
                       : improving == null
                       ? 'Unavailable'
                       : _reasons[improving]!,

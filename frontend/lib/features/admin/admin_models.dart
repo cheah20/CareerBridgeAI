@@ -364,7 +364,7 @@ extension _AdminModels on _AdminWorkspaceState {
                                 cells: [
                                   DataCell(
                                     SizedBox(
-                                      width: 225,
+                                      width: 270,
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 12,
@@ -375,6 +375,11 @@ extension _AdminModels on _AdminWorkspaceState {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.baseline,
+                                              textBaseline:
+                                                  TextBaseline.alphabetic,
+                                              spacing: 8,
                                               children: [
                                                 Chip(
                                                   label: Text(
@@ -395,7 +400,7 @@ extension _AdminModels on _AdminWorkspaceState {
                                                     style: _reviewNameStyle,
                                                     child: Text(
                                                       '${row['algorithm'] ?? 'Not recorded'}',
-                                                      maxLines: 2,
+                                                      maxLines: 1,
                                                       overflow:
                                                           TextOverflow.ellipsis,
                                                     ),
@@ -424,8 +429,10 @@ extension _AdminModels on _AdminWorkspaceState {
                                     ),
                                   ),
                                   DataCell(
-                                    SizedBox(
-                                      width: 80,
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 80,
+                                      ),
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 12,

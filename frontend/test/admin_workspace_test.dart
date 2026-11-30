@@ -14,6 +14,7 @@ import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,22 +220,53 @@ void main() {
             200,
           );
         }),
+        width: 1366,
         desktopLayout: true,
       );
       expect(find.textContaining('Not recorded'), findsWidgets);
       expect(find.textContaining('0.71'), findsNothing);
       expect(find.textContaining('%'), findsNothing);
       final method = find.descendant(
-        of: find.textContaining('Synthetic practice classifier'),
+        of: find.text('Synthetic practice classifier'),
         matching: find.byType(RichText),
       );
-      expect(method, findsWidgets);
-      for (final text in tester.widgetList<RichText>(method)) {
-        expect(text.text.style?.fontFamily, 'Inter');
-      }
+      final paragraph = tester.renderObject<RenderParagraph>(method);
+      expect(paragraph.text.style?.fontFamily, 'Inter');
+      final painter = TextPainter(
+        text: paragraph.text,
+        textDirection: paragraph.textDirection,
+        maxLines: paragraph.maxLines,
+        ellipsis: '…',
+      )..layout(maxWidth: paragraph.size.width);
+      expect(painter.computeLineMetrics(), hasLength(1));
+      expect(painter.didExceedMaxLines, isFalse);
+      painter.dispose();
       final version = find.descendant(
         of: find.widgetWithText(Chip, 'v2'),
         matching: find.text('v2'),
+      );
+      double baseline(Finder finder) {
+        final box = tester.renderObject<RenderBox>(finder);
+        return tester.getTopLeft(finder).dy +
+            box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+      }
+
+      expect(baseline(method), closeTo(baseline(version), 0.01));
+      expect(
+        tester.getTopLeft(method).dx,
+        greaterThan(tester.getTopRight(find.widgetWithText(Chip, 'v2')).dx),
+      );
+      final table = find.ancestor(of: method, matching: find.byType(DataTable));
+      final viewport = find
+          .ancestor(of: table, matching: find.byType(SingleChildScrollView))
+          .first;
+      expect(
+        tester.getRect(method).right,
+        lessThanOrEqualTo(tester.getRect(viewport).right),
+      );
+      expect(
+        tester.getTopLeft(find.text('Dataset: Fictional examples')).dy,
+        greaterThan(tester.getBottomLeft(method).dy),
       );
       final codeStyle = tester.widget<Text>(version).style!;
       expect(codeStyle.fontWeight, FontWeight.w600);
@@ -1660,7 +1692,11 @@ void main() {
       expect(card.top, cards.first.top);
       expect(card.height, cards.first.height);
     }
-    expect(find.text('Needs two months of data'), findsOneWidget);
+    final values = tester.widgetList<Text>(
+      find.text('Needs two months of data'),
+    );
+    expect(values, hasLength(2));
+    expect(values.first.style?.fontSize, values.last.style?.fontSize);
     expect(tester.takeException(), isNull);
   });
 

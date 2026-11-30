@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/fathiyah_palette.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
@@ -331,6 +332,51 @@ void main() {
     expect(body['experience'].single['end'], '2024-10');
     expect(body['languages'], ['Malay']);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('profile view uses muted empty values and plain labels', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi();
+    api.profile['education'] = [
+      {'institution': 'Example College', 'end_year': null},
+    ];
+    api.profile['experience'] = [
+      {
+        'title': 'Analyst',
+        'highlights': ['Built reports', 'Reviewed results'],
+      },
+    ];
+    await showPage(tester, api, const ResumeProfilePage(), width: 1366);
+
+    final graduation = tester.widget<Text>(
+      find.text('Graduation year: Not added yet'),
+    );
+    final value = (graduation.textSpan! as TextSpan).children!.last;
+    expect(value.style?.color, FathiyahPalette.muted);
+    expect(find.text('Not added yet'), findsOneWidget);
+    expect(find.textContaining('None'), findsNothing);
+    expect(
+      find.text('Highlights\nBuilt reports\nReviewed results'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('(one per line)'), findsNothing);
+
+    await tester.ensureVisible(find.text('Edit experience'));
+    await tester.tap(find.text('Edit experience'));
+    await tester.pumpAndSettle();
+    expect(find.text('Highlights (one per line)'), findsOneWidget);
+
+    final compare = find.text('Compare latest analysis');
+    await tester.ensureVisible(compare);
+    await tester.tap(compare);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxListTile, 'Skills'), findsOneWidget);
+    expect(
+      find.widgetWithText(CheckboxListTile, 'Skills (comma separated)'),
+      findsNothing,
+    );
+    expect(api.writes, isEmpty);
   });
 
   testWidgets('profile shows empty sections and read errors without saves', (
