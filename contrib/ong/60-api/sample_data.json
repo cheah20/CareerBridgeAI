@@ -1,0 +1,444 @@
+{
+  "users": [
+    { "id": "1", "name": "Karen Hernandez", "email": "kconner@example.org", "role": "Admin", "status": "Active" },
+    { "id": "2", "name": "James Powers", "email": "hkelley@example.com", "role": "Job Seeker", "status": "Disabled" },
+    { "id": "3", "name": "Benjamin Turner", "email": "pacosta@example.net", "role": "Job Seeker", "status": "Active" },
+    { "id": "4", "name": "Farah Nabila", "email": "farah.hr@intechww.com", "role": "Recruiter", "status": "Active" },
+    { "id": "5", "name": "Ir. Razak Hamzah", "email": "careers@bpe.com.my", "role": "Recruiter", "status": "Active" },
+    { "id": "6", "name": "Aina Sofea", "email": "aina.sofea@example.my", "role": "Job Seeker", "status": "Active" },
+    { "id": "7", "name": "Kelvin Tan", "email": "quickrich888@gmail.com", "role": "Recruiter", "status": "Disabled" },
+    { "id": "8", "name": "Pam Boyd", "email": "watkinspatricia@example.net", "role": "Admin", "status": "Active" }
+  ],
+  "companies": [
+    {
+      "id": "CMP-1001",
+      "name": "InTech Worldwide Solutions Sdn Bhd",
+      "regNo": "202301014892 (1508814-X)",
+      "industry": "Industrial & Enterprise Technology",
+      "size": "51–200 employees",
+      "location": "Bangsar South, Kuala Lumpur",
+      "address": "Level 12, Vertical Corporate Tower, Bangsar South, 59200 Kuala Lumpur",
+      "website": "https://www.intechww.com",
+      "description": "Enterprise industrial engineering and digital transformation provider serving manufacturing clients across Malaysia and ASEAN.",
+      "contactName": "Farah Nabila",
+      "contactEmail": "farah.hr@intechww.com",
+      "submittedAt": "2026-11-12",
+      "status": "Waiting",
+      "rejectionReason": "",
+      "documents": [
+        {
+          "name": "Corporate-Profile.pdf",
+          "type": "Corporate Profile",
+          "url": "https://www.intechww.com/wp-content/uploads/Corporate-Profile.pdf",
+          "summary": "Official InTech Corporate Profile PDF • Verified industrial & technology solutions provider."
+        },
+        {
+          "name": "SSM_Company_Profile_ROC.pdf",
+          "type": "SSM ROC Extract",
+          "url": "https://www.ssm-einfo.my/public/assets/sample/Company_Profile.pdf",
+          "summary": "Official 6-page SSM e-Info Company Profile (ROC) extract showing active status."
+        }
+      ]
+    },
+    {
+      "id": "CMP-1002",
+      "name": "BPE Energy Sdn. Bhd.",
+      "regNo": "201801021450 (1283469-K)",
+      "industry": "Clean Energy, IoT & AI Predictive Maintenance",
+      "size": "51–200 employees",
+      "location": "Shah Alam, Selangor",
+      "address": "No. 14, Jalan Saujana Indah 8, 40150 Shah Alam, Selangor",
+      "website": "https://www.bpe.com.my",
+      "description": "Engineering solutions company specializing in IoT earthing diagnostics and AI-driven predictive maintenance.",
+      "contactName": "Ir. Razak Hamzah",
+      "contactEmail": "careers@bpe.com.my",
+      "submittedAt": "2026-11-12",
+      "status": "Waiting",
+      "rejectionReason": "",
+      "documents": [
+        {
+          "name": "BPE-Energy-Company-Profile-2024.pdf",
+          "type": "Corporate Profile",
+          "url": "https://www.bpe.com.my/wp-content/uploads/2024/02/BPE-Energy-Company-Profile-2024.pdf",
+          "summary": "28-page BPE Energy 2024 Corporate Profile detailing IoT diagnostics and BEM credentials."
+        }
+      ]
+    },
+    {
+      "id": "CMP-1007",
+      "name": "SBE Engineering Sdn. Bhd.",
+      "regNo": "201401018820 (1094907-P)",
+      "industry": "Civil Engineering & Infrastructure",
+      "size": "51–200 employees",
+      "location": "Petaling Jaya, Selangor",
+      "address": "Suite 8-12, Menara Mutiara Majestic, 46000 Petaling Jaya, Selangor",
+      "website": "https://sbeengineering.com.my",
+      "description": "CIDB Grade G7 registered civil engineering contractor.",
+      "contactName": "Nurul Huda",
+      "contactEmail": "admin@sbeengineering.com.my",
+      "submittedAt": "2026-11-09",
+      "status": "Approved",
+      "rejectionReason": "",
+      "documents": [
+        {
+          "name": "SBE-Profile-Updated.pdf",
+          "type": "Corporate Profile",
+          "url": "https://sbeengineering.com.my/wp-content/uploads/2024/06/SBE-Profile-Updated.pdf",
+          "summary": "Verified SBE Engineering Sdn Bhd Corporate Profile • CIDB Grade G7 contractor."
+        }
+      ]
+    },
+    {
+      "id": "CMP-1011",
+      "name": "QuickRich Global Marketing Enterprise",
+      "regNo": "JM0982341-D",
+      "industry": "General Trading & Commission Marketing",
+      "size": "1–10 employees",
+      "location": "Johor Bahru, Johor",
+      "address": "No. 18A, Jalan Permas 10/2, 81750 Masai, Johor",
+      "website": "https://quickrich-my.example.com",
+      "description": "Online marketing agency recruiting remote data entry clerks.",
+      "contactName": "Kelvin Tan",
+      "contactEmail": "quickrich888@gmail.com",
+      "submittedAt": "2026-11-05",
+      "status": "Rejected",
+      "rejectionReason": "Submitted profile does not match uploaded PDF — Uploaded PDF belonged to a different registered Sdn Bhd.",
+      "documents": [
+        {
+          "name": "Company-Profile-Mohaz-Eng-Tech-M-Sdn-Bhd.pdf",
+          "type": "Mismatched PDF Proof",
+          "url": "https://www.mohazet.com.my/wp-content/uploads/2020/06/Company-Profile-Mohaz-Eng-Tech-M-Sdn-Bhd.pdf",
+          "summary": "FRAUD ALERT: Uploaded PDF belongs to Mohaz Engineering & Technology (634989-H), not QuickRich."
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "id": "JOB-501",
+      "title": "Remote Data Entry Clerk (Instant Daily Payout)",
+      "company": "QuickRich Global Marketing Enterprise",
+      "companyVerified": false,
+      "recruiterEmail": "quickrich888@gmail.com",
+      "salary": "RM 6,500 – RM 9,000 / month",
+      "location": "Remote (Anywhere in Malaysia)",
+      "submittedAt": "2026-11-12",
+      "riskScore": 96,
+      "reasons": [
+        "Salary is 320% above market average for entry-level data entry",
+        "Requests RM 150 'training & registration fee' before onboarding",
+        "Employer company failed SSM verification (#54)"
+      ],
+      "keywords": ["instant payout", "registration fee", "whatsapp only", "no experience"],
+      "description": "Urgent hiring! Work 2 hours a day from your phone. Earn RM 300 daily with instant payout. Pay refundable RM 150 registration fee. Contact us on WhatsApp only.",
+      "status": "Waiting",
+      "decisionNote": ""
+    },
+    {
+      "id": "JOB-502",
+      "title": "Part-Time E-Commerce Order Processor (Work From Home)",
+      "company": "FastCash Crypto Holdings",
+      "companyVerified": false,
+      "recruiterEmail": "admin@fastcash-invest.io",
+      "salary": "RM 1,800 / week",
+      "location": "Remote",
+      "submittedAt": "2026-11-12",
+      "riskScore": 91,
+      "reasons": [
+        "Classic task-boosting / advance-fee scam pattern detected",
+        "Directs candidates to external Telegram channel instead of platform"
+      ],
+      "keywords": ["telegram", "weekly payout", "top up", "guaranteed commission"],
+      "description": "Help merchants boost product ratings from home. No interview required! Message our Telegram coordinator to start.",
+      "status": "Waiting",
+      "decisionNote": ""
+    },
+    {
+      "id": "JOB-505",
+      "title": "High-Commission Property & Forex Telemarketer",
+      "company": "Apex Wealth Partners",
+      "companyVerified": true,
+      "recruiterEmail": "talent@apexwealth.com.my",
+      "salary": "RM 1,500 Basic + Uncapped Commission",
+      "location": "Cheras, Kuala Lumpur",
+      "submittedAt": "2026-11-11",
+      "riskScore": 58,
+      "reasons": [
+        "Heavy emphasis on 'uncapped commission' and cold-calling",
+        "Job description is unusually brief (< 45 words)"
+      ],
+      "keywords": ["uncapped commission", "cold calling", "fast money"],
+      "description": "Call high-net-worth leads for offshore wealth products. Uncapped commission structure.",
+      "status": "Waiting",
+      "decisionNote": ""
+    },
+    {
+      "id": "JOB-508",
+      "title": "AI & Python Backend Engineer (FastAPI)",
+      "company": "Melaka Digital Labs Sdn. Bhd.",
+      "companyVerified": true,
+      "recruiterEmail": "careers@melakadigital.my",
+      "salary": "RM 4,000 – RM 5,200 / month",
+      "location": "Ayer Keroh, Melaka",
+      "submittedAt": "2026-11-11",
+      "riskScore": 15,
+      "reasons": [
+        "Verified SSM employer (#54)",
+        "Detailed technical requirements (Python, FastAPI, PostgreSQL)"
+      ],
+      "keywords": [],
+      "description": "Build and maintain RESTful AI microservices using FastAPI, scikit-learn, and PostgreSQL.",
+      "status": "Waiting",
+      "decisionNote": ""
+    },
+    {
+      "id": "JOB-509",
+      "title": "Predictive Maintenance IoT Engineer",
+      "company": "BPE Energy Sdn. Bhd.",
+      "companyVerified": false,
+      "recruiterEmail": "careers@bpe.com.my",
+      "salary": "RM 4,200 – RM 5,500 / month",
+      "location": "Shah Alam, Selangor",
+      "submittedAt": "2026-11-12",
+      "riskScore": 12,
+      "reasons": [
+        "Low AI text risk (clear engineering scope & realistic salary)",
+        "Employer SSM verification (CMP-1002) is still Waiting in #54"
+      ],
+      "keywords": [],
+      "description": "Deploy IoT earthing sensors and analyze motor vibration telemetry using BPE's ARTESIS platform.",
+      "status": "Waiting",
+      "decisionNote": ""
+    },
+    {
+      "id": "JOB-511",
+      "title": "Civil & Structural Site Engineer (CIDB G7 Projects)",
+      "company": "SBE Engineering Sdn. Bhd.",
+      "companyVerified": true,
+      "recruiterEmail": "admin@sbeengineering.com.my",
+      "salary": "RM 4,000 – RM 5,000 / month",
+      "location": "Kuala Lumpur",
+      "submittedAt": "2026-11-08",
+      "riskScore": 8,
+      "reasons": ["Verified CIDB G7 employer; zero fraud indicators detected"],
+      "keywords": [],
+      "description": "Manage bridge expansion joint replacement and slope rehabilitation works.",
+      "status": "Approved",
+      "decisionNote": ""
+    }
+  ],
+  "models": [
+    {
+      "id": "MDL-61-V13",
+      "version": "v1.3-rc1",
+      "name": "Random Forest + Bigram TF-IDF (Tuned)",
+      "pipeline": "Suspicious Job Detection",
+      "accuracy": 97.9,
+      "precision": 95.1,
+      "recall": 89.4,
+      "f1": 92.2,
+      "trainedDate": "2026-11-12",
+      "dataset": "EMSCAD (17,880 jobs)",
+      "active": false,
+      "actionType": "Deploy",
+      "features": ["registration fee", "whatsapp only", "instant payout", "no experience", "telegram"],
+      "notes": "Candidate build with 5,000 bigram TF-IDF features ready for deployment.",
+      "deployNote": ""
+    },
+    {
+      "id": "MDL-61-V12",
+      "version": "v1.2-prod",
+      "name": "Random Forest Classifier (200 Trees)",
+      "pipeline": "Suspicious Job Detection",
+      "accuracy": 97.4,
+      "precision": 94.2,
+      "recall": 88.5,
+      "f1": 91.2,
+      "trainedDate": "2026-11-10",
+      "dataset": "EMSCAD (17,880 jobs)",
+      "active": true,
+      "actionType": "Roll back",
+      "features": ["daily payout", "work from home", "uncapped commission", "gmail.com"],
+      "notes": "Current production model serving the #55 Job Review risk score column.",
+      "deployNote": "Deployed as primary fraud detector after outperforming Logistic Regression on F1."
+    },
+    {
+      "id": "MDL-61-V11",
+      "version": "v1.1-baseline",
+      "name": "Logistic Regression (L2 Regularized)",
+      "pipeline": "Suspicious Job Detection",
+      "accuracy": 95.8,
+      "precision": 89.6,
+      "recall": 83.6,
+      "f1": 86.5,
+      "trainedDate": "2026-11-04",
+      "dataset": "EMSCAD (17,880 jobs)",
+      "active": false,
+      "actionType": "Roll back",
+      "features": ["cash handling", "no resume", "weekly payout", "personal bank account"],
+      "notes": "Linear baseline trained in Task #61 for comparison against Random Forest.",
+      "deployNote": ""
+    },
+    {
+      "id": "MDL-62-V11",
+      "version": "v1.1-prod",
+      "name": "pdfplumber BBox & Table Geometry Analyzer",
+      "pipeline": "Resume Layout Check",
+      "accuracy": 96.0,
+      "precision": 95.0,
+      "recall": 96.5,
+      "f1": 95.7,
+      "trainedDate": "2026-11-11",
+      "dataset": "Synthetic Resume PDF Corpus (10 PDFs)",
+      "active": true,
+      "actionType": "Roll back",
+      "features": ["x0/x1 gutter gap detection", "page.extract_tables()", "multi-column clustering"],
+      "notes": "Production layout engine for Resume X-Ray (#62).",
+      "deployNote": "Active layout checker for seeker resume uploads."
+    }
+  ],
+  "datasets": [
+    {
+      "id": "DS-EMSCAD-01",
+      "name": "EMSCAD (Employment Scam Aegean Dataset)",
+      "pipeline": "Suspicious Job Detection (#61)",
+      "records": "17,880 job posts (17,014 real / 866 fraudulent)",
+      "split": "80% Train / 20% Stratified Test",
+      "license": "CC0: Public Domain (Kaggle)",
+      "sourceUrl": "https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction",
+      "updatedAt": "2026-11-01"
+    },
+    {
+      "id": "DS-LAYOUT-02",
+      "name": "Synthetic Resume Layout PDF Corpus",
+      "pipeline": "Resume Layout Check (#62)",
+      "records": "10 PDFs (4 clean single-column, 3 two-column, 3 with tables)",
+      "split": "100% Validation Benchmark",
+      "license": "Internal Synthetic (No PII)",
+      "sourceUrl": "",
+      "updatedAt": "2026-11-11"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "ALT-901",
+      "code": "ERR_LLM_429",
+      "title": "OpenRouter Free Tier Rate Limit Exceeded",
+      "service": "LLM Gateway",
+      "severity": "Critical",
+      "status": "Open",
+      "occurredAt": "2026-11-26 11:42",
+      "description": "OpenRouter returned HTTP 429; system switched cleanly to sample data fallback.",
+      "trace": "POST https://openrouter.ai/api/v1/chat/completions -> 429 Too Many Requests",
+      "resolutionNote": ""
+    },
+    {
+      "id": "ALT-902",
+      "code": "SEC_RBAC_403",
+      "title": "Unauthorized Admin Route Access Attempt Blocked",
+      "service": "Auth & Security",
+      "severity": "Critical",
+      "status": "Open",
+      "occurredAt": "2026-11-26 10:15",
+      "description": "Job Seeker token attempted POST to /admin/models/deploy; blocked with HTTP 403.",
+      "trace": "POST /admin/models/deploy -> 403 Forbidden (role='Job Seeker')",
+      "resolutionNote": ""
+    },
+    {
+      "id": "ALT-903",
+      "code": "ERR_PDF_CORRUPT",
+      "title": "pdfplumber Failed to Parse Encrypted Resume PDF",
+      "service": "Resume X-Ray",
+      "severity": "Warning",
+      "status": "Investigating",
+      "occurredAt": "2026-11-26 09:28",
+      "description": "Uploaded PDF was password-protected; returned HTTP 422 validation message.",
+      "trace": "pdfminer.pdfdocument.PDFPasswordIncorrect at layout.py:47",
+      "resolutionNote": ""
+    },
+    {
+      "id": "ALT-908",
+      "code": "INFO_MODEL_SYNC",
+      "title": "AI Model Registry Checksum Verified on Startup",
+      "service": "AI Pipeline",
+      "severity": "Info",
+      "status": "Resolved",
+      "occurredAt": "2026-11-24 20:00",
+      "description": "All active production models passed integrity checks.",
+      "trace": "app/ml/registry.py:44 -> active artifacts verified OK",
+      "resolutionNote": "Root cause fixed & verified — Automated startup health check completed."
+    }
+  ],
+  "bugs": [
+    {
+      "id": "BUG-301",
+      "title": "Two-column resume PDF causes skills section to merge into one line",
+      "module": "Resume X-Ray (#62)",
+      "reporterName": "Aina Sofea",
+      "reporterRole": "Job Seeker",
+      "priority": "High",
+      "status": "Open",
+      "submittedAt": "2026-11-26 11:05",
+      "environment": "Chrome 131 • Windows 11 • PDF (2-column Canva export)",
+      "steps": [
+        "Open Resume Profile and upload a two-column PDF resume.",
+        "Run Resume X-Ray and inspect extracted skills."
+      ],
+      "expected": "Columns are separated and a two-column layout warning is displayed.",
+      "actual": "Words from left and right columns merge on the same line.",
+      "resolutionNote": ""
+    },
+    {
+      "id": "BUG-303",
+      "title": "Company Profile PDF upload silently fails for files over 5 MB",
+      "module": "Company Profile (#33)",
+      "reporterName": "Ir. Razak Hamzah",
+      "reporterRole": "Recruiter",
+      "priority": "High",
+      "status": "In Progress",
+      "submittedAt": "2026-11-25 19:22",
+      "environment": "Chrome 131 • Windows 11 • Corporate-Profile.pdf (7.4 MB)",
+      "steps": [
+        "Upload a 7.4 MB PDF on Company Profile (#33) and click Save."
+      ],
+      "expected": "Display clear 5 MB size limit warning banner.",
+      "actual": "Returns HTTP 413 in console while UI stays stuck on 'Uploading...'.",
+      "resolutionNote": ""
+    },
+    {
+      "id": "BUG-310",
+      "title": "Unverified company job post could be approved without warning in #55",
+      "module": "Job Review (#55)",
+      "reporterName": "Cheah Chee Fong",
+      "reporterRole": "QA / Admin",
+      "priority": "High",
+      "status": "Resolved",
+      "submittedAt": "2026-11-23 20:05",
+      "environment": "Chrome 131 • Ubuntu 24.04",
+      "steps": [
+        "Approve a low-risk job submitted by an unverified employer in #55."
+      ],
+      "expected": "System prompts for override justification because company is unverified.",
+      "actual": "Job was published immediately without flagging the unverified employer.",
+      "resolutionNote": "Fixed & verified in frontend & backend — Enforced Dual Approval Safeguard."
+    }
+  ],
+  "rejection_trends": {
+    "fixedReasons": [
+      { "id": "skills_gap", "label": "Missing Required Technical Skills", "shortLabel": "Skills Gap", "color": "#2F6FDB" },
+      { "id": "experience_gap", "label": "Insufficient Relevant Experience", "shortLabel": "Experience Gap", "color": "#7C3AED" },
+      { "id": "role_filled", "label": "Position Filled / Headcount Closed", "shortLabel": "Role Filled", "color": "#0891B2" },
+      { "id": "salary_mismatch", "label": "Salary Expectation Mismatch", "shortLabel": "Salary Mismatch", "color": "#D97706" },
+      { "id": "resume_layout", "label": "Unreadable / Poor Resume Layout", "shortLabel": "Resume Layout", "color": "#E11D48" },
+      { "id": "location_auth", "label": "Location / Work Auth Mismatch", "shortLabel": "Location / Auth", "color": "#4B5563" }
+    ],
+    "monthlyCounts": [
+      { "month": "2026-06", "label": "Jun 2026", "counts": { "skills_gap": 48, "experience_gap": 36, "role_filled": 28, "salary_mismatch": 22, "resume_layout": 26, "location_auth": 12 } },
+      { "month": "2026-07", "label": "Jul 2026", "counts": { "skills_gap": 52, "experience_gap": 41, "role_filled": 30, "salary_mismatch": 25, "resume_layout": 29, "location_auth": 14 } },
+      { "month": "2026-08", "label": "Aug 2026", "counts": { "skills_gap": 58, "experience_gap": 39, "role_filled": 34, "salary_mismatch": 21, "resume_layout": 24, "location_auth": 15 } },
+      { "month": "2026-09", "label": "Sep 2026", "counts": { "skills_gap": 61, "experience_gap": 44, "role_filled": 31, "salary_mismatch": 27, "resume_layout": 19, "location_auth": 13 } },
+      { "month": "2026-10", "label": "Oct 2026", "counts": { "skills_gap": 55, "experience_gap": 42, "role_filled": 37, "salary_mismatch": 29, "resume_layout": 15, "location_auth": 16 } },
+      { "month": "2026-11", "label": "Nov 2026", "counts": { "skills_gap": 64, "experience_gap": 47, "role_filled": 35, "salary_mismatch": 31, "resume_layout": 11, "location_auth": 14 } }
+    ]
+  }
+}

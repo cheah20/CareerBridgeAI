@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareerBridge – Alerts and Errors</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="layout">
+    <!-- Left navigation menu for Admin role -->
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../31-admin-dashboard/index.html">Dashboard</a>
+      <a href="../32-users-and-roles/index.html">Users &amp; Roles</a>
+      <a href="../54-company-verification/index.html">Company Verification</a>
+      <a href="../55-job-review/index.html">Job Review</a>
+      <a href="../56-ai-models-and-datasets/index.html">AI Models &amp; Datasets</a>
+      <a href="../57-alerts-and-errors/index.html" class="active">Alerts &amp; Errors</a>
+      <a href="../58-bug-reports/index.html">Bug Reports</a>
+      <a href="../59-rejection-reasons-trends/index.html">Rejection Trends</a>
+    </nav>
+
+    <!-- Main Content for Task #57: Alerts and Errors -->
+    <main>
+      <h1 class="page-title">Alerts and errors</h1>
+      <p class="page-sub">Monitor system warnings, AI pipeline exceptions, and security alerts, and track resolution status.</p>
+
+      <!-- Interactive KPI Filter Cards (Click any card to filter the alerts list) -->
+      <div class="grid-4" role="tablist" aria-label="Filter system alerts and errors">
+        <button type="button" class="card kpi-card active" data-filter="all">
+          <div class="kpi-top">
+            <span class="muted">All Alerts &amp; Errors</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-total">0</div>
+          <div class="kpi-hint">Click to view all logs</div>
+        </button>
+
+        <button type="button" class="card kpi-card" data-filter="Critical">
+          <div class="kpi-top">
+            <span class="muted">Active Critical</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-critical" style="color: var(--bad);">0</div>
+          <div class="kpi-hint">Unresolved critical faults</div>
+        </button>
+
+        <button type="button" class="card kpi-card" data-filter="Active">
+          <div class="kpi-top">
+            <span class="muted">Open / Investigating</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-open" style="color: var(--warn);">0</div>
+          <div class="kpi-hint">Requires admin attention</div>
+        </button>
+
+        <button type="button" class="card kpi-card" data-filter="Resolved">
+          <div class="kpi-top">
+            <span class="muted">Resolved</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-resolved" style="color: var(--ok);">0</div>
+          <div class="kpi-hint">Fixed &amp; audited</div>
+        </button>
+      </div>
+
+      <!-- Alerts & Errors Table Card -->
+      <section class="card" style="margin-top: 24px;">
+        <div class="toolbar">
+          <!-- Dynamic indicator showing currently active KPI card filter -->
+          <div class="current-view-wrap">
+            <h2 style="margin: 0;">System alerts &amp; error log</h2>
+            <span class="status info" id="current-view-badge">Displaying: All Alerts &amp; Errors</span>
+          </div>
+
+          <!-- Severity, Service & Search controls -->
+          <div class="toolbar-controls">
+            <select id="severity-select" title="Filter by Severity">
+              <option value="all">All Severities</option>
+              <option value="Critical">Critical</option>
+              <option value="Warning">Warning</option>
+              <option value="Info">Info</option>
+            </select>
+
+            <select id="service-select" title="Filter by Affected Service">
+              <option value="all">All Services</option>
+              <option value="AI Pipeline">AI Pipeline</option>
+              <option value="FastAPI Backend">FastAPI Backend</option>
+              <option value="LLM Gateway">LLM Gateway</option>
+              <option value="Auth & Security">Auth &amp; Security</option>
+              <option value="Resume X-Ray">Resume X-Ray</option>
+            </select>
+
+            <div class="search-box">
+              <input type="search" id="search-input" placeholder="Search ID, error code, message..." />
+              <button type="button" id="clear-search-btn" class="clear-search" hidden title="Clear search">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Alert ID &amp; Summary</th>
+                <th>Severity</th>
+                <th>Service / Module</th>
+                <th>Occurred At</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-tbody">
+              <!-- Populated dynamically by script.js -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Numbered Pagination Bar (Prev, 1, 2, 3, Next) -->
+        <div class="pagination-bar">
+          <div class="pagination-info">
+            <span id="pagination-summary" class="muted">Showing 0–0 of 0</span>
+            <label for="page-size-select" class="page-size-label">
+              Rows per page:
+              <select id="page-size-select">
+                <option value="5" selected>5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+              </select>
+            </label>
+          </div>
+          <div class="pagination-pages" id="pagination-controls"></div>
+        </div>
+
+        <!-- Bottom Feedback Banner -->
+        <p id="message" class="muted" style="margin-top: 16px;"></p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal 1: Alert & Error Log Details Inspector -->
+  <div id="detail-modal" class="modal-backdrop" hidden>
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="det-title">Alert Details</h3>
+          <p class="muted" id="det-sub" style="margin: 0;"></p>
+        </div>
+        <button type="button" class="btn sm" id="close-detail-btn">✕ Close</button>
+      </div>
+
+      <div class="detail-meta-grid">
+        <div class="meta-box">
+          <span class="meta-label">Error Code</span>
+          <code id="det-code">—</code>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">Service / Module</span>
+          <strong id="det-service">—</strong>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">Severity</span>
+          <span id="det-severity">—</span>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">Current Status</span>
+          <span id="det-status">—</span>
+        </div>
+      </div>
+
+      <label>Diagnostic Summary</label>
+      <div class="summary-box" id="det-description"></div>
+
+      <label>Technical Log / Stack Trace</label>
+      <pre class="log-block" id="det-trace"></pre>
+
+      <div id="det-resolution-wrap" hidden>
+        <label>Recorded Resolution Note</label>
+        <div class="resolution-callout" id="det-resolution-text"></div>
+      </div>
+
+      <div class="modal-actions" style="justify-content: space-between;">
+        <span class="muted" id="det-timestamp" style="font-size: 13px;"></span>
+        <div class="action-btns">
+          <button type="button" class="btn sm warn-btn" id="det-investigate-btn">Mark Investigating</button>
+          <button type="button" class="btn sm ok-btn" id="det-resolve-btn">Resolve Alert...</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Resolve Alert Confirmation Modal (Mandatory Resolution Note & Checkbox) -->
+  <div id="resolve-modal" class="modal-backdrop" hidden>
+    <div class="modal">
+      <h3>Confirm alert resolution</h3>
+      <p class="muted" id="resolve-modal-sub" style="margin-top: 0;"></p>
+
+      <!-- Red warning callout shown specifically when resolving a Critical error -->
+      <div id="critical-resolve-warning" class="critical-alert-box" hidden>
+        <strong>⚠️ Critical System Error Safeguard</strong>
+        <p style="margin: 4px 0 0; font-size: 13px;">
+          Business Rule: Before closing a Critical alert, verify the root cause is fixed or the service has safely fallen back, and record the fix below for the audit trail.
+        </p>
+      </div>
+
+      <label for="resolve-category">Resolution action taken</label>
+      <select id="resolve-category">
+        <option value="Root cause fixed & verified">Root cause fixed &amp; verified</option>
+        <option value="Switched to fallback / sample data mode">Switched to fallback / sample data mode</option>
+        <option value="Rolled back AI model version (#56)">Rolled back AI model version (#56)</option>
+        <option value="Blocked suspicious IP / unauthorized role access">Blocked suspicious IP / unauthorized role access</option>
+        <option value="False positive / transient network timeout">False positive / transient network timeout</option>
+      </select>
+
+      <label for="resolve-note-input">Resolution details <span style="color:var(--bad)">*</span></label>
+      <textarea id="resolve-note-input" rows="3" placeholder="Required (min 10 chars): Describe what fixed this alert or how it was mitigated..."></textarea>
+
+      <label class="checkbox-label" for="resolve-confirm-check">
+        <input type="checkbox" id="resolve-confirm-check" />
+        <span>I confirm that this issue has been verified and is safe to mark as Resolved.</span>
+      </label>
+      <p id="resolve-error" class="error-text" hidden></p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" id="cancel-resolve-btn">Cancel</button>
+        <button type="button" class="btn ok-btn" id="confirm-resolve-btn">Confirm Resolve</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

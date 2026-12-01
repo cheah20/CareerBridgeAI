@@ -1,0 +1,154 @@
+/* CareerBridge look. Keep this top part the same on every page. */
+:root {
+  --bg: #F4F6F9;        /* page background */
+  --card: #FFFFFF;      /* cards */
+  --soft: #F1F4F8;      /* soft boxes, table header */
+  --line: #E1E6ED;      /* borders */
+  --text: #111827;      /* main text */
+  --sub: #4B5563;       /* grey text */
+  --accent: #2F6FDB;    /* links, highlights */
+  --ok: #15803D;        /* good, done */
+  --warn: #B45309;      /* waiting, needs attention */
+  --bad: #B91C1C;       /* errors, rejected */
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Inter", "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.6; }
+a { color: var(--accent); }
+
+/* Layout: menu on the left, page on the right */
+.layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.menu { background: var(--card); border-right: 1px solid var(--line); padding: 20px 14px; }
+.brand { font-weight: 700; font-size: 18px; padding: 0 10px 18px; }
+.menu a { display: block; padding: 9px 12px; border-radius: 10px; color: var(--sub); text-decoration: none; font-weight: 500; }
+.menu a:hover { background: var(--soft); }
+.menu a.active { background: var(--soft); color: var(--text); }
+main { padding: 28px 36px; max-width: 1400px; }
+.page-title { font-size: 30px; font-weight: 700; margin: 0 0 4px; }
+.page-sub { color: var(--sub); margin: 0 0 24px; }
+
+/* Cards and grids */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: 0 1px 2px rgba(17,24,39,.05); }
+.card h2 { font-size: 20px; margin: 0 0 12px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.stack { display: grid; gap: 20px; }
+.number { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.muted { color: var(--sub); font-size: 15px; }
+
+/* Buttons */
+.btn { display: inline-block; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 9px 16px; border-radius: 10px; font: 600 14px inherit; cursor: pointer; }
+.btn:hover { border-color: var(--sub); }
+.btn.primary { background: var(--text); color: #FFFFFF; border-color: var(--text); }
+.btn.danger { color: var(--bad); }
+
+/* Status labels */
+.status { display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.status.ok { color: var(--ok); background: #E7F6EC; }
+.status.warn { color: var(--warn); background: #FDF1E4; }
+.status.bad { color: var(--bad); background: #FDECEC; }
+.status.info { color: var(--accent); background: #E8F0FD; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th { text-align: left; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--sub); background: var(--soft); padding: 10px 12px; }
+td { padding: 12px; border-top: 1px solid var(--line); }
+
+/* Forms */
+label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--card); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.tabs button { border: 0; background: none; padding: 10px 16px; font: 600 15px inherit; color: var(--sub); border-bottom: 3px solid transparent; cursor: pointer; }
+.tabs button.active { color: var(--text); border-bottom-color: var(--text); }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .grid-2, .grid-4 { grid-template-columns: 1fr; }
+}
+
+/* ---- Your own styles below this line ---- */
+/* Explicitly ensure hidden buttons stay hidden (overrides base .btn inline-block) */
+.btn[hidden] { display: none; }
+
+/* Left Menu Active Indicator (Consistent across all Admin pages) */
+.brand { color: var(--accent); border-bottom: 1px solid var(--line); margin-bottom: 12px; padding-bottom: 14px; }
+.menu a { margin-bottom: 4px; transition: all 0.15s ease; }
+.menu a.active { position: relative; background-color: var(--soft); color: var(--accent); font-weight: 700; }
+.menu a.active::before { content: ""; position: absolute; left: 0; top: 15%; height: 70%; width: 4px; background-color: var(--accent); border-radius: 0 4px 4px 0; }
+
+/* Page Header & Privacy Compliance Pill (Keep Export button pinned top-right) */
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+.page-header > div:first-child { flex: 1; min-width: 280px; }
+.header-actions { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
+.privacy-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ok); background: #E7F6EC; border: 1px solid #BBF7D0; padding: 4px 12px; border-radius: 999px; }
+
+/* Analytical Stat Cards */
+.stat-card { display: flex; flex-direction: column; gap: 6px; padding: 20px; }
+.top-reason-val { font-size: 19px; font-weight: 700; line-height: 1.25; color: var(--accent); }
+.kpi-sub { font-size: 12.5px; color: var(--sub); }
+
+/* Chart Header Controls & View Switcher (Keep controls aligned on the right) */
+.chart-toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.chart-toolbar > div:first-child { flex: 1; min-width: 260px; }
+.chart-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
+.chart-controls select { width: auto; min-width: 220px; padding: 8px 12px; font-size: 14px; }
+
+.view-switcher { display: inline-flex; background: var(--soft); border: 1px solid var(--line); padding: 3px; border-radius: 10px; gap: 4px; }
+.view-btn { border: 0; background: transparent; color: var(--sub); padding: 6px 12px; border-radius: 7px; font: 600 13.5px inherit; cursor: pointer; transition: all 0.15s ease; }
+.view-btn:hover { color: var(--text); }
+.view-btn.active { background: var(--accent); color: #FFFFFF; box-shadow: 0 2px 5px rgba(47, 111, 219, 0.25); }
+.btn.sm { padding: 6px 12px; font-size: 13px; }
+
+/* Interactive Reason Legend Chips */
+.legend-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px 14px; background: var(--soft); border-radius: 12px; flex-wrap: wrap; }
+.legend-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.legend-chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 5px 11px; border-radius: 999px; font: 600 12.5px inherit; cursor: pointer; transition: all 0.15s ease; }
+.legend-chip:hover { border-color: var(--sub); }
+.legend-chip.muted-chip { opacity: 0.42; background: transparent; text-decoration: line-through; }
+.legend-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+
+/* SVG Chart Stage & Floating Tooltip */
+.chart-stage { position: relative; width: 100%; min-height: 360px; }
+.chart-canvas-wrap { width: 100%; overflow-x: auto; }
+.chart-canvas-wrap[hidden], .chart-empty-state[hidden], .chart-tooltip[hidden] { display: none; }
+.chart-svg { width: 100%; min-width: 640px; height: 360px; display: block; }
+.chart-bar-rect { transition: opacity 0.15s ease; cursor: pointer; }
+.chart-bar-rect:hover { opacity: 0.85; }
+.chart-point { cursor: pointer; transition: r 0.12s ease; }
+
+.chart-empty-state { border: 1px dashed var(--line); border-radius: 12px; padding: 64px 20px; text-align: center; color: var(--sub); background: var(--soft); }
+
+.chart-tooltip { position: absolute; pointer-events: none; z-index: 30; background: #111827; color: #FFFFFF; padding: 10px 14px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; box-shadow: 0 10px 24px rgba(17, 24, 39, 0.25); min-width: 210px; }
+.tooltip-title { font-weight: 700; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.16); display: flex; justify-content: space-between; gap: 12px; }
+.tooltip-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tooltip-label { display: inline-flex; align-items: center; gap: 6px; color: #E5E7EB; }
+
+/* Bottom 2-Column Analytics Grid */
+.analytics-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: start; }
+.card-head-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+
+/* Horizontal Ranked Share Bars */
+.share-bars-list { display: flex; flex-direction: column; gap: 14px; }
+.share-item { display: flex; flex-direction: column; gap: 5px; }
+.share-item-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; }
+.share-item-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); }
+.share-item-val { font-weight: 700; color: var(--text); white-space: nowrap; }
+.share-track { width: 100%; height: 10px; background: var(--soft); border-radius: 999px; overflow: hidden; }
+.share-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+
+/* Compact Aggregated Monthly Matrix Table */
+.table-wrap { overflow-x: auto; }
+.matrix-table { font-size: 13.5px; }
+.matrix-table th, .matrix-table td { padding: 9px 10px; text-align: right; white-space: nowrap; }
+.matrix-table th:first-child, .matrix-table td:first-child { text-align: left; white-space: normal; font-weight: 600; }
+.matrix-table tfoot td { font-weight: 700; background: var(--soft); border-top: 2px solid var(--line); }
+
+/* Automated Insight Callout Box */
+.insight-callout { margin-top: 16px; padding: 12px 14px; background: #E8F0FD; border-left: 4px solid var(--accent); border-radius: 8px; font-size: 13.5px; color: #1E3A8A; }
+
+@media (max-width: 1050px) {
+  .analytics-grid { grid-template-columns: 1fr; }
+}

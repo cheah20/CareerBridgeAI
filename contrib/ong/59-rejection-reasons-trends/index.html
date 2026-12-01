@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareerBridge – Rejection Reasons Trends</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="layout">
+    <!-- Left navigation menu for Admin role -->
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../31-admin-dashboard/index.html">Dashboard</a>
+      <a href="../32-users-and-roles/index.html">Users &amp; Roles</a>
+      <a href="../54-company-verification/index.html">Company Verification</a>
+      <a href="../55-job-review/index.html">Job Review</a>
+      <a href="../56-ai-models-and-datasets/index.html">AI Models &amp; Datasets</a>
+      <a href="../57-alerts-and-errors/index.html">Alerts &amp; Errors</a>
+      <a href="../58-bug-reports/index.html">Bug Reports</a>
+      <a href="../59-rejection-reasons-trends/index.html" class="active">Rejection Trends</a>
+    </nav>
+
+    <!-- Main Content for Task #59: Rejection Reasons Trends (Pure Analytics Dashboard) -->
+    <main>
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Rejection reasons trends</h1>
+          <p class="page-sub" style="margin-bottom: 6px;">Monthly aggregated counts of fixed rejection reasons selected by recruiters. Strictly anonymized — no applicant or recruiter names are stored or displayed.</p>
+          <span class="privacy-badge" id="privacy-status-badge">🔒 Privacy Verified: Aggregated Counts Only (0 Names / 0 PII)</span>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" id="export-csv-btn" class="btn primary">⬇ Export Anonymized CSV</button>
+        </div>
+      </div>
+
+      <!-- Top 4 Analytical Insight Summary Cards -->
+      <div class="grid-4" style="margin-top: 20px;">
+        <div class="card stat-card">
+          <div class="muted">Total Rejections</div>
+          <div class="number" id="kpi-total">0</div>
+          <div class="kpi-sub" id="kpi-period-label">Across selected months</div>
+        </div>
+
+        <div class="card stat-card">
+          <div class="muted">Top Rejection Reason</div>
+          <div class="top-reason-val" id="kpi-top-reason">—</div>
+          <div class="kpi-sub" id="kpi-top-share">0% of all rejections</div>
+        </div>
+
+        <div class="card stat-card">
+          <div class="muted">Latest Month Change</div>
+          <div class="number" id="kpi-mom-delta">—</div>
+          <div class="kpi-sub" id="kpi-mom-sub">Month-over-month volume</div>
+        </div>
+
+        <div class="card stat-card">
+          <div class="muted">Fastest Improving Issue</div>
+          <div class="top-reason-val" id="kpi-improving" style="color: var(--ok);">—</div>
+          <div class="kpi-sub" id="kpi-improving-sub">Largest drop across period</div>
+        </div>
+      </div>
+
+      <!-- Main Interactive Monthly Chart Card -->
+      <section class="card" style="margin-top: 24px;">
+        <div class="chart-toolbar">
+          <div>
+            <h2 style="margin: 0;">Monthly rejection counts by fixed reason</h2>
+            <p class="muted" style="margin: 2px 0 0; font-size: 13.5px;">Hover over bars or data points to inspect exact monthly counts. Click legend pills below to show/hide specific reasons.</p>
+          </div>
+
+          <div class="chart-controls">
+            <!-- Chart Type Switcher: Stacked Bar vs Multi-Line Trend -->
+            <div class="view-switcher" role="group" aria-label="Switch chart type">
+              <button type="button" id="chart-bar-btn" class="view-btn active">📊 Stacked Bar</button>
+              <button type="button" id="chart-line-btn" class="view-btn">📈 Line Trend</button>
+            </div>
+
+            <!-- Time Range Selector -->
+            <select id="range-select" title="Select Time Range">
+              <option value="6" selected>Last 6 Months (Jun – Nov 2026)</option>
+              <option value="3">Last 3 Months (Sep – Nov 2026)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Interactive Legend Filter Chips (Toggle reasons on/off) -->
+        <div class="legend-bar">
+          <div id="legend-chips" class="legend-chips"></div>
+          <button type="button" id="reset-reasons-btn" class="btn sm" hidden>Reset All Reasons</button>
+        </div>
+
+        <!-- Chart Container + Floating Hover Tooltip -->
+        <div class="chart-stage" id="chart-stage">
+          <div id="chart-canvas-wrap" class="chart-canvas-wrap"></div>
+          <div id="chart-empty-state" class="chart-empty-state" hidden>
+            <p style="margin: 0 0 10px; font-weight: 600;">No rejection reasons selected.</p>
+            <button type="button" class="btn sm primary" id="empty-reset-btn">Show All 6 Fixed Reasons</button>
+          </div>
+          <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+        </div>
+
+        <!-- Feedback / Validation Banner -->
+        <p id="message" class="muted" style="margin: 14px 0 0; font-size: 14px;"></p>
+      </section>
+
+      <!-- Bottom 2-Column Analytical Breakdown: Ranked Share Bars + Aggregated Monthly Matrix -->
+      <div class="analytics-grid" style="margin-top: 24px;">
+        <!-- Left Card: Ranked Horizontal Breakdown by Fixed Reason -->
+        <section class="card">
+          <div class="card-head-row">
+            <h2 style="margin: 0;">Reason share breakdown</h2>
+            <span class="status info" id="share-total-pill">0 total</span>
+          </div>
+          <p class="muted" style="margin: 0 0 16px; font-size: 13.5px;">Ranked from most frequently selected to least frequently selected across the active date range.</p>
+          <div id="share-bars-list" class="share-bars-list">
+            <!-- Horizontal bars rendered by script.js -->
+          </div>
+        </section>
+
+        <!-- Right Card: Compact Numeric Monthly Matrix (Strictly Aggregated Numbers, Zero Names) -->
+        <section class="card">
+          <div class="card-head-row">
+            <h2 style="margin: 0;">Monthly count matrix</h2>
+            <span class="status ok">No Names / Anonymous</span>
+          </div>
+          <p class="muted" style="margin: 0 0 14px; font-size: 13.5px;">Exact number of times each standardized recruiter reason was selected per month.</p>
+
+          <div class="table-wrap">
+            <table class="matrix-table">
+              <thead id="matrix-thead"></thead>
+              <tbody id="matrix-tbody"></tbody>
+              <tfoot id="matrix-tfoot"></tfoot>
+            </table>
+          </div>
+
+          <div class="insight-callout" id="auto-insight-box"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

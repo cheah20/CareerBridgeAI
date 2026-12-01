@@ -1,0 +1,230 @@
+{
+  "dataset": "10 Full-Page Synthetic Zero-PII PDF Resumes for Resume X-ray (generate_dataset.py)",
+  "summary": {
+    "total_pdfs": 10,
+    "clean_pdfs": 5,
+    "complex_pdfs": 5,
+    "pdfs_with_headshot": 10,
+    "evaluation": "Full 10-resume evaluation (Rules direct; Random Forest via 5-fold Stratified CV)"
+  },
+  "results": {
+    "Rule-Based Heuristics": {
+      "accuracy": 0.8,
+      "precision": 0.7142857142857143,
+      "recall": 1.0,
+      "f1": 0.8333333333333334
+    },
+    "Random Forest (5-Fold CV)": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "best_method_by_f1": "Random Forest (5-Fold CV)",
+  "top_features": [
+    {
+      "feature": "multi_word_split_ratio",
+      "importance": 0.1636
+    },
+    {
+      "feature": "x0_start_std",
+      "importance": 0.1501
+    },
+    {
+      "feature": "avg_right_seg_chars",
+      "importance": 0.148
+    },
+    {
+      "feature": "max_right_seg_chars",
+      "importance": 0.1399
+    },
+    {
+      "feature": "wide_gap_line_ratio",
+      "importance": 0.132
+    },
+    {
+      "feature": "num_rects",
+      "importance": 0.1252
+    },
+    {
+      "feature": "font_size_std",
+      "importance": 0.0581
+    },
+    {
+      "feature": "word_count",
+      "importance": 0.0467
+    }
+  ],
+  "xray_reports": [
+    {
+      "file": "resume_01_clean_classic.pdf",
+      "subtype": "clean_classic",
+      "expected": "clean",
+      "rule_pred": "clean",
+      "rf_cv_pred": "clean",
+      "xray_issues": [
+        "ats_friendly"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 264,
+      "wide_gap_ratio": 0.0,
+      "multi_word_split_ratio": 0.0
+    },
+    {
+      "file": "resume_02_clean_right_dates.pdf",
+      "subtype": "clean_right_dates",
+      "expected": "clean",
+      "rule_pred": "complex",
+      "rf_cv_pred": "clean",
+      "xray_issues": [
+        "ats_friendly"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 268,
+      "wide_gap_ratio": 0.1579,
+      "multi_word_split_ratio": 0.0
+    },
+    {
+      "file": "resume_03_clean_right_dates_compact.pdf",
+      "subtype": "clean_right_dates_compact",
+      "expected": "clean",
+      "rule_pred": "complex",
+      "rf_cv_pred": "clean",
+      "xray_issues": [
+        "ats_friendly"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 223,
+      "wide_gap_ratio": 0.1875,
+      "multi_word_split_ratio": 0.0
+    },
+    {
+      "file": "resume_04_clean_executive_serif.pdf",
+      "subtype": "clean_executive_serif",
+      "expected": "clean",
+      "rule_pred": "clean",
+      "rf_cv_pred": "clean",
+      "xray_issues": [
+        "ats_friendly"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 265,
+      "wide_gap_ratio": 0.0,
+      "multi_word_split_ratio": 0.0
+    },
+    {
+      "file": "resume_05_clean_modern_indigo.pdf",
+      "subtype": "clean_modern_indigo",
+      "expected": "clean",
+      "rule_pred": "clean",
+      "rf_cv_pred": "clean",
+      "xray_issues": [
+        "ats_friendly"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 263,
+      "wide_gap_ratio": 0.0,
+      "multi_word_split_ratio": 0.0
+    },
+    {
+      "file": "resume_06_complex_left_sidebar.pdf",
+      "subtype": "complex_left_sidebar",
+      "expected": "complex",
+      "rule_pred": "complex",
+      "rf_cv_pred": "complex",
+      "xray_issues": [
+        "two_column_sidebar"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 246,
+      "wide_gap_ratio": 0.18,
+      "multi_word_split_ratio": 0.02
+    },
+    {
+      "file": "resume_07_complex_right_sidebar.pdf",
+      "subtype": "complex_right_sidebar",
+      "expected": "complex",
+      "rule_pred": "complex",
+      "rf_cv_pred": "complex",
+      "xray_issues": [
+        "two_column_sidebar"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 243,
+      "wide_gap_ratio": 0.3125,
+      "multi_word_split_ratio": 0.0417
+    },
+    {
+      "file": "resume_08_complex_borderless_two_col.pdf",
+      "subtype": "complex_borderless_two_col",
+      "expected": "complex",
+      "rule_pred": "complex",
+      "rf_cv_pred": "complex",
+      "xray_issues": [
+        "two_column"
+      ],
+      "tables": 0,
+      "images": 1,
+      "words": 232,
+      "wide_gap_ratio": 0.4211,
+      "multi_word_split_ratio": 0.3158
+    },
+    {
+      "file": "resume_09_complex_table_grid.pdf",
+      "subtype": "complex_table_grid",
+      "expected": "complex",
+      "rule_pred": "complex",
+      "rf_cv_pred": "complex",
+      "xray_issues": [
+        "table(1)",
+        "two_column_sidebar"
+      ],
+      "tables": 1,
+      "images": 1,
+      "words": 220,
+      "wide_gap_ratio": 0.3333,
+      "multi_word_split_ratio": 0.0606
+    },
+    {
+      "file": "resume_10_complex_cards_table.pdf",
+      "subtype": "complex_cards_table",
+      "expected": "complex",
+      "rule_pred": "complex",
+      "rf_cv_pred": "complex",
+      "xray_issues": [
+        "table(1)",
+        "two_column"
+      ],
+      "tables": 1,
+      "images": 1,
+      "words": 192,
+      "wide_gap_ratio": 0.72,
+      "multi_word_split_ratio": 0.6
+    }
+  ],
+  "sample_mistakes": {
+    "Rule-Based Heuristics": [
+      {
+        "file": "resume_02_clean_right_dates.pdf",
+        "subtype": "clean_right_dates",
+        "expected": "clean",
+        "got": "complex"
+      },
+      {
+        "file": "resume_03_clean_right_dates_compact.pdf",
+        "subtype": "clean_right_dates_compact",
+        "expected": "clean",
+        "got": "complex"
+      }
+    ],
+    "Random Forest (5-Fold CV)": []
+  }
+}
