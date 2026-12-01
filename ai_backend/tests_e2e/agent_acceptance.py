@@ -19,7 +19,7 @@ from unittest.mock import patch
 import httpx
 
 PREFIX = "/testing/agents"
-TIMEOUT_TEST = "tests/test_agents.py::test_a_tool_that_hangs_times_out_retries_once_then_hands_over"
+TIMEOUT_TEST = "tests/test_agent_runs.py::test_a_tool_that_hangs_times_out_retries_once_then_hands_over"
 SCENARIOS = {
     "AT-01": "Apply once", "AT-02": "Duplicate event", "AT-03": "Two resumes",
     "AT-04": "Leave and return", "AT-05": "Blurry image", "AT-06": "Candidate evidence",
