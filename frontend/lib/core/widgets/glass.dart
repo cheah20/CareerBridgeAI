@@ -187,24 +187,25 @@ class _GlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: color,
+    return Material(
+      color: color,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: edge),
+        side: BorderSide(color: edge),
       ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        // Light catching the top rim of the glass.
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [highlight.withValues(alpha: highlight.a * 0.35), highlight.withValues(alpha: 0)],
-          stops: const [0, 0.08],
+      child: Container(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [highlight.withValues(alpha: highlight.a * 0.35), highlight.withValues(alpha: 0)],
+            stops: const [0, 0.08],
+          ),
         ),
+        padding: padding,
+        child: child,
       ),
-      padding: padding,
-      child: child,
     );
   }
 }

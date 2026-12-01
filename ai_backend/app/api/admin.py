@@ -1,14 +1,18 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
 from app.agents import admin_patrol
+from app.api.seeker import signed_in_seeker
 from app.core.security import get_current_user, require_role
 from app.db import admin_store
 from app.db import supabase as db
 from app.ml import registry
+from app.services.rejection import ADVICE
+from app.schemas.jobs import ReviewList
 from app.schemas.user import CurrentUser, UserRole
 
 Admin = Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]
@@ -56,13 +60,30 @@ class EmailSettings(Input):
 Version = Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
 
 
+class AdminUser(BaseModel):
+    id: UUID
+    full_name: str | None = None
+    role: UserRole
+    account_status: str
+    deletion_requested_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+class DeletionRequest(BaseModel):
+    id: UUID
+    full_name: str | None = None
+    account_status: str
+    deletion_requested_at: datetime
+    disable_after: datetime
+
+
 @router.get("/admin/dashboard")
 def dashboard(user: Admin):
     result = admin_store.read(user.id, "stats")
     return {**result, "ai_usage": admin_store.usage_this_month()}
 
 
-@router.get("/admin/users")
+@router.get("/admin/users", response_model=list[AdminUser])
 def users(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "users", limit, offset)
 
@@ -105,7 +126,7 @@ def edit_rule(rule: UUID, body: RuleEdit, user: Admin):
                   expiry=body.expires_at.isoformat() if body.expires_at else None)
 
 
-@router.get("/admin/reviews")
+@router.get("/admin/reviews", response_model=ReviewList)
 def reviews(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "reviews", limit, offset)
 
@@ -115,7 +136,7 @@ def audit(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query
     return admin_store.read(user.id, "audit", limit, offset)
 
 
-@router.get("/admin/deletion-requests")
+@router.get("/admin/deletion-requests", response_model=list[DeletionRequest])
 def deletions(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "deletions", limit, offset)
 
@@ -226,3 +247,83 @@ def agent_traces(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int 
 @router.get("/admin/agent-traces/{run}")
 def agent_trace(run: UUID, user: Admin):
     return db.rpc("read_admin_agent_traces", actor=str(user.id), selected=str(run), page_size=50, page_offset=0)
+
+
+class JobHelperSettings(Input):
+    job_helper: StrictBool
+    helper_drafts: StrictBool
+    digest_email: StrictBool
+
+
+@router.get("/seeker/job-helper", dependencies=[Depends(signed_in_seeker)])
+def job_helper_settings(user: Seeker):
+    return db.one("user_agent_settings", user_id=db.eq(user.id),
+                  select="job_helper,helper_drafts,digest_email") or {
+                      "job_helper": False, "helper_drafts": False, "digest_email": False}
+
+
+@router.put("/seeker/job-helper", dependencies=[Depends(signed_in_seeker)])
+def set_job_helper(body: JobHelperSettings, user: Seeker):
+    result = db.rpc("set_job_helper_settings", actor=str(user.id), helper=body.job_helper,
+                    drafts=body.helper_drafts, digest_email=body.digest_email)
+    return {key: result[key] for key in ("job_helper", "helper_drafts", "digest_email")}
+
+
+@router.get("/seeker/drafts")
+def helper_drafts(user: Seeker):
+    return db.rpc("read_helper_drafts", actor=str(user.id), dismiss=None)
+
+
+@router.post("/seeker/drafts/{draft}/dismiss")
+def dismiss_draft(draft: UUID, user: Seeker):
+    try:
+        return db.rpc("read_helper_drafts", actor=str(user.id), dismiss=str(draft))
+    except db.Refused as exc:
+        if exc.code == "draft_missing":
+            raise HTTPException(404, "Draft not found.") from None
+        raise
+
+
+class HelperPreference(Input):
+    skill: str = Field(min_length=1, max_length=100)
+    expected_version: int = Field(ge=1)
+    confirmed: StrictBool
+
+
+@router.get("/seeker/today", dependencies=[Depends(signed_in_seeker)])
+def helper_today(user: Seeker):
+    result = db.rpc("read_helper_today", actor=str(user.id))
+    result["advice"] = [{"id": row["id"], "rejection_advice": ADVICE.get(row["reason"])}
+                        for row in result["advice"]]
+    return result
+
+
+@router.post("/seeker/helper-preferences", dependencies=[Depends(signed_in_seeker)])
+def helper_preference(body: HelperPreference, user: Seeker):
+    if not body.confirmed:
+        raise HTTPException(400, "Confirm the preference change before saving it.")
+    try:
+        return db.rpc("edit_helper_preference", actor=str(user.id), skill=body.skill,
+                      expected_version=body.expected_version, confirmed=body.confirmed)
+    except db.Refused as exc:
+        if exc.code == "stale_profile":
+            raise HTTPException(409, "Your preferences changed. Review them before trying again.") from exc
+        raise
+
+
+@router.post("/seeker/helper-preferences/{edit}/undo", dependencies=[Depends(signed_in_seeker)])
+def undo_helper_preference(edit: UUID, user: Seeker):
+    try:
+        return db.rpc("undo_helper_preference", actor=str(user.id), edit=str(edit))
+    except db.Refused as exc:
+        if exc.code == "edit_missing":
+            raise HTTPException(404, "This preference change is unavailable.") from exc
+        if exc.code == "stale_profile":
+            raise HTTPException(409, "Your preferences changed. Review them before trying again.") from exc
+        raise
+
+
+@router.get("/admin/helper-oversight")
+def helper_oversight(user: Admin):
+    result = db.rpc("helper_oversight", actor=str(user.id))
+    return {**result, "usage": admin_store.usage_this_month()}

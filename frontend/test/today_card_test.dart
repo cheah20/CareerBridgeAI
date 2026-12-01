@@ -1,0 +1,186 @@
+import 'dart:convert';
+
+import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
+import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/features/seeker/today_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  Map<String, dynamic> content({bool loaded = false}) => {
+    'marker': 'Prepared automatically',
+    'suggestions': loaded
+        ? [
+            {
+              'title': 'Synthetic engineer',
+              'reason': {
+                'shared_skills': ['python'],
+                'missing_skills': ['sql'],
+                'coverage': 50,
+              },
+            },
+          ]
+        : [],
+    'drafts': loaded
+        ? [
+            {'title': 'Synthetic engineer'},
+          ]
+        : [],
+    'steps': loaded
+        ? [
+            {'task': 'Practise a short example'},
+          ]
+        : [],
+    'updates': loaded
+        ? [
+            {'status': 'under_review'},
+          ]
+        : [],
+    'advice': loaded
+        ? [
+            {'rejection_advice': 'Keep an example you are proud of.'},
+          ]
+        : [],
+    'preferences': {'version': 1, 'ignored_skill_gaps': <String>[]},
+  };
+
+  Future<void> mount(
+    WidgetTester tester,
+    Future<http.Response> Function(http.Request) respond,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = SeekerApi(
+      MockClient(respond),
+      () => const String.fromEnvironment('TEST_ACCESS_TOKEN'),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [seekerApiProvider.overrideWithValue(api)],
+        child: MaterialApp(
+          theme: ThemeData(extensions: const [GlassTokens.paper]),
+          home: const Scaffold(body: SingleChildScrollView(child: TodayCard())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('empty today is kind and has no preference action', (
+    tester,
+  ) async {
+    await mount(tester, (request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/seeker/today');
+      return http.Response(jsonEncode(content()), 200);
+    });
+    expect(find.text('Today'), findsOneWidget);
+    expect(
+      find.text('Nothing needs your attention today. Go at your own pace.'),
+      findsOneWidget,
+    );
+    expect(find.text('Not for me'), findsNothing);
+  });
+
+  testWidgets('loaded today gives reasons and all preparation types', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      (_) async => http.Response(jsonEncode(content(loaded: true)), 200),
+    );
+    expect(find.text('Synthetic engineer'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Shared skills: python. Missing skills: sql. Coverage: 50%.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Draft ready:'), findsOneWidget);
+    expect(find.textContaining('Step due:'), findsOneWidget);
+    expect(find.text('Application update: under review.'), findsOneWidget);
+    expect(find.text('Keep an example you are proud of.'), findsOneWidget);
+    expect(find.text('Prepared automatically'), findsOneWidget);
+  });
+
+  testWidgets('error retries without inventing an empty summary', (
+    tester,
+  ) async {
+    var fail = true;
+    await mount(
+      tester,
+      (_) async => fail
+          ? http.Response('{}', 503)
+          : http.Response(jsonEncode(content()), 200),
+    );
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.textContaining('Nothing needs your attention'), findsNothing);
+    fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nothing needs your attention'), findsOneWidget);
+  });
+
+  testWidgets('preview and cancel never save; confirm and undo are explicit', (
+    tester,
+  ) async {
+    final writes = <String>[];
+    var preferences = <String>[];
+    var version = 1;
+    await mount(tester, (request) async {
+      if (request.method == 'GET') {
+        final data = content(loaded: true);
+        data['preferences'] = {
+          'version': version,
+          'ignored_skill_gaps': preferences,
+        };
+        return http.Response(jsonEncode(data), 200);
+      }
+      writes.add(request.url.path);
+      if (request.url.path == '/seeker/helper-preferences') {
+        expect(jsonDecode(request.body), {
+          'skill': 'sql',
+          'expected_version': 1,
+          'confirmed': true,
+        });
+        preferences = ['sql'];
+        version = 2;
+        return http.Response(
+          jsonEncode({'id': 'saved-edit', 'version': version}),
+          200,
+        );
+      }
+      expect(request.url.path, '/seeker/helper-preferences/saved-edit/undo');
+      preferences = [];
+      version = 3;
+      return http.Response(
+        jsonEncode({'version': version, 'ignored_skill_gaps': preferences}),
+        200,
+      );
+    });
+    await tester.tap(find.text('Not for me'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    expect(find.text('Review your preference'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Not for me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm preference'));
+    await tester.pumpAndSettle();
+    expect(writes, ['/seeker/helper-preferences']);
+    expect(find.text('Acknowledged skill gaps: sql'), findsOneWidget);
+    expect(find.text('Synthetic engineer'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(writes.length, 2);
+    expect(find.text('Acknowledged skill gaps: sql'), findsNothing);
+    expect(find.text('Your previous preference was restored.'), findsOneWidget);
+    expect(find.text('Synthetic engineer'), findsOneWidget);
+  });
+}

@@ -1,12 +1,20 @@
 """Where datasets and models live, plus friendly names for career categories."""
 
 from pathlib import Path
+import os
 
 from app.core.config import BACKEND_DIR
 
 DATA_DIR = BACKEND_DIR / "data"
 MODELS_DIR = BACKEND_DIR / "models"
 REGISTRY_FILE = MODELS_DIR / "registry.json"
+
+if os.environ.get("DEMO_MODE"):
+    from app.demo.runtime import configuration
+    _state, _configuration = configuration()
+    DATA_DIR = _state / "runtime"
+    MODELS_DIR = _state / "models"
+    REGISTRY_FILE = MODELS_DIR / "registry.json"
 
 KAGGLE_V1 = {
     "name": "kaggle-resume-dataset-v1",

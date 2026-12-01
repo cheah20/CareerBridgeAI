@@ -152,7 +152,11 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     SceneBlob(Rect.fromLTWH(0.50, 0.40, 0.70, 0.80), Color(0xA60D4F6E)),
   ];
 
-  static GlassTokens of(BuildContext context) => Theme.of(context).extension<GlassTokens>()!;
+  static GlassTokens of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<GlassTokens>() ??
+        (theme.brightness == Brightness.dark ? night : paper);
+  }
 
   @override
   GlassTokens copyWith() => this;

@@ -3,12 +3,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, agents, agents_demo, health, home, internal, jobs, seeker, testing, users
-from app.core.trace import TraceMiddleware
 from app.core.config import get_settings
-from app.core.errors import register_error_handlers
 
 settings = get_settings()
+
+from app.api import admin, agents, agents_demo, health, home, internal, jobs, seeker, testing, users
+from app.core.trace import TraceMiddleware
+from app.core.errors import register_error_handlers
 
 app = FastAPI(
     title=settings.app_name,

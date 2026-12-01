@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/admin/account_controls.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
@@ -27,6 +28,7 @@ Future<void> showPage(
   Widget page,
   MockClient client, {
   UserRole role = UserRole.admin,
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = const Size(1440, 1400);
   tester.view.devicePixelRatio = 1;
@@ -43,7 +45,12 @@ Future<void> showPage(
         ),
       ],
       child: MaterialApp(
-        theme: ThemeData(extensions: const [GlassTokens.paper]),
+        theme: buildAppTheme(GlassTokens.paper),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: Scaffold(body: SingleChildScrollView(child: page)),
       ),
     ),
@@ -52,19 +59,316 @@ Future<void> showPage(
 }
 
 void main() {
+  testWidgets(
+    'Admin traces support enlarged text without inventing a model marker',
+    (tester) async {
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'trace'),
+        MockClient((request) async {
+          expectSync(request.url.path, '/admin/agent-traces');
+          expectSync(request.method, 'GET');
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'recorded-run',
+                'kind': 'career_coach',
+                'status': 'paused_for_approval',
+                'receipt_marker': 'Prepared automatically',
+              },
+            ]),
+            200,
+          );
+        }),
+        textScale: 2,
+      );
+      expect(find.text('Prepared automatically'), findsOneWidget);
+      expect(find.text('AI-assisted preparation'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('overview keeps missing patrol separate and refresh only reads', (
+    tester,
+  ) async {
+    final methods = <String>[];
+    var fail = false;
+    final client = MockClient((request) async {
+      methods.add(request.method);
+      expectSync(request.method, 'GET');
+      if (fail || request.url.path == '/admin/patrol') {
+        return http.Response('{}', 503);
+      }
+      final Object response = switch (request.url.path) {
+        '/admin/dashboard' => {'pending_companies': 2, 'pending_jobs': 1},
+        '/admin/agent-traces' => <Object>[],
+        '/admin/standing-rules' => [
+          {
+            'version': 4,
+            'scope': 'failed',
+            'enabled': true,
+            'expires_at': '2000-01-01T00:00:00Z',
+            'allowed_action_ids': ['expired permission'],
+          },
+          {
+            'version': 5,
+            'scope': 'failed',
+            'enabled': true,
+            'expires_at': '2099-01-01T00:00:00Z',
+            'allowed_action_ids': ['current permission'],
+          },
+        ],
+        '/admin/models' => {'deployed': null, 'versions': <Object>[]},
+        _ => throw StateError('Unexpected read'),
+      };
+      return http.Response(jsonEncode(response), 200);
+    });
+    await showPage(tester, const AdminWorkspace(page: 'overview'), client);
+    expect(find.text('What needs attention?'), findsOneWidget);
+    expect(find.text('Company checks: 2'), findsOneWidget);
+    expect(find.textContaining('expired permission'), findsNothing);
+    expect(find.textContaining('current permission'), findsOneWidget);
+    expect(find.text('Live version: Model unavailable'), findsOneWidget);
+    expect(find.text('AI-assisted preparation'), findsNothing);
+    expect(find.textContaining('Source unavailable.'), findsWidgets);
+    fail = true;
+    await tester.tap(find.text('Refresh or retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Company checks: 2'), findsOneWidget);
+    expect(find.textContaining('Not refreshed.'), findsWidgets);
+    expect(find.textContaining('current permission'), findsNothing);
+    expect(methods.every((method) => method == 'GET'), isTrue);
+  });
+
+  testWidgets('monitoring never treats unavailable usage as zero', (
+    tester,
+  ) async {
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'monitoring'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        final Object response = request.url.path == '/admin/patrol'
+            ? {'last_pass': null, 'disposable': true}
+            : {
+                'pending_companies': 0,
+                'pending_jobs': 0,
+                'ai_usage': {'available': false, 'month': '2026-11'},
+              };
+        return http.Response(jsonEncode(response), 200);
+      }),
+    );
+    expect(find.text('Company checks: 0'), findsOneWidget);
+    expect(find.text('Usage unavailable'), findsOneWidget);
+    expect(find.text('Patrol findings unavailable.'), findsOneWidget);
+    expect(find.textContaining('Requests: 0'), findsNothing);
+    expect(find.textContaining('session:'), findsNothing);
+  });
+
+  for (final page in [
+    'overview',
+    'monitoring',
+    'standing-rules',
+    'models',
+    'bug-reports',
+  ]) {
+    testWidgets('non-admin cannot read $page', (tester) async {
+      await showPage(
+        tester,
+        AdminWorkspace(page: page),
+        MockClient((request) async {
+          throw StateError('Non-admin must never request Admin data');
+        }),
+        role: UserRole.jobSeeker,
+      );
+      expect(find.text('You do not have access to this page.'), findsOneWidget);
+    });
+  }
+
+  for (final page in ['users', 'deletion-requests']) {
+    testWidgets('$page displays the account name', (tester) async {
+      await showPage(
+        tester,
+        AdminWorkspace(page: page),
+        MockClient((request) async {
+          expectSync(request.url.path, '/admin/$page');
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'account',
+                'full_name': 'Synthetic Rowan',
+                'role': 'job_seeker',
+                'account_status': 'active',
+              },
+            ]),
+            200,
+          );
+        }),
+      );
+      expect(find.text('Synthetic Rowan'), findsOneWidget);
+    });
+  }
+  testWidgets(
+    'help report dates use shared formatting and refresh is in the header',
+    (tester) async {
+      const timestamp = '2026-11-13T15:03:02.995033+08:00';
+      await showPage(
+        tester,
+        const AccountControls(page: 'support'),
+        MockClient((request) async {
+          expectSync(request.url.path, '/bug-reports');
+          return http.Response(
+            jsonEncode([
+              {
+                'description': 'Synthetic report',
+                'created_at': timestamp,
+                'status': 'open',
+              },
+            ]),
+            200,
+          );
+        }),
+      );
+      expect(find.textContaining(timestamp), findsNothing);
+      expect(find.textContaining('13 Nov 2026'), findsOneWidget);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Refresh or retry'),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.text('Refresh or retry')).dy,
+        lessThan(tester.getTopLeft(find.text('Synthetic report')).dy),
+      );
+    },
+  );
+
+  testWidgets('review navigation selects only the requested current record', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      expectSync(request.url.path, '/admin/companies');
+      expectSync(request.method, 'GET');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'wanted',
+            'name': 'Selected company',
+            'verification_status': 'pending',
+          },
+          {
+            'id': 'other',
+            'name': 'Other company',
+            'verification_status': 'pending',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'companies', recordId: 'wanted'),
+      client,
+    );
+    expect(find.text('Selected company'), findsOneWidget);
+    expect(find.textContaining('Other company'), findsNothing);
+    expect(find.text('Verify company'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(TextButton, 'Reference'));
+    await tester.pumpAndSettle();
+    expect(find.text('Record reference'), findsOneWidget);
+    expect(find.text('wanted'), findsOneWidget);
+    expect(find.text('other'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'review list names records and keeps unavailable relations without decision buttons',
+    (tester) async {
+      final client = MockClient((request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/reviews');
+        return http.Response(
+          jsonEncode({
+            'companies': [
+              {
+                'id': 'company',
+                'company_name': 'Synthetic Birch',
+                'verification_status': 'pending',
+                'created_at': null,
+              },
+            ],
+            'jobs': [
+              {
+                'id': 'job',
+                'job_title': 'Analyst',
+                'company_name': 'Company unavailable',
+                'status': 'unknown',
+                'created_at': 'invalid',
+              },
+            ],
+            'incidents': [
+              {'id': 'notice', 'rule_version': 3, 'created_at': null},
+            ],
+          }),
+          200,
+        );
+      });
+      await showPage(tester, const AdminWorkspace(page: 'reviews'), client);
+      expect(find.text('Review list'), findsOneWidget);
+      expect(find.text('Synthetic Birch'), findsOneWidget);
+      expect(find.text('Analyst'), findsOneWidget);
+      expect(find.text('Company unavailable'), findsOneWidget);
+      expect(find.text('Status unavailable'), findsOneWidget);
+      expect(find.text('Submitted: Date unavailable'), findsOneWidget);
+      expect(find.text('Review job'), findsOneWidget);
+      expect(find.text('Approve job'), findsNothing);
+      expect(find.text('Verify company'), findsNothing);
+    },
+  );
+
   testWidgets('dashboard reads saved totals without sample fallback', (
     tester,
   ) async {
     final reads = <String>[];
     final client = MockClient((request) async {
       reads.add(request.url.path);
-      expect(request.method, 'GET');
-      expect(request.url.path, '/admin/dashboard');
-      return http.Response(jsonEncode({'users': 7, 'pending_jobs': 2}), 200);
+      expectSync(request.method, 'GET');
+      if (request.url.path == '/admin/helper-oversight') {
+        return http.Response(
+          jsonEncode({
+            'queued': {'scout': 4},
+            'failed': 1,
+            'drafts': 2,
+            'digests': 3,
+            'usage': {
+              'available': true,
+              'requests': 5,
+              'prompt_tokens': 60,
+              'completion_tokens': 20,
+            },
+          }),
+          200,
+        );
+      }
+      final Object result = switch (request.url.path) {
+        '/admin/dashboard' => {'pending_companies': 1, 'pending_jobs': 2},
+        '/admin/patrol' => {'last_pass': null},
+        '/admin/agent-traces' || '/admin/standing-rules' => <Object>[],
+        '/admin/models' => {'deployed': null, 'versions': <Object>[]},
+        _ => throw StateError('Unexpected read'),
+      };
+      return http.Response(jsonEncode(result), 200);
     });
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
-    expect(reads, ['/admin/dashboard']);
-    expect(find.text('users: 7'), findsOneWidget);
+    expect(reads, containsAll(['/admin/dashboard', '/admin/helper-oversight']));
+    expect(reads.length, 6);
+    expect(find.text('Scout: 4 waiting'), findsOneWidget);
+    expect(find.text('Failed in the last day: 1'), findsOneWidget);
+    expect(find.text('Drafts prepared in the last day: 2'), findsOneWidget);
+    expect(find.text('Summaries prepared in the last day: 3'), findsOneWidget);
+    expect(find.text('Input tokens: 60'), findsOneWidget);
+    expect(find.text('Job reviews: 2'), findsOneWidget);
+    expect(find.textContaining('users:'), findsNothing);
     expect(find.text('Sample data'), findsNothing);
   });
 
@@ -83,8 +387,8 @@ void main() {
           200,
         );
       }
-      expect(request.url.path, '/admin/companies/company/proof');
-      expect(request.headers['Authorization'], isNotNull);
+      expectSync(request.url.path, '/admin/companies/company/proof');
+      expectSync(request.headers['Authorization'], isNotNull);
       return refused
           ? http.Response('{}', 403)
           : http.Response(
@@ -146,10 +450,10 @@ void main() {
       final client = MockClient((request) async {
         calls.add(request);
         if (request.method == 'POST') {
-          expect(request.url.path, '/admin/models/v1/deploy');
+          expectSync(request.url.path, '/admin/models/v1/deploy');
           live = 'v1';
         } else {
-          expect(request.url.path, '/admin/models');
+          expectSync(request.url.path, '/admin/models');
         }
         return http.Response(
           jsonEncode({
@@ -198,7 +502,18 @@ void main() {
   ) async {
     final writes = <http.Request>[];
     final client = MockClient((request) async {
-      expect(request.url.path, '/seeker/emails');
+      if (request.url.path == '/seeker/job-helper') {
+        expectSync(request.method, 'GET');
+        return http.Response(
+          jsonEncode({
+            'job_helper': false,
+            'helper_drafts': false,
+            'digest_email': false,
+          }),
+          200,
+        );
+      }
+      expectSync(request.url.path, '/seeker/emails');
       if (request.method == 'PUT') {
         writes.add(request);
         expect(jsonDecode(request.body), {'enabled': false});
@@ -213,17 +528,24 @@ void main() {
       role: UserRole.jobSeeker,
     );
     expect(find.text('Email me when an application changes'), findsOneWidget);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isTrue,
+    final applicationEmails = find.widgetWithText(
+      SwitchListTile,
+      'Email me when an application changes',
     );
-    await tester.tap(find.byType(SwitchListTile));
+    final helperSwitches = ['job_helper', 'helper_drafts', 'digest_email'];
+    expect(find.byType(SwitchListTile), findsNWidgets(4));
+    expect(writes, isEmpty);
+    expect(tester.widget<SwitchListTile>(applicationEmails).value, isTrue);
+    await tester.tap(applicationEmails);
     await tester.pumpAndSettle();
     expect(writes.length, 1);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(applicationEmails).value, isFalse);
+    for (final key in helperSwitches) {
+      expect(
+        tester.widget<SwitchListTile>(find.byKey(ValueKey(key))).value,
+        isFalse,
+      );
+    }
   });
 
   testWidgets('confirmation cancellation does not mutate selected user', (
@@ -284,13 +606,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Review change'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('expected version: 2'), findsOneWidget);
+    expect(find.textContaining('Expected version: 2'), findsOneWidget);
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(saved?['expected_version'], 2);
     expect(saved?['enabled'], false);
     expect(reads, 2);
-    expect(find.text('version: 3'), findsOneWidget);
+    expect(find.text('Version: 3'), findsOneWidget);
     expect(
       find.textContaining('latest data has been reloaded'),
       findsOneWidget,
@@ -381,7 +703,10 @@ void main() {
     final reads = <String>[];
     final client = MockClient((request) async {
       reads.add(request.url.path);
-      expect(request.url.path.startsWith('/recruiter/notifications'), isTrue);
+      expectSync(
+        request.url.path.startsWith('/recruiter/notifications'),
+        isTrue,
+      );
       return http.Response(
         jsonEncode([
           {'id': 'notice', 'title': 'Your job was approved'},
@@ -417,8 +742,8 @@ void main() {
           200,
         );
       }
-      expect(request.url.path, '/admin/agent-traces/run');
-      expect(request.method, 'GET');
+      expectSync(request.url.path, '/admin/agent-traces/run');
+      expectSync(request.method, 'GET');
       return detail.future;
     });
     await showPage(tester, const AdminWorkspace(page: 'trace'), client);
@@ -437,7 +762,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('result: Step completed'), findsOneWidget);
+    expect(find.text('Result: Step completed'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();

@@ -44,6 +44,14 @@ class Gateway:
         if name in ("admin_read", "admin_change_user", "triage_bug_report", "edit_admin_rule"):
             self.active(actor, "admin")
         if name == "admin_read":
+            if a["view_name"] in ("users", "deletions"):
+                return [{"id": key, "full_name": row.get("full_name"), "role": row["role"],
+                         "account_status": row["status"], "deletion_requested_at": row.get("deletion_requested_at"),
+                         "disable_after": row.get("disable_after")}
+                        for key, row in self.users.items()
+                        if a["view_name"] == "users" or row.get("deletion_requested_at")]
+            if a["view_name"] == "reviews":
+                return {"companies": [], "jobs": [], "incidents": []}
             if a["view_name"] == "stats":
                 return {"users": len(self.users), "applications": 0, "agent_runs": 0, "errors": 0}
             if a["view_name"] == "rules":
@@ -383,13 +391,45 @@ def test_tick_runs_bounded_worker_and_maintenance(monkeypatch):
     monkeypatch.setattr(worker, "run_due", lambda: calls.append("tasks") or {"claimed": 0})
     monkeypatch.setattr(admin_patrol, "run", lambda: calls.append("patrol") or {})
     def send(method, path, **kwargs):
-        assert method == "POST" and kwargs["json"] == {}
-        assert path in ("/rest/v1/rpc/admin_maintenance", "/rest/v1/rpc/deliver_recruiter_notifications")
-        calls.append("maintenance" if path.endswith("admin_maintenance") else "notifications")
+        if method == "GET":
+            assert path == "/rest/v1/domain_events"
+            assert kwargs["params"]["limit"] == "3"
+            calls.append("enqueue")
+            return httpx.Response(200, json=[])
+        assert method == "POST"
+        name = path.rsplit("/", 1)[1]
+        if name == "pending_helper_notice_owners":
+            assert kwargs["json"] == {"batch_size": 100}
+            calls.append("helper_notices")
+            return httpx.Response(200, json=[])
+        if name == "enqueue_helper_drafts":
+            assert kwargs["json"] == {"batch_size": 100}
+            calls.append("drafts")
+            return httpx.Response(200, json=0)
+        if name == "prepare_helper_digests":
+            assert kwargs["json"] == {"batch_size": 100}
+            calls.append("digests")
+            return httpx.Response(200, json=0)
+        if name == "prepare_helper_nudges":
+            assert kwargs["json"] == {}
+            calls.append("nudges")
+            return httpx.Response(200, json=0)
+        if name == "pending_auto_reports":
+            assert kwargs["json"] == {"batch_size": 5}
+            calls.append("reports")
+            return httpx.Response(200, json=[])
+        assert kwargs["json"] == {}
+        assert name in ("admin_maintenance", "deliver_recruiter_notifications")
+        calls.append("maintenance" if name == "admin_maintenance" else "notifications")
         return httpx.Response(200, json={"disabled": 0, "reminders": 0})
     monkeypatch.setattr(db, "_send", send)
-    assert worker.run_tick()["maintenance"] == {"disabled": 0, "reminders": 0}
-    assert calls == ["maintenance", "notifications", "tasks", "patrol"]
+    result = worker.run_tick()
+    assert result["maintenance"] == {"disabled": 0, "reminders": 0}
+    assert result["scout"] == {"enqueued": 0, "notices": 0, "drafts": 0}
+    assert result["reports"] == 0
+    assert result["helper_digest"] == {"digests": 0, "nudges": 0, "sent": 0, "unknown": 0}
+    assert calls == ["maintenance", "enqueue", "drafts", "tasks", "digests", "nudges", "helper_notices", "notifications", "reports", "patrol"]
+
 
 
 def test_recruiter_inbox_is_owner_only(api):
@@ -446,3 +486,37 @@ def test_request_failures_reach_patrol_without_private_data(monkeypatch):
     assert result["findings"] == [{"source": source, "version": 1, "duty": "request_errors"}]
     assert result["incidents_created"] == 1
     assert not any("name" in str(call) or "resume" in str(call) for call in calls)
+
+
+def test_review_response_keeps_business_names_and_structural_notices():
+    from app.schemas.jobs import ReviewList
+    from pydantic import ValidationError
+
+    company, job, notice = uid(), uid(), uid()
+    response = ReviewList.model_validate({
+        "companies": [{"id": company, "company_name": "Synthetic Birch", "verification_status": "pending"}],
+        "jobs": [{"id": job, "job_title": "Synthetic analyst", "company_name": "Company unavailable", "status": "pending_review"}],
+        "incidents": [{"id": notice, "rule_version": 2, "company_name": "Private label"}],
+    }).model_dump(mode="json")
+    assert response["companies"][0]["company_name"] == "Synthetic Birch"
+    assert response["jobs"][0]["company_name"] == "Company unavailable"
+    assert response["jobs"][0]["id"] == job
+    assert "company_name" not in response["incidents"][0]
+    with pytest.raises(ValidationError):
+        ReviewList.model_validate({"companies": [{"id": company}], "jobs": [], "incidents": []})
+
+
+def test_admin_names_are_projected_only_for_admin(api):
+    row = api.db.users[api.ids["job_seeker"]]
+    row.update(full_name="Synthetic Rowan", deletion_requested_at="2026-11-13T00:00:00Z",
+               disable_after="2026-12-13T00:00:00Z", private_field="excluded")
+    for path in ("/admin/users", "/admin/deletion-requests"):
+        response = api.request("GET", path, "admin")
+        assert response.status_code == 200
+        named = next(item for item in response.json() if item["id"] == api.ids["job_seeker"])
+        assert named["full_name"] == "Synthetic Rowan"
+        assert "private_field" not in named
+        for role in ("job_seeker", "recruiter", "other"):
+            denied = api.request("GET", path, role)
+            assert denied.status_code == 403
+            assert "Synthetic Rowan" not in denied.text

@@ -213,8 +213,15 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
       page: 'users',
       preview: AdminUsersPage(),
     ),
-    '/admin/companies' => const AdminWorkspace(page: 'companies'),
-    '/admin/jobs' => const AdminWorkspace(page: 'jobs'),
+    '/admin/companies' => AdminWorkspace(
+      page: 'companies',
+      recordId: state.uri.queryParameters['record'],
+      reviewStatus: state.uri.queryParameters['status'],
+    ),
+    '/admin/jobs' => AdminWorkspace(
+      page: 'jobs',
+      recordId: state.uri.queryParameters['record'],
+    ),
     '/admin/monitoring' => const AdminWorkspace(page: 'monitoring'),
     '/admin/bug-reports' => const AdminWorkspace(page: 'bug-reports'),
     '/admin/standing-rules' => const AdminWorkspace(page: 'standing-rules'),

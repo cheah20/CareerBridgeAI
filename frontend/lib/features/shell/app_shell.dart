@@ -55,7 +55,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-                      child: widget.child,
+                      child: SelectionArea(child: widget.child),
                     ),
                   ),
                   MobileBottomNav(items: items, current: current),
@@ -84,7 +84,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 alignment: Alignment.topLeft,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1180),
-                  child: widget.child,
+                  child: SelectionArea(child: widget.child),
                 ),
               ),
             ),
@@ -477,44 +477,67 @@ class _AccountMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = GlassTokens.of(context);
     final name = ref.watch(sessionProvider).displayName;
-    return PopupMenuButton<String>(
-      tooltip: 'Account',
-      position: PopupMenuPosition.under,
-      onSelected: (value) {
-        if (value == 'sign-out') {
-          context.go('/');
-          ref.read(sessionProvider.notifier).signOut();
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          enabled: false,
-          child: Text(name, style: TextStyle(color: t.focusTextSub)),
-        ),
-        const PopupMenuItem(value: 'sign-out', child: Text('Sign out')),
-      ],
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircleAvatar(
-            radius: 15,
-            backgroundColor: t.accent,
-            child: Text(
-              role.label[0],
-              style: TextStyle(
-                fontSize: 13,
-                color: t.inkText,
-                fontWeight: FontWeight.w700,
+    return Theme(
+      data: Theme.of(context).copyWith(
+        focusColor: t.focusGlow,
+        hoverColor: t.focusGlow,
+        iconTheme: IconThemeData(color: t.focusText),
+        listTileTheme: ListTileThemeData(iconColor: t.focusText),
+      ),
+      child: PopupMenuButton<String>(
+        tooltip: 'Account',
+        position: PopupMenuPosition.under,
+        initialValue: ref.watch(sessionProvider).isPreview
+            ? role.apiValue
+            : null,
+        onSelected: (value) {
+          if (ref.read(sessionProvider).isPreview && value != 'sign-out') {
+            final selected = UserRole.fromApi(value);
+            ref.read(sessionProvider.notifier).previewAs(selected);
+            context.go(selected.homePath);
+          }
+          if (value == 'sign-out') {
+            context.go('/');
+            ref.read(sessionProvider.notifier).signOut();
+          }
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            enabled: false,
+            child: Text(name, style: TextStyle(color: t.focusTextSub)),
+          ),
+          if (ref.read(sessionProvider).isPreview)
+            for (final option in UserRole.values)
+              CheckedPopupMenuItem(
+                value: option.apiValue,
+                checked: option == role,
+                child: Text('Preview ${option.label}'),
+              ),
+          const PopupMenuItem(value: 'sign-out', child: Text('Sign out')),
+        ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 15,
+              backgroundColor: t.accent,
+              child: Text(
+                role.label[0],
+                style: TextStyle(
+                  fontSize: 13,
+                  color: t.inkText,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ),
-          if (!compact) ...[
-            const SizedBox(width: 8),
-            Text(name, style: TextStyle(fontSize: 15, color: t.text)),
+            if (!compact) ...[
+              const SizedBox(width: 8),
+              Text(name, style: TextStyle(fontSize: 15, color: t.text)),
+            ],
+            const SizedBox(width: 2),
+            Icon(Icons.expand_more, size: 18, color: t.textSub),
           ],
-          const SizedBox(width: 2),
-          Icon(Icons.expand_more, size: 18, color: t.textSub),
-        ],
+        ),
       ),
     );
   }

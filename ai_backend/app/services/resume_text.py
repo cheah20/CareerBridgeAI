@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import logging
 import re
 import threading
@@ -209,6 +210,10 @@ _ocr_lock = threading.Lock()
 def _get_ocr():
     """Load the OCR models once (about 1 s) and reuse them."""
     global _ocr_engine
+    if os.environ.get("DEMO_MODE"):
+        from app.demo.runtime import configuration
+        configuration()
+        raise UnsupportedFile("Local demo cannot read scanned pages. Use the fictional DOCX resume.")
     with _ocr_lock:
         if _ocr_engine is None:
             from rapidocr import RapidOCR

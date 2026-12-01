@@ -1,0 +1,375 @@
+import 'dart:convert';
+
+import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
+import 'package:careerbridge_ai/features/auth/session.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'admin_workspace_test.dart' show showPage;
+
+void main() {
+  testWidgets(
+    'job findings require an explicit sort and reset restores arrival',
+    (tester) async {
+      final client = MockClient((request) async {
+        expectSync(request.url.path, '/admin/jobs');
+        expectSync(request.url.queryParameters['status'], 'all');
+        expectSync(request.method, 'GET');
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'first',
+              'published_at': DateTime.now()
+                  .subtract(const Duration(days: 2))
+                  .toUtc()
+                  .toIso8601String(),
+              'title': 'First arrival',
+              'status': 'pending_review',
+              'check_findings': [],
+            },
+            {
+              'id': 'second',
+              'title': 'Second arrival',
+              'status': 'pending_review',
+              'check_findings': [
+                {'text': 'Add duties', 'why': 'Describe the work'},
+              ],
+            },
+            {
+              'id': 'third',
+              'published_at': DateTime.now().toUtc().toIso8601String(),
+              'title': 'Third arrival',
+              'status': 'published',
+              'check_findings': [
+                {'text': 'Add skills', 'why': 'Describe skills'},
+              ],
+            },
+          ]),
+          200,
+        );
+      });
+      await showPage(tester, const AdminWorkspace(page: 'jobs'), client);
+      void ordered(String first, String second) => expect(
+        tester.getTopLeft(find.text(first)).dy,
+        lessThan(tester.getTopLeft(find.text(second)).dy),
+      );
+      final approved = find.ancestor(
+        of: find.text('Approved today'),
+        matching: find.byType(GlassCard),
+      );
+      expect(
+        find.descendant(of: approved, matching: find.text('1')),
+        findsOneWidget,
+      );
+      ordered('First arrival', 'Second arrival');
+      expect(find.text('Check findings: 0'), findsOneWidget);
+      expect(find.text('Prepared automatically'), findsOneWidget);
+      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+        expect(
+          text.data?.toLowerCase() ?? '',
+          isNot(
+            matches(
+              r'risk|probability|confidence|severity|\bsafe\b|verified|rf-fraud',
+            ),
+          ),
+        );
+      }
+      await tester.tap(find.text('Sort by check findings'));
+      await tester.pumpAndSettle();
+      ordered('Second arrival', 'Third arrival');
+      ordered('Third arrival', 'First arrival');
+      await tester.tap(find.text('Reset to arrival order'));
+      await tester.pumpAndSettle();
+      ordered('First arrival', 'Second arrival');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'company search and tabs preserve totals and rejection needs a note',
+    (tester) async {
+      final writes = <http.Request>[];
+      final client = MockClient((request) async {
+        expectSync(request.url.path, startsWith('/admin/companies'));
+        if (request.method != 'GET') writes.add(request);
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'waiting',
+              'name': 'Waiting company',
+              'registration_no': 'REG-ONE',
+              'verification_status': 'pending',
+            },
+            {
+              'id': 'rejected',
+              'name': 'Rejected company',
+              'registration_no': 'REG-TWO',
+              'verification_status': 'rejected',
+              'rejection_reason': 'Missing page',
+            },
+          ]),
+          200,
+        );
+      });
+      await showPage(tester, const AdminWorkspace(page: 'companies'), client);
+      expect(find.text('Rejection reason: Missing page'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'REG-ONE');
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting company'), findsOneWidget);
+      expect(find.text('Rejected company'), findsNothing);
+      final requestChanges = find.text('Request company changes');
+      await tester.ensureVisible(requestChanges);
+      await tester.pumpAndSettle();
+      expect(requestChanges.hitTestable(), findsOneWidget);
+      await tester.tap(requestChanges);
+      await tester.pumpAndSettle();
+      expect(find.text('Reason category'), findsOneWidget);
+      await tester.tap(find.text('Review decision'));
+      await tester.pumpAndSettle();
+      expect(writes, isEmpty);
+      expect(find.text('Confirm'), findsNothing);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Rejected'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rejected company'), findsOneWidget);
+      expect(find.text('Waiting company'), findsNothing);
+    },
+  );
+
+  for (final page in ['companies', 'jobs']) {
+    testWidgets('$page decisions appear only while waiting for review', (
+      tester,
+    ) async {
+      final states = page == 'companies'
+          ? ['pending', 're_review', 'verified', 'rejected']
+          : ['pending_review', 'published', 'rejected', 'draft', 'closed'];
+      final client = MockClient((request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/$page');
+        return http.Response(
+          jsonEncode([
+            for (final state in states)
+              {
+                'id': state,
+                'name': 'Company $state',
+                'title': 'Job $state',
+                'verification_status': state,
+                'status': state,
+                'check_findings': [],
+              },
+          ]),
+          200,
+        );
+      });
+      await showPage(tester, AdminWorkspace(page: page), client);
+      final waiting = page == 'companies' ? 2 : 1;
+      expect(
+        find.widgetWithText(
+          TextButton,
+          page == 'companies' ? 'Verify company' : 'Approve job',
+        ),
+        findsNWidgets(waiting),
+      );
+      expect(
+        find.widgetWithText(
+          TextButton,
+          page == 'companies'
+              ? 'Request company changes'
+              : 'Request job changes',
+        ),
+        findsNWidgets(waiting),
+      );
+      final table = tester.widget<DataTable>(find.byType(DataTable));
+      for (var index = 0; index < states.length; index++) {
+        final actions = find.byWidget(table.rows[index].cells.last.child);
+        final decisions = find.descendant(
+          of: actions,
+          matching: find.widgetWithText(
+            TextButton,
+            page == 'companies' ? 'Verify company' : 'Approve job',
+          ),
+        );
+        expect(decisions, index < waiting ? findsOneWidget : findsNothing);
+      }
+      final chips = tester.widgetList<GlassChip>(find.byType(GlassChip));
+      expect(
+        chips.where((chip) => chip.label == 'Rejected').single.color,
+        isNotNull,
+      );
+      expect(
+        chips
+            .where(
+              (chip) =>
+                  chip.label ==
+                  (page == 'companies' ? 'Verified' : 'Published'),
+            )
+            .single
+            .color,
+        isNotNull,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final width in [1280.0, 1440.0]) {
+    for (final page in ['companies', 'jobs']) {
+      testWidgets('$page actions fit at $width desktop width', (tester) async {
+        const finding = 'Add the main duties and a typical working day.';
+        const reason = 'The description is too short to explain the work.';
+        final client = MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/$page');
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'fictional-review',
+                'name':
+                    'Fictional Cloudberry Learning Workshop with a long name',
+                'title': 'Fictional Python Workshop with a long role title',
+                'company_name': 'Fictional Cloudberry Studio',
+                'registration_no': 'FICT-0002',
+                'industry': 'Fictional learning tools',
+                'location': 'Fictional Cloudberry Quarter',
+                'work_mode': 'remote',
+                'created_at': '2026-11-13T08:00:00Z',
+                'verification_status': 'pending',
+                'status': 'pending_review',
+                'check_findings': [
+                  {'text': finding, 'why': reason},
+                ],
+              },
+            ]),
+            200,
+          );
+        });
+        await showPage(
+          tester,
+          Padding(
+            padding: const EdgeInsets.only(left: 280, top: 88, right: 40),
+            child: AdminWorkspace(page: page),
+          ),
+          client,
+        );
+        tester.view.physicalSize = Size(width, 800);
+        await tester.pumpAndSettle();
+        final approve = find.widgetWithText(
+          TextButton,
+          page == 'companies' ? 'Verify company' : 'Approve job',
+        );
+        final reject = find.widgetWithText(
+          TextButton,
+          page == 'companies'
+              ? 'Request company changes'
+              : 'Request job changes',
+        );
+        await tester.ensureVisible(approve);
+        await tester.pumpAndSettle();
+        for (final action in [approve, reject]) {
+          expect(action.hitTestable(), findsOneWidget);
+          final rect = tester.getRect(action);
+          expect(rect.left, greaterThanOrEqualTo(280));
+          expect(rect.right, lessThanOrEqualTo(width - 40));
+          expect(rect.top, greaterThanOrEqualTo(0));
+          expect(rect.bottom, lessThanOrEqualTo(800));
+        }
+        final tableScroll = find.ancestor(
+          of: find.byType(DataTable),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is SingleChildScrollView &&
+                widget.scrollDirection == Axis.horizontal,
+          ),
+        );
+        expect(tableScroll, findsOneWidget);
+        final horizontal = tester.state<ScrollableState>(
+          find.descendant(of: tableScroll, matching: find.byType(Scrollable)),
+        );
+        expect(horizontal.axisDirection, AxisDirection.right);
+        expect(horizontal.position.maxScrollExtent, closeTo(0, 0.01));
+        expect(find.text('Reference'), findsOneWidget);
+        expect(
+          find.text('View current records and choose the next action.'),
+          findsNothing,
+        );
+        expect(
+          find.text(
+            page == 'companies'
+                ? "Check each company's details and proof before recruiters can post jobs."
+                : 'Read job details and check findings before deciding whether to publish.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(ExpansionTile), findsNothing);
+        if (page == 'jobs') {
+          final tooltip = find.byWidgetPredicate(
+            (widget) =>
+                widget is Tooltip && widget.message == '$finding\n$reason',
+          );
+          expect(tooltip, findsOneWidget);
+          await tester.ensureVisible(tooltip);
+          await tester.longPress(tooltip);
+          await tester.pumpAndSettle();
+          expect(find.text('$finding\n$reason'), findsOneWidget);
+        } else {
+          expect(
+            find.text('Industry: Fictional learning tools'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Location: Fictional Cloudberry Quarter'),
+            findsOneWidget,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('empty company fields are omitted instead of repeated', (
+    tester,
+  ) async {
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'companies'),
+      MockClient((request) async {
+        expectSync(request.url.path, '/admin/companies');
+        expectSync(request.method, 'GET');
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'empty',
+              'name': 'Fictional empty company',
+              'registration_no': 'FICT-0003',
+              'industry': ' ',
+              'location': null,
+              'verification_status': 'pending',
+            },
+          ]),
+          200,
+        );
+      }),
+    );
+    expect(find.text('Not provided'), findsNothing);
+    expect(find.textContaining('Industry:'), findsNothing);
+    expect(find.textContaining('Location:'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final role in [UserRole.jobSeeker, UserRole.recruiter]) {
+    for (final page in ['companies', 'jobs']) {
+      testWidgets('$role cannot open $page', (tester) async {
+        final client = MockClient(
+          (request) async => throw StateError('unexpected request'),
+        );
+        await showPage(tester, AdminWorkspace(page: page), client, role: role);
+        expect(
+          find.text('You do not have access to this page.'),
+          findsOneWidget,
+        );
+      });
+    }
+  }
+}

@@ -9,6 +9,7 @@ import '../public/public_frame.dart';
 import 'auth_backend.dart';
 import 'auth_widgets.dart';
 import 'session.dart';
+import 'local_demo.dart';
 
 /// Email + password login.
 class LoginPage extends StatelessWidget {
@@ -89,6 +90,13 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Log in', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: t.text, fontWeight: FontWeight.w600)),
+              LocalDemoBanner(
+                onSelect: (account) {
+                  if (_busy) return;
+                  _email.text = account.email;
+                  _password.text = account.password;
+                },
+              ),
               const SizedBox(height: 20),
               if (error != null) ...[FormMessage(text: error), const SizedBox(height: 16)],
               TextFormField(

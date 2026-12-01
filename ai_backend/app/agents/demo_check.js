@@ -134,6 +134,9 @@ const context = vm.createContext({
 });
 
 async function check() {
+  // the page sees a fixed today so dated samples never age out of the seven day window
+  vm.runInContext(`{const Real = Date; const today = Real.parse('2026-11-08T12:00:00Z');
+    globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [today])); } static now() { return today; } };}`, context);
   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context, {filename:'demo.html'});
   assert.equal(intervals.size, 1, 'polling starts on Brain');
   await new Promise(resolve => setImmediate(resolve));

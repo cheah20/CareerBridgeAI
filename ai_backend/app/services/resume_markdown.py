@@ -4,7 +4,6 @@ import calendar
 import json
 import re
 from functools import lru_cache
-from pathlib import Path
 
 SECTION_WORDS = (
     "summary", "profile", "objective", "about me", "experience", "employment", "work history", "career history",
@@ -119,7 +118,8 @@ def _is_personal_section(heading: str) -> bool:
 
 @lru_cache(maxsize=1)
 def _catalog_names() -> set[str]:
-    catalog = Path(__file__).resolve().parents[2] / "data" / "catalog" / "roles.json"
+    from app.ml.catalog import DATA_DIR
+    catalog = DATA_DIR / "catalog" / "roles.json"
     names = set()
 
     def collect(value):

@@ -26,11 +26,18 @@ class CompanyFields(Input):
     location: str | None = Field(default=None, max_length=500)
 
 
+class CompanyMembership(BaseModel):
+    id: UUID
+    name: str
+    verification_status: str
+
+
 class Company(CompanyFields):
     model_config = ConfigDict(extra="ignore")
     id: UUID
     verification_status: str
     rejection_reason: str | None = None
+    created_at: datetime | None = None
 
 
 class JobFields(Input):
@@ -54,6 +61,12 @@ class Job(JobFields):
     status: JobStatus
     published_at: datetime | None = None
     coverage: float | None = None
+    company_name: str | None = None
+
+
+class AdminJob(Job):
+    created_at: datetime | None = None
+    check_findings: list[dict] = Field(default_factory=list)
 
 
 class Apply(Input):
@@ -63,6 +76,9 @@ class Apply(Input):
 
 
 class Application(BaseModel):
+    applicant_name: str | None = None
+    job_title: str | None = None
+    company_name: str | None = None
     id: UUID
     job_id: UUID
     seeker_id: UUID | None = None
@@ -121,6 +137,10 @@ class Share(Input):
     approval_id: UUID
 
 
+class AutoReports(Input):
+    enabled: bool = Field(strict=True)
+
+
 class EmailDraft(BaseModel):
     available: bool
     history_id: int | None = None
@@ -169,10 +189,22 @@ class JobReview(Input):
     decision: Literal["published", "rejected"]
     note: str | None = Field(default=None, max_length=3000)
 
+    @model_validator(mode="after")
+    def rejection_note(self):
+        if self.decision == "rejected" and not self.note:
+            raise ValueError("Add a note before rejecting a job.")
+        return self
+
 
 class CompanyReview(Input):
     decision: Literal["verified", "rejected"]
     reason: str | None = Field(default=None, max_length=3000)
+
+    @model_validator(mode="after")
+    def rejection_note(self):
+        if self.decision == "rejected" and not self.reason:
+            raise ValueError("Add a note before rejecting a company.")
+        return self
 
 
 class SkillEvidence(BaseModel):
@@ -217,3 +249,34 @@ class RunVersion(Input):
 
 class ContinueReport(RunVersion):
     request_id: UUID
+
+
+class CompanyReviewRow(BaseModel):
+    id: UUID
+    company_name: str
+    verification_status: str
+    created_at: datetime | None = None
+
+
+class JobReviewRow(BaseModel):
+    id: UUID
+    company_id: UUID | None = None
+    job_title: str
+    company_name: str
+    status: str
+    created_at: datetime | None = None
+
+
+class PatrolNotice(BaseModel):
+    id: UUID
+    rule_id: UUID | None = None
+    rule_version: int | None = None
+    target_id: UUID | None = None
+    source_version: int | None = None
+    created_at: datetime | None = None
+
+
+class ReviewList(BaseModel):
+    companies: list[CompanyReviewRow]
+    jobs: list[JobReviewRow]
+    incidents: list[PatrolNotice]

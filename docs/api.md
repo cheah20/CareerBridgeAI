@@ -59,6 +59,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/recruiter/applications/{application_id}/resume` | `jobs.resume` |
 | PUT | `/recruiter/applications/{application_id}/status` | `jobs.change_status` |
 | GET | `/recruiter/company` | `jobs.company` |
+| GET | `/recruiter/company/auto-reports` | `jobs.auto_reports` |
+| PUT | `/recruiter/company/auto-reports` | `jobs.set_auto_reports` |
 | PUT | `/recruiter/company` | `jobs.save_company` |
 | GET | `/recruiter/home` | `home.recruiter_home` |
 | GET | `/recruiter/jobs` | `jobs.company_jobs` |
@@ -101,6 +103,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/seeker/logbook/{entry_id}/xray` | `seeker.xray` |
 | GET | `/seeker/missions` | `seeker.missions` |
 | POST | `/seeker/missions/{mission_id}/steps/{n}/done` | `seeker.step_done` |
+| GET | `/seeker/drafts` | `admin.helper_drafts` |
+| POST | `/seeker/drafts/{draft}/dismiss` | `admin.dismiss_draft` |
 | GET | `/seeker/emails` | `admin.email_settings` |
 | PUT | `/seeker/emails` | `admin.set_emails` |
 | GET | `/seeker/notifications` | `admin.notifications` |
@@ -108,6 +112,8 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/seeker/profile` | `seeker.profile` |
 | PUT | `/seeker/profile` | `seeker.save_profile` |
 | GET | `/seeker/profile/diff` | `seeker.profile_diff` |
+| GET | `/seeker/job-helper` | `admin.job_helper_settings` |
+| PUT | `/seeker/job-helper` | `admin.set_job_helper` |
 | GET | `/seeker/reminders` | `admin.reminder_settings` |
 | PUT | `/seeker/reminders` | `admin.reminders` |
 | GET | `/seeker/resumes` | `seeker.resumes` |
@@ -162,3 +168,24 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/testing/usage` | `testing.usage` |
 
 Testing and demo handlers do not grant access to signed-in private files. There is no automatic application, external outreach transport, AI applicant ranking, automatic hiring or model switching endpoint.
+
+`GET /seeker/job-helper` returns `job_helper`, `helper_drafts` and `digest_email` as booleans, all false before an explicit edit. `PUT` requires all three booleans and rejects extra fields. Both routes require an active seeker and use the signed-in owner scope. Draft and digest email consent are stored for the following helper rounds.
+
+### Today and preparation oversight
+
+- `GET /seeker/today`: signed-in seeker only; their latest prepared summary, suggestion reasons, draft counts, steps due and application updates. Before the first summary, it returns current preparation. Recent rejection advice uses the existing fixed advice text and is returned once per rejected application. The response includes the current preference version.
+- `POST /seeker/helper-preferences`: requires `skill`, `expected_version` and an explicit boolean `confirmed: true`. It acknowledges a skill gap on the caller's own profile. A preview or cancellation makes no request. Jobs remain visible.
+- `POST /seeker/helper-preferences/{edit}/undo`: restores the caller's exact previous preference if no newer profile change intervened. Foreign or replayed edits return 404; changed profiles return 409.
+- `GET /admin/helper-oversight`: active admins only; queued task counts by action, failed tasks and prepared drafts and digests in the last day, unknown digest mails older than one hour, plus monthly request and token counts. Usage availability is explicit.
+
+Helper digest mail contains only the summary-ready message and the signed-in app link. Delivery rechecks active status, helper and email switches, and a stored address. Between 15:00 UTC inclusive and 23:00 UTC exclusive it waits. A delivery claim records an unknown outcome before the send; only confirmed success becomes sent. Unknown outcomes are never retried for that digest. Switching off helper or digest email cancels queued mail. Preparation patrols act only after 45 minutes and still recheck the exact active standing-rule version in the database mutation.
+
+Today is assembled from current ready drafts, due steps, still-published useful suggestions and recent application updates. Digest history does not supply this response. Job helper off returns empty content. Announced suggestions remain visible while useful. Draft completion carries the worker's analysis id, analysis version and job version; a changed source is refused as `stale_source`. Model drafts with unsupported wording fall back to deterministic preparation with the automatic marker.
+
+### Recruiter company discovery and review labels
+
+`GET /recruiter/companies` requires a recruiter session. It returns only the caller's memberships as `id`, `name` and `verification_status`, ordered by name and then id. No memberships returns an empty list. Company reads and actions still require membership for the supplied `company_id`.
+
+`GET /seeker/applications` and `GET /seeker/applications/{id}` include `job_title` and `company_name` from the owned application's related records. Missing related records retain the application with `Job unavailable` or `Company unavailable`. Closed jobs retain their names. These labels are business display fields and are excluded from structural telemetry.
+
+`GET /admin/reviews` keeps its `companies`, `jobs` and `incidents` groups and pagination. Company rows include `company_name`; job rows include `job_title` and `company_name`. Missing company relations retain the job row. Incident fields remain structural.

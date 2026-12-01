@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/page_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
+import '../jobs/job_widgets.dart';
+import 'job_helper_settings.dart';
 
 class AccountControls extends ConsumerStatefulWidget {
   const AccountControls({super.key, required this.page});
@@ -36,7 +38,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   Future<void> _loadEmails() async {
     if (!_seekerSettings) return;
     try {
-      final data = await ref.read(jobsApiProvider).call('/seeker/emails') as Map;
+      final data =
+          await ref.read(jobsApiProvider).call('/seeker/emails') as Map;
       if (mounted) {
         setState(() => _applicationEmails = data['application_emails'] == true);
       }
@@ -48,9 +51,15 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   Future<void> _setEmails(bool enabled) async {
     setState(() => _busy = true);
     try {
-      final data = await ref
-          .read(jobsApiProvider)
-          .call('/seeker/emails', method: 'PUT', body: {'enabled': enabled}) as Map;
+      final data =
+          await ref
+                  .read(jobsApiProvider)
+                  .call(
+                    '/seeker/emails',
+                    method: 'PUT',
+                    body: {'enabled': enabled},
+                  )
+              as Map;
       if (mounted) {
         setState(() {
           _applicationEmails = data['application_emails'] == true;
@@ -172,6 +181,12 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
             'notifications' => 'Notifications',
             _ => 'Help and bug reports',
           },
+          trailing: widget.page == 'settings'
+              ? null
+              : OutlinedButton(
+                  onPressed: _busy ? null : _load,
+                  child: const Text('Refresh or retry'),
+                ),
           subtitle: session.isPreview
               ? 'Sample data'
               : 'You choose what to send.',
@@ -179,14 +194,13 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
         if (widget.page == 'settings') ...[
+          if (_seekerSettings) const JobHelperSettings(),
           if (_applicationEmails != null)
             SwitchListTile(
               value: _applicationEmails!,
               onChanged: _busy ? null : _setEmails,
               title: const Text('Email me when an application changes'),
-              subtitle: const Text(
-                'Interview invitations are always emailed.',
-              ),
+              subtitle: const Text('Interview invitations are always emailed.'),
             ),
           TextButton(
             onPressed: _busy ? null : () => _deletion(false),
@@ -197,10 +211,6 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
             child: const Text('Cancel deletion request'),
           ),
         ] else ...[
-          TextButton(
-            onPressed: _busy ? null : _load,
-            child: const Text('Refresh or retry'),
-          ),
           if (widget.page == 'support') ...[
             const Text(
               'Describe what happened and what you expected. Leave out private information.',
@@ -249,7 +259,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                 '${row['description'] ?? row['title'] ?? row['kind'] ?? 'Notification'}',
               ),
               subtitle: Text(
-                '${row['body'] ?? row['status'] ?? ''} ${row['created_at'] ?? ''}',
+                '${row['body'] ?? row['status'] ?? ''} ${displayDate(row['created_at'])}',
               ),
               trailing: widget.page == 'notifications'
                   ? TextButton(

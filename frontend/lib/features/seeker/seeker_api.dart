@@ -175,3 +175,8 @@ final applicationCountProvider = FutureProvider.autoDispose<int>((ref) async {
     'Your application count is unavailable. Please open My applications.',
   );
 }, retry: (_, _) => null);
+final helperDraftsProvider = FutureProvider.autoDispose<List<dynamic>>(
+  (ref) async =>
+      await ref.watch(seekerApiProvider).request('/drafts') as List<dynamic>,
+  retry: (_, _) => null,
+);

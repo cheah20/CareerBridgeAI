@@ -1,0 +1,18 @@
+SQL_ERRORS = frozenset("""
+actor_refused analysis_not_available analysis_not_owned application_unavailable approval_refused company_missing confirmation_required
+draft_missing edit_missing email_already_sent email_unavailable grace_elapsed history_immutable immutable_event
+inactive_seeker interview_details_required invalid_application_state invalid_application_transition invalid_approval invalid_draft invalid_duty
+invalid_error_code invalid_fields invalid_job_state invalid_model_change invalid_outcome invalid_output invalid_page
+invalid_plan invalid_plan_step invalid_practice invalid_profile invalid_proof_path invalid_rejection_reason invalid_review
+invalid_rule invalid_run_state invalid_settings invalid_tick invalid_user_change job_missing job_not_editable
+job_unavailable membership_required mission_not_owned notification_missing proof_missing rejection_reason_required report_missing
+request_unavailable resume_identity_immutable resume_in_use resume_limit resume_not_completed resume_not_owned resume_unavailable
+rule_required run_missing run_not_owned self_change_refused stale_analysis stale_confirmation stale_cursor
+stale_mission stale_profile stale_request stale_rule stale_run stale_source unknown_skill
+unknown_step unknown_view user_missing
+""".split())
+
+
+def sql_error_code(error):
+    message = getattr(getattr(error, "diag", None), "message_primary", None)
+    return message if message in SQL_ERRORS else "operation_failed"

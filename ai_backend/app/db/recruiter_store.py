@@ -24,6 +24,37 @@ def membership(company):
     return str(company)
 
 
+def companies():
+    rows = db.select("company_members", user_id=eq(uid()),
+                     select="companies(id,name,verification_status)", order="company_id.asc")
+    return sorted((row["companies"] for row in rows if row.get("companies")),
+                  key=lambda company: (company["name"].casefold(), str(company["id"])))
+
+
+def application_names(row):
+    row = dict(row)
+    job = row.pop("jobs", None)
+    company = job.get("companies") if job else None
+    return dict(row, job_title=job["title"] if job else "Job unavailable",
+                company_name=company["name"] if company else "Company unavailable")
+
+
+def applicant_names(rows, company):
+    if not rows:
+        return []
+    names = db.rpc("read_applicant_names", actor=uid(), company=str(company),
+                   selected=[str(row["id"]) for row in rows])
+    names = {row["id"]: row for row in names}
+    result = []
+    for row in rows:
+        row = dict(row)
+        row.pop("jobs", None)
+        name = names.get(str(row["id"]), {})
+        result.append(dict(row, applicant_name=name.get("applicant_name", "Applicant unavailable"),
+                           job_title=name.get("job_title", "Job unavailable")))
+    return result
+
+
 def company_profile(company):
     membership(company)
     return required(db.one("companies", id=eq(company), select=COMPANY_COLUMNS))
@@ -42,13 +73,14 @@ def application(application_id, company=None):
     if company is None:
         from app.services.rejection import ADVICE
 
-        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()), select=APPLICATION_COLUMNS)))
+        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()),
+                                  select=APPLICATION_COLUMNS + ",jobs(title,companies(name))")))
         row["rejection_advice"] = ADVICE.get(row.get("rejection_reason")) if row["status"] == "rejected" else None
-        return row
+        return application_names(row)
     membership(company)
     row = required(db.one("applications", id=eq(application_id), **{"jobs.company_id": eq(company)},
                           select=APPLICATION_COLUMNS + ",jobs!inner(company_id)"))
-    return row
+    return applicant_names([row], company)[0]
 
 
 def applicants(job_id, company, status, limit, offset):
@@ -58,7 +90,7 @@ def applicants(job_id, company, status, limit, offset):
                "order": "applied_at.asc,id.asc", "limit": str(limit), "offset": str(offset)}
     if status:
         filters["status"] = eq(status)
-    return db.select("applications", **filters)
+    return applicant_names(db.select("applications", **filters), company)
 
 
 def request(request_id, application_id, company=None):
@@ -163,25 +195,56 @@ def save_run(run):
         raise
 
 
-def start_preparation(application_id, company, **kw):
-    from app.agents import orchestrator, recruitment, store
-    from app.agents.recruit_tools import RECRUIT_TOOLS
+def _reserve_run(application_id, company):
+    from app.agents import orchestrator, store
 
     a = application(application_id, company)
     j = job(a["job_id"], company)
     entry_for_application(application_id, company)
     row = db.rpc("start_application_preparation", actor=uid(), application=str(application_id), purpose="Prepare skill evidence")
     if (row.get("context") or {}).get("ctx"):
-        run = required(get_run(row["id"]))
+        return required(get_run(row["id"])), False
+    run = store.new_run("recruitment", "Prepare skill evidence", uid(), {
+        "application_id": str(application_id), "company_id": str(company), "executor_id": EXECUTOR_ID,
+        "job": {"title": orchestrator.clean(j["title"]), "description": orchestrator.clean(j["description"]),
+                "skills": [orchestrator.clean(s) for s in j["required_skills"]]}})
+    run.update(id=row["id"], version=row["version"])
+    return run, True
+
+
+def prepare_rules_report(application_id, company, allowed=lambda: True, setting_version=None):
+    from app.agents import recruitment, store
+
+    run, new = _reserve_run(application_id, company)
+    # a finished report stays; one left half done by a crash is picked up again
+    if not new and run["status"] not in ("preparing", "running"):
+        return run
+    run["context"].setdefault("auto_report_version", setting_version)
+    # the report is prepared in a fixed order without a model
+    if not run["context"].get("report"):
+        store.save_run(run)
+        recruitment._rules_report(run)
+    else:
+        run.update(status="done", finished_at=store.now())
+    if allowed():
+        run["receipt"] = {"kind": "automatic", "actor": "Recruitment helper", "trigger": "new application",
+                          "finished_at": store.now(), "model_used": False, "next_decision": "Recruiter review"}
+    else:
+        run.update(status="failed", reply="Automatic reports were turned off before this one finished.")
+        run["context"].pop("report", None)
+    store.save_run(run)
+    return run
+
+
+def start_preparation(application_id, company, **kw):
+    from app.agents import orchestrator, recruitment, store
+    from app.agents.recruit_tools import RECRUIT_TOOLS
+
+    run, new = _reserve_run(application_id, company)
+    if not new:
         if run["status"] not in ("preparing", "running") or run["context"].get("executor_id") == EXECUTOR_ID:
             return run
         run["context"]["executor_id"] = EXECUTOR_ID
-    else:
-        run = store.new_run("recruitment", "Prepare skill evidence", uid(), {
-            "application_id": str(application_id), "company_id": str(company), "executor_id": EXECUTOR_ID,
-            "job": {"title": orchestrator.clean(j["title"]), "description": orchestrator.clean(j["description"]),
-                    "skills": [orchestrator.clean(s) for s in j["required_skills"]]}})
-        run.update(id=row["id"], version=row["version"])
     store.save_run(run)
     tools = RECRUIT_TOOLS
     if not db.rpc("contact_preparation_allowed", actor=uid(), application=str(application_id)):

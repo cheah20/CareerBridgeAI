@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/page_parts.dart';
 import '../shell/server_status.dart';
+import 'helper_drafts_card.dart';
+import 'today_card.dart';
 import 'seeker_api.dart';
 import 'seeker_pages.dart';
 
@@ -25,6 +27,7 @@ class SeekerOverviewPage extends ConsumerWidget {
           trailing: ServerStatusChip(),
         ),
         const SizedBox(height: 20),
+        const TodayCard(),
         ref
             .watch(latestAnalysesProvider)
             .when(
@@ -82,6 +85,7 @@ class SeekerOverviewPage extends ConsumerWidget {
                 ],
               ),
             ),
+        const HelperDraftsCard(),
         resumes.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>
