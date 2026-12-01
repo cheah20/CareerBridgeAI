@@ -1,0 +1,219 @@
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.services.rejection import RejectionReason
+
+WorkType = Literal["full_time", "part_time", "contract", "internship", "temporary"]
+WorkMode = Literal["on_site", "remote", "hybrid"]
+Experience = Literal["entry", "junior", "mid", "senior", "lead"]
+JobStatus = Literal["draft", "pending_review", "published", "rejected", "closed"]
+ApplicationStatus = Literal["applied", "under_review", "shortlisted", "interview", "offer", "hired", "rejected", "withdrawn"]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class CompanyFields(Input):
+    name: str = Field(min_length=1, max_length=200)
+    registration_no: str | None = Field(default=None, max_length=200)
+    industry: str | None = Field(default=None, max_length=200)
+    website: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=10000)
+    location: str | None = Field(default=None, max_length=500)
+
+
+class Company(CompanyFields):
+    model_config = ConfigDict(extra="ignore")
+    id: UUID
+    verification_status: str
+    rejection_reason: str | None = None
+
+
+class JobFields(Input):
+    title: str = Field(min_length=1, max_length=300)
+    description: str = Field(default="", max_length=20000)
+    location: str | None = Field(default=None, max_length=500)
+    work_type: WorkType
+    work_mode: WorkMode
+    experience_level: Experience
+    required_skills: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(default_factory=list, max_length=100)
+    education_requirement: str | None = Field(default=None, max_length=500)
+    industry: str | None = Field(default=None, max_length=200)
+    vacancy_count: int = Field(default=1, ge=1, le=10000)
+    application_deadline: date | None = None
+
+
+class Job(JobFields):
+    model_config = ConfigDict(extra="ignore")
+    id: UUID
+    company_id: UUID
+    status: JobStatus
+    published_at: datetime | None = None
+    coverage: float | None = None
+
+
+class Apply(Input):
+    job_id: UUID
+    resume_id: UUID
+    note: str | None = Field(default=None, max_length=5000)
+
+
+class Application(BaseModel):
+    id: UUID
+    job_id: UUID
+    seeker_id: UUID | None = None
+    resume_id: UUID | None = None
+    status: ApplicationStatus
+    applied_at: datetime
+    rejection_reason: RejectionReason | None = None
+    rejection_advice: str | None = None
+    cover_note: str | None = None
+    interview_at: datetime | None = None
+    interview_mode: str | None = None
+    interview_place: str | None = None
+    interview_link: str | None = None
+    interview_note: str | None = None
+
+
+class StatusChange(Input):
+    status: Literal["under_review", "shortlisted", "interview", "offer", "hired", "rejected"]
+    rejection_reason: RejectionReason | None = None
+
+    @model_validator(mode="after")
+    def reason_matches_status(self):
+        if (self.status == "rejected") != (self.rejection_reason is not None):
+            raise ValueError("Choose a reason only when rejecting an application.")
+        return self
+
+
+class Interview(Input):
+    interview_at: datetime
+    interview_mode: Literal["on_site", "phone", "video"]
+    interview_place: str | None = Field(default=None, max_length=1000)
+    interview_link: str | None = Field(default=None, max_length=1000)
+    interview_note: str | None = Field(default=None, max_length=3000)
+
+
+class History(BaseModel):
+    id: int
+    application_id: UUID
+    from_status: ApplicationStatus | None = None
+    to_status: ApplicationStatus
+    changed_at: datetime
+
+
+class RequestDraft(Input):
+    content: str = Field(min_length=1, max_length=5000)
+    expected_version: int = Field(default=1, ge=1)
+
+
+class Approval(Input):
+    expected_version: int = Field(ge=1)
+    exact_draft: str = Field(min_length=1, max_length=5000)
+    expiry: datetime
+
+
+class Share(Input):
+    approval_id: UUID
+
+
+class EmailDraft(BaseModel):
+    available: bool
+    history_id: int | None = None
+    kind: Literal["status_changed", "interview_arranged"] | None = None
+    subject: str | None = None
+    body: str | None = None
+    sent: bool = False
+
+
+class EmailSend(Input):
+    history_id: int = Field(ge=1)
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class EmailQueued(BaseModel):
+    id: UUID
+    kind: str
+    state: str
+
+
+class Reply(Input):
+    response: str = Field(min_length=1, max_length=5000)
+
+
+class EvidenceRequest(BaseModel):
+    run_id: UUID | None = None
+    skill: str | None = None
+    id: UUID
+    application_id: UUID
+    draft: str
+    version: int
+    shared_at: datetime | None = None
+    reply: str | None = None
+    replied_at: datetime | None = None
+
+
+class Approved(BaseModel):
+    id: UUID
+    request_id: UUID
+    version: int
+    expires_at: datetime
+
+
+class JobReview(Input):
+    decision: Literal["published", "rejected"]
+    note: str | None = Field(default=None, max_length=3000)
+
+
+class CompanyReview(Input):
+    decision: Literal["verified", "rejected"]
+    reason: str | None = Field(default=None, max_length=3000)
+
+
+class SkillEvidence(BaseModel):
+    skill: str
+    evidence_level: Literal["documented", "self_reported", "missing", "hypothetical", "verified"]
+    proof: str | None = None
+
+
+class ApplicantDetail(BaseModel):
+    application: Application
+    skills: list[SkillEvidence]
+
+
+class Report(BaseModel):
+    id: UUID
+    status: str
+    version: int
+    report: dict | None = None
+    draft: dict | None = None
+    marker: Literal["AI-assisted preparation", "Prepared automatically"]
+
+
+class Deleted(BaseModel):
+    deleted: bool
+
+
+class Finding(BaseModel):
+    level: str
+    field: str
+    text: str
+    why: str
+
+
+class DraftCheck(BaseModel):
+    findings: list[Finding]
+    receipt: dict
+
+
+class RunVersion(Input):
+    expected_version: int = Field(ge=1)
+
+
+class ContinueReport(RunVersion):
+    request_id: UUID

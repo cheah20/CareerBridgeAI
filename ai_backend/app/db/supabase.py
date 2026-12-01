@@ -37,14 +37,14 @@ def client() -> httpx.Client:
 def _send(method: str, path: str, **kw) -> httpx.Response:
     try:
         response = client().request(method, path, **kw)
-    except httpx.HTTPError as exc:
-        # never log headers or bodies: they can hold keys and personal data
-        logger.warning("supabase %s %s failed: %s", method, path.split("?")[0], type(exc).__name__)
+    except httpx.HTTPError:
+        logger.warning("store_unavailable count=1")
         raise StoreUnavailable(path) from None
     if response.status_code >= 500:
-        logger.warning("supabase %s %s gave %s", method, path.split("?")[0], response.status_code)
+        logger.warning("store_unavailable status=%s count=1", response.status_code)
         raise StoreUnavailable(path)
     if response.status_code >= 400:
+        logger.warning("store_refused status=%s count=1", response.status_code)
         try:
             body = response.json()
         except ValueError:
@@ -84,17 +84,17 @@ def rpc(name: str, **args):
     return _send("POST", f"/rest/v1/rpc/{name}", json=args).json()
 
 
-def upload(path: str, data: bytes, mime: str) -> None:
-    _send("POST", f"/storage/v1/object/{BUCKET}/{path}", content=data,
+def upload(path: str, data: bytes, mime: str, bucket: str = BUCKET) -> None:
+    _send("POST", f"/storage/v1/object/{bucket}/{path}", content=data,
           headers={"Content-Type": mime, "x-upsert": "true"})
 
 
-def download(path: str) -> bytes:
-    return _send("GET", f"/storage/v1/object/{BUCKET}/{path}").content
+def download(path: str, bucket: str = BUCKET) -> bytes:
+    return _send("GET", f"/storage/v1/object/{bucket}/{path}").content
 
 
-def remove(path: str) -> None:
-    _send("DELETE", f"/storage/v1/object/{BUCKET}/{path}")
+def remove(path: str, bucket: str = BUCKET) -> None:
+    _send("DELETE", f"/storage/v1/object/{bucket}/{path}")
 
 
 def eq(value) -> str:

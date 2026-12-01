@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,6 +25,21 @@ class Settings(BaseSettings):
     # Backend-only key that bypasses RLS.
     supabase_secret_key: str = ""
 
+    tick_oidc_audience: str = ""
+    tick_oidc_repository: str = ""
+    tick_oidc_workflow_ref: str = ""
+    tick_oidc_ref: str = ""
+
+    # public web address, used in emails
+    app_url: str = ""
+    # empty sends nothing, console only logs that an email went out, smtp uses the settings below
+    mail_provider: Literal["", "console", "smtp"] = ""
+    mail_from: str = ""
+    mail_smtp_host: str = ""
+    mail_smtp_port: int = 587
+    mail_smtp_user: str = ""
+    mail_smtp_password: str = ""
+
     # Testing mode: analysis without login, saved locally. Keep off in production.
     testing_mode: bool = False
     # seconds between brain heartbeats in testing mode; 0 turns it off
@@ -38,7 +54,7 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-flash"
     llm_monthly_budget_usd: float = 0.0  # set in .env; 0 pauses non-essential AI
     # AI requests one user can make per day, 0 means no limit (answers from the cache do not count).
-    llm_daily_requests_per_user: int = 30
+    llm_daily_requests_per_user: int = 0
     # Token rates for estimating AI usage (set on the high side).
     llm_price_input_hit: float = 0.006
     llm_price_input_miss: float = 0.30

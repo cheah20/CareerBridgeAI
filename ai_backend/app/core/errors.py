@@ -16,6 +16,7 @@ _CODES = {
     status.HTTP_401_UNAUTHORIZED: "unauthorized",
     status.HTTP_403_FORBIDDEN: "forbidden",
     status.HTTP_404_NOT_FOUND: "not_found",
+    status.HTTP_409_CONFLICT: "conflict",
     status.HTTP_405_METHOD_NOT_ALLOWED: "method_not_allowed",
     status.HTTP_422_UNPROCESSABLE_CONTENT: "validation_error",
     status.HTTP_500_INTERNAL_SERVER_ERROR: "internal_error",
@@ -33,6 +34,12 @@ def error_response(
 
 
 def register_error_handlers(app: FastAPI) -> None:
+    from app.agents.store import StaleRun
+
+    @app.exception_handler(StaleRun)
+    async def stale_run(_: Request, exc: StaleRun) -> JSONResponse:
+        return error_response(409, "This preparation changed. Refresh and try again.")
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         return error_response(exc.status_code, str(exc.detail), headers=exc.headers)
@@ -57,8 +64,7 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        # Full details go to the server log for developers; the client gets a safe message.
-        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        logger.error("request_failed status=500 count=1")
         return error_response(
             status.HTTP_500_INTERNAL_SERVER_ERROR, "Something went wrong. Please try again."
         )

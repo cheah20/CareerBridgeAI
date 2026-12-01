@@ -13,6 +13,10 @@ MIME = {"pdf": "application/pdf",
 _STALE = {"stale_run", "stale_confirmation", "stale_analysis", "stale_mission"}
 
 
+class ResumeInUse(Exception):
+    pass
+
+
 class ResumeLimit(Exception):
     pass
 
@@ -41,7 +45,8 @@ def _resume_for(data: bytes, name: str, kind: str, markdown: str) -> str:
     digest = hashlib.sha256(data).hexdigest()
     for row in db.select("resumes", owner_id=eq(_uid()), select="id,parsed_data,upload_state"):
         # the same file again reuses its saved copy
-        if row["upload_state"] == "completed" and (row.get("parsed_data") or {}).get("sha256") == digest:
+        if (row["upload_state"] == "completed" and not (row.get("parsed_data") or {}).get("file_removed")
+                and (row.get("parsed_data") or {}).get("sha256") == digest):
             return row["id"]
     mime = MIME.get(kind.lower())
     if mime is None:
@@ -67,6 +72,11 @@ def save_entry(entry: dict, data: bytes, name: str) -> None:
         "id": entry["id"], "owner_id": _uid(), "resume_id": resume, "target_role": entry["role"]["id"],
         "level": entry["level"], "source_version": 1 + max([r["source_version"] for r in again], default=0),
         "state": "completed", "result": entry})
+    if entry["file"]["kind"].lower() in {"jpg", "jpeg", "png", "webp"}:
+        row = db.one("resumes", id=eq(resume), owner_id=eq(_uid()), select="storage_path,parsed_data")
+        db.remove(row["storage_path"])
+        db.update("resumes", {"parsed_data": {**(row.get("parsed_data") or {}), "file_removed": True}},
+                  id=eq(resume), owner_id=eq(_uid()))
 
 
 def get_entry(entry_id: str) -> dict | None:
@@ -99,8 +109,10 @@ def list_entries(limit: int = 50) -> list[dict]:
 
 
 def list_resumes() -> list[dict]:
-    return db.select("resumes", owner_id=eq(_uid()), upload_state="eq.completed", order="created_at.desc",
-                     select="id,file_name,mime_type,file_size_bytes,created_at")
+    rows = db.select("resumes", owner_id=eq(_uid()), upload_state="eq.completed", order="created_at.desc",
+                     select="id,file_name,mime_type,file_size_bytes,created_at,parsed_data")
+    return [{**{k: v for k, v in row.items() if k != "parsed_data"},
+             "file_removed": bool((row.get("parsed_data") or {}).get("file_removed"))} for row in rows]
 
 
 def delete_resume(resume_id: str) -> bool:
@@ -112,7 +124,7 @@ def delete_resume(resume_id: str) -> bool:
         deleted = db.rpc("delete_seeker_resume", actor=_uid(), resume=row["id"])
     except db.Refused as exc:
         if exc.code == "resume_in_use":
-            raise HTTPException(409, "This resume is used by a coach session or saved plan. Keep it while that preparation is saved.") from None
+            raise ResumeInUse() from None
         raise
     if not deleted:
         return False

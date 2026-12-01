@@ -89,6 +89,13 @@ def check_evidence(ctx: dict, a: SkillList) -> tuple[dict, str]:
 
 
 def check_request(ctx: dict, a: EvidenceRequest) -> None:
+    from app.core import scope
+    from app.db import recruiter_store, supabase as db
+
+    if scope.current():
+        recruiter_store.application(ctx["application_id"], ctx["company_id"])
+        if not db.rpc("contact_preparation_allowed", actor=scope.owner(), application=ctx["application_id"]):
+            raise ToolError("A candidate question needs an active admin rule. An admin has been notified. Build the private report with the available evidence.")
     if ctx.get("evidence_asked"):
         raise ToolError("The candidate was already asked once. Build the report with what you have.")
 

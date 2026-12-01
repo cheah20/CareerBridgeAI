@@ -1,0 +1,465 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:careerbridge_ai/app/router.dart';
+import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
+import 'package:careerbridge_ai/features/admin/account_controls.dart';
+import 'package:careerbridge_ai/features/auth/session.dart';
+import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
+import 'package:careerbridge_ai/features/shell/nav_items.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class SignedIn extends SessionNotifier {
+  SignedIn(this.role);
+  final UserRole role;
+
+  @override
+  Session build() => Session(status: SessionStatus.signedIn, role: role);
+}
+
+Future<void> showPage(
+  WidgetTester tester,
+  Widget page,
+  MockClient client, {
+  UserRole role = UserRole.admin,
+}) async {
+  tester.view.physicalSize = const Size(1440, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(() => SignedIn(role)),
+        seekerApiProvider.overrideWithValue(
+          SeekerApi(
+            client,
+            () => const String.fromEnvironment('TEST_ACCESS_TOKEN'),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(extensions: const [GlassTokens.paper]),
+        home: Scaffold(body: SingleChildScrollView(child: page)),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('dashboard reads saved totals without sample fallback', (
+    tester,
+  ) async {
+    final reads = <String>[];
+    final client = MockClient((request) async {
+      reads.add(request.url.path);
+      expect(request.method, 'GET');
+      expect(request.url.path, '/admin/dashboard');
+      return http.Response(jsonEncode({'users': 7, 'pending_jobs': 2}), 200);
+    });
+    await showPage(tester, const AdminWorkspace(page: 'overview'), client);
+    expect(reads, ['/admin/dashboard']);
+    expect(find.text('users: 7'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+  });
+
+  testWidgets('company proof opens only after a protected backend read', (
+    tester,
+  ) async {
+    final paths = <String>[];
+    var refused = false;
+    final client = MockClient((request) async {
+      paths.add(request.url.path);
+      if (request.url.path == '/admin/companies') {
+        return http.Response(
+          jsonEncode([
+            {'id': 'company', 'name': 'Synthetic company'},
+          ]),
+          200,
+        );
+      }
+      expect(request.url.path, '/admin/companies/company/proof');
+      expect(request.headers['Authorization'], isNotNull);
+      return refused
+          ? http.Response('{}', 403)
+          : http.Response(
+              '%PDF-1.7',
+              200,
+              headers: {'content-type': 'application/pdf'},
+            );
+    });
+    await showPage(tester, const AdminWorkspace(page: 'companies'), client);
+    expect(paths, ['/admin/companies']);
+    await tester.tap(find.text('View proof'));
+    await tester.pumpAndSettle();
+    expect(find.text('Company proof'), findsOneWidget);
+    expect(paths.last, '/admin/companies/company/proof');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    refused = true;
+    await tester.tap(find.text('View proof'));
+    await tester.pumpAndSettle();
+    expect(find.text('Company proof'), findsNothing);
+    expect(find.textContaining('Proof is unavailable.'), findsOneWidget);
+  });
+
+  test('navigation stays within each role', () {
+    for (final role in UserRole.values) {
+      expect(
+        navItemsFor(role).every((item) => item.path.startsWith(role.homePath)),
+        isTrue,
+      );
+      final session = Session(status: SessionStatus.signedIn, role: role);
+      expect(
+        redirectFor(session, Uri.parse('/admin/users')),
+        role == UserRole.admin ? null : role.homePath,
+      );
+    }
+  });
+
+  testWidgets('wrong role cannot read admin data', (tester) async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      return http.Response('[]', 200);
+    });
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'users'),
+      client,
+      role: UserRole.jobSeeker,
+    );
+    expect(find.text('You do not have access to this page.'), findsOneWidget);
+    expect(requests, 0);
+  });
+
+  testWidgets(
+    'models page lists versions and changes the live one only after confirmation',
+    (tester) async {
+      final calls = <http.Request>[];
+      var live = 'v2';
+      final client = MockClient((request) async {
+        calls.add(request);
+        if (request.method == 'POST') {
+          expect(request.url.path, '/admin/models/v1/deploy');
+          live = 'v1';
+        } else {
+          expect(request.url.path, '/admin/models');
+        }
+        return http.Response(
+          jsonEncode({
+            'deployed': live,
+            'rollback_to': live == 'v2' ? 'v1' : 'v2',
+            'versions': [
+              {
+                'version': 'v1',
+                'status': live == 'v1' ? 'deployed' : 'previous',
+                'algorithm': 'Random Forest',
+                'metrics': {'f1_macro': 0.66},
+              },
+              {
+                'version': 'v2',
+                'status': live == 'v2' ? 'deployed' : 'previous',
+                'algorithm': 'Linear SVM',
+                'metrics': {'f1_macro': 0.71},
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      await showPage(tester, const AdminWorkspace(page: 'models'), client);
+      expect(find.text('Live version: v2'), findsOneWidget);
+      expect(find.text('F1 score: 0.71'), findsOneWidget);
+      expect(find.text('Make this version live'), findsOneWidget);
+      expect(find.text('Roll back to v1'), findsOneWidget);
+      await tester.tap(find.text('Make this version live'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Selected: v1'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls.where((request) => request.method != 'GET'), isEmpty);
+      await tester.tap(find.text('Make this version live'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(calls.where((request) => request.method == 'POST').length, 1);
+      expect(find.text('Live version: v1'), findsOneWidget);
+    },
+  );
+
+  testWidgets('seekers switch application emails off from their settings', (
+    tester,
+  ) async {
+    final writes = <http.Request>[];
+    final client = MockClient((request) async {
+      expect(request.url.path, '/seeker/emails');
+      if (request.method == 'PUT') {
+        writes.add(request);
+        expect(jsonDecode(request.body), {'enabled': false});
+        return http.Response(jsonEncode({'application_emails': false}), 200);
+      }
+      return http.Response(jsonEncode({'application_emails': true}), 200);
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'settings'),
+      client,
+      role: UserRole.jobSeeker,
+    );
+    expect(find.text('Email me when an application changes'), findsOneWidget);
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isTrue,
+    );
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(writes.length, 1);
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+  });
+
+  testWidgets('confirmation cancellation does not mutate selected user', (
+    tester,
+  ) async {
+    final calls = <http.Request>[];
+    final client = MockClient((request) async {
+      calls.add(request);
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'selected person',
+            'role': 'job_seeker',
+            'account_status': 'active',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(tester, const AdminWorkspace(page: 'users'), client);
+    await tester.tap(find.text('Disable account'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Selected: selected person'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls.where((request) => request.method != 'GET'), isEmpty);
+  });
+
+  testWidgets('rule conflict reloads current version', (tester) async {
+    var reads = 0;
+    Map<String, dynamic>? saved;
+    final client = MockClient((request) async {
+      if (request.method == 'PUT') {
+        saved = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response('{}', 409);
+      }
+      reads++;
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'selected rule',
+            'version': reads == 1 ? 2 : 3,
+            'scope': 'failed',
+            'enabled': true,
+            'allowed_action_ids': ['create_incident'],
+            'expires_at': '2099-01-01T00:00:00Z',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'standing-rules'),
+      client,
+    );
+    await tester.tap(find.text('Revoke'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review change'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('expected version: 2'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(saved?['expected_version'], 2);
+    expect(saved?['enabled'], false);
+    expect(reads, 2);
+    expect(find.text('version: 3'), findsOneWidget);
+    expect(
+      find.textContaining('latest data has been reloaded'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('service failure offers retry and never shows sample users', (
+    tester,
+  ) async {
+    var reads = 0;
+    final client = MockClient((request) async {
+      reads++;
+      return http.Response(reads == 1 ? '{}' : '[]', reads == 1 ? 503 : 200);
+    });
+    await showPage(tester, const AdminWorkspace(page: 'users'), client);
+    expect(find.textContaining('unavailable'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+    await tester.tap(find.text('Refresh or retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing to review.'), findsOneWidget);
+  });
+
+  testWidgets('bug report requires text and uses explicit submit', (
+    tester,
+  ) async {
+    final posts = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'POST') posts.add(request);
+      return http.Response(request.method == 'GET' ? '[]' : '{}', 200);
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'support'),
+      client,
+      role: UserRole.recruiter,
+    );
+    await tester.tap(find.text('Send bug report'));
+    await tester.pumpAndSettle();
+    expect(posts, isEmpty);
+    await tester.enterText(find.byType(TextField), 'The page did not load.');
+    expect(posts, isEmpty);
+    await tester.tap(find.text('Send bug report'));
+    await tester.pumpAndSettle();
+    expect(posts.single.url.path, '/bug-reports');
+    expect(
+      jsonDecode(posts.single.body)['description'],
+      'The page did not load.',
+    );
+  });
+  testWidgets('forbidden response stays visible without sample data', (
+    tester,
+  ) async {
+    final client = MockClient((request) async => http.Response('{}', 403));
+    await showPage(tester, const AdminWorkspace(page: 'users'), client);
+    expect(find.textContaining('You do not have access'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+  });
+
+  testWidgets('account deletion waits for the selected account confirmation', (
+    tester,
+  ) async {
+    final writes = <http.Request>[];
+    final client = MockClient((request) async {
+      writes.add(request);
+      return http.Response('{}', 200);
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'settings'),
+      client,
+      role: UserRole.recruiter,
+    );
+    await tester.tap(find.text('Request account deletion'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    expect(find.textContaining('Selected account:'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Request account deletion'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(writes.single.url.path, '/account/deletion-request');
+    expect(writes.single.method, 'POST');
+  });
+  testWidgets('recruiter inbox uses recruiter endpoints', (tester) async {
+    final reads = <String>[];
+    final client = MockClient((request) async {
+      reads.add(request.url.path);
+      expect(request.url.path.startsWith('/recruiter/notifications'), isTrue);
+      return http.Response(
+        jsonEncode([
+          {'id': 'notice', 'title': 'Your job was approved'},
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'notifications'),
+      client,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Your job was approved'), findsOneWidget);
+    await tester.tap(find.text('Mark read'));
+    await tester.pumpAndSettle();
+    expect(reads, contains('/recruiter/notifications/notice/read'));
+    expect(reads.any((path) => path.startsWith('/seeker')), isFalse);
+  });
+
+  testWidgets('admin selects a trace and sees safe steps', (tester) async {
+    final detail = Completer<http.Response>();
+    final client = MockClient((request) async {
+      if (request.url.path == '/admin/agent-traces') {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'run',
+              'kind': 'recruitment',
+              'receipt_marker': 'Prepared automatically',
+            },
+          ]),
+          200,
+        );
+      }
+      expect(request.url.path, '/admin/agent-traces/run');
+      expect(request.method, 'GET');
+      return detail.future;
+    });
+    await showPage(tester, const AdminWorkspace(page: 'trace'), client);
+    await tester.tap(find.text('View steps'));
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Run steps'), findsNothing);
+    detail.complete(
+      http.Response(
+        jsonEncode({
+          'steps': [
+            {'tool': 'read_resume', 'result': 'Step completed', 'status': 'ok'},
+          ],
+        }),
+        200,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('result: Step completed'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Run steps'), findsNothing);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'View steps'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('recruiter cannot open admin traces', (tester) async {
+    final client = MockClient(
+      (request) async => throw StateError('unexpected request'),
+    );
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'trace'),
+      client,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('You do not have access to this page.'), findsOneWidget);
+  });
+}

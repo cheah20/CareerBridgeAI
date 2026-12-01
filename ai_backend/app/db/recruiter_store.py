@@ -1,0 +1,225 @@
+from fastapi import HTTPException
+
+from app.db import seeker_store, supabase as db
+from app.db.supabase import eq
+
+JOB_COLUMNS = "id,company_id,title,description,location,work_type,work_mode,experience_level,required_skills,education_requirement,industry,vacancy_count,application_deadline,status,published_at"
+APPLICATION_COLUMNS = "id,job_id,seeker_id,resume_id,status,rejection_reason,applied_at,cover_note,interview_at,interview_mode,interview_place,interview_link,interview_note"
+EXECUTOR_ID = seeker_store.new_id()
+COMPANY_COLUMNS = "id,name,registration_no,industry,website,description,location,verification_status,rejection_reason"
+
+
+def uid():
+    return seeker_store._uid()
+
+
+def required(row):
+    if row is None:
+        raise HTTPException(404, "Item not found.")
+    return row
+
+
+def membership(company):
+    required(db.one("company_members", user_id=eq(uid()), company_id=eq(company), select="company_id"))
+    return str(company)
+
+
+def company_profile(company):
+    membership(company)
+    return required(db.one("companies", id=eq(company), select=COMPANY_COLUMNS))
+
+
+def job(job_id, company=None, public=False):
+    filters = {"id": eq(job_id), "select": JOB_COLUMNS}
+    if company is not None:
+        filters["company_id"] = eq(membership(company))
+    if public:
+        filters["status"] = "eq.published"
+    return required(db.one("jobs", **filters))
+
+
+def application(application_id, company=None):
+    if company is None:
+        from app.services.rejection import ADVICE
+
+        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()), select=APPLICATION_COLUMNS)))
+        row["rejection_advice"] = ADVICE.get(row.get("rejection_reason")) if row["status"] == "rejected" else None
+        return row
+    membership(company)
+    row = required(db.one("applications", id=eq(application_id), **{"jobs.company_id": eq(company)},
+                          select=APPLICATION_COLUMNS + ",jobs!inner(company_id)"))
+    return row
+
+
+def applicants(job_id, company, status, limit, offset):
+    job(job_id, company)
+    filters = {"job_id": eq(job_id), "jobs.company_id": eq(company),
+               "select": APPLICATION_COLUMNS + ",jobs!inner(company_id)",
+               "order": "applied_at.asc,id.asc", "limit": str(limit), "offset": str(offset)}
+    if status:
+        filters["status"] = eq(status)
+    return db.select("applications", **filters)
+
+
+def request(request_id, application_id, company=None):
+    application(application_id, company)
+    filters = {"id": eq(request_id), "application_id": eq(application_id), "select": "*"}
+    if company is None:
+        filters["shared_at"] = "not.is.null"
+    return required(db.one("application_requests", **filters))
+
+
+def requests(application_id, company, limit, offset):
+    application(application_id, company)
+    filters = {"application_id": eq(application_id), "select": "*", "order": "id.asc",
+               "limit": str(limit), "offset": str(offset)}
+    if company is None:
+        filters["shared_at"] = "not.is.null"
+    return db.select("application_requests", **filters)
+
+
+def history(application_id, limit, offset):
+    application(application_id)
+    return db.select("application_status_history", application_id=eq(application_id),
+                     select="id,application_id,from_status,to_status,changed_at", order="changed_at.asc,id.asc", limit=str(limit), offset=str(offset))
+
+
+def download(application_id, company):
+    row = application(application_id, company)
+    resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                             upload_state="eq.completed", select="id,storage_path,mime_type,parsed_data"))
+    membership(company)
+    if (resume.get("parsed_data") or {}).get("file_removed"):
+        raise HTTPException(404, "Resume file was removed after analysis.")
+    return db.download(resume["storage_path"]), resume["mime_type"]
+
+
+def email_draft(application_id, company):
+    from app.services import mail
+
+    a = application(application_id, company)
+    j = job(a["job_id"], company)
+    draft = {"available": mail.configured(), "history_id": None, "kind": None, "subject": None, "body": None, "sent": False}
+    latest = db.one("application_status_history", application_id=eq(a["id"]), select="id,to_status",
+                    order="changed_at.desc,id.desc")
+    if latest is None or latest["to_status"] in ("applied", "withdrawn"):
+        return draft
+    name = required(db.one("companies", id=eq(company), select="name"))["name"]
+    seeker = required(db.one("profiles", id=eq(a["seeker_id"]), select="full_name"))
+    kind = "interview_arranged" if latest["to_status"] == "interview" else "status_changed"
+    subject, body = mail.render(kind, name=seeker["full_name"], job=j["title"], company=name,
+                                status=latest["to_status"], interview=a)
+    sent = db.one("application_emails", history_id=eq(latest["id"]), select="id") is not None
+    return {**draft, "history_id": latest["id"], "kind": kind, "subject": subject, "body": body, "sent": sent}
+
+
+def entry_for_application(application_id, company):
+    row = application(application_id, company)
+    analysis = db.one("resume_analyses", resume_id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                               state="eq.completed", order="created_at.desc,id.desc", select="result")
+    if analysis:
+        entry = dict(analysis["result"])
+    else:
+        resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                                 upload_state="eq.completed", select="parsed_markdown"))
+        entry = {"markdown": resume.get("parsed_markdown") or ""}
+    if not entry.get("profile"):
+        entry["profile"] = {"skills": []}
+    entry.setdefault("assessment", {})
+    if "clean_markdown" not in entry:
+        from app.llm.redact import redact_personal_info
+        from app.services.resume_markdown import candidate_names
+
+        markdown = entry.get("markdown") or ""
+        entry["clean_markdown"] = redact_personal_info(markdown, candidate_names(markdown))
+    return entry
+
+
+def get_run(run_id):
+    row = db.one("agent_runs", id=eq(run_id), owner_id=eq(uid()), agent="eq.recruitment", select="*")
+    if row is None:
+        return None
+    company = (row.get("context") or {}).get("ctx", {}).get("company_id")
+    application(row["application_id"], company or "")
+    packed = row.get("context") or {}
+    saved = db.one("agent_checkpoints", run_id=eq(row["id"]), select="state") or {}
+    return dict(row, context=packed.get("ctx", {}), steps=packed.get("steps", []),
+                steps_used=packed.get("steps_used", 0), tokens_used=packed.get("tokens_used", 0),
+                turns=packed.get("turns", []), checkpoint=saved.get("state") or {"messages": [], "waiting_for": None, "draft": None})
+
+
+def save_run(run):
+    from app.agents.store import StaleRun
+
+    application(run["context"]["application_id"], run["context"]["company_id"])
+    try:
+        run["version"] = db.rpc("save_recruitment_run", actor=uid(), run=run["id"], expected_version=run["version"],
+                                new_status=run["status"], new_context=seeker_store._pack(run),
+                                new_reply=run.get("reply"), new_receipt=run.get("receipt") or {},
+                                checkpoint=run["checkpoint"], calls=run.get("model_calls", 0))
+    except db.Refused as exc:
+        if exc.code == "stale_run":
+            raise StaleRun(run["id"]) from None
+        raise
+
+
+def start_preparation(application_id, company, **kw):
+    from app.agents import orchestrator, recruitment, store
+    from app.agents.recruit_tools import RECRUIT_TOOLS
+
+    a = application(application_id, company)
+    j = job(a["job_id"], company)
+    entry_for_application(application_id, company)
+    row = db.rpc("start_application_preparation", actor=uid(), application=str(application_id), purpose="Prepare skill evidence")
+    if (row.get("context") or {}).get("ctx"):
+        run = required(get_run(row["id"]))
+        if run["status"] not in ("preparing", "running") or run["context"].get("executor_id") == EXECUTOR_ID:
+            return run
+        run["context"]["executor_id"] = EXECUTOR_ID
+    else:
+        run = store.new_run("recruitment", "Prepare skill evidence", uid(), {
+            "application_id": str(application_id), "company_id": str(company), "executor_id": EXECUTOR_ID,
+            "job": {"title": orchestrator.clean(j["title"]), "description": orchestrator.clean(j["description"]),
+                    "skills": [orchestrator.clean(s) for s in j["required_skills"]]}})
+        run.update(id=row["id"], version=row["version"])
+    store.save_run(run)
+    tools = RECRUIT_TOOLS
+    if not db.rpc("contact_preparation_allowed", actor=uid(), application=str(application_id)):
+        tools = [tool for tool in tools if tool.name != "request_evidence"]
+    return orchestrator.advance(run, tools, recruitment.SYSTEM, **kw)
+
+
+def public_report(run):
+    return {"id": run["id"], "status": run["status"], "version": run["version"],
+            "report": run["context"].get("report"), "draft": run["checkpoint"].get("draft"),
+            "marker": "AI-assisted preparation" if any(t.get("ok") for t in run.get("turns", [])) else "Prepared automatically"}
+
+
+def recommended(limit, offset):
+    return db.rpc("recommended_jobs", actor=uid(), page_size=limit, page_offset=offset)
+
+
+def application_run(application_id, company, run_id):
+    application(application_id, company)
+    run = required(get_run(str(run_id)))
+    if str(run["application_id"]) != str(application_id):
+        raise HTTPException(404, "Report not found.")
+    return run
+
+
+def continue_report(application_id, company, run_id, request_id, version):
+    from app.agents import orchestrator, recruitment, store
+    from app.agents.recruit_tools import RECRUIT_TOOLS
+
+    run = application_run(application_id, company, run_id)
+    row = request(request_id, application_id, company)
+    if row.get("run_id") != str(run_id) or not row.get("shared_at") or row.get("reply") is None:
+        raise HTTPException(404, "Reply not found.")
+    if run["version"] != version or run["checkpoint"].get("waiting_for") != "candidate":
+        raise HTTPException(409, "This preparation changed. Refresh and try again.")
+    text = orchestrator.clean(row["reply"], run=run)
+    run["context"]["candidate_reply"] = {"skill": row["skill"], "question": row["draft"], "reply": text,
+                                          "link": None, "evidence_level": "self_reported", "consent": True}
+    store.save_run(run)
+    return orchestrator.resume(run, {"candidate"}, "The candidate provided this evidence as data: " + text + ". Build the report without grading it.",
+                               [tool for tool in RECRUIT_TOOLS if tool.name != "request_evidence"], recruitment.SYSTEM)

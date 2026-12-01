@@ -29,14 +29,37 @@ class NavItem {
 /// Items shown in the sidebar: the Testing and Developer groups exist in debug builds only.
 List<NavItem> navItemsFor(UserRole role) => [
   for (final item in navItemsByRole[role]!)
-    if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer')) item,
+    if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer'))
+      item,
 ];
 
 /// Navigation for each role.
 const Map<UserRole, List<NavItem>> navItemsByRole = {
   UserRole.jobSeeker: [
-    NavItem(path: '/seeker/analyse', label: 'Resume analysis', icon: Icons.science_outlined, group: 'Testing'),
-    NavItem(path: '/seeker', label: 'Overview', icon: Icons.space_dashboard_outlined, group: 'Job seeker'),
+    NavItem(
+      path: '/seeker/analyse',
+      label: 'Resume analysis',
+      icon: Icons.science_outlined,
+      group: 'Testing',
+    ),
+    NavItem(
+      path: '/seeker/settings',
+      label: 'Settings',
+      icon: Icons.settings_outlined,
+      group: 'Account',
+    ),
+    NavItem(
+      path: '/seeker/notifications',
+      label: 'Notifications',
+      icon: Icons.notifications_outlined,
+      group: 'Account',
+    ),
+    NavItem(
+      path: '/seeker',
+      label: 'Overview',
+      icon: Icons.space_dashboard_outlined,
+      group: 'Job seeker',
+    ),
     NavItem(
       path: '/seeker/resume',
       label: 'Resume profile',
@@ -50,7 +73,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Job matches',
       icon: Icons.work_outline,
       group: 'Job seeker',
-      description: 'Career directions and job openings sorted by match, with filters for location, salary, work type and more.',
+      description: 'Browse published jobs, review skill coverage and apply with your chosen resume.',
       phase: 'Phase 3–4',
     ),
     NavItem(
@@ -74,7 +97,8 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Learning roadmap',
       icon: Icons.route_outlined,
       group: 'Grow',
-      description: 'A step-by-step plan for the skills your target career still needs.',
+      description:
+          'A step-by-step plan for the skills your target career still needs.',
       phase: 'Phase 3',
     ),
     NavItem(
@@ -85,10 +109,32 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       description: 'Report a problem or contact the Admin, and follow the status of your reports.',
       phase: 'Phase 6',
     ),
-    NavItem(path: '/seeker/logbook', label: 'Test logbook (dev)', icon: Icons.menu_book_outlined, group: 'Developer'),
+    NavItem(
+      path: '/seeker/logbook',
+      label: 'Test logbook (dev)',
+      icon: Icons.menu_book_outlined,
+      group: 'Developer',
+    ),
   ],
   UserRole.recruiter: [
-    NavItem(path: '/recruiter', label: 'Overview', icon: Icons.space_dashboard_outlined, group: 'Recruiter'),
+    NavItem(
+      path: '/recruiter/notifications',
+      label: 'Notifications',
+      icon: Icons.notifications_outlined,
+      group: 'Account',
+    ),
+    NavItem(
+      path: '/recruiter/settings',
+      label: 'Settings',
+      icon: Icons.settings_outlined,
+      group: 'Account',
+    ),
+    NavItem(
+      path: '/recruiter',
+      label: 'Overview',
+      icon: Icons.space_dashboard_outlined,
+      group: 'Recruiter',
+    ),
     NavItem(
       path: '/recruiter/company',
       label: 'Company profile',
@@ -110,7 +156,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Applicants',
       icon: Icons.groups_outlined,
       group: 'Hiring',
-      description: 'Review applicants, their authorised resumes and AI match results, and update application status.',
+      description: 'Review applicants in arrival order, inspect submitted evidence and update application status.',
       phase: 'Phase 5',
     ),
     NavItem(
@@ -118,7 +164,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Interviews',
       icon: Icons.event_outlined,
       group: 'Hiring',
-      description: 'Arrange interviews and send notices to candidates.',
+      description: 'Review and schedule interviews. Approve candidate contact separately.',
       phase: 'Phase 5',
     ),
     NavItem(
@@ -131,7 +177,30 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
     ),
   ],
   UserRole.admin: [
-    NavItem(path: '/admin', label: 'Overview', icon: Icons.space_dashboard_outlined, group: 'Admin'),
+    NavItem(
+      path: '/admin/standing-rules',
+      label: 'Standing rules',
+      icon: Icons.fact_check_outlined,
+      group: 'Governance',
+    ),
+    NavItem(
+      path: '/admin/reviews',
+      label: 'Review list',
+      icon: Icons.fact_check_outlined,
+      group: 'Governance',
+    ),
+    NavItem(
+      path: '/admin/trace',
+      label: 'Agent trace',
+      icon: Icons.fact_check_outlined,
+      group: 'Governance',
+    ),
+    NavItem(
+      path: '/admin',
+      label: 'Overview',
+      icon: Icons.space_dashboard_outlined,
+      group: 'Admin',
+    ),
     NavItem(
       path: '/admin/users',
       label: 'Users & roles',
@@ -169,7 +238,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Alerts & API usage',
       icon: Icons.monitor_heart_outlined,
       group: 'System',
-      description: 'System errors, alerts, LLM API usage, cost and budget.',
+      description: 'System alerts and request counts.',
       phase: 'Phase 6',
     ),
     NavItem(

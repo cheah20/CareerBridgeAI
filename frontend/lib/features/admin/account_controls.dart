@@ -1,0 +1,279 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/widgets/page_parts.dart';
+import '../auth/session.dart';
+import '../jobs/jobs_api.dart';
+
+class AccountControls extends ConsumerStatefulWidget {
+  const AccountControls({super.key, required this.page});
+  final String page;
+
+  @override
+  ConsumerState<AccountControls> createState() => _AccountControlsState();
+}
+
+class _AccountControlsState extends ConsumerState<AccountControls> {
+  final _description = TextEditingController();
+  String _severity = 'low';
+  List<dynamic> _rows = [];
+  String? _message;
+  bool _busy = false;
+  bool? _applicationEmails;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
+  }
+
+  // only seekers receive application emails, so only they get the switch
+  bool get _seekerSettings =>
+      widget.page == 'settings' &&
+      ref.read(sessionProvider).role == UserRole.jobSeeker &&
+      !ref.read(sessionProvider).isPreview;
+
+  Future<void> _loadEmails() async {
+    if (!_seekerSettings) return;
+    try {
+      final data = await ref.read(jobsApiProvider).call('/seeker/emails') as Map;
+      if (mounted) {
+        setState(() => _applicationEmails = data['application_emails'] == true);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    }
+  }
+
+  Future<void> _setEmails(bool enabled) async {
+    setState(() => _busy = true);
+    try {
+      final data = await ref
+          .read(jobsApiProvider)
+          .call('/seeker/emails', method: 'PUT', body: {'enabled': enabled}) as Map;
+      if (mounted) {
+        setState(() {
+          _applicationEmails = data['application_emails'] == true;
+          _message = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _description.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant AccountControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page) {
+      _rows = [];
+      _message = null;
+      _applicationEmails = null;
+      Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
+    }
+  }
+
+  String get _path => widget.page == 'notifications'
+      ? '/${ref.read(sessionProvider).role == UserRole.recruiter ? 'recruiter' : 'seeker'}/notifications'
+      : '/bug-reports';
+
+  Future<void> _load() async {
+    setState(() => _busy = true);
+    try {
+      final rows = ref.read(sessionProvider).isPreview
+          ? <dynamic>[]
+          : await ref.read(jobsApiProvider).call(_path) as List;
+      if (mounted) {
+        setState(() {
+          _rows = rows;
+          _message = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send(
+    String path, {
+    Map<String, dynamic>? body,
+    String method = 'POST',
+  }) async {
+    setState(() => _busy = true);
+    try {
+      if (!ref.read(sessionProvider).isPreview) {
+        await ref.read(jobsApiProvider).call(path, method: method, body: body);
+      }
+      if (widget.page != 'settings') await _load();
+      if (mounted) {
+        setState(() {
+          _message = 'Your request was received.';
+          _description.clear();
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deletion(bool cancel) async {
+    final session = ref.read(sessionProvider);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          cancel ? 'Cancel deletion request?' : 'Request account deletion?',
+        ),
+        content: Text(
+          'Selected account: ${session.displayName}\n${cancel ? 'Keep your account.' : 'Your account is scheduled for disabling after 30 days. You can cancel the request.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) {
+      await _send(
+        '/account/deletion-request',
+        method: cancel ? 'DELETE' : 'POST',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHeader(
+          kicker: 'Account',
+          title: switch (widget.page) {
+            'settings' => 'Account settings',
+            'notifications' => 'Notifications',
+            _ => 'Help and bug reports',
+          },
+          subtitle: session.isPreview
+              ? 'Sample data'
+              : 'You choose what to send.',
+        ),
+        if (_busy) const LinearProgressIndicator(),
+        if (_message != null) Text(_message!),
+        if (widget.page == 'settings') ...[
+          if (_applicationEmails != null)
+            SwitchListTile(
+              value: _applicationEmails!,
+              onChanged: _busy ? null : _setEmails,
+              title: const Text('Email me when an application changes'),
+              subtitle: const Text(
+                'Interview invitations are always emailed.',
+              ),
+            ),
+          TextButton(
+            onPressed: _busy ? null : () => _deletion(false),
+            child: const Text('Request account deletion'),
+          ),
+          TextButton(
+            onPressed: _busy ? null : () => _deletion(true),
+            child: const Text('Cancel deletion request'),
+          ),
+        ] else ...[
+          TextButton(
+            onPressed: _busy ? null : _load,
+            child: const Text('Refresh or retry'),
+          ),
+          if (widget.page == 'support') ...[
+            const Text(
+              'Describe what happened and what you expected. Leave out private information.',
+            ),
+            TextField(
+              controller: _description,
+              maxLength: 4000,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Problem description',
+              ),
+            ),
+            DropdownButton<String>(
+              value: _severity,
+              items: [
+                for (final value in ['low', 'medium', 'high', 'critical'])
+                  DropdownMenuItem(value: value, child: Text(value)),
+              ],
+              onChanged: (value) => setState(() => _severity = value!),
+            ),
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      if (_description.text.trim().isEmpty) {
+                        setState(
+                          () => _message = 'Please describe the problem.',
+                        );
+                        return;
+                      }
+                      _send(
+                        '/bug-reports',
+                        body: {
+                          'severity': _severity,
+                          'description': _description.text.trim(),
+                        },
+                      );
+                    },
+              child: const Text('Send bug report'),
+            ),
+          ],
+          if (!_busy && _rows.isEmpty) const Text('Nothing here yet.'),
+          for (final row in _rows)
+            ListTile(
+              title: Text(
+                '${row['description'] ?? row['title'] ?? row['kind'] ?? 'Notification'}',
+              ),
+              subtitle: Text(
+                '${row['body'] ?? row['status'] ?? ''} ${row['created_at'] ?? ''}',
+              ),
+              trailing: widget.page == 'notifications'
+                  ? TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _send('$_path/${row['id']}/read'),
+                      child: const Text('Mark read'),
+                    )
+                  : null,
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class NotificationsBell extends StatelessWidget {
+  const NotificationsBell({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Notifications',
+    onPressed: onPressed,
+    icon: const Icon(Icons.notifications_outlined),
+  );
+}

@@ -6,7 +6,7 @@ Creates temporary users (2 Job Seekers, 2 Recruiters, 1 Admin, 1 user who tries 
 
 Covers 44 checks: sign-up role rules, Job Seeker / Recruiter / Admin / Guest visibility, blocked direct writes (role change, application status, company verification, job creation), status history, 5-resume limit, 10 MB limit, and duplicate applications.
 
-Resume fixtures reserve pending uploads and complete them before applications are created. Recruiters cannot read resume metadata during week 1. The accepted five-resume fixture and rejected sixth reservation check both sides of the upload limit. This script remains necessary for signup guards, company and membership isolation, direct-write denials, status history, file size and duplicate applications. The newer check files do not cover all of those cases.
+Resume fixtures reserve pending uploads and complete them before applications are created. Recruiters read only the resume submitted to their company after the jobs migration. The accepted five-resume fixture and rejected sixth reservation check both sides of the upload limit. This script remains necessary for signup guards, company and membership isolation, direct-write denials, status history, file size and duplicate applications. The newer check files do not cover all of those cases.
 
 ### Run
 
@@ -42,3 +42,19 @@ The main project's keys are not shared. To run the checks yourself:
    supabase db push          # creates the same schema from supabase/migrations
    supabase db query --linked -f supabase/checks/rls_check.sql
    ```
+
+### Jobs and applications
+
+`jobs_applications_check.sql` runs inside a rolled-back transaction with synthetic fixtures. It checks job review, owned completed resumes, duplicate applications, manual status changes, interview details, immutable status history, company review, submitted-file access, removed members and disabled accounts. It also checks private preparation, explicit request sharing and exact draft approval, including changed versions, expiry, foreign actors and replay. A deliberately broadened evidence policy proves the isolation assertion detects a leak. Every assertion prints ok or WRONG; the final result prints PASS or raises FAIL.
+
+Request drafts in this round are entered by a recruiter. These functions do not send messages, invoke a model, or authorise automatic contact. Model drafting and automated actions still require the separate standing-rule checks before they can be added. All mutation actors must come from verified backend identities. Direct clients cannot execute the write functions.
+
+### Recruiter backend
+
+`recruiter_backend_check.sql` adds checks for job close, reopen and deletion, private run checkpoints, stale writes, duplicate preparation, seeker-only job coverage, linked questions, current standing rules and revoked membership. Reopened jobs need another admin review. Model questions need an enabled, unexpired rule in the approval scope allowing `prepare_evidence_request`; recruiter approval of the exact question is still required before sharing. Candidate replies do not update reports until the recruiter explicitly continues preparation. Run this check on a disposable database after all migrations; its fixtures roll back.
+
+### Status actors and error records
+
+`jobs_applications_check.sql` also checks the actor on apply, every forward status change and withdrawal, and refuses backward changes and skipped stages. `rejection_reasons_check.sql` checks the recruiter actor on rejection.
+
+`review_fixes_check.sql` checks immutable structural error events, browser read and write isolation, and recent server-error alerts. Incident preparation requires a current enabled rule, the expected rule and source versions, and a source event within ten minutes. Refused requests are audited but do not count as server failures. Duplicate incident preparation is refused. All fixtures roll back.

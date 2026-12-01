@@ -28,25 +28,15 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
       widget.jobId ??
       _s.jobs.where((j) => _s.applicantsFor(j.id).isNotEmpty).firstOrNull?.id;
   AppStatus? _status;
-  final _skill = TextEditingController();
-
-  @override
-  void dispose() {
-    _skill.dispose();
-    super.dispose();
-  }
 
   void _reset() => setState(() {
     _status = null;
-    _skill.clear();
   });
 
   List<Applicant> _shown() {
-    final skill = _skill.text.trim().toLowerCase();
     return _s
         .applicantsFor(_jobId ?? -1)
         .where((a) => _status == null || a.status == _status)
-        .where((a) => skill.isEmpty || a.skills.toLowerCase().contains(skill))
         .toList();
   }
 
@@ -126,18 +116,6 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
                         AppStatus.values,
                         (s) => s.label,
                         (v) => _status = v,
-                      ),
-                      SizedBox(
-                        width: 200,
-                        child: TextField(
-                          key: const Key('skill-filter'),
-                          controller: _skill,
-                          decoration: const InputDecoration(
-                            labelText: 'Skill',
-                            hintText: 'For example: Flutter',
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
                       ),
                       TextButton(
                         onPressed: _reset,

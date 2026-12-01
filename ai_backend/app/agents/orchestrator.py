@@ -105,6 +105,11 @@ def _call_with_deadline(fn, *args):
 
 def _step(run: dict, tool: str, input_summary: str, result_summary: str, status: str, why: str,
           tries: int = 1, ms: int = 0) -> None:
+    if scope.current():
+        input_summary = ""
+        result_summary = {"ok": "Step completed", "waiting": "Waiting for a person",
+                          "retry": "Another attempt is needed"}.get(status, "Step could not finish")
+        why = ""
     run["steps_used"] += 1
     run["steps"].append({"n": run["steps_used"], "tool": tool, "input_summary": input_summary[:160],
                          "result_summary": result_summary[:200], "status": status, "tries": tries, "ms": ms,
@@ -204,7 +209,7 @@ def advance(run: dict, tools: list[Tool], system: str, *, chat=chat_tools, save=
                 continue
             tool = allowed.get(call["name"])
             if tool is None:
-                _step(run, call["name"], "-", "not allowed for this agent", "failed", "")
+                _step(run, "unavailable_tool" if scope.current() else call["name"], "-", "not allowed for this agent", "failed", "")
                 msgs.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps({"error": "This tool is not allowed."})})
                 save(run)
                 continue

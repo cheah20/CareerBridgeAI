@@ -91,3 +91,17 @@ def order_boxes(boxes: list[Box], line_height: float | None = None) -> list[list
 def to_text(blocks: list[list[Box]]) -> str:
     """Lines of each block, blocks separated by a blank line."""
     return "\n\n".join("\n".join(b.text for b in block) for block in blocks)
+
+
+def layout_problems(boxes: list[Box]) -> list[str]:
+    problems = []
+    if not boxes:
+        return problems
+    h = median(max(b.y1 - b.y0, 0.0001) for b in boxes)
+    gutters = [gap for gap in _gaps([(b.x0, b.x1) for b in boxes]) if gap[1] - gap[0] >= 0.5 * h]
+    if gutters and not _row_layout(_split(boxes, "x", [(a + b) / 2 for a, b in gutters]), h):
+        problems.append("This page has separate columns. Check that the text reads in the right order.")
+    if any(a.x0 < b.x1 and b.x0 < a.x1 and min(a.y1, b.y1) - max(a.y0, b.y0) > 0.5 * h
+           for i, a in enumerate(boxes) for b in boxes[i + 1:]):
+        problems.append("Some text overlaps. Check that each line was read clearly.")
+    return problems

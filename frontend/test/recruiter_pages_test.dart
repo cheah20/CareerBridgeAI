@@ -143,13 +143,8 @@ void main() {
     expect(find.text('Dart: Listed only'), findsOneWidget);
     expect(find.text('Dart: Not shown'), findsNWidgets(3));
 
-    await tester.enterText(find.byKey(const Key('skill-filter')), 'php');
-    await tester.pump();
-    expect(find.text('1 applicant'), findsOneWidget);
-    expect(find.text('Hafiz Example'), findsOneWidget);
-    await tester.tap(find.text('Reset filters'));
-    await tester.pump();
-    expect(find.text('4 applicants'), findsOneWidget);
+    expect(find.byKey(const Key('skill-filter')), findsNothing);
+    expect(find.text('Skill'), findsNothing);
 
     await tester.tap(find.byType(DropdownButtonFormField<AppStatus?>));
     await tester.pumpAndSettle();
@@ -181,8 +176,7 @@ void main() {
     );
     expect(find.widgetWithText(TextButton, 'Interview'), findsNWidgets(4));
     expect(find.widgetWithText(TextButton, 'Reject'), findsNWidgets(4));
-    await tester.enterText(find.byKey(const Key('skill-filter')), 'git');
-    await tester.pump();
+    expect(find.byKey(const Key('skill-filter')), findsNothing);
     expect(find.text('4 applicants'), findsOneWidget);
     expect(find.text('Hafiz Example'), findsOneWidget);
   });

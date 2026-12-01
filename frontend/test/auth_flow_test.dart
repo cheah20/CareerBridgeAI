@@ -47,6 +47,10 @@ void main() {
     await logIn(tester, recruiterEmail, 'correct-password');
 
     expect(find.text('Hiring at a glance'), findsOneWidget);
+    expect(find.text('Company ID'), findsOneWidget);
+    expect(find.text('Open company'), findsOneWidget);
+    expect(find.text('Sample data'), findsNothing);
+    expect(find.text('Aina Example'), findsNothing);
     expect(container.read(sessionProvider).role, UserRole.recruiter);
   });
 
@@ -130,7 +134,7 @@ void main() {
     );
 
     expect(container.read(sessionProvider).role, UserRole.jobSeeker);
-    expect(find.text('Your career this week'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 
   testWidgets('sign-up sends the chosen role and asks to confirm the email', (
@@ -212,7 +216,7 @@ void main() {
       auth: accounts(savedToken: 'token:$seekerEmail'),
       profiles: roles,
     );
-    expect(find.text('Your career this week'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();

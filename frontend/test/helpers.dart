@@ -42,7 +42,9 @@ Future<ProviderContainer> pumpApp(
             SeekerApi(
               MockClient((request) async {
                 if (request.url.path == '/seeker/resumes' ||
-                    request.url.path == '/seeker/missions') {
+                    request.url.path == '/seeker/missions' ||
+                    request.url.path == '/seeker/applications' ||
+                    request.url.path == '/jobs') {
                   return http.Response(jsonEncode([]), 200);
                 }
                 throw StateError(

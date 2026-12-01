@@ -1,0 +1,53 @@
+name: Scheduled checks
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: agent-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    if: ${{ vars.AGENT_TICK_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Run one bounded pass
+        env:
+          TICK_URL: ${{ vars.AGENT_TICK_URL }}
+          TICK_AUDIENCE: ${{ vars.AGENT_TICK_AUDIENCE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+
+          url = os.environ["TICK_URL"]
+          audience = os.environ["TICK_AUDIENCE"]
+          if not audience or urllib.parse.urlsplit(url).scheme != "https":
+              raise SystemExit("Configure the scheduled check URL and audience.")
+          request = urllib.request.Request(
+              os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=" + urllib.parse.quote(audience, safe=""),
+              headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]},
+          )
+          with urllib.request.urlopen(request, timeout=20) as response:
+              token = json.load(response)["value"]
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          request = urllib.request.Request(url, data=b"", method="POST", headers={"Authorization": "Bearer " + token})
+          with urllib.request.build_opener(NoRedirect()).open(request, timeout=240) as response:
+              if response.status != 200:
+                  raise SystemExit("Scheduled check failed.")
+          print("Scheduled check finished.")
+          PY

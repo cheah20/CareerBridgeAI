@@ -103,6 +103,10 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CardHeader(title: labels[key]!),
+        if (rows.isEmpty)
+          Text(
+            'No ${key == "education" ? "education" : "experience"} saved yet.',
+          ),
         for (final (index, row) in rows.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -198,6 +202,9 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                     type: MaterialType.transparency,
                     child: ListTile(
                       title: Text(row['file_name'] as String),
+                      subtitle: row['file_removed'] == true
+                          ? const Text('Photo removed after analysis')
+                          : null,
                       trailing: IconButton(
                         tooltip: 'Delete resume',
                         icon: const Icon(Icons.delete_outline),

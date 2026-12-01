@@ -1,0 +1,999 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+
+import '../auth/session.dart';
+import '../shell/server_status.dart';
+import 'jobs_api.dart';
+import 'job_widgets.dart';
+import 'record_form.dart';
+import 'resume_viewer.dart';
+
+class RecruiterWorkspace extends ConsumerStatefulWidget {
+  const RecruiterWorkspace({
+    super.key,
+    required this.page,
+    this.id,
+    this.jobId,
+    this.reportId,
+    required this.preview,
+  });
+  final String page;
+  final String? id;
+  final String? jobId;
+  final String? reportId;
+  final Widget preview;
+  @override
+  ConsumerState<RecruiterWorkspace> createState() => _RecruiterState();
+}
+
+class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
+  final companyInput = TextEditingController();
+  Map? company;
+  List jobs = [];
+  List applicants = [];
+  Map? detail;
+  Map? report;
+  List requests = [];
+  Map? check;
+  String? selectedJob;
+  String? status;
+  String? error;
+  String? notice;
+  bool busy = false;
+  int offset = 0;
+  int jobOffset = 0;
+
+  String? get companyId => ref.read(companySelectionProvider);
+  JobsApi get api => ref.read(jobsApiProvider);
+  Future<dynamic> call(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) => api.call(
+    '/recruiter$path',
+    company: companyId,
+    method: method,
+    body: body,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    selectedJob = widget.jobId;
+    status = widget.page == 'interviews' ? 'interview' : null;
+    Future.microtask(() {
+      if (!ref.read(sessionProvider).isPreview && companyId != null) load();
+    });
+  }
+
+  @override
+  void dispose() {
+    companyInput.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant RecruiterWorkspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page ||
+        oldWidget.id != widget.id ||
+        oldWidget.jobId != widget.jobId) {
+      detail = null;
+      report = null;
+      check = null;
+      requests = [];
+      offset = 0;
+      selectedJob = widget.jobId;
+      status = widget.page == 'interviews' ? 'interview' : null;
+      if (companyId != null && !ref.read(sessionProvider).isPreview) load();
+    }
+  }
+
+  Future<void> act(Future<void> Function() action) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          error = 'The service could not complete this action. Check your access and try again.';
+          company = null;
+          jobs = [];
+          applicants = [];
+          detail = null;
+          report = null;
+          check = null;
+          requests = [];
+        });
+      }
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> refresh() async {
+    final profile = await call('/company') as Map;
+    if (widget.page == 'company') {
+      if (mounted) setState(() => company = profile);
+      return;
+    }
+    if (widget.id != null && ['detail', 'manage'].contains(widget.page)) {
+      final data = await call('/applications/${widget.id}') as Map;
+      final questions = await api.all(
+        '/recruiter/applications/${widget.id}/requests',
+        company: companyId,
+      );
+      final restored = widget.reportId == null
+          ? null
+          : await call('/applications/${widget.id}/report/${widget.reportId}')
+                as Map;
+      if (mounted) {
+        setState(() {
+          company = profile;
+          detail = data;
+          requests = questions;
+          if (restored != null) report = restored;
+        });
+      }
+      return;
+    }
+    final rows = widget.page == 'edit'
+        ? [await call('/jobs/${widget.id}')]
+        : await call('/jobs?offset=$jobOffset') as List;
+    if (['applicants', 'interviews'].contains(widget.page) &&
+        selectedJob != null &&
+        !rows.any((j) => j['id'] == selectedJob)) {
+      rows.add(await call('/jobs/$selectedJob'));
+    }
+    List people = [];
+    selectedJob ??= rows.isEmpty ? null : '${rows.first['id']}';
+    if (['applicants', 'interviews'].contains(widget.page) &&
+        selectedJob != null) {
+      final arrivals = await call(
+        '/jobs/$selectedJob/applicants?offset=$offset${status == null ? '' : '&status=$status'}',
+      ) as List;
+      people = await Future.wait(
+        arrivals.map((a) async {
+          final evidence = await call('/applications/${a['id']}') as Map;
+          return {
+            ...a as Map,
+            'skills': evidence['skills'],
+            'interview': evidence['application'],
+          };
+        }),
+      );
+    }
+    if (mounted) {
+      setState(() {
+        company = profile;
+        jobs = rows;
+        applicants = people;
+      });
+    }
+  }
+
+  Future<void> load() => act(refresh);
+
+  Future<void> chooseCompany() async {
+    final id = companyInput.text.trim();
+    if (!RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(id)) {
+      setState(
+        () => error = 'Enter the company ID supplied by your administrator.',
+      );
+      return;
+    }
+    await act(() async {
+      final profile = await api.call('/recruiter/company', company: id) as Map;
+      ref.read(companySelectionProvider.notifier).select(id);
+      if (mounted) {
+        setState(() {
+          company = profile;
+          jobs = [];
+          applicants = [];
+          detail = null;
+          selectedJob = null;
+          report = null;
+          check = null;
+        });
+      }
+      await refresh();
+    });
+  }
+
+  Future<void> uploadProof() async {
+    final selected = companyId;
+    if (selected == null) return;
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+    );
+    if (file == null || !mounted || companyId != selected) {
+      return;
+    }
+    await act(() async {
+      final bytes = await file.xFile.readAsBytes();
+      if (!mounted || companyId != selected) return;
+      await api.api.uploadProof(
+        selected,
+        bytes,
+        file.name.split('.').last.toLowerCase(),
+      );
+      if (mounted) setState(() => notice = 'Proof uploaded for Admin review.');
+      await refresh();
+    });
+  }
+
+  Future<void> editCompany() async {
+    final fields = {
+      for (final k in [
+        'name',
+        'registration_no',
+        'industry',
+        'website',
+        'description',
+        'location',
+      ])
+        k: company![k],
+    };
+    final body = await editRecord(
+      context,
+      'Company profile',
+      fields,
+      requiredFields: {'name'},
+    );
+    if (body == null || !mounted) return;
+    await act(() async {
+      final row = await call('/company', method: 'PUT', body: body);
+      if (mounted) setState(() => company = row as Map);
+    });
+  }
+
+  Future<void> editJob([Map? job]) async {
+    final fields = <String, dynamic>{
+      'title': '',
+      'description': '',
+      'location': null,
+      'work_type': 'full_time',
+      'work_mode': 'on_site',
+      'experience_level': 'entry',
+      'required_skills': <String>[],
+      'education_requirement': null,
+      'industry': null,
+      'vacancy_count': 1,
+      'application_deadline': null,
+    };
+    if (job != null) {
+      for (final key in fields.keys) {
+        fields[key] = job[key];
+      }
+    }
+    final body = await editRecord(
+      context,
+      job == null ? 'Post a job' : 'Edit job',
+      fields,
+      requiredFields: {'title'},
+      numbers: {'vacancy_count'},
+      lists: {'required_skills'},
+      choices: {
+        'work_type': [
+          'full_time',
+          'part_time',
+          'contract',
+          'internship',
+          'temporary',
+        ],
+        'work_mode': ['on_site', 'remote', 'hybrid'],
+        'experience_level': ['entry', 'junior', 'mid', 'senior', 'lead'],
+      },
+    );
+    if (body == null || !mounted) return;
+    await act(() async {
+      await call(
+        job == null ? '/jobs' : '/jobs/${job['id']}',
+        method: job == null ? 'POST' : 'PUT',
+        body: body,
+      );
+      check = null;
+      await refresh();
+    });
+  }
+
+  Future<void> jobAction(Map job, String action) async {
+    if (!await confirmJobAction(
+      context,
+      '${words(action)} job?',
+      '${job['title']}',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await act(() async {
+      await call(
+        '/jobs/${job['id']}${action == 'delete' ? '' : '/$action'}',
+        method: action == 'delete' ? 'DELETE' : 'POST',
+      );
+      await refresh();
+    });
+  }
+
+  Future<void> changeStatus(String next) async {
+    String? reason;
+    if (next == "rejected") {
+      reason = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text("Choose a rejection reason"),
+          children: [
+            for (final reason in [
+              "skills",
+              "experience",
+              "availability",
+              "role_closed",
+              "other_candidate",
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, reason),
+                child: Text(words(reason)),
+              ),
+          ],
+        ),
+      );
+      if (reason == null || !mounted) return;
+    }
+    if (!await confirmJobAction(
+      context,
+      'Change application status?',
+      'Set status to ${words(next)}?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await act(() async {
+      await call(
+        '/applications/${widget.id}/status',
+        method: 'PUT',
+        body: {'status': next, 'rejection_reason': ?reason},
+      );
+      await refresh();
+    });
+    if (mounted && detail != null) await emailCandidate();
+  }
+
+  // the recruiter sees the exact email and nothing goes out without their click
+  Future<void> emailCandidate() async {
+    Map? draft;
+    await act(() async {
+      draft = await call('/applications/${widget.id}/email') as Map;
+    });
+    final d = draft;
+    if (!mounted || d == null) return;
+    if (d['available'] != true) {
+      setState(
+        () => notice =
+            'Email is not set up on this server, so no email was sent.',
+      );
+      return;
+    }
+    if (d['history_id'] == null) {
+      setState(() => notice = 'There is no status change to email about yet.');
+      return;
+    }
+    if (d['sent'] == true) {
+      setState(() => notice = 'An email about this change was already sent.');
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Send this email?'),
+        content: SizedBox(
+          width: 600,
+          child: SingleChildScrollView(
+            child: SelectableText('Subject: ${d['subject']}\n\n${d['body']}'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Do not send'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Send this email'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await act(() async {
+      await call(
+        '/applications/${widget.id}/email',
+        method: 'POST',
+        body: {
+          'history_id': d['history_id'],
+          'subject': d['subject'],
+          'body': d['body'],
+        },
+      );
+      if (mounted) setState(() => notice = 'The email is on its way.');
+    });
+  }
+
+  Future<void> interview() async {
+    final fields = <String, dynamic>{
+      'interview_at': '',
+      'interview_mode': 'video',
+      'interview_place': null,
+      'interview_link': null,
+      'interview_note': null,
+    };
+    final body = await editRecord(
+      context,
+      'Schedule interview',
+      fields,
+      requiredFields: {'interview_at'},
+      choices: {
+        'interview_mode': ['on_site', 'phone', 'video'],
+      },
+    );
+    if (body == null || !mounted) return;
+    if (!await confirmJobAction(
+      context,
+      'Save interview?',
+      '${body['interview_at']} · ${body['interview_mode']}',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await act(() async {
+      await call(
+        '/applications/${widget.id}/interview',
+        method: 'PUT',
+        body: body,
+      );
+      await refresh();
+    });
+    if (mounted && detail != null) await emailCandidate();
+  }
+
+  Future<void> resume() async {
+    http.Response? downloaded;
+    await act(() async {
+      final path = Uri(
+        path: '/recruiter/applications/${widget.id}/resume',
+        queryParameters: {'company_id': companyId!},
+      );
+      downloaded = await api.api.send(path.toString(), absolute: true);
+    });
+    final response = downloaded;
+    if (!mounted || response == null) return;
+    final mime =
+        response.headers['content-type']?.split(';').first ??
+        'application/octet-stream';
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Submitted resume'),
+        content: SizedBox(
+          width: 850,
+          height: 600,
+          child: ['application/pdf', 'text/plain'].contains(mime)
+              ? ResumeViewer(bytes: response.bodyBytes, mime: mime)
+              : const Text('Download this document to view its format.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          TextButton(
+            onPressed: () async {
+              await FilePicker.saveFile(
+                fileName: mime == 'application/pdf' ? 'resume.pdf' : 'resume',
+                bytes: response.bodyBytes,
+              );
+            },
+            child: const Text('Download resume'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> prepare() async {
+    await act(() async {
+      final data = await call(
+        '/applications/${widget.id}/report',
+        method: 'POST',
+      );
+      if (mounted) setState(() => report = data as Map);
+    });
+    if (mounted && report != null) {
+      GoRouter.maybeOf(context)
+          ?.go('/recruiter/applicants/${widget.id}?report=${report!['id']}');
+    }
+  }
+
+  Future<void> draftRequest([Map? request]) async {
+    final body = await editRecord(
+      context,
+      'Evidence request draft',
+      {'content': request?['draft'] ?? ''},
+      requiredFields: {'content'},
+    );
+    if (body == null || !mounted) return;
+    await act(() async {
+      await call(
+        '/applications/${widget.id}/requests${request == null ? '' : '/${request['id']}'}',
+        method: request == null ? 'POST' : 'PUT',
+        body: {...body, 'expected_version': request?['version'] ?? 1},
+      );
+      await refresh();
+    });
+  }
+
+  Future<void> approve(Map request) async {
+    if (!await confirmJobAction(
+      context,
+      'Approve and share this exact request?',
+      '${request['draft']}\nVersion ${request['version']}',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await act(() async {
+      final approval = await call(
+        '/applications/${widget.id}/requests/${request['id']}/approve',
+        method: 'POST',
+        body: {
+          'expected_version': request['version'],
+          'exact_draft': request['draft'],
+          'expiry': DateTime.now()
+              .toUtc()
+              .add(const Duration(minutes: 10))
+              .toIso8601String(),
+        },
+      ) as Map;
+      await call(
+        '/applications/${widget.id}/requests/${request['id']}/share',
+        method: 'POST',
+        body: {'approval_id': approval['id']},
+      );
+      await refresh();
+    });
+  }
+
+  Widget button(String text, VoidCallback action, {bool enabled = true}) =>
+      TextButton(
+        onPressed: busy || !enabled ? null : action,
+        child: Text(text),
+      );
+
+  Widget jobList() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (widget.page != 'edit') button('Post a job', () => editJob()),
+      if (jobs.isEmpty && !busy) const Text('No jobs yet.'),
+      for (final row in jobs)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${row['title']}'),
+                Text(words(row['status'])),
+                Wrap(
+                  children: [
+                    button(
+                      'Edit job',
+                      () => editJob(row as Map),
+                      enabled: ['draft', 'rejected'].contains(row['status']),
+                    ),
+                    button(
+                      'Check draft',
+                      () => act(() async {
+                        final data = await call(
+                          '/jobs/${row['id']}/check',
+                          method: 'POST',
+                        );
+                        if (mounted) {
+                          setState(
+                            () => check = {'job': row['title'], ...data as Map},
+                          );
+                        }
+                      }),
+                    ),
+                    button(
+                      'Submit for review',
+                      () => jobAction(row as Map, 'submit'),
+                      enabled: ['draft', 'rejected'].contains(row['status']),
+                    ),
+                    button(
+                      'Close job',
+                      () => jobAction(row as Map, 'close'),
+                      enabled: row['status'] == 'published',
+                    ),
+                    button(
+                      'Reopen job',
+                      () => jobAction(row as Map, 'reopen'),
+                      enabled: row['status'] == 'closed',
+                    ),
+                    button(
+                      'Delete draft',
+                      () => jobAction(row as Map, 'delete'),
+                      enabled: row['status'] == 'draft',
+                    ),
+                    button(
+                      'Applicants',
+                      () =>
+                          context.go('/recruiter/applicants?job=${row['id']}'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (check != null) ...[
+        Text('Draft check: ${check!['job']}'),
+        if ((check!['findings'] as List).isEmpty)
+          const Text('No issues found in this check.'),
+        for (final f in check!['findings'] as List)
+          Text('${f['level']}: ${f['text']} ${f['why']}'),
+      ],
+      Row(
+        children: [
+          button('Previous jobs', () {
+            jobOffset -= 20;
+            load();
+          }, enabled: jobOffset > 0),
+          button('Next jobs', () {
+            jobOffset += 20;
+            load();
+          }, enabled: jobs.length == 20),
+        ],
+      ),
+    ],
+  );
+
+  Widget applicantList() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Applicants in arrival order. Filter by status.'),
+      if (widget.page == 'interviews')
+        const Text(
+          'Open an application to review or schedule an interview. Saving a schedule does not send an invitation.',
+        ),
+      DropdownButtonFormField<String>(
+        key: ValueKey(selectedJob),
+        initialValue: selectedJob,
+        decoration: const InputDecoration(labelText: 'Job'),
+        items: [
+          for (final j in jobs)
+            DropdownMenuItem(value: '${j['id']}', child: Text('${j['title']}')),
+        ],
+        onChanged: busy
+            ? null
+            : (v) {
+                selectedJob = v;
+                offset = 0;
+                load();
+              },
+      ),
+      DropdownButtonFormField<String>(
+        initialValue: status,
+        decoration: const InputDecoration(labelText: 'Status'),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('All statuses')),
+          for (final s in [
+            'applied',
+            'under_review',
+            'shortlisted',
+            'interview',
+            'offer',
+            'hired',
+            'rejected',
+            'withdrawn',
+          ])
+            DropdownMenuItem(value: s, child: Text(words(s))),
+        ],
+        onChanged: busy
+            ? null
+            : (v) {
+                status = v;
+                offset = 0;
+                load();
+              },
+      ),
+      if (!busy && applicants.isEmpty)
+        const Text('No applicants for this selection.'),
+      for (final a in applicants)
+        ListTile(
+          title: Text('Application ${a['id']}'),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${a['applied_at']} · ${words(a['status'])}'),
+              if (widget.page == 'interviews')
+                recordText(a['interview'] as Map, [
+                  'interview_at',
+                  'interview_mode',
+                  'interview_place',
+                  'interview_link',
+                ]),
+              for (final skill in a['skills'] as List)
+                Text('${skill['skill']}: ${words(skill['evidence_level'])}'),
+            ],
+          ),
+          trailing: const Text('View evidence'),
+          onTap: busy
+              ? null
+              : () => context.go('/recruiter/applicants/${a['id']}'),
+        ),
+      Row(
+        children: [
+          button('Previous applicants', () {
+            offset -= 20;
+            load();
+          }, enabled: offset > 0),
+          button('Next applicants', () {
+            offset += 20;
+            load();
+          }, enabled: applicants.length == 20),
+        ],
+      ),
+      Row(
+        children: [
+          button('Previous jobs', () {
+            jobOffset -= 20;
+            selectedJob = null;
+            load();
+          }, enabled: jobOffset > 0),
+          button('Next jobs', () {
+            jobOffset += 20;
+            selectedJob = null;
+            load();
+          }, enabled: jobs.length == 20),
+        ],
+      ),
+    ],
+  );
+
+  Widget applicationDetail() {
+    if (detail == null) {
+      return const Text('Choose an application to view its evidence.');
+    }
+    final a = detail!['application'] as Map;
+    final ended = ['hired', 'rejected', 'withdrawn'].contains(a['status']);
+    final next = {
+      'applied': 'under_review',
+      'under_review': 'shortlisted',
+      'shortlisted': 'interview',
+      'interview': 'offer',
+      'offer': 'hired',
+    }[a['status']];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        recordText(a, [
+          'id',
+          'status',
+          'applied_at',
+          'cover_note',
+          'interview_at',
+          'interview_mode',
+          'interview_place',
+          'interview_link',
+          'interview_note',
+        ]),
+        const Text('Skill evidence'),
+        for (final skill in detail!['skills'] as List)
+          Text(
+            '${skill['skill']}: ${words(skill['evidence_level'])}${skill['proof'] == null ? '' : ' · ${skill['proof']}'}',
+          ),
+        Wrap(
+          children: [
+            button('View resume', resume),
+            button(
+              'Schedule interview',
+              interview,
+              enabled: next == 'interview',
+            ),
+            for (final s in [
+              'under_review',
+              'shortlisted',
+              'offer',
+              'hired',
+              'rejected',
+            ])
+              button(
+                'Set ${words(s)}',
+                () => changeStatus(s),
+                enabled: !ended && (s == 'rejected' || s == next),
+              ),
+            button(
+              'Email candidate',
+              emailCandidate,
+              enabled: a['status'] != 'applied' && a['status'] != 'withdrawn',
+            ),
+          ],
+        ),
+        if (notice != null) Text(notice!),
+        button('Prepare evidence report', prepare),
+        if (report != null) ...[
+          Text('${report!['marker']}'),
+          Text('Report status: ${words(report!['status'])}'),
+          if (report!['report'] != null) reportText(report!['report']),
+          if (report!['draft'] != null) reportText(report!['draft']),
+          button(
+            'Refresh report',
+            () => act(() async {
+              final data = await call(
+                '/applications/${widget.id}/report/${report!['id']}',
+              );
+              if (mounted) setState(() => report = data as Map);
+            }),
+          ),
+          button(
+            'Prepare request from report',
+            () => act(() async {
+              await call(
+                '/applications/${widget.id}/report/${report!['id']}/request',
+                method: 'POST',
+                body: {'expected_version': report!['version']},
+              );
+              await refresh();
+            }),
+            enabled: report!['draft'] != null && !ended,
+          ),
+        ],
+        button('Draft evidence request', () => draftRequest(), enabled: !ended),
+        for (final r in requests)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${r['draft']}'),
+                  Text('Version ${r['version']}'),
+                  Text(
+                    r['shared_at'] == null
+                        ? 'Private draft'
+                        : 'Shared with candidate',
+                  ),
+                  if (r['reply'] != null)
+                    Text('Candidate response: ${r['reply']}'),
+                  Wrap(
+                    children: [
+                      if (r['run_id'] != null)
+                        button(
+                          'Open preparation report',
+                          () => act(() async {
+                            final data = await call(
+                              '/applications/${widget.id}/report/${r['run_id']}',
+                            );
+                            if (mounted) setState(() => report = data as Map);
+                          }),
+                        ),
+                      button(
+                        'Edit request',
+                        () => draftRequest(r as Map),
+                        enabled: !ended && r['shared_at'] == null,
+                      ),
+                      button(
+                        'Approve and share',
+                        () => approve(r as Map),
+                        enabled: !ended && r['shared_at'] == null,
+                      ),
+                      if (report != null && r['run_id'] == report!['id'])
+                        button(
+                          'Continue report with response',
+                          () => act(() async {
+                            final data = await call(
+                              '/applications/${widget.id}/report/${report!['id']}/continue',
+                              method: 'POST',
+                              body: {
+                                'request_id': r['id'],
+                                'expected_version': report!['version'],
+                              },
+                            );
+                            if (mounted) setState(() => report = data as Map);
+                          }),
+                          enabled: r['replied_at'] != null,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (ref.watch(sessionProvider).isPreview) return widget.preview;
+    final selection = ref.watch(companySelectionProvider);
+    return JobDataView(
+      loading: busy,
+      error: error,
+      retry: selection == null ? chooseCompany : load,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(switch (widget.page) {
+            'home' => 'Hiring at a glance',
+            'company' => 'Company profile',
+            'new' => 'Post a job',
+            'edit' => 'Edit job',
+            'applicants' => 'Applicants',
+            'interviews' => 'Interviews',
+            'detail' || 'manage' => 'Application review',
+            _ => 'Job posts',
+          }, style: Theme.of(context).textTheme.headlineMedium),
+          if (widget.page == 'home') const ServerStatusChip(),
+          if (selection == null) ...[
+            const Text(
+              'Enter the company ID supplied by your administrator. Access is checked before loading company data.',
+            ),
+            TextField(
+              controller: companyInput,
+              decoration: const InputDecoration(labelText: 'Company ID'),
+            ),
+            button('Open company', chooseCompany),
+          ] else ...[
+            Text('${company?['name'] ?? 'Company workspace'}'),
+            button('Change company', () {
+              ref.read(companySelectionProvider.notifier).select(null);
+              setState(() {
+                company = null;
+                jobs = [];
+                applicants = [];
+                detail = null;
+                report = null;
+                check = null;
+                requests = [];
+              });
+            }),
+            if (company != null)
+              switch (widget.page) {
+                'company' => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    recordText(company!, [
+                      'name',
+                      'industry',
+                      'website',
+                      'description',
+                      'location',
+                      'verification_status',
+                      'rejection_reason',
+                    ]),
+                    button('Edit company', editCompany),
+                    button('Upload proof', uploadProof),
+                    const Text(
+                      'One PDF or image up to 10 MB. A new upload replaces the previous proof.',
+                    ),
+                  ],
+                ),
+                'applicants' || 'interviews' => applicantList(),
+                'detail' || 'manage' => applicationDetail(),
+                _ => jobList(),
+              },
+          ],
+        ],
+      ),
+    );
+  }
+}

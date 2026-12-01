@@ -1,0 +1,72 @@
+import logging
+import smtplib
+from email.message import EmailMessage
+
+from app.core.config import get_settings
+
+logger = logging.getLogger(__name__)
+
+KINDS = ("application_received", "status_changed", "interview_arranged")
+STATUS_LINES = {
+    "under_review": "is now under review",
+    "shortlisted": "has been shortlisted",
+    "offer": "has an offer waiting for you",
+    "hired": "is marked as hired. Congratulations",
+}
+MODES = {"on_site": "in person", "phone": "by phone", "video": "by video call"}
+
+
+class MailUnavailable(Exception):
+    pass
+
+
+def configured() -> bool:
+    return get_settings().mail_provider != ""
+
+
+def render(kind: str, *, name: str, job: str, company: str, status: str | None = None,
+           interview: dict | None = None) -> tuple[str, str]:
+    link = get_settings().app_url.rstrip("/") or "the CareerBridge app"
+    hello = f"Hi {(name or '').strip() or 'there'},"
+    close = "\n\nThe CareerBridge team"
+    if kind == "application_received":
+        return (f"We received your application for {job}",
+                f"{hello}\n\nYour application for {job} at {company} has arrived. "
+                f"You can follow its progress in CareerBridge: {link}{close}")
+    if kind == "interview_arranged":
+        details = interview or {}
+        where = details.get("interview_link") if details.get("interview_mode") == "video" else details.get("interview_place")
+        return (f"Interview for {job} at {company}",
+                f"{hello}\n\n{company} would like to interview you for {job}.\n\n"
+                f"When: {details.get('interview_at') or 'to be confirmed'}\n"
+                f"How: {MODES.get(details.get('interview_mode'), 'to be confirmed')}\n"
+                f"Where: {where or 'see the details in the app'}\n\n"
+                f"The details are also in CareerBridge: {link}{close}")
+    # no reason goes in the email, the app has the kind advice
+    if status == "rejected":
+        return (f"An update on your application for {job}",
+                f"{hello}\n\nThank you for applying for {job} at {company}. The team has decided not to move forward "
+                f"with your application this time. CareerBridge has a few suggestions for your next application: {link}{close}")
+    line = STATUS_LINES.get(status or "", "has changed")
+    return (f"An update on your application for {job}",
+            f"{hello}\n\nYour application for {job} at {company} {line}. "
+            f"Open CareerBridge to see the details: {link}{close}")
+
+
+def send(address: str, subject: str, body: str) -> None:
+    s = get_settings()
+    if s.mail_provider == "console":
+        logger.info("email_sent count=1")
+        return
+    if s.mail_provider != "smtp" or not s.mail_smtp_host or not s.mail_from:
+        raise MailUnavailable()
+    message = EmailMessage()
+    message["From"] = s.mail_from
+    message["To"] = address
+    message["Subject"] = subject
+    message.set_content(body)
+    with smtplib.SMTP(s.mail_smtp_host, s.mail_smtp_port, timeout=20) as smtp:
+        smtp.starttls()
+        if s.mail_smtp_user:
+            smtp.login(s.mail_smtp_user, s.mail_smtp_password)
+        smtp.send_message(message)

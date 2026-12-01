@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -61,7 +61,11 @@ def resumes() -> list[dict]:
 
 @router.delete("/resumes/{resume_id}")
 def delete_resume(resume_id: str) -> dict:
-    if not seeker_store.delete_resume(resume_id):
+    try:
+        deleted = seeker_store.delete_resume(resume_id)
+    except seeker_store.ResumeInUse:
+        raise HTTPException(409, "This resume is used by a coach session or saved plan. Keep it while that preparation is saved.") from None
+    if not deleted:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Resume not found.")
     return {"deleted": True}
 
@@ -113,3 +117,19 @@ def save_profile(body: SavedProfile) -> dict:
 @router.get("/profile/diff")
 def profile_diff(analysis_id: str | None = None) -> dict:
     return seeker_store.profile_diff(analysis_id)
+
+
+@router.get("/logbook/{entry_id}/xray")
+def xray(entry_id: str, response: Response) -> dict:
+    from app.db import supabase as db
+    from app.services.xray import prepare
+
+    entry = seeker_store.get_entry(entry_id)
+    if entry is None:
+        raise HTTPException(404, "Analysis not found.")
+    resume = db.one("resumes", id=db.eq(entry["resume_id"]), owner_id=db.eq(seeker_store._uid()),
+                    upload_state="eq.completed", select="storage_path,parsed_data")
+    if resume is None or (resume.get("parsed_data") or {}).get("file_removed"):
+        raise HTTPException(404, "Resume not found.")
+    response.headers["Cache-Control"] = "no-store"
+    return prepare(db.download(resume["storage_path"]), entry)

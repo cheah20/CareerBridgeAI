@@ -1,20 +1,8 @@
 """Manage model versions: list, deploy, roll back."""
 
 import argparse
-import json
-from datetime import UTC, datetime
 
 from app.ml import registry
-from app.ml.catalog import MODELS_DIR
-
-AUDIT_LOG = MODELS_DIR / "deployments.jsonl"
-
-
-def _audit(action: str, version: str, previous: str | None) -> None:
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    with AUDIT_LOG.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
-                            "action": action, "version": version, "previous": previous}) + "\n")
 
 
 def main() -> int:
@@ -36,17 +24,11 @@ def main() -> int:
         return 0
 
     previous = reg["deployed"]
-    if args.command == "deploy":
-        target = args.version
-    else:
-        earlier = [v["version"] for v in reg["versions"] if v["status"] == "previous"]
-        if not earlier:
-            print("Nothing to roll back to.")
-            return 1
-        target = earlier[-1]
-    registry.set_deployed(reg, target)
-    registry.save(reg)
-    _audit(args.command, target, previous)
+    target = args.version if args.command == "deploy" else registry.rollback_target(reg)
+    if target is None:
+        print("Nothing to roll back to.")
+        return 1
+    registry.change(reg, args.command, target)
     print(f"{args.command}: {previous} → {target}")
     return 0
 

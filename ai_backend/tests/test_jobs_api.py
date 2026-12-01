@@ -1,0 +1,652 @@
+import copy
+import socket
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+
+from app.agents import events, orchestrator, recruitment, store
+from app.api import jobs
+from app.db import supabase as db
+from app.llm.client import LLMUnavailable, ToolReply
+from tests.conftest import make_token
+
+
+def uid():
+    return str(uuid.uuid4())
+
+
+class Database:
+    def __init__(self):
+        self.tables = {t: [] for t in ("company_members", "companies", "jobs", "applications", "resumes", "resume_analyses",
+                                     "application_requests", "request_approvals", "application_status_history", "agent_runs", "agent_checkpoints", "seeker_profiles",
+                                     "profiles", "application_emails")}
+        self.calls = []
+        self.audit = []
+        self.contact_rule = True
+        self.rule_notifications = 0
+
+    def add(self, table, **fields):
+        row = {"id": uid(), **fields}
+        self.tables[table].append(row)
+        return row
+
+    def one(self, table, **fields):
+        return next((r for r in self.tables[table] if all(r.get(k) == v for k, v in fields.items())), None)
+
+    def require(self, table, **fields):
+        row = self.one(table, **fields)
+        if row is None:
+            raise db.Refused("not_found")
+        return row
+
+    def actor_application(self, a):
+        row = self.require("applications", id=a["application"])
+        j = self.require("jobs", id=row["job_id"])
+        self.require("company_members", user_id=a["actor"], company_id=j["company_id"])
+        return row
+
+    def rpc(self, name, a):
+        if name == "contact_preparation_allowed":
+            self.actor_application(a)
+            if not self.contact_rule:
+                self.rule_notifications = 1
+            return self.contact_rule
+        if name == "recommended_jobs":
+            p = self.require("seeker_profiles", user_id=a["actor"])
+            rows = [dict(r, coverage=len(set(r["required_skills"]) & set(p["skills"])) / max(len(r["required_skills"]), 1))
+                    for r in self.tables["jobs"] if r["status"] == "published"]
+            return sorted(rows, key=lambda r: -r["coverage"])[a["page_offset"]:a["page_offset"] + a["page_size"]]
+        if name == "save_company_profile":
+            self.require("company_members", company_id=a["company"], user_id=a["actor"])
+            row = self.require("companies", id=a["company"])
+            row.update(a["fields"], verification_status="re_review")
+            return row
+        if name == "review_company":
+            row = self.require("companies", id=a["company"])
+            row.update(verification_status=a["decision"])
+            return row
+        if name == "save_company_job":
+            self.require("company_members", company_id=a["company"], user_id=a["actor"])
+            row = self.require("jobs", id=a["job"], company_id=a["company"]) if a["job"] else self.add("jobs", company_id=a["company"])
+            if row.get("status", "draft") not in ("draft", "rejected"):
+                raise db.Refused("invalid_job_state")
+            row.update(a["fields"], status="draft")
+            return row
+        if name in ("submit_company_job", "review_company_job", "manage_company_job"):
+            row = self.require("jobs", id=a["job"])
+            if name == "submit_company_job":
+                if row["status"] not in ("draft", "rejected"):
+                    raise db.Refused("invalid_job_state")
+                row["status"] = "pending_review"
+            elif name == "review_company_job":
+                if row["status"] != "pending_review" or (a["decision"] == "rejected" and not a["note"]):
+                    raise db.Refused("invalid_review")
+                row["status"] = a["decision"]
+            elif a["action"] == "delete":
+                if row["status"] not in ("draft", "rejected"):
+                    raise db.Refused("invalid_job_state")
+                self.tables["jobs"].remove(row)
+            else:
+                states = {"close": ("published", "closed"), "reopen": ("closed", "pending_review")}
+                old, new = states[a["action"]]
+                if row["status"] != old:
+                    raise db.Refused("invalid_job_state")
+                row["status"] = new
+            return row
+        if name == "apply_to_job":
+            if self.one("applications", job_id=a["job"], seeker_id=a["actor"]):
+                raise db.Refused("duplicate")
+            self.require("jobs", id=a["job"], status="published")
+            self.require("resumes", id=a["resume"], owner_id=a["actor"], upload_state="completed")
+            row = self.add("applications", job_id=a["job"], seeker_id=a["actor"], resume_id=a["resume"], cover_note=a["note"],
+                           status="applied", applied_at=datetime.now(UTC).isoformat())
+            self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
+                     application_id=row["id"], to_status="applied", changed_at=row["applied_at"])
+            return row
+        if name in ("withdraw_application", "change_application_status", "reject_application"):
+            row = self.require("applications", id=a["application"], seeker_id=a["actor"]) if name == "withdraw_application" else self.actor_application(a)
+            if row["status"] in ("withdrawn", "hired", "rejected"):
+                raise db.Refused("invalid_application_state")
+            next_status = "withdrawn" if name == "withdraw_application" else "rejected" if name == "reject_application" else a["next_status"]
+            self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
+                     application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=datetime.now(UTC).isoformat())
+            if name == "reject_application":
+                row["rejection_reason"] = a["reason"]
+            row.update(status=next_status, **a.get("interview", {}))
+            return row
+        if name == "queue_application_email":
+            row = self.actor_application(a)
+            latest = max(self.tables["application_status_history"], key=lambda h: h["id"])
+            if latest["id"] != a["history"] or latest["to_status"] in ("applied", "withdrawn"):
+                raise db.Refused("email_unavailable")
+            if self.one("application_emails", history_id=a["history"]):
+                raise db.Refused("email_already_sent")
+            return self.add("application_emails", application_id=row["id"], recipient_id=row["seeker_id"], history_id=a["history"],
+                            kind="interview_arranged" if latest["to_status"] == "interview" else "status_changed",
+                            subject=a["exact_subject"], body=a["exact_body"], approved_by=a["actor"], state="queued")
+        if name == "save_application_request":
+            self.actor_application(a)
+            if not a["request"]:
+                return self.add("application_requests", application_id=a["application"], draft=a["content"], version=1, shared_at=None, reply=None)
+            row = self.require("application_requests", id=a["request"], application_id=a["application"])
+            if row["version"] != a["expected_version"] or row["shared_at"]:
+                raise db.Refused("stale_request")
+            row.update(draft=a["content"], version=row["version"] + 1)
+            return row
+        if name in ("approve_application_request", "share_application_request", "reply_application_request"):
+            row = self.require("application_requests", id=a["request"])
+            if name == "reply_application_request":
+                self.require("applications", id=row["application_id"], seeker_id=a["actor"])
+                if not row["shared_at"] or row["reply"]:
+                    raise db.Refused("request_unavailable")
+                row.update(reply=a["response"], replied_at=datetime.now(UTC).isoformat())
+                return row
+            self.actor_application({**a, "application": row["application_id"]})
+            if name == "approve_application_request":
+                expiry = datetime.fromisoformat(a["expiry"])
+                if row["shared_at"] or row["draft"] != a["exact_draft"] or row["version"] != a["expected_version"] or not datetime.now(UTC) < expiry <= datetime.now(UTC) + timedelta(days=1):
+                    raise db.Refused("invalid_approval")
+                return self.add("request_approvals", request_id=row["id"], recruiter_id=a["actor"], draft=row["draft"], version=row["version"], expires_at=a["expiry"], consumed_at=None)
+            approval = self.require("request_approvals", id=a["approval"], request_id=row["id"], recruiter_id=a["actor"])
+            if row["shared_at"] or approval["consumed_at"] or approval["draft"] != row["draft"] or approval["version"] != row["version"] or datetime.fromisoformat(approval["expires_at"]) <= datetime.now(UTC):
+                raise db.Refused("approval_refused")
+            if row.get("run_id"):
+                run = self.require("agent_runs", id=row["run_id"], owner_id=a["actor"], status="paused_for_approval")
+                run.update(status="paused_for_user", version=run["version"] + 1)
+                self.require("agent_checkpoints", run_id=run["id"])["state"]["waiting_for"] = "candidate"
+            approval["consumed_at"] = datetime.now(UTC).isoformat()
+            row["shared_at"] = approval["consumed_at"]
+            return row
+        if name == "draft_preparation_request":
+            self.actor_application(a)
+            run = self.require("agent_runs", id=a["run"], application_id=a["application"], owner_id=a["actor"])
+            if run["version"] != a["expected_version"] or run["status"] != "paused_for_approval" or self.one("application_requests", run_id=run["id"]):
+                raise db.Refused("stale_run")
+            draft = self.require("agent_checkpoints", run_id=run["id"])["state"]["draft"]
+            return self.add("application_requests", application_id=a["application"], run_id=run["id"], skill=draft["skill"], draft=draft["question"],
+                            version=1, shared_at=None, reply=None)
+        if name == "start_application_preparation":
+            self.actor_application(a)
+            old = self.one("agent_runs", application_id=a["application"], owner_id=a["actor"])
+            return old or self.add("agent_runs", application_id=a["application"], owner_id=a["actor"], agent="recruitment", version=1,
+                                   status="preparing", context={}, model_calls=0, goal=a["purpose"])
+        if name == "save_recruitment_run":
+            row = self.require("agent_runs", id=a["run"], owner_id=a["actor"])
+            self.actor_application({**a, "application": row["application_id"]})
+            if row["version"] != a["expected_version"]:
+                raise db.Refused("stale_run")
+            row.update(version=row["version"] + 1, status=a["new_status"], context=a["new_context"], reply=a["new_reply"], model_calls=a["calls"])
+            saved = self.one("agent_checkpoints", run_id=row["id"]) or self.add("agent_checkpoints", run_id=row["id"])
+            saved["state"] = a["checkpoint"]
+            return row["version"]
+        raise AssertionError(name)
+
+    def send(self, method, path, **kw):
+        self.calls.append((method, path, copy.deepcopy(kw)))
+        if path == "/rest/v1/admin_audit_events":
+            assert method == "POST"
+            row = kw["json"]
+            assert set(row) == {"id", "event"}
+            assert str(uuid.UUID(row["id"])) == row["id"]
+            assert row["event"] in {"request_failed", "request_refused"}
+            self.audit.append(copy.deepcopy(row))
+            return httpx.Response(201, json=[row])
+        if path.startswith("/rest/v1/rpc/"):
+            before = copy.deepcopy(self.tables)
+            try:
+                result = self.rpc(path.rsplit("/", 1)[1], kw["json"])
+            except db.Refused:
+                self.tables = before
+                raise
+            return httpx.Response(200, json=copy.deepcopy(result))
+        if path.startswith("/storage/"):
+            return httpx.Response(200, content=b"synthetic resume")
+        assert method == "GET"
+        table = path.rsplit("/", 1)[1]
+        filters = kw.get("params", {})
+        rows = copy.deepcopy(self.tables[table])
+        for key, value in filters.items():
+            if key in ("select", "order", "limit", "offset"):
+                continue
+            if key == "jobs.company_id":
+                rows = [r for r in rows if self.require("jobs", id=r["job_id"])["company_id"] == value[3:]]
+            elif value == "not.is.null":
+                rows = [r for r in rows if r.get(key) is not None]
+            elif value.startswith("eq."):
+                rows = [r for r in rows if str(r.get(key)) == value[3:]]
+            elif value.startswith("ilike."):
+                rows = [r for r in rows if value[7:-1].casefold() in r[key].casefold()]
+            else:
+                raise AssertionError((key, value))
+        for order in reversed(filters.get("order", "").split(",")):
+            if order:
+                field, _, direction = order.partition(".")
+                rows.sort(key=lambda r: str(r.get(field, "")), reverse=direction == "desc")
+        offset = int(filters.get("offset", 0))
+        rows = rows[offset:offset + int(filters.get("limit", 100))]
+        return httpx.Response(200, json=rows)
+
+
+@pytest.fixture
+def journey(monkeypatch, profiles, client):
+    database = Database()
+    def no_network(*args, **kw):
+        pytest.fail("network access is forbidden")
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setattr(socket, "create_connection", no_network)
+    monkeypatch.setattr(db, "_send", database.send)
+    actors = {role: uuid.uuid4() for role in ("recruiter", "job_seeker", "admin", "foreign", "other")}
+    for role, actor in actors.items():
+        profiles[actor] = {"role": {"foreign": "recruiter", "other": "job_seeker"}.get(role, role), "account_status": "active"}
+    company = database.add("companies", name="Synthetic Company", verification_status="pending")
+    database.add("company_members", user_id=str(actors["recruiter"]), company_id=company["id"])
+    job = database.add("jobs", company_id=company["id"], title="Data analyst", description="Review data", location="Remote",
+                       work_type="full_time", work_mode="remote", experience_level="entry", required_skills=["SQL"], education_requirement=None,
+                       vacancy_count=1, application_deadline=None, status="published")
+    resume = database.add("resumes", owner_id=str(actors["job_seeker"]), upload_state="completed", storage_path=uid(), mime_type="application/pdf")
+    application = database.add("applications", job_id=job["id"], resume_id=resume["id"], seeker_id=str(actors["job_seeker"]), status="applied",
+                               applied_at="2026-11-01T00:00:00Z", match_score=99)
+    database.add("resume_analyses", resume_id=resume["id"], owner_id=str(actors["job_seeker"]), state="completed",
+                 result={"profile": {"skills": ["SQL"]}, "assessment": {}, "markdown": "SQL", "clean_markdown": "SQL"})
+    database.add("seeker_profiles", user_id=str(actors["job_seeker"]), skills=["SQL"])
+    database.tables["profiles"].append({"id": str(actors["job_seeker"]), "full_name": "Aina Example"})
+    request = database.add("application_requests", application_id=application["id"], draft="Please describe your SQL experience.", version=1, shared_at=None, reply=None)
+    run_id = uid()
+    tokens = {role: make_token(actor) for role, actor in actors.items()}
+    def call(method, path, role="recruiter", **kw):
+        return client.request(method, path, headers={"Authorization": f"Bearer {tokens[role]}"}, **kw)
+    def no_local(*a, **kw):
+        raise AssertionError("local storage must not be used")
+    monkeypatch.setattr(store, "_write", no_local)
+    monkeypatch.setattr(events, "_load", no_local)
+    monkeypatch.setattr(recruitment.logbook, "get_entry", no_local)
+    return database, call, actors, company["id"], job["id"], application["id"], request["id"], run_id, profiles
+
+
+def route_cases(j):
+    _, _, _, c, job, a, r, run, _ = j
+    values = {"company_id": c, "job_id": job, "application_id": a, "request_id": r, "run_id": run}
+    for router, good, wrong in ((jobs.recruiter, "recruiter", "job_seeker"), (jobs.seeker, "job_seeker", "recruiter"), (jobs.admin, "admin", "recruiter")):
+        for route in router.routes:
+            path = route.path
+            for key, value in values.items():
+                path = path.replace("{" + key + "}", value)
+            yield route, path, good, wrong
+
+
+def test_every_protected_route_refuses_wrong_role_and_disabled_user(journey):
+    database, call, actors, c, _, _, _, _, profiles = journey
+    for route, path, good, wrong in route_cases(journey):
+        for method in route.methods:
+            assert call(method, path, wrong, params={"company_id": c}, json={}).status_code == 403, path
+            profiles[actors[good]]["account_status"] = "disabled"
+            assert call(method, path, good, params={"company_id": c}, json={}).status_code == 403, path
+            profiles[actors[good]]["account_status"] = "active"
+    assert database.audit
+    assert all(path == "/rest/v1/admin_audit_events" for _, path, _ in database.calls)
+
+
+JOB = {"title": "Data analyst", "description": "Review data", "work_type": "full_time", "work_mode": "remote", "experience_level": "entry"}
+
+
+def body_for(path, j):
+    if path.endswith("/request"):
+        return {"expected_version": 1}
+    if path.endswith("/continue"):
+        return {"expected_version": 1, "request_id": j[6]}
+    if path.endswith("/company"):
+        return {"name": "Synthetic Company"}
+    if path.endswith("/interview"):
+        return {"interview_at": "2026-12-01T10:00:00Z", "interview_mode": "phone"}
+    if path.endswith("/status"):
+        return {"status": "shortlisted"}
+    if path.endswith("/email"):
+        return {"history_id": 1, "subject": "Subject", "body": "Body"}
+    if path.endswith("/approve"):
+        return {"expected_version": 1, "exact_draft": "Please describe your SQL experience.", "expiry": (datetime.now(UTC) + timedelta(hours=1)).isoformat()}
+    if path.endswith("/share"):
+        return {"approval_id": uid()}
+    if "/requests" in path:
+        return {"content": "Please share your evidence."}
+    return JOB
+
+
+def test_every_recruiter_route_refuses_other_company_before_sensitive_work(journey):
+    database, call, _, c, _, _, _, _, _ = journey
+    for route, path, good, _ in route_cases(journey):
+        if good != "recruiter":
+            continue
+        for method in route.methods:
+            response = call(method, path, "foreign", params={"company_id": c}, json=body_for(path, journey))
+            assert response.status_code == 404, (path, response.text)
+    assert all((method == "GET" and path.startswith("/rest/v1/")) or
+               (method == "POST" and path == "/rest/v1/admin_audit_events") for method, path, _ in database.calls)
+    assert database.audit
+
+
+def test_seeker_foreign_ids_are_hidden(journey):
+    database, call, _, _, _, a, r, _, _ = journey
+    for method, path, body in (("GET", f"/seeker/applications/{a}", {}), ("POST", f"/seeker/applications/{a}/withdraw", {}),
+                               ("GET", f"/seeker/applications/{a}/history", {}), ("GET", f"/seeker/applications/{a}/requests", {}),
+                               ("POST", f"/seeker/applications/{a}/requests/{r}/reply", {"response": "Evidence"})):
+        assert call(method, path, "other", json=body).status_code == 404
+    assert not any("/rpc/" in path for _, path, _ in database.calls)
+
+
+def test_resume_download_rechecks_membership_and_hides_storage(journey):
+    database, call, actors, c, _, a, _, _, _ = journey
+    path = f"/recruiter/applications/{a}/resume?company_id={c}"
+    response = call("GET", path)
+    assert response.status_code == 200
+    assert response.content == b"synthetic resume"
+    assert response.headers["cache-control"] == "no-store"
+    database.tables["company_members"].clear()
+    database.calls.clear()
+    assert call("GET", path).status_code == 404
+    assert not any("/storage/" in p for _, p, _ in database.calls)
+
+
+def test_applicants_always_arrive_in_order_without_scores(journey):
+    database, call, actors, c, job, a, _, _, _ = journey
+    second = database.add("applications", job_id=job, seeker_id=str(actors["other"]), status="applied", applied_at="2026-11-02T00:00:00Z", match_score=0)
+    response = call("GET", f"/recruiter/jobs/{job}/applicants", params={"company_id": c, "sort": "match_score", "min_score": 50})
+    assert response.status_code == 200
+    assert [r["id"] for r in response.json()] == [a, second["id"]]
+    assert all("match_score" not in r for r in response.json())
+    params = database.calls[-1][2]["params"]
+    assert params["order"] == "applied_at.asc,id.asc"
+    assert "match_score" not in params["select"]
+    assert call("GET", f"/recruiter/jobs/{job}/applicants", params={"company_id": c, "status": "high_score"}).status_code == 422
+
+
+def test_apply_status_interview_history_withdraw_and_duplicates(journey):
+    database, call, actors, c, job, a, _, _, _ = journey
+    database.tables["applications"].clear()
+    resume = database.tables["resumes"][0]["id"]
+    body = {"job_id": job, "resume_id": resume}
+    assert call("POST", "/seeker/applications", "other", json=body).status_code == 404
+    response = call("POST", "/seeker/applications", "job_seeker", json=body)
+    assert response.status_code == 200, response.text
+    a = response.json()["id"]
+    assert call("POST", "/seeker/applications", "job_seeker", json=body).status_code == 400
+    assert call("PUT", f"/recruiter/applications/{a}/status?company_id={c}", json={"status": "shortlisted"}).json()["status"] == "shortlisted"
+    assert call("PUT", f"/recruiter/applications/{a}/interview?company_id={c}", json=body_for("/interview", journey)).json()["status"] == "interview"
+    history = call("GET", f"/seeker/applications/{a}/history", "job_seeker").json()
+    assert [r["to_status"] for r in history] == ["applied", "shortlisted", "interview"]
+    assert call("GET", "/seeker/applications", "job_seeker").json()[0]["id"] == a
+    assert call("GET", f"/seeker/applications/{a}", "job_seeker").json()["id"] == a
+    assert call("GET", "/seeker/applications", "other").json() == []
+    assert call("POST", f"/seeker/applications/{a}/withdraw", "job_seeker").json()["status"] == "withdrawn"
+    assert call("POST", f"/seeker/applications/{a}/withdraw", "job_seeker").status_code == 400
+
+
+def test_exact_draft_approval_changed_expired_foreign_replayed_and_candidate_reply(journey):
+    database, call, actors, c, _, a, r, _, _ = journey
+    root = f"/recruiter/applications/{a}/requests"
+    params = {"company_id": c}
+    assert call("GET", f"/seeker/applications/{a}/requests", "job_seeker").json() == []
+    created = call("POST", root, params=params, json={"content": "Please share evidence."})
+    assert created.status_code == 200
+    r = created.json()["id"]
+    root += f"/{r}"
+    approval = {"expected_version": 1, "exact_draft": "Different draft", "expiry": (datetime.now(UTC) + timedelta(hours=1)).isoformat()}
+    assert call("POST", root + "/approve", params=params, json=approval).status_code == 400
+    approval["exact_draft"] = "Please share evidence."
+    approved = call("POST", root + "/approve", params=params, json=approval).json()["id"]
+    assert call("PUT", root, params=params, json={"content": "Changed draft", "expected_version": 1}).status_code == 200
+    assert call("POST", root + "/share", params=params, json={"approval_id": approved}).status_code == 400
+    approval.update(expected_version=2, exact_draft="Changed draft", expiry=(datetime.now(UTC) - timedelta(seconds=1)).isoformat())
+    assert call("POST", root + "/approve", params=params, json=approval).status_code == 400
+    approval["expiry"] = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    approved = call("POST", root + "/approve", params=params, json=approval).json()["id"]
+    foreign = database.add("request_approvals", request_id=r, recruiter_id=str(actors["foreign"]), draft="Changed draft", version=2,
+                           expires_at=approval["expiry"], consumed_at=None)
+    assert call("POST", root + "/share", params=params, json={"approval_id": foreign["id"]}).status_code == 400
+    assert call("POST", root + "/share", params=params, json={"approval_id": approved}).status_code == 200
+    assert call("POST", root + "/share", params=params, json={"approval_id": approved}).status_code == 400
+    path = f"/seeker/applications/{a}/requests/{r}/reply"
+    assert call("POST", path, "other", json={"response": "Evidence"}).status_code == 404
+    assert call("POST", path, "job_seeker", json={"response": "I used SQL in a project."}).status_code == 200
+    assert call("POST", path, "job_seeker", json={"response": "Again"}).status_code == 400
+    assert next(row for row in call("GET", f"/recruiter/applications/{a}/requests", params=params).json() if row["id"] == r)["reply"] == "I used SQL in a project."
+
+
+def test_job_company_review_and_public_contracts(journey):
+    database, call, _, c, job, _, _, _, _ = journey
+    params = {"company_id": c}
+    assert call("GET", "/recruiter/company", params=params).status_code == 200
+    assert call("PUT", "/recruiter/company", params=params, json={"name": "Updated Company"}).status_code == 200
+    assert call("GET", "/admin/companies", "admin").status_code == 200
+    assert call("POST", f"/admin/companies/{c}/review", "admin", json={"decision": "verified"}).status_code == 200
+    response = call("POST", "/recruiter/jobs", params=params, json=JOB)
+    assert response.status_code == 200, response.text
+    job = response.json()["id"]
+    root = f"/recruiter/jobs/{job}"
+    assert call("GET", root, params=params).status_code == 200
+    assert call("GET", "/recruiter/jobs", params=params).status_code == 200
+    assert call("GET", f"/jobs/{job}", "other").status_code == 404
+    assert call("PUT", root, params=params, json={**JOB, "title": "Updated analyst"}).status_code == 200
+    assert call("POST", root + "/submit", params=params).status_code == 200
+    assert call("POST", root + "/submit", params=params).status_code == 400
+    assert call("GET", "/admin/jobs", "admin").json()[0]["id"] == job
+    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "rejected", "note": "Clarify duties"}).status_code == 200
+    assert call("PUT", root, params=params, json=JOB).status_code == 200
+    assert call("POST", root + "/submit", params=params).status_code == 200
+    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "published"}).status_code == 200
+    assert call("GET", f"/jobs/{job}", "other").status_code == 200
+    assert call("GET", "/jobs?search=Data&work_mode=remote", "other").status_code == 200
+    assert call("POST", root + "/close", params=params).status_code == 200
+    assert call("POST", root + "/reopen", params=params).json()["status"] == "pending_review"
+    assert call("GET", f"/jobs/{job}", "other").status_code == 404
+    draft = call("POST", "/recruiter/jobs", params=params, json=JOB).json()["id"]
+    assert call("DELETE", f"/recruiter/jobs/{draft}", params=params).json() == {"deleted": True}
+    assert call("GET", "/seeker/jobs/recommended", "job_seeker").json()[0]["coverage"] == 1
+    for path in ("/jobs?limit=101", "/jobs?offset=-1", "/jobs?work_mode=anything", "/jobs?search=x,or(status.eq.draft)"):
+        assert call("GET", path, "other").status_code == 422
+
+
+def test_real_recruitment_loop_persists_restores_and_never_uses_local_files(journey, monkeypatch):
+    database, call, _, c, _, a, _, _, _ = journey
+    monkeypatch.setattr("app.agents.recruit_tools._skills", lambda: ["SQL"])
+    replies = iter([
+        ("check_evidence", {"skills": ["SQL"], "why": "Check the submitted skill."}),
+        ("build_report", {"summary": "SQL is listed in the submitted resume.", "why": "Prepare the evidence report."}),
+    ])
+    def chat(*args, **kw):
+        name, arguments = next(replies)
+        return ToolReply("", [{"id": uid(), "name": name, "arguments": arguments}], {"role": "assistant", "content": ""}, 0.0)
+    advance = orchestrator.advance
+    monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
+    root = f"/recruiter/applications/{a}/report"
+    response = call("POST", root, params={"company_id": c})
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "done"
+    assert response.json()["report"]["skills"][0]["evidence_level"] == "self_reported"
+    assert response.json()["marker"] == "AI-assisted preparation"
+    run_id = response.json()["id"]
+    assert call("GET", root + f"/{run_id}", params={"company_id": c}).json() == response.json()
+    assert call("POST", root, params={"company_id": c}).json() == response.json()
+    assert len(database.tables["agent_runs"]) == 1
+    assert call("GET", f"/recruiter/applications/{a}", params={"company_id": c}).json()["skills"][0]["evidence_level"] == "self_reported"
+    assert call("POST", f"/recruiter/jobs/{database.tables['jobs'][0]['id']}/check", params={"company_id": c}).status_code == 200
+
+
+def test_report_question_exact_approval_candidate_response_and_private_continuation(journey, monkeypatch):
+    database, call, _, c, _, a, _, _, _ = journey
+    monkeypatch.setattr("app.agents.recruit_tools._skills", lambda: ["SQL"])
+    replies = iter([
+        ("check_evidence", {"skills": ["SQL"], "why": "Check evidence."}),
+        ("request_evidence", {"skill": "SQL", "question": "Please describe your SQL project.", "why": "Ask for evidence."}),
+        ("build_report", {"summary": "The candidate shared evidence.", "why": "Prepare the report."}),
+    ])
+    def chat(*args, **kw):
+        name, arguments = next(replies)
+        return ToolReply("", [{"id": uid(), "name": name, "arguments": arguments}], {"role": "assistant", "content": ""}, 0.0)
+    advance = orchestrator.advance
+    monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
+    params = {"company_id": c}
+    root = f"/recruiter/applications/{a}/report"
+    report = call("POST", root, params=params).json()
+    assert report["status"] == "paused_for_approval"
+    root += "/" + report["id"]
+    draft = call("POST", root + "/request", params=params, json={"expected_version": report["version"]})
+    assert draft.status_code == 200, draft.text
+    request = draft.json()
+    assert call("POST", root + "/request", params=params, json={"expected_version": report["version"]}).status_code == 400
+    request_root = f"/recruiter/applications/{a}/requests/{request['id']}"
+    approval = call("POST", request_root + "/approve", params=params, json={"expected_version": 1, "exact_draft": request["draft"],
+                    "expiry": (datetime.now(UTC) + timedelta(hours=1)).isoformat()}).json()
+    database.contact_rule = False
+    assert call("POST", request_root + "/share", params=params, json={"approval_id": approval["id"]}).status_code == 409
+    assert database.require("request_approvals", id=approval["id"])["consumed_at"] is None
+    database.contact_rule = True
+    assert call("POST", request_root + "/share", params=params, json={"approval_id": approval["id"]}).status_code == 200
+    assert call("POST", f"/seeker/applications/{a}/requests/{request['id']}/reply", "job_seeker", json={"response": "I built a SQL project."}).status_code == 200
+    report = call("GET", root, params=params).json()
+    body = {"request_id": request["id"], "expected_version": report["version"]}
+    response = call("POST", root + "/continue", params=params, json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "done"
+    assert response.json()["report"]["skills"][0]["proof_source"] == "candidate_reply"
+    assert call("POST", root + "/continue", params=params, json=body).status_code == 409
+    assert call("GET", root, "job_seeker", params=params).status_code == 403
+
+
+def test_foreign_resource_ids_fail_even_with_valid_membership(journey):
+    database, call, _, c, _, _, _, _, _ = journey
+    foreign_job = database.add("jobs", company_id=uid())
+    foreign = database.add("applications", job_id=foreign_job["id"], seeker_id=uid(), resume_id=uid())
+    for suffix in ("", "/resume", "/requests"):
+        assert call("GET", f"/recruiter/applications/{foreign['id']}" + suffix, params={"company_id": c}).status_code == 404
+    assert call("POST", f"/recruiter/applications/{foreign['id']}/report", params={"company_id": c}).status_code == 404
+    assert call("GET", f"/recruiter/jobs/{foreign_job['id']}/applicants", params={"company_id": c}).status_code == 404
+    assert not any("/storage/" in path or "/rpc/" in path for _, path, _ in database.calls)
+
+
+def test_expired_approval_cannot_be_shared(journey):
+    database, call, actors, c, _, a, r, _, _ = journey
+    approval = database.add("request_approvals", request_id=r, recruiter_id=str(actors["recruiter"]), draft=database.tables["application_requests"][0]["draft"],
+                            version=1, expires_at=(datetime.now(UTC) - timedelta(seconds=1)).isoformat(), consumed_at=None)
+    assert call("POST", f"/recruiter/applications/{a}/requests/{r}/share", params={"company_id": c}, json={"approval_id": approval["id"]}).status_code == 400
+    assert database.tables["application_requests"][0]["shared_at"] is None
+
+
+def test_no_contact_draft_without_active_rule_notifies_admin(journey, monkeypatch):
+    database, call, _, c, _, a, _, _, _ = journey
+    database.contact_rule = False
+    def chat(messages, schemas, **kw):
+        assert "request_evidence" not in {s["function"]["name"] for s in schemas}
+        return ToolReply("Please review the available evidence.", [], {"role": "assistant", "content": "Please review the available evidence."}, 0.0)
+    advance = orchestrator.advance
+    monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
+    response = call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c})
+    assert response.status_code == 200, response.text
+    assert response.json()["draft"] is None
+    assert database.rule_notifications == 1
+    assert not database.tables["application_requests"][0]["shared_at"]
+
+
+def test_completed_resume_without_analysis_has_honest_skill_evidence(journey):
+    database, call, _, c, _, a, _, _, _ = journey
+    database.tables["resume_analyses"].clear()
+    response = call("GET", f"/recruiter/applications/{a}", params={"company_id": c})
+    assert response.status_code == 200, response.text
+    assert response.json()["skills"] == [{"skill": "SQL", "evidence_level": "missing", "proof": None}]
+    database.tables["resumes"][0]["parsed_markdown"] = "## Skills\nSQL"
+    response = call("GET", f"/recruiter/applications/{a}", params={"company_id": c})
+    assert response.json()["skills"][0]["evidence_level"] == "self_reported"
+
+
+def test_recommendations_use_only_callers_profile_and_admin_missing_ids_are_hidden(journey):
+    database, call, actors, _, _, _, _, _, _ = journey
+    database.add("seeker_profiles", user_id=str(actors["other"]), skills=["Python"])
+    assert call("GET", "/seeker/jobs/recommended", "job_seeker").json()[0]["coverage"] == 1
+    assert call("GET", "/seeker/jobs/recommended", "other").json()[0]["coverage"] == 0
+    assert call("POST", f"/admin/jobs/{uid()}/review", "admin", json={"decision": "published"}).status_code == 404
+    assert call("POST", f"/admin/companies/{uid()}/review", "admin", json={"decision": "verified"}).status_code == 404
+
+
+def test_unavailable_model_never_claims_assisted_preparation(journey, monkeypatch):
+    _, call, _, c, _, a, _, _, _ = journey
+    def chat(*args, **kw):
+        raise LLMUnavailable("unavailable")
+    monkeypatch.setattr(orchestrator, "MODEL_RETRY_WAIT", 0)
+    advance = orchestrator.advance
+    monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
+    response = call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c})
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "failed"
+    assert response.json()["marker"] == "Prepared automatically"
+
+
+def test_report_resumes_checkpoint_after_process_restart_without_duplicate_run(journey, monkeypatch):
+    from app.db import recruiter_store
+
+    database, call, _, c, _, a, _, _, _ = journey
+    advance = orchestrator.advance
+    monkeypatch.setattr(orchestrator, "advance", lambda run, *args, **kw: run)
+    root = f"/recruiter/applications/{a}/report"
+    first = call("POST", root, params={"company_id": c}).json()
+    assert first["status"] == "running"
+    assert call("POST", root, params={"company_id": c}).json() == first
+    monkeypatch.setattr(recruiter_store, "EXECUTOR_ID", uid())
+    def chat(*args, **kw):
+        return ToolReply("Review the saved evidence.", [], {"role": "assistant", "content": "Review the saved evidence."}, 0.0)
+    monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
+    response = call("POST", root, params={"company_id": c})
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == first["id"]
+    assert response.json()["status"] == "paused_for_user"
+    assert len(database.tables["agent_runs"]) == 1
+
+
+def test_default_daily_limit_is_zero_without_changing_monthly_limit(monkeypatch):
+    from app.core.config import Settings
+
+    monkeypatch.delenv("LLM_DAILY_REQUESTS_PER_USER", raising=False)
+    monkeypatch.delenv("LLM_MONTHLY_BUDGET_USD", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.llm_daily_requests_per_user == 0
+    assert settings.llm_monthly_budget_usd == 0
+
+
+def test_rejection_requires_fixed_reason_and_stays_with_owner(journey):
+    from app.services.rejection import ADVICE
+
+    database, call, _, c, _, a, _, _, _ = journey
+    path = f"/recruiter/applications/{a}/status?company_id={c}"
+    for body in ({"status": "rejected"}, {"status": "rejected", "rejection_reason": "unapproved words"},
+                 {"status": "rejected", "rejection_reason": "skills", "note": "private recruiter text"},
+                 {"status": "hired", "rejection_reason": "skills"}):
+        assert call("PUT", path, json=body).status_code == 422
+    body = {"status": "rejected", "rejection_reason": "skills"}
+    assert call("PUT", path, "foreign", json=body).status_code == 404
+    assert call("PUT", path, "job_seeker", json=body).status_code == 403
+    assert call("PUT", path, json=body).status_code == 200
+    response = call("GET", f"/seeker/applications/{a}", "job_seeker")
+    assert response.json()["rejection_advice"] == ADVICE["skills"]
+    assert response.json()["rejection_reason"] == "skills"
+    assert call("GET", f"/seeker/applications/{a}", "other").status_code == 404
+    assert call("PUT", path, json=body).status_code == 400
+    history = database.tables["application_status_history"]
+    assert len(history) == 1 and history[0]["to_status"] == "rejected"
+
+
+def test_trends_uses_admin_only_backend_function(journey, monkeypatch):
+    database, call, actors, _, _, _, _, _, _ = journey
+    original = database.rpc
+
+    def rpc(name, args):
+        if name == "rejection_trends":
+            assert args == {"actor": str(actors["admin"])}
+            return [{"month": "2026-11", "reason": "skills", "count": "fewer than 3"}]
+        return original(name, args)
+
+    monkeypatch.setattr(database, "rpc", rpc)
+    assert call("GET", "/admin/rejection-trends", "job_seeker").status_code == 403
+    assert call("GET", "/admin/rejection-trends", "recruiter").status_code == 403
+    response = call("GET", "/admin/rejection-trends", "admin")
+    assert response.status_code == 200
+    assert response.json() == [{"month": "2026-11", "reason": "skills", "count": "fewer than 3"}]

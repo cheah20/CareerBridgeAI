@@ -538,6 +538,7 @@ def routes(task_id, entry_id, run_id, mission_id, resume_id):
         ("GET", "/seeker/usage", None),
         ("GET", "/seeker/logbook", None),
         ("GET", f"/seeker/logbook/{entry_id}", None),
+        ("GET", f"/seeker/logbook/{entry_id}/xray", None),
         ("POST", f"/seeker/logbook/{entry_id}/advice", None),
         ("POST", f"/seeker/logbook/{entry_id}/whatif", {"level": "junior", "skills": []}),
         ("PUT", f"/seeker/logbook/{entry_id}/profile", {"profile": {"skills": ["SQL"]}}),
@@ -1113,3 +1114,63 @@ def test_worker_batch_orders_ties_and_recovers_expired_claims(api):
     assert worker.run_due() == {"claimed": 3, "done": 3, "retry": 0}
     assert claimed == [1, 2, 3, 4, 5, 6]
     assert worker.run_due() == {"claimed": 0, "done": 0, "retry": 0}
+
+
+def test_xray_private_document_and_owner_only(api):
+    import base64
+
+    task = upload(api, "Skills: Python Excel SQL")
+    entry_id = task["entry_id"]
+    path = f"/seeker/logbook/{entry_id}/xray"
+    response = request(api, "GET", path)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert "Python" in body["pages"][0]["text"]
+    assert base64.b64decode(body["document"]) == next(iter(api.db.objects.values()))
+    assert body["proofs"][0]["page"] == 1
+    assert response.headers["cache-control"] == "no-store"
+    assert "storage_path" not in response.text and "https://" not in response.text
+    before = len([r for r in api.db.requests if "/storage/" in r.url.path])
+    assert request(api, "GET", path, actor=api.b).status_code == 404
+    assert request(api, "GET", path, actor=api.recruiter).status_code == 403
+    assert request(api, "GET", path, actor=api.admin).status_code == 403
+    assert len([r for r in api.db.requests if "/storage/" in r.url.path]) == before
+
+
+def test_photo_analysis_removes_only_the_photo_and_keeps_private_result(api):
+    from app.services.resume_text import ExtractedText, FileKind
+
+    api.monkeypatch.setattr(testing, "extract_text", lambda data: ExtractedText(
+        text="Example Candidate\nPython Excel SQL projects and experience", kind=FileKind.PNG, method="image-ocr"))
+    response = request(api, "POST", "/seeker/tasks", files={"file": ("photo.png", b"\x89PNG\r\n\x1a\n", "image/png")},
+                       data={"role_id": "data-analyst", "level": "junior"})
+    assert response.status_code == 200, response.text
+    task = request(api, "GET", f"/seeker/tasks/{response.json()['id']}").json()
+    assert task["status"] == "completed", task
+    row = api.db.tables["resumes"][0]
+    assert row["storage_path"] not in api.db.objects
+    assert row["parsed_data"]["file_removed"] is True
+    path = f"/seeker/logbook/{task['entry_id']}"
+    assert request(api, "GET", path).status_code == 200
+    assert request(api, "GET", path, actor=api.b).status_code == 404
+    assert request(api, "GET", path + "/xray").status_code == 404
+    assert request(api, "GET", path + "/xray", actor=api.b).status_code == 404
+    assert request(api, "GET", path + "/xray", actor=api.recruiter).status_code == 403
+    assert request(api, "GET", "/seeker/resumes").json()[0]["file_removed"] is True
+
+
+def test_delete_dependency_is_a_store_exception_not_an_http_error(api):
+    task = upload(api)
+    start_plan(api, task["entry_id"])
+    resume = api.db.tables["resumes"][0]
+    with scope.use(scope.Scope(api.a, "job_seeker")):
+        with pytest.raises(seeker_store.ResumeInUse):
+            seeker_store.delete_resume(resume["id"])
+    assert request(api, "DELETE", f"/seeker/resumes/{resume['id']}").status_code == 409
+    def refused(name, **args):
+        raise db.Refused("unrelated_refusal")
+
+    api.monkeypatch.setattr(db, "rpc", refused)
+    with scope.use(scope.Scope(api.a, "job_seeker")):
+        with pytest.raises(db.Refused):
+            seeker_store.delete_resume(resume["id"])
