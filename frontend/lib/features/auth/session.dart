@@ -58,7 +58,6 @@ class Session {
   String get displayName => isPreview ? 'Preview ${role?.label ?? ''}' : (email ?? role?.label ?? '');
 }
 
-/// Current session.
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(SessionNotifier.new);
 
 class SessionNotifier extends Notifier<Session> {
@@ -99,7 +98,6 @@ class SessionNotifier extends Notifier<Session> {
     await ref.read(authBackendProvider).signIn(email: email, password: password);
   }
 
-  /// Creates an account.
   Future<bool> signUp({
     required String email,
     required String password,

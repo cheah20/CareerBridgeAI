@@ -66,7 +66,6 @@ _OCR_AI = re.compile(r"\bAl\b(?![-'’])")  # OCR reads "AI" as "Al" (lowercase 
 
 
 def _clean_ocr(text: str) -> str:
-    """Fix common OCR mistakes."""
     out: list[str] = []
     for line in _INVISIBLE.sub("", text).split("\n"):
         s = line.strip()
