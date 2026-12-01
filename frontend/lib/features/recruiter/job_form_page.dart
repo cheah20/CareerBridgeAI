@@ -5,7 +5,7 @@ import '../../app/config.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 import '../testing/testing_api.dart';
 import 'recruiter_parts.dart';
 import '../jobs/job_widgets.dart';

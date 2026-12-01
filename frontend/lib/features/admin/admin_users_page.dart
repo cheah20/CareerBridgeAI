@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import 'admin_table_footer.dart';

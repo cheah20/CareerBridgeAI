@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';

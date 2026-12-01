@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
-import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/seeker/today_card.dart';
 import 'package:careerbridge_ai/features/testing/skill_comparison.dart';
 import 'package:go_router/go_router.dart';

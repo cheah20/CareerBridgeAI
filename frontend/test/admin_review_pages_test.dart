@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:flutter/material.dart';
@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'admin_workspace_test.dart' show showPage;
+import 'admin_workspace_test.dart' show kpi, showPage;
 
 void main() {
   testWidgets('registration number and submitted date fit their cells', (
@@ -481,4 +481,174 @@ void main() {
       });
     }
   }
+
+  testWidgets(
+    'job KPI cards filter rows without changing arrival order or inventing scores',
+    (tester) async {
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'jobs'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/jobs');
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'first',
+                'title': 'First job',
+                'company_name': 'Fictional Studio',
+                'status': 'published',
+                'company_verified': true,
+                'check_findings': [],
+              },
+              {
+                'id': 'second',
+                'title': 'Second job',
+                'company_name': 'Fictional Studio',
+                'status': 'pending_review',
+                'company_verified': false,
+                'check_findings': [
+                  {
+                    'text': 'Add duties',
+                    'why': 'Explain the work',
+                    'field': 'description',
+                  },
+                ],
+              },
+            ]),
+            200,
+          );
+        }),
+        desktopLayout: true,
+      );
+      expect(
+        tester.getTopLeft(find.text('First job')).dy,
+        lessThan(tester.getTopLeft(find.text('Second job')).dy),
+      );
+      await tester.tap(kpi('Checks to review'));
+      await tester.pumpAndSettle();
+      expect(find.text('First job'), findsNothing);
+      expect(find.text('Second job'), findsOneWidget);
+      expect(find.text('Viewing'), findsOneWidget);
+      await tester.tap(kpi('Click to view all'));
+      await tester.pumpAndSettle();
+      expect(find.text('First job'), findsOneWidget);
+      await tester.tap(kpi('Needs admin action'));
+      await tester.pumpAndSettle();
+      expect(find.text('First job'), findsNothing);
+      expect(find.text('Second job'), findsOneWidget);
+      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+        expect(text.data ?? '', isNot(contains('%')));
+      }
+      expect(find.text('Unverified company'), findsOneWidget);
+      expect(find.text('Description'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'company KPI cards filter every status and numbered pages preserve the full totals',
+    (tester) async {
+      final rows = [
+        for (var index = 0; index < 7; index++)
+          {
+            'id': 'company-$index',
+            'name': 'Fictional company $index',
+            'registration_no': 'FICT-$index',
+            'verification_status': index == 0
+                ? 'verified'
+                : index == 1
+                ? 'rejected'
+                : 'pending',
+          },
+      ];
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'companies'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/companies');
+          return http.Response(jsonEncode(rows), 200);
+        }),
+        desktopLayout: true,
+      );
+      expect(find.text('Fictional company 0'), findsOneWidget);
+      expect(find.text('Fictional company 6'), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, '2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional company 0'), findsNothing);
+      expect(find.text('Fictional company 6'), findsOneWidget);
+      await tester.tap(kpi('Verified employers'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional company 0'), findsOneWidget);
+      expect(find.text('Fictional company 6'), findsNothing);
+      await tester.tap(kpi('Failed verification'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional company 1'), findsOneWidget);
+      expect(find.text('Fictional company 0'), findsNothing);
+      await tester.tap(kpi('Needs admin action'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional company 2'), findsOneWidget);
+      expect(find.text('Fictional company 0'), findsNothing);
+      expect(find.text('Displaying: Waiting review (5)'), findsOneWidget);
+      await tester.tap(kpi('Click to view all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Displaying: All submissions (7)'), findsOneWidget);
+      expect(find.text('Copy reference'), findsNothing);
+      expect(find.text('Viewing'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('company approval requires the verification checkbox', (
+    tester,
+  ) async {
+    var sent = false;
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'companies'),
+      MockClient((request) async {
+        if (request.method == 'POST') {
+          expectSync(
+            request.url.path,
+            '/admin/companies/fictional-company/review',
+          );
+          expectSync(jsonDecode(request.body), {'decision': 'verified'});
+          sent = true;
+          return http.Response('{}', 200);
+        }
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/companies');
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'fictional-company',
+              'name': 'Fictional Studio',
+              'registration_no': 'FICT-29',
+              'verification_status': sent ? 'verified' : 'pending',
+            },
+          ]),
+          200,
+        );
+      }),
+      desktopLayout: true,
+    );
+    expect(sent, isFalse);
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(sent, isFalse);
+    expect(
+      find.text('Please confirm that you have reviewed this change.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(sent, isTrue);
+    expect(find.text('Approve'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

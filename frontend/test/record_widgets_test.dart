@@ -1,6 +1,6 @@
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
-import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

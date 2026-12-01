@@ -7,7 +7,7 @@ import '../../app/theme/status_palette.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/glass.dart';
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';

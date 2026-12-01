@@ -237,8 +237,8 @@ def main():
         save(path, data)
         frontend_config(data)
         environment = child_environment(STATE)
-        if "RELAY_CATALOG_DIR" in os.environ:
-            environment["RELAY_CATALOG_DIR"] = os.environ["RELAY_CATALOG_DIR"]
+        if "CATALOG_DIR" in os.environ:
+            environment["CATALOG_DIR"] = os.environ["CATALOG_DIR"]
         phase = "start and check local services"
         process = subprocess.Popen([sys.executable, "-m", "app.demo.run", "serve"], cwd=ROOT / "ai_backend",
                          env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

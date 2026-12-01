@@ -6,7 +6,7 @@ import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
-import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/admin/account_controls.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
@@ -82,6 +82,9 @@ Future<void> showPage(
   );
   await tester.pumpAndSettle();
 }
+
+Finder kpi(String hint) =>
+    find.ancestor(of: find.text(hint), matching: find.byType(InkWell));
 
 void main() {
   for (final page in [
@@ -1843,4 +1846,86 @@ void main() {
     );
     expect(find.text('You do not have access to this page.'), findsOneWidget);
   });
+
+  test('seeker navigation keeps one account group after grow', () {
+    final items = navItemsFor(UserRole.jobSeeker);
+    final groups = <String>[];
+    for (final item in items) {
+      if (groups.isEmpty || groups.last != item.group) groups.add(item.group);
+    }
+    expect(groups, ['Job seeker', 'Grow', 'Account', 'Developer']);
+    expect(
+      items
+          .where((item) => item.group == 'Job seeker')
+          .map((item) => item.label),
+      [
+        'Overview',
+        'Resume profile',
+        'Resume analysis',
+        'Job matches',
+        'Applications',
+      ],
+    );
+  });
+
+  testWidgets(
+    'model KPI cards filter versions and missing evaluation appears once per version',
+    (tester) async {
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'models'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/models');
+          return http.Response(
+            jsonEncode({
+              'deployed': 'v2',
+              'rollback_to': 'v1',
+              'versions': [
+                for (final version in ['v1', 'v2'])
+                  {
+                    'version': version,
+                    'algorithm': 'Fictional method $version',
+                    'pipeline': 'Resume career categories',
+                    'created_at': '2026-11-01',
+                    'metrics': {},
+                  },
+              ],
+            }),
+            200,
+          );
+        }),
+        desktopLayout: true,
+      );
+      final table = find.byType(DataTable).first;
+      expect(
+        find.descendant(of: table, matching: find.text('Not recorded')),
+        findsNWidgets(2),
+      );
+      expect(
+        find.text(
+          'No datasets recorded. Dataset details appear here when they are recorded in the registry.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(kpi('Currently in use'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional method v1'), findsNothing);
+      expect(find.text('Fictional method v2'), findsOneWidget);
+      expect(
+        find.descendant(of: table, matching: find.text('Not recorded')),
+        findsOneWidget,
+      );
+      await tester.tap(kpi('Available for deploy or rollback'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional method v1'), findsOneWidget);
+      expect(find.text('Fictional method v2'), findsNothing);
+      expect(find.text('Roll back'), findsOneWidget);
+      await tester.tap(kpi('Live version'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fictional method v1'), findsOneWidget);
+      expect(find.text('Fictional method v2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

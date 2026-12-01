@@ -6,7 +6,7 @@ import '../../app/theme/status_palette.dart';
 
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
