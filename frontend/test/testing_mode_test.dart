@@ -7,6 +7,8 @@ import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/features/testing/analysis_result_view.dart';
 import 'package:careerbridge_ai/features/testing/resume_analysis_page.dart';
 import 'package:careerbridge_ai/features/testing/testing_api.dart';
+import 'package:careerbridge_ai/features/testing/skill_comparison.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -160,7 +162,7 @@ void main() {
       ),
     );
 
-    expect(find.text('82%, Strong Match'), findsOneWidget);
+    expect(find.text('82%, Strong match'), findsOneWidget);
     expect(find.text('SQL'), findsOneWidget);
     expect(find.text('Tableau'), findsOneWidget);
     expect(find.text('Data Science'), findsWidgets);
@@ -185,12 +187,11 @@ void main() {
     if (digest != null) api.digestData = digest;
     if (restoredCoach != null) api.restoredCoach = restoredCoach;
     api.restoreError = restoreError;
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [testingApiProvider.overrideWithValue(api)],
-        child: MaterialApp(
-          theme: buildAppTheme(GlassTokens.paper),
-          home: Scaffold(
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => Scaffold(
             body: SingleChildScrollView(
               child: AnalysisResultView(
                 entry: shown,
@@ -199,6 +200,21 @@ void main() {
               ),
             ),
           ),
+        ),
+        GoRoute(
+          path: '/seeker/resume',
+          builder: (_, _) =>
+              const Scaffold(body: Text('Resume editor fixture')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [testingApiProvider.overrideWithValue(api)],
+        child: MaterialApp.router(
+          theme: buildAppTheme(GlassTokens.paper),
+          routerConfig: router,
         ),
       ),
     );
@@ -233,12 +249,11 @@ void main() {
     await tester.tap(find.byKey(const Key('tab-skills')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('skill-SQL')));
+    expect(find.text('Maybank: Built SQL reports'), findsOneWidget);
+    final preview = find.text('Preview skills you already know');
+    await tester.ensureVisible(preview);
+    await tester.tap(preview);
     await tester.pumpAndSettle();
-    expect(
-      find.text('Built SQL reports'),
-      findsOneWidget,
-    ); // where the skill was found
     await tester.ensureVisible(find.byKey(const Key('have-Tableau')));
     await tester.tap(find.byKey(const Key('have-Tableau')));
     await tester.pumpAndSettle();
@@ -246,6 +261,112 @@ void main() {
     expect(api.whatIfCalls.single.skills, ['Tableau']);
     expect(find.text('Preview +6'), findsOneWidget);
     expect(find.text('80%', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('compares every ask and only offers points for missing proof', (
+    tester,
+  ) async {
+    final entry = sampleEntryV2();
+    final skills = entry['assessment']['skills_detail'] as List;
+    skills.last['share'] = null;
+    await pumpResult(tester, entry: entry);
+    await tester.tap(find.byKey(const Key('tab-skills')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Data Analyst: 74 of 100, Good match.'), findsNothing);
+    expect(
+      find.text(
+        '2 of 4 asks are answered; the empty slots on the right are your gap.',
+      ),
+      findsOneWidget,
+    );
+    final table = tester.widget<Table>(
+      find.descendant(
+        of: find.byType(SkillComparison),
+        matching: find.byType(Table),
+      ),
+    );
+    expect(table.children.skip(1).map((row) => row.key), [
+      for (final skill in skills) ValueKey('comparison-${skill['name']}'),
+    ]);
+    expect(find.byType(SkillDemandBar), findsNWidgets(3));
+    expect(find.text('Showing it would add 6 points.'), findsOneWidget);
+    expect(find.text('Showing it would add 3 points.'), findsOneWidget);
+    expect(find.textContaining('Showing it would add'), findsNWidgets(2));
+    expect(find.text('Skills: Excel'), findsOneWidget);
+
+    final gaps = find.text('Show gaps only');
+    await tester.ensureVisible(gaps);
+    await tester.tap(gaps);
+    await tester.pumpAndSettle();
+    expect(find.text('Used at work'), findsNothing);
+    expect(find.text('Listed only, never shown in use'), findsOneWidget);
+    expect(find.text('Add proof'), findsNWidgets(2));
+
+    final add = find.text('Add proof').first;
+    final emptySlot = find.text('Nothing yet').first;
+    expect(
+      tester.getTopLeft(add).dx,
+      greaterThan(tester.getTopRight(emptySlot).dx),
+    );
+    expect(
+      (tester.getCenter(add).dy - tester.getCenter(emptySlot).dy).abs(),
+      lessThan(28),
+    );
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('Resume editor fixture'), findsOneWidget);
+  });
+
+  testWidgets('the plan action scrolls to the coach and makes no request', (
+    tester,
+  ) async {
+    final entry = sampleEntryV2();
+    final skills = entry['assessment']['skills_detail'] as List;
+    skills.insert(2, skills.removeLast());
+    final api = await pumpResult(tester, entry: entry);
+    await tester.tap(find.byKey(const Key('tab-skills')));
+    tester.view.physicalSize = const Size(1440, 720);
+    await tester.pumpAndSettle();
+    final coach = find.text('Talk to your coach');
+    expect(coach.hitTestable(), findsNothing);
+    final plan = find.text('Plan to learn Tableau');
+    expect(find.text('Plan to learn Python'), findsNothing);
+    await tester.ensureVisible(plan);
+    await tester.tap(plan);
+    await tester.pumpAndSettle();
+    expect(coach.hitTestable(), findsOneWidget);
+    expect(api.coachCalls, isEmpty);
+  });
+
+  testWidgets('basic results and empty skill lists keep their own states', (
+    tester,
+  ) async {
+    final entry = sampleEntryV2();
+    final assessment = entry['assessment'] as Map;
+    assessment.remove('skills_detail');
+    assessment['basic_mode'] = true;
+    await pumpResult(tester, entry: entry);
+    expect(find.textContaining('Basic mode:'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tab-skills')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SkillComparison), findsNothing);
+    expect(find.text('This job title has no skill list yet.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final empty = sampleEntryV2();
+    empty['assessment']['skills_detail'] = [];
+    empty['assessment']['parts'] = <String, dynamic>{};
+    await pumpResult(tester, entry: empty);
+    await tester.tap(find.byKey(const Key('tab-skills')));
+    await tester.pumpAndSettle();
+    expect(find.text('This role has no listed skills.'), findsOneWidget);
+    expect(
+      find.text('No score was recorded for Data Analyst.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Plan to learn'), findsNothing);
   });
 
   testWidgets('switching level and sending feedback', (tester) async {
@@ -273,7 +394,7 @@ void main() {
     expect(find.text('1 analyses'), findsOneWidget);
     await tester.tap(find.text('Data Analyst, junior'));
     await tester.pumpAndSettle();
-    expect(find.text('82%, Strong Match'), findsOneWidget);
+    expect(find.text('82%, Strong match'), findsOneWidget);
   });
 
   testWidgets('corrected details are saved and the new result is passed up', (

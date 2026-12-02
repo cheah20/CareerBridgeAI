@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/fathiyah_palette.dart';
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
@@ -24,15 +26,17 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
   static const labels = {
     'headline': 'Headline',
     'summary': 'Summary',
-    'skills': 'Skills (comma separated)',
+    'skills': 'Skills',
+    'languages': 'Languages',
     'education': 'Education',
     'experience': 'Experience',
     'years_experience': 'Years of experience',
-    'preferred_locations': 'Locations (comma separated)',
+    'preferred_locations': 'Locations',
   };
   final fields = {for (final key in labels.keys) key: TextEditingController()};
   Map<String, dynamic>? diff;
   final selected = <String>{};
+  final editing = <String>{};
   bool busy = false;
   bool loaded = false;
   String? message;
@@ -73,7 +77,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
     for (final key in fields.keys)
       key: switch (key) {
         'education' || 'experience' => jsonDecode(fields[key]!.text),
-        'skills' || 'preferred_locations' =>
+        'skills' || 'languages' || 'preferred_locations' =>
           fields[key]!.text
               .split(',')
               .map((s) => s.trim())
@@ -84,6 +88,160 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
         _ => fields[key]!.text,
       },
   };
+
+  static const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  DateTime? parseMonth(Object? value) {
+    if (value is! String ||
+        !RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(value)) {
+      return null;
+    }
+    return DateTime.tryParse('$value-01');
+  }
+
+  String monthLabel(Object? value) {
+    if (value == 'present') return 'Present';
+    final date = parseMonth(value);
+    return date == null
+        ? '${value ?? ''}'
+        : '${months[date.month - 1]} ${date.year}';
+  }
+
+  Future<String?> pickMonth(Object? value, String label, {required bool end}) {
+    final now = DateTime.now();
+    final initial = parseMonth(value) ?? now;
+    var year = RegExp(r'^\d{4}$').hasMatch('$value')
+        ? int.parse('$value')
+        : initial.year;
+    var month = initial.month;
+    final firstYear = year < 1900 ? year : 1900;
+    final lastYear = year > now.year + 10 ? year : now.year + 10;
+
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(label),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: [
+              DropdownButton<int>(
+                value: month,
+                items: [
+                  for (final (index, name) in months.indexed)
+                    DropdownMenuItem(value: index + 1, child: Text(name)),
+                ],
+                onChanged: (value) => update(() => month = value!),
+              ),
+              DropdownButton<int>(
+                value: year,
+                menuMaxHeight: 320,
+                items: [
+                  for (var option = lastYear; option >= firstYear; option--)
+                    DropdownMenuItem(value: option, child: Text('$option')),
+                ],
+                onChanged: (value) => update(() => year = value!),
+              ),
+            ],
+          ),
+          actions: [
+            if (end)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'present'),
+                child: const Text('Present'),
+              ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, year.toString().padLeft(4, '0')),
+              child: const Text('Use year only'),
+            ),
+            if (value != null && value != '')
+              TextButton(
+                onPressed: () => Navigator.pop(context, ''),
+                child: const Text('Clear date'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}',
+              ),
+              child: const Text('Choose month'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget field(String key) => TextField(
+    enabled: !busy,
+    controller: fields[key],
+    decoration: InputDecoration(
+      labelText: switch (key) {
+        'skills' ||
+        'languages' ||
+        'preferred_locations' => '${labels[key]} (comma separated)',
+        _ => labels[key],
+      },
+    ),
+    maxLines: key == 'summary' ? 3 : 1,
+  );
+
+  Widget section(String title, List<Widget> children, {String? editKey}) =>
+      GlassCard(
+        padding: const EdgeInsets.fromLTRB(20, 32, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            if (editKey == null)
+              CardHeader(title: title)
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.sectionHeading,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    onPressed: busy
+                        ? null
+                        : () => setState(() {
+                            if (!editing.remove(editKey)) editing.add(editKey);
+                          }),
+                    child: Text(
+                      editing.contains(editKey)
+                          ? 'Done editing'
+                          : 'Edit ${title.toLowerCase()}',
+                    ),
+                  ),
+                ],
+              ),
+            ...children,
+          ],
+        ),
+      );
 
   Widget records(String key) {
     final rows = (jsonDecode(fields[key]!.text) as List)
@@ -101,78 +259,113 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
             'start': 'Start date',
             'end': 'End date',
             'type': 'Work type',
-            'highlights': 'Highlights (one per line)',
+            'highlights': 'Highlights',
           };
     void save() => fields[key]!.text = jsonEncode(rows);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CardHeader(title: labels[key]!),
-        if (rows.isEmpty)
-          Text(
-            'No ${key == "education" ? "education" : "experience"} saved yet.',
-          ),
-        for (final (index, row) in rows.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LayoutBuilder(
-                  builder: (context, constraints) => Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    children: [
-                      for (final name in names.entries)
-                        SizedBox(
-                          width: (constraints.maxWidth - 12) / 2,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: TextFormField(
-                              key: ValueKey(
-                                '$key-$index-${name.key}-${row[name.key]}',
-                              ),
-                              initialValue: row[name.key] is List
-                                  ? (row[name.key] as List).join('\n')
-                                  : '${row[name.key] ?? ''}',
-                              decoration: InputDecoration(
-                                labelText: name.value,
-                                fillColor: Theme.of(context)
-                                    .inputDecorationTheme
-                                    .fillColor,
-                              ),
-                              onChanged: (value) {
-                                row[name.key] = name.key == 'end_year'
-                                    ? int.tryParse(value)
-                                    : name.key == 'highlights'
-                                    ? value.split('\n')
-                                    : value;
-                                save();
-                              },
-                            ),
+    final isEditing = editing.contains(key);
+    final entry = key == 'education' ? 'education' : 'experience';
+    return section(labels[key]!, [
+      if (rows.isEmpty) Text('No $entry saved yet.'),
+      for (final (index, row) in rows.indexed)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            if (isEditing)
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: busy
+                      ? null
+                      : () => setState(() {
+                          rows.removeAt(index);
+                          save();
+                        }),
+                  child: const Text('Remove'),
+                ),
+              ),
+            LayoutBuilder(
+              builder: (context, constraints) => Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final name in names.entries)
+                    SizedBox(
+                      width: (constraints.maxWidth - 12) / 2,
+                      child: switch ((isEditing, name.key)) {
+                        (false, _) => profileValue(
+                          switch (name.key) {
+                            'start' || 'end' => monthLabel(row[name.key]),
+                            'highlights' when row[name.key] is List =>
+                              (row[name.key] as List)
+                                  .whereType<String>()
+                                  .where((line) => line.trim().isNotEmpty)
+                                  .join('\n'),
+                            _ => display(row[name.key]),
+                          },
+                          label: name.value,
+                          multiline: name.key == 'highlights',
+                        ),
+                        (true, 'start' || 'end') => OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                          ),
+                          onPressed: busy
+                              ? null
+                              : () async {
+                                  final value = await pickMonth(
+                                    row[name.key],
+                                    name.value,
+                                    end: name.key == 'end',
+                                  );
+                                  if (value == null || !mounted) return;
+                                  setState(() {
+                                    row[name.key] = value;
+                                    save();
+                                  });
+                                },
+                          child: Text(
+                            [
+                              name.value,
+                              monthLabel(row[name.key]),
+                            ].where((value) => value.isNotEmpty).join(': '),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: IconButton(
-                    tooltip: 'Remove entry',
-                    visualDensity: VisualDensity.compact,
-                    color: Theme.of(context).colorScheme.error,
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: busy
-                        ? null
-                        : () => setState(() {
-                            rows.removeAt(index);
+                        (true, _) => TextFormField(
+                          key: ValueKey(
+                            '$key-$index-${name.key}-${row[name.key]}',
+                          ),
+                          enabled: !busy,
+                          initialValue: row[name.key] is List
+                              ? (row[name.key] as List).join('\n')
+                              : '${row[name.key] ?? ''}',
+                          decoration: InputDecoration(
+                            labelText: name.key == 'highlights'
+                                ? '${name.value} (one per line)'
+                                : name.value,
+                          ),
+                          maxLines: name.key == 'highlights' ? 3 : 1,
+                          onChanged: (value) {
+                            row[name.key] = switch (name.key) {
+                              'end_year' => int.tryParse(value),
+                              'highlights' => value.split('\n'),
+                              _ => value,
+                            };
                             save();
-                          }),
-                  ),
-                ),
-              ],
+                          },
+                        ),
+                      },
+                    ),
+                ],
+              ),
             ),
-          ),
+          ],
+        ),
+      if (isEditing)
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
@@ -183,24 +376,42 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                     rows.add({});
                     save();
                   }),
-            label: Text(
-              'Add ${key == 'education' ? 'education' : 'experience'}',
-            ),
+            label: Text('Add $entry'),
           ),
         ),
-      ],
+    ], editKey: key);
+  }
+
+  Widget profileValue(String value, {String? label, bool multiline = false}) {
+    final empty = value.trim().isEmpty;
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (label != null)
+            TextSpan(text: multiline ? '$label\n' : '$label: '),
+          TextSpan(
+            text: empty ? 'Not added yet' : value,
+            style: empty ? const TextStyle(color: FathiyahPalette.muted) : null,
+          ),
+        ],
+      ),
     );
   }
 
   String display(dynamic value) {
-    if (value == null || value == '') return 'None';
+    if (value == null) return '';
     if (value is List) {
-      return value.isEmpty ? 'None' : value.map(display).join('; ');
+      return value.map(display).join('; ');
     }
     if (value is Map) {
-      return value.values
-          .where((v) => v != null && v != '')
-          .map(display)
+      return value.entries
+          .where((entry) => entry.value != null && entry.value != '')
+          .map(
+            (entry) => switch (entry.key) {
+              'start' || 'end' => monthLabel(entry.value),
+              _ => display(entry.value),
+            },
+          )
           .join(', ');
     }
     return '$value';
@@ -308,106 +519,133 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
               fill(data);
               loaded = true;
             }
-            return GlassCard(
-              child: Column(
-                children: [
-                  for (final key in labels.keys)
-                    if (key == 'education' || key == 'experience')
-                      records(key)
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: TextField(
-                          controller: fields[key],
-                          decoration: InputDecoration(labelText: labels[key]),
-                          maxLines: key == 'summary' ? 3 : 1,
-                        ),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Gaps.card,
+              children: [
+                section('Profile details', [
+                  field('headline'),
+                  field('summary'),
+                ]),
+                section('Skills', [
+                  if (editing.contains('skills'))
+                    field('skills')
+                  else
+                    profileValue(fields['skills']!.text),
+                ], editKey: 'skills'),
+                records('education'),
+                records('experience'),
+                section('Languages', [
+                  if (editing.contains('languages'))
+                    field('languages')
+                  else
+                    profileValue(fields['languages']!.text),
+                ], editKey: 'languages'),
+                section('Work preferences', [
+                  field('years_experience'),
+                  field('preferred_locations'),
+                ]),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : () => act(() async {
+                                diff = Map<String, dynamic>.from(
+                                  await ref
+                                          .read(seekerApiProvider)
+                                          .request('/profile/diff')
+                                      as Map,
+                                );
+                                selected.clear();
+                              }),
+                        child: const Text('Compare latest analysis'),
                       ),
+                      FilledButton(
+                        onPressed: busy
+                            ? null
+                            : () => act(() async {
+                                final saved = await ref
+                                    .read(seekerApiProvider)
+                                    .request(
+                                      '/profile',
+                                      method: 'PUT',
+                                      body: values(),
+                                    );
+                                fill(Map<String, dynamic>.from(saved as Map));
+                                diff = null;
+                                selected.clear();
+                                ref.invalidate(profileProvider);
+                                message = 'Profile saved.';
+                              }),
+                        child: const Text('Save profile'),
+                      ),
+                    ],
+                  ),
+                ),
+                if (diff != null) ...[
+                  if ((diff!['fields'] as List).isEmpty)
+                    const Text('No extracted changes to review.'),
+                  for (final row in diff!['fields'] as List)
+                    Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        value: selected.contains(row['field']),
+                        title: Text(
+                          labels[row['field']] ?? row['field'] as String,
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            profileValue(display(row['saved']), label: 'Saved'),
+                            profileValue(
+                              display(row['extracted']),
+                              label: 'Read from resume',
+                            ),
+                          ],
+                        ),
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(() {
+                                if (value == true) {
+                                  selected.add(row['field'] as String);
+                                } else {
+                                  selected.remove(row['field']);
+                                }
+                              }),
+                      ),
+                    ),
                   FilledButton(
-                    onPressed: busy
+                    onPressed: busy || selected.isEmpty
                         ? null
                         : () => act(() async {
+                            final changes = {
+                              for (final row in diff!['fields'] as List)
+                                if (selected.contains(row['field']))
+                                  row['field'] as String: row['extracted'],
+                            };
                             final saved = await ref
                                 .read(seekerApiProvider)
                                 .request(
                                   '/profile',
                                   method: 'PUT',
-                                  body: values(),
+                                  body: changes,
                                 );
                             fill(Map<String, dynamic>.from(saved as Map));
                             diff = null;
                             selected.clear();
                             ref.invalidate(profileProvider);
-                            message = 'Profile saved.';
+                            message = 'Selected changes saved.';
                           }),
-                    child: const Text('Save profile'),
+                    child: const Text('Confirm selected changes'),
                   ),
-                  TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => act(() async {
-                            diff = Map<String, dynamic>.from(
-                              await ref
-                                      .read(seekerApiProvider)
-                                      .request('/profile/diff')
-                                  as Map,
-                            );
-                            selected.clear();
-                          }),
-                    child: const Text('Compare latest analysis'),
-                  ),
-                  if (diff != null) ...[
-                    if ((diff!['fields'] as List).isEmpty)
-                      const Text('No extracted changes to review.'),
-                    for (final row in diff!['fields'] as List)
-                      Material(
-                        type: MaterialType.transparency,
-                        child: CheckboxListTile(
-                          value: selected.contains(row['field']),
-                          title: Text(
-                            labels[row['field']] ?? row['field'] as String,
-                          ),
-                          subtitle: Text(
-                            'Saved: ${display(row['saved'])}\nRead from resume: ${display(row['extracted'])}',
-                          ),
-                          onChanged: busy
-                              ? null
-                              : (value) => setState(() {
-                                  if (value == true) {
-                                    selected.add(row['field'] as String);
-                                  } else {
-                                    selected.remove(row['field']);
-                                  }
-                                }),
-                        ),
-                      ),
-                    FilledButton(
-                      onPressed: busy || selected.isEmpty
-                          ? null
-                          : () => act(() async {
-                              final changes = {
-                                for (final row in diff!['fields'] as List)
-                                  if (selected.contains(row['field']))
-                                    row['field'] as String: row['extracted'],
-                              };
-                              final saved = await ref
-                                  .read(seekerApiProvider)
-                                  .request(
-                                    '/profile',
-                                    method: 'PUT',
-                                    body: changes,
-                                  );
-                              fill(Map<String, dynamic>.from(saved as Map));
-                              diff = null;
-                              selected.clear();
-                              ref.invalidate(profileProvider);
-                              message = 'Selected changes saved.';
-                            }),
-                      child: const Text('Confirm selected changes'),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             );
           },
         ),

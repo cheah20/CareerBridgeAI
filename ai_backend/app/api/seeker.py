@@ -86,6 +86,7 @@ class SavedProfile(BaseModel):
     headline: str | None = Field(default=None, max_length=200)
     summary: str | None = Field(default=None, max_length=5000)
     skills: list[str] = Field(default_factory=list, max_length=100)
+    languages: list[str] = Field(default_factory=list, max_length=15)
     education: list[dict] = Field(default_factory=list, max_length=20)
     experience: list[dict] = Field(default_factory=list, max_length=50)
     years_experience: float | None = Field(default=None, ge=0, le=999)

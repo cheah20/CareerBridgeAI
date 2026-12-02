@@ -35,6 +35,53 @@ _CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:https?://|www\.)\S+|"
                       r"\b[\w-]+\.(?:com|org|net|my|io)\b|(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)", re.I)
 
 
+_FEE = re.compile(
+    r"\b(?:pay|send|transfer|put down|must buy)\b[^.!?;\n]{0,42}\b(?:fee|deposit|registration|starter kit)\b"
+    r"|\b(?:fee|deposit|registration payment|starter kit)\b\s+(?:is\s+)?(?:required|upfront|payable)\b",
+    re.I,
+)
+_PAY_PROMISE = re.compile(
+    r"\b(?:(?:easy|big|quick)\s+money|guaranteed\s+(?:pay|earnings|income)|unlimited\s+earnings"
+    r"|earn\s+cash\s+(?:daily|weekly))\b",
+    re.I,
+)
+_EARNING_PHRASE = re.compile(
+    r"\b(?:earn|make|receive|get)\s+(?:up\s+to\s+)?(?:RM\s*\d|\$\s*\d|(?:cash|money)\b)",
+    re.I,
+)
+_NO_EXPERIENCE = re.compile(r"\bno\s+experience\s+(?:needed|required)\b", re.I)
+_REMOTE = re.compile(r"\b(?:work(?:ing)? from home|work-from-home|remote)\b", re.I)
+_EXTERNAL_APPLICATION = re.compile(
+    r"\b(?:apply|contact|message|call|text|reach out|send (?:your )?(?:resume|cv))\b[^.!?;\n]{0,65}"
+    r"(?:whatsapp|telegram|wechat|signal\b|https?://|www\.|\+?\d[\d ()-]{7,}\d)",
+    re.I,
+)
+_COMPANY_CONTACT = re.compile(
+    r"\b[\w.+-]+@(?!(?:gmail|yahoo|hotmail|outlook|icloud|protonmail)\.)[\w.-]+\.[a-z]{2,}"
+    r"|\b(?:jalan|lorong|persiaran|street|avenue|company address|office address)\s*:?\s+[\w\d]",
+    re.I,
+)
+
+
+def _suspicious_patterns(draft: JobDraft):
+    description = draft.description
+    terms = f"{draft.title} {description}"
+    pay_promise = _PAY_PROMISE.search(terms) or (
+        _EARNING_PHRASE.search(terms) and _NO_EXPERIENCE.search(terms)
+    )
+    if any(_FEE.search(line) and not re.search(r"\b(?:no (?:application |registration )?(?:fees?|deposits?)|(?:never|do not|don't) (?:pay|send|transfer|buy)|not required)\b", line, re.I)
+           for line in re.split(r"[.!?;\n]", terms)):
+        yield "Applicants may be asked to pay a fee or buy a starter kit."
+    if pay_promise:
+        yield "The posting promises earnings. Check that it explains the pay and the work."
+    if (_EXTERNAL_APPLICATION.search(description)
+            and not _COMPANY_CONTACT.search(f"{description} {draft.location}")
+            and not re.search(r"\bapply (?:through|on|via) careerbridge\b", description, re.I)):
+        yield "The posting directs applicants to a phone, messaging app or outside link without giving a company email or address."
+    if pay_promise and _REMOTE.search(f"{draft.work_mode} {terms}"):
+        yield "The posting combines working from home with an earnings promise."
+
+
 def _is_contact(value, known):
     # dates, number ranges like a salary, and skill names such as ASP.NET are not contact details
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}|\d+\s+[-–]\s+\d+", value.strip()):
@@ -62,6 +109,8 @@ def check(draft: JobDraft) -> dict:
                 "A language requirement is fine when the job really needs it.")
         if any(_is_contact(m.group(), known) for m in _CONTACT.finditer(text)):
             add("fix", field, "Please remove contact details and links.", "Applicants should apply through CareerBridge.")
+    for reason in _suspicious_patterns(draft):
+        add("look", "description", reason, "Review the job details before making a decision.")
     title = draft.title.strip()
     if len(title.split()) < 2 or title.lower() in {"job vacancy", "staff wanted", "team member", "job opening"}:
         add("look", "title", "Use a clear role name.", "The title should explain what work is offered.")

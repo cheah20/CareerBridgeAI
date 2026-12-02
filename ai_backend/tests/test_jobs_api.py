@@ -807,7 +807,8 @@ def test_trends_uses_admin_only_backend_function(journey, monkeypatch):
     def rpc(name, args):
         if name == "rejection_trends":
             assert args == {"actor": str(actors["admin"])}
-            return [{"month": "2026-11", "reason": "skills", "count": "fewer than 3"}]
+            return [{"month": "2026-11", "reason": "skills", "count": "Fewer than 5",
+                     "name": "Synthetic Name", "id": "unused"}]
         return original(name, args)
 
     monkeypatch.setattr(database, "rpc", rpc)
@@ -815,7 +816,7 @@ def test_trends_uses_admin_only_backend_function(journey, monkeypatch):
     assert call("GET", "/admin/rejection-trends", "recruiter").status_code == 403
     response = call("GET", "/admin/rejection-trends", "admin")
     assert response.status_code == 200
-    assert response.json() == [{"month": "2026-11", "reason": "skills", "count": "fewer than 3"}]
+    assert response.json() == [{"month": "2026-11", "reason": "skills", "count": "Fewer than 5"}]
 
 
 def test_memberships_only_and_role_refusal(journey):

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../auth/session.dart';
+import '../testing/skill_comparison.dart';
 import 'public_frame.dart';
 
 class LandingPage extends ConsumerWidget {
@@ -24,7 +25,7 @@ class LandingPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Find the career your resume is ready for',
+            'See which skills stand between your resume and the job.',
             style: theme.textTheme.displaySmall?.copyWith(
               color: t.text,
               fontSize: 42,
@@ -36,8 +37,7 @@ class LandingPage extends ConsumerWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: Text(
-              'Upload your resume and see which jobs fit you today, what to learn next, '
-              'and how to prepare for the interview. Everything is explained in plain language.',
+              'Upload your resume, pick the job you want, and get the gap skill by skill, measured against real Malaysian job ads.',
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: t.textSub,
                 fontSize: 17,
@@ -72,10 +72,6 @@ class LandingPage extends ConsumerWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 32),
-          Divider(color: t.cardEdge),
-          const SizedBox(height: 20),
-          for (final f in _features) _FeatureRow(feature: f),
         ],
       ),
     );
@@ -98,9 +94,9 @@ class LandingPage extends ConsumerWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(flex: 7, child: hero),
+              Expanded(flex: 5, child: hero),
               const SizedBox(width: 24),
-              const Expanded(flex: 5, child: _SampleResult()),
+              const Expanded(flex: 7, child: _SampleResult()),
             ],
           );
         },
@@ -109,179 +105,105 @@ class LandingPage extends ConsumerWidget {
   }
 }
 
-class _Feature {
-  const _Feature(this.icon, this.title, this.text);
-
-  final IconData icon;
-  final String title;
-  final String text;
-}
-
-const _features = [
-  _Feature(
-    Icons.description_outlined,
-    'Your resume, read for you',
-    'PDF, Word or a photo. You can fix anything we read wrong.',
-  ),
-  _Feature(
-    Icons.work_outline,
-    'Jobs that fit',
-    'Your match for each job, with the skills you have and the ones you are missing.',
-  ),
-  _Feature(
-    Icons.route_outlined,
-    'What to do next',
-    'Interview practice and a learning plan for the job you want.',
-  ),
-];
-
-class _FeatureRow extends StatelessWidget {
-  const _FeatureRow({required this.feature});
-
-  final _Feature feature;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(feature.icon, size: 22, color: t.success),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${feature.title}. ',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: t.text,
-                    ),
-                  ),
-                  TextSpan(
-                    text: feature.text,
-                    style: TextStyle(color: t.textSub),
-                  ),
-                ],
-              ),
-              style: const TextStyle(fontSize: 15, height: 1.5),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A made-up result, so visitors see what they get before signing up.
 class _SampleResult extends StatelessWidget {
   const _SampleResult();
 
+  static const _rows = [
+    ('JavaScript', 71, 'work', 'Used at work'),
+    ('HTML', 64, 'work', 'Used at work'),
+    ('SQL', 58, null, 'Not shown'),
+    ('React', 44, 'listed', 'Listed only'),
+    ('Git', 39, null, 'Not shown'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
+    final theme = Theme.of(context).textTheme;
+    final tokens = GlassTokens.of(context);
     return GlassPanel(
-      padding: const EdgeInsets.all(26),
+      padding: SkillGapTokens.cellPadding,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SkillGapTokens.sectionGap,
         children: [
-          Row(
-            spacing: 8,
+          Wrap(
+            spacing: SkillGapTokens.gap,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Flexible(
-                child: Text(
-                  'Junior Web Developer',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: t.text,
-                  ),
-                ),
+              Text(
+                'Junior Web Developer',
+                style: theme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const StatusChip(label: 'Example'),
+              const Text('57 of 100, partial match'),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '57',
-                style: TextStyle(
-                  fontSize: 64,
-                  fontFeatures: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.fontFeatures,
-                  height: 1,
-                  fontWeight: FontWeight.w700,
-                  color: t.text,
-                  letterSpacing: -2,
-                ),
-              ),
-              Text('%', style: TextStyle(fontSize: 24, color: t.textFaint)),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  'Partial match',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: t.success,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: 0.57,
-              minHeight: 8,
-              color: t.ink,
-              backgroundColor: t.row,
+          Table(
+            columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(2)},
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            border: TableBorder(
+              horizontalInside: BorderSide(color: tokens.cardEdge),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Wrap(
-            spacing: 6,
-            runSpacing: 6,
             children: [
-              StatusChip(label: 'HTML'),
-              StatusChip(label: 'JavaScript'),
-              StatusChip(label: 'Python'),
+              TableRow(
+                children: [
+                  for (final title in ['The job asks for', 'Your resume shows'])
+                    Padding(
+                      padding: SkillGapTokens.compactPadding,
+                      child: Text(title, style: theme.titleSmall),
+                    ),
+                ],
+              ),
+              for (final (name, share, found, status) in _rows)
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: SkillGapTokens.compactPadding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: SkillGapTokens.gap,
+                        children: [
+                          Wrap(
+                            spacing: SkillGapTokens.gap,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(name),
+                              Text(
+                                '$share% of ads',
+                                style: TextStyle(color: tokens.textSub),
+                              ),
+                            ],
+                          ),
+                          SkillDemandBar(share: share),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: SkillGapTokens.compactPadding,
+                      child: SkillProofSlot(
+                        found: found,
+                        compact: true,
+                        child: Text(status),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-          Divider(color: t.cardEdge),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Learn next: SQL',
-                  style: TextStyle(fontSize: 15, color: t.text),
+          const SkillProofSlot(
+            found: 'work',
+            child: Row(
+              spacing: SkillGapTokens.gap,
+              children: [
+                Expanded(
+                  child: Text('Learn next: SQL, asked in 58% of these ads.'),
                 ),
-              ),
-              Text(
-                '+6 points',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: t.warning,
+                Text(
+                  '+6 points',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Asked for in 58% of web developer ads',
-            style: TextStyle(fontSize: 13, color: t.textSub),
+              ],
+            ),
           ),
         ],
       ),

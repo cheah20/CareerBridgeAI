@@ -25,6 +25,7 @@ declare
   other_resume uuid := gen_random_uuid(); third_resume uuid := gen_random_uuid();
   application uuid := gen_random_uuid(); second uuid := gen_random_uuid(); third_application uuid := gen_random_uuid();
   a public.applications; n integer; displayed text;
+  extra_job uuid; extra_application uuid;
 begin
   insert into auth.users(id, email, raw_user_meta_data) values
     (seeker, 'reason-one@example.test', '{}'), (other, 'reason-two@example.test', '{}'),
@@ -68,7 +69,7 @@ begin
   select count into displayed from public.rejection_trends(admin) where reason = 'skills' and month = to_char(now() at time zone 'UTC', 'YYYY-MM');
   reset role;
   perform pg_temp.record('fixed reason saved', a.status = 'rejected' and a.rejection_reason = 'skills');
-  perform pg_temp.record('one is suppressed', displayed = 'fewer than 3');
+  perform pg_temp.record('one is suppressed', displayed = 'Fewer than 5');
   select count(*) into n from public.application_status_history where application_id = application and to_status = 'rejected';
   perform pg_temp.record('rejection history kept once', n = 1);
   perform pg_temp.record('rejection records recruiter actor', exists (
@@ -80,12 +81,27 @@ begin
   perform public.reject_application(recruiter, second, 'skills');
   select count into displayed from public.rejection_trends(admin) where reason = 'skills' and month = to_char(now() at time zone 'UTC', 'YYYY-MM');
   reset role;
-  perform pg_temp.record('two is suppressed', displayed = 'fewer than 3');
+  perform pg_temp.record('two is suppressed', displayed = 'Fewer than 5');
   set local role service_role;
   perform public.reject_application(recruiter, third_application, 'skills');
   select count into displayed from public.rejection_trends(admin) where reason = 'skills' and month = to_char(now() at time zone 'UTC', 'YYYY-MM');
   reset role;
-  perform pg_temp.record('three is counted', displayed = '3');
+  perform pg_temp.record('three is suppressed', displayed = 'Fewer than 5');
+  for expected in 4..5 loop
+    extra_job := gen_random_uuid();
+    extra_application := gen_random_uuid();
+    insert into public.jobs(id, company_id, created_by, title, work_type, work_mode, experience_level, status)
+      values(extra_job, company, recruiter, 'Another synthetic role', 'full_time', 'remote', 'entry', 'published');
+    insert into public.applications(id, job_id, seeker_id, resume_id)
+      values(extra_application, extra_job, seeker, resume);
+    set local role service_role;
+    perform public.reject_application(recruiter, extra_application, 'skills');
+    select count into displayed from public.rejection_trends(admin)
+      where reason = 'skills' and month = to_char(now() at time zone 'UTC', 'YYYY-MM');
+    reset role;
+    perform pg_temp.record('privacy threshold at ' || expected,
+      displayed = case when expected = 4 then 'Fewer than 5' else '5' end);
+  end loop;
   perform pg_temp.record('browser cannot call rejection function', not has_function_privilege(
     'authenticated', 'public.reject_application(uuid,uuid,public.application_rejection_reason)', 'execute'));
   perform pg_temp.record('browser cannot call trends function', not has_function_privilege(

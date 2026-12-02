@@ -14,6 +14,7 @@ import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,16 +44,8 @@ Future<void> showPage(
   if (width == 1366) {
     await tester.runAsync(() async {
       final fonts = FontLoader(appFont)
-        ..addFont(
-          rootBundle.load(
-            'assets/fonts/atkinson/AtkinsonHyperlegible-Regular.ttf',
-          ),
-        )
-        ..addFont(
-          rootBundle.load(
-            'assets/fonts/atkinson/AtkinsonHyperlegible-Bold.ttf',
-          ),
-        );
+        ..addFont(rootBundle.load('assets/fonts/inter/Inter-Regular.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/inter/Inter-Bold.ttf'));
       await fonts.load();
     });
   }
@@ -95,6 +88,7 @@ void main() {
     'overview',
     'users',
     'monitoring',
+    'rejection-trends',
     'trace',
     'standing-rules',
     'bug-reports',
@@ -117,6 +111,10 @@ void main() {
             'pending_jobs': 3,
             'ai_usage': {'available': false},
           },
+          '/admin/alerts' => <Map>[],
+          '/admin/rejection-trends' => [
+            {'month': '2026-11', 'reason': 'skills', 'count': '6'},
+          ],
           '/admin/patrol' => {'last_pass': null},
           '/admin/models' => {'deployed': null, 'versions': []},
           '/admin/agent-traces' => [
@@ -197,6 +195,93 @@ void main() {
     }
   }
 
+  for (final count in [2, 12]) {
+    testWidgets('model footer fits at 1366 with $count versions', (
+      tester,
+    ) async {
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'models'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/models');
+          return http.Response(
+            jsonEncode({
+              'deployed': null,
+              'versions': [
+                for (var n = 1; n <= count; n++)
+                  {'version': 'v$n', 'algorithm': 'Synthetic classifier'},
+              ],
+            }),
+            200,
+          );
+        }),
+        width: 1366,
+        desktopLayout: true,
+      );
+
+      final previous = find.widgetWithText(OutlinedButton, 'Previous');
+      final next = find.widgetWithText(OutlinedButton, 'Next');
+      final select = find.byType(DropdownButton<int>);
+      if (count == 2) {
+        expect(find.text('2 model versions'), findsOneWidget);
+        expect(previous, findsNothing);
+        expect(next, findsNothing);
+        expect(select, findsNothing);
+        return;
+      }
+      final range = find.text('Showing 1 to 5 of 12');
+      final label = find.text('Rows per page');
+      final footer = find.ancestor(of: label, matching: find.byType(Row)).first;
+      final selectFrame = find
+          .ancestor(of: select, matching: find.byType(Container))
+          .first;
+      final controls = [
+        selectFrame,
+        previous,
+        for (var n = 1; n <= 3; n++)
+          find.descendant(
+            of: footer,
+            matching: find.widgetWithText(OutlinedButton, '$n'),
+          ),
+        next,
+      ];
+      expect(tester.widget<OutlinedButton>(previous).onPressed, isNull);
+      expect(tester.getCenter(label).dy, tester.getCenter(range).dy);
+      final viewport = find
+          .ancestor(of: footer, matching: find.byType(SingleChildScrollView))
+          .first;
+      var right = tester.getRect(label).right;
+      for (final control in controls) {
+        expect(tester.getSize(control).height, 32);
+        expect(tester.getCenter(control).dy, tester.getCenter(range).dy);
+        expect(tester.getRect(control).left, greaterThan(right));
+        right = tester.getRect(control).right;
+      }
+      expect(right, lessThanOrEqualTo(tester.getRect(viewport).right));
+      expect(
+        tester
+            .widget<OutlinedButton>(controls[2])
+            .style
+            ?.backgroundColor
+            ?.resolve({}),
+        GlassTokens.paper.accent,
+      );
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.text('Showing 6 to 10 of 12'), findsOneWidget);
+      await tester.ensureVisible(select);
+      await tester.tap(select);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('20').last);
+      await tester.pumpAndSettle();
+      expect(find.text('12 model versions'), findsOneWidget);
+      expect(next, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'models fit beside the sidebar and never invent missing evaluations',
     (tester) async {
@@ -213,7 +298,7 @@ void main() {
                 {
                   'version': 'v2',
                   'status': 'deployed',
-                  'algorithm': 'Classifier',
+                  'algorithm': 'Synthetic practice classifier',
                   'dataset': 'Fictional examples',
                   'metrics': {},
                 },
@@ -222,11 +307,60 @@ void main() {
             200,
           );
         }),
+        width: 1366,
         desktopLayout: true,
       );
       expect(find.textContaining('Not recorded'), findsWidgets);
       expect(find.textContaining('0.71'), findsNothing);
       expect(find.textContaining('%'), findsNothing);
+      final method = find.descendant(
+        of: find.text('Synthetic practice classifier'),
+        matching: find.byType(RichText),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(method);
+      expect(paragraph.text.style?.fontFamily, 'Inter');
+      final painter = TextPainter(
+        text: paragraph.text,
+        textDirection: paragraph.textDirection,
+        maxLines: paragraph.maxLines,
+        ellipsis: '…',
+      )..layout(maxWidth: paragraph.size.width);
+      expect(painter.computeLineMetrics(), hasLength(1));
+      expect(painter.didExceedMaxLines, isFalse);
+      painter.dispose();
+      final version = find.descendant(
+        of: find.widgetWithText(Chip, 'v2'),
+        matching: find.text('v2'),
+      );
+      double baseline(Finder finder) {
+        final box = tester.renderObject<RenderBox>(finder);
+        return tester.getTopLeft(finder).dy +
+            box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+      }
+
+      expect(baseline(method), closeTo(baseline(version), 0.01));
+      expect(
+        tester.getTopLeft(method).dx,
+        greaterThan(tester.getTopRight(find.widgetWithText(Chip, 'v2')).dx),
+      );
+      final table = find.ancestor(of: method, matching: find.byType(DataTable));
+      final viewport = find
+          .ancestor(of: table, matching: find.byType(SingleChildScrollView))
+          .first;
+      expect(
+        tester.getRect(method).right,
+        lessThanOrEqualTo(tester.getRect(viewport).right),
+      );
+      expect(
+        tester.getTopLeft(find.text('Dataset: Fictional examples')).dy,
+        greaterThan(tester.getBottomLeft(method).dy),
+      );
+      final codeStyle = tester.widget<Text>(version).style!;
+      expect(codeStyle.fontWeight, FontWeight.w600);
+      expect(
+        codeStyle.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -392,18 +526,17 @@ void main() {
       const AdminWorkspace(page: 'monitoring'),
       MockClient((request) async {
         expectSync(request.method, 'GET');
-        final Object response = request.url.path == '/admin/patrol'
-            ? {'last_pass': null, 'disposable': true}
-            : {
-                'pending_companies': 0,
-                'pending_jobs': 0,
-                'ai_usage': {'available': false, 'month': '2026-11'},
-              };
+        final Object response = switch (request.url.path) {
+          '/admin/alerts' => <Map>[],
+          '/admin/dashboard' => {
+            'ai_usage': {'available': false, 'month': '2026-11'},
+          },
+          _ => fail('Unexpected request to ${request.url.path}'),
+        };
         return http.Response(jsonEncode(response), 200);
       }),
     );
-    expect(find.text('Company checks'), findsOneWidget);
-    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('Active critical'), findsOneWidget);
     expect(
       find.text(
         'Could not read this month’s preparation usage. Refresh to try again.',
@@ -411,21 +544,76 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Admin'), findsNothing);
-    expect(find.text('Patrol findings unavailable.'), findsOneWidget);
+    expect(
+      find.text('Patrol findings reset when the server restarts.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Requests: 0'), findsNothing);
     expect(find.textContaining('session:'), findsNothing);
   });
 
-  testWidgets('monitoring aligns cards and explains known empty usage', (
+  testWidgets('monitoring prioritises unresolved alerts and filters by KPI', (
     tester,
   ) async {
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'monitoring'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        final response = switch (request.url.path) {
+          '/admin/dashboard' => {
+            'ai_usage': {'available': true, 'requests': 0},
+          },
+          '/admin/alerts' => [
+            {
+              'id': 'resolved',
+              'summary': 'Resolved run',
+              'service': 'Agent runs',
+              'severity': 'critical',
+              'status': 'resolved',
+              'observed_at': '2026-11-13T15:03:02Z',
+            },
+            {
+              'id': 'warning',
+              'summary': 'Preparation overdue',
+              'service': 'Patrol',
+              'severity': 'warning',
+              'status': 'open',
+              'observed_at': '2026-11-13T15:03:02Z',
+            },
+            {
+              'id': 'critical',
+              'summary': 'Preparation failed',
+              'service': 'Agent runs',
+              'severity': 'critical',
+              'status': 'investigating',
+              'observed_at': '2026-11-12T15:03:02Z',
+            },
+          ],
+          _ => fail('Unexpected request to ${request.url.path}'),
+        };
+        return http.Response(jsonEncode(response), 200);
+      }),
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('Preparation failed'), lessThan(top('Preparation overdue')));
+    expect(top('Preparation overdue'), lessThan(top('Resolved run')));
+    await tester.tap(find.text('Active critical'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preparation failed'), findsOneWidget);
+    expect(find.text('Preparation overdue'), findsNothing);
+    expect(find.text('Resolved run'), findsNothing);
+    expect(find.text('Viewing'), findsOneWidget);
+  });
+
+  testWidgets('monitoring places usage below the KPI row', (tester) async {
     await showPage(
       tester,
       const OwnerPageTheme(child: AdminWorkspace(page: 'monitoring')),
       MockClient((request) async {
         expectSync(request.method, 'GET');
         final data = switch (request.url.path) {
-          '/admin/patrol' => {'last_pass': null},
+          '/admin/alerts' => <Map>[],
           '/admin/dashboard' => {
             'pending_companies': 1,
             'pending_jobs': 2,
@@ -441,14 +629,11 @@ void main() {
     Rect card(String title) => tester.getRect(
       find.ancestor(of: find.text(title), matching: find.byType(GlassCard)),
     );
-    final reviews = card('What needs attention?');
+    final all = card('Active critical');
+    final resolved = card('Resolved');
     final usage = card('Preparation usage');
-    final patrol = card('Last patrol check');
-    expect(usage.top, reviews.top);
-    expect(usage.bottom, reviews.bottom);
-    expect(patrol.left, reviews.left);
-    expect(patrol.right, usage.right);
-    expect(patrol.top, greaterThan(reviews.bottom));
+    expect(all.top, resolved.top);
+    expect(usage.top, greaterThan(all.bottom));
     expect(
       find.text('No preparation runs recorded this month yet.'),
       findsOneWidget,
@@ -1136,6 +1321,50 @@ void main() {
     },
   );
 
+  testWidgets('admin accounts keep the 50-row page size and exact range', (
+    tester,
+  ) async {
+    final offsets = <int>[];
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'users'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        if (request.url.path == '/admin/dashboard') {
+          return http.Response('{"users":51}', 200);
+        }
+        expectSync(request.url.path, '/admin/users');
+        expectSync(request.url.queryParameters['limit'], '50');
+        final offset = int.parse(request.url.queryParameters['offset']!);
+        expectSync(offset, anyOf(0, 50));
+        offsets.add(offset);
+        return http.Response(
+          jsonEncode([
+            for (var n = offset + 1; n <= (offset == 0 ? 50 : 51); n++)
+              {
+                'id': 'account-$n',
+                'full_name': 'Example account $n',
+                'role': 'job_seeker',
+                'account_status': 'active',
+              },
+          ]),
+          200,
+        );
+      }),
+    );
+    expect(offsets, [0, 50]);
+    expect(find.text('Showing 1 to 50 of 51'), findsOneWidget);
+    expect(find.text('Example account 51'), findsNothing);
+    final next = find.widgetWithText(OutlinedButton, 'Next');
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text('Showing 51 to 51 of 51'), findsOneWidget);
+    expect(find.text('Example account 51'), findsOneWidget);
+    expect(find.text('Example account 50'), findsNothing);
+    expect(tester.widget<OutlinedButton>(next).onPressed, isNull);
+  });
+
   testWidgets('service failure offers retry and never shows sample users', (
     tester,
   ) async {
@@ -1433,7 +1662,12 @@ void main() {
       MockClient((request) async {
         if (request.method == 'POST') {
           expectSync(request.url.path, '/admin/bug-reports/example/triage');
-          expectSync(jsonDecode(request.body), {'status': 'resolved'});
+          expectSync(jsonDecode(request.body), {
+            'status': 'resolved',
+            'category': 'frontend',
+            'note': 'Verified after refreshing.',
+            'confirmed': true,
+          });
           writes.add(request);
           status = 'resolved';
           return http.Response('{}', 200);
@@ -1455,18 +1689,146 @@ void main() {
       desktopLayout: true,
       width: 1366,
     );
+    expect(find.byType(DataTable), findsNothing);
+    expect(find.text('Open (1)'), findsOneWidget);
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
     expect(tester.widget<DataTable>(find.byType(DataTable)).rows, hasLength(1));
-    expect(find.widgetWithText(StatusChip, 'Open'), findsOneWidget);
-    await tester.tap(find.text('View report'));
+    await tester.tap(find.text('Kanban board'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start fix'));
     await tester.pumpAndSettle();
     expect(find.byType(SelectableText), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Resolved'));
     await tester.pumpAndSettle();
     expect(writes, isEmpty);
-    await tester.tap(find.text('Confirm'));
+    final confirm = find.widgetWithText(FilledButton, 'Confirm resolve');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fixed and verified in the frontend').last);
+    await tester.pumpAndSettle();
+    final note = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(note, 'Verified after refreshing.');
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(writes, hasLength(1));
-    expect(find.widgetWithText(StatusChip, 'Resolved'), findsOneWidget);
+    expect(find.text('Resolved (1)'), findsOneWidget);
+  });
+
+  testWidgets(
+    'rejection trends omit small counts from visible totals and CSV',
+    (tester) async {
+      String? exported;
+      final channel =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      channel.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          exported = call.arguments['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => channel.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await showPage(
+        tester,
+        const AdminWorkspace(page: 'rejection-trends'),
+        MockClient((request) async {
+          expectSync(request.method, 'GET');
+          expectSync(request.url.path, '/admin/rejection-trends');
+          return http.Response(
+            jsonEncode([
+              {'month': '2026-10', 'reason': 'skills', 'count': '12'},
+              {'month': '2026-11', 'reason': 'skills', 'count': 'Fewer than 5'},
+              {'month': '2026-11', 'reason': 'experience', 'count': '7'},
+            ]),
+            200,
+          );
+        }),
+      );
+      expect(find.text('Fewer than 5'), findsOneWidget);
+      expect(find.text('19'), findsOneWidget);
+      expect(find.byTooltip('Skills: 12'), findsOneWidget);
+      await tester.tap(find.text('Export anonymized CSV'));
+      await tester.pumpAndSettle();
+      expect(
+        exported,
+        'Month,Reason,Count\r\n2026-10,Skills,12\r\n2026-11,Experience,7\r\n',
+      );
+    },
+  );
+
+  testWidgets('monthly matrix and aligned KPIs fit at 1366 pixels', (
+    tester,
+  ) async {
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'rejection-trends'),
+      MockClient((request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/admin/rejection-trends');
+        return http.Response(
+          jsonEncode([
+            {'month': '2026-11', 'reason': 'skills', 'count': '12'},
+          ]),
+          200,
+        );
+      }),
+      width: 1366,
+      desktopLayout: true,
+    );
+    final matrix = find.byType(DataTable);
+    final viewport = find
+        .ancestor(of: matrix, matching: find.byType(SingleChildScrollView))
+        .first;
+    for (final label in [
+      'Month',
+      'Skills',
+      'Experience',
+      'Availability',
+      'Role closed',
+      'Other candidate',
+    ]) {
+      final header = find.descendant(of: matrix, matching: find.text(label));
+      expect(header, findsOneWidget);
+      expect(
+        tester.getRect(header).right,
+        lessThanOrEqualTo(tester.getRect(viewport).right),
+      );
+    }
+    final cards = [
+      for (final label in [
+        'Total visible rejections',
+        'Top visible reason',
+        'Latest month change',
+        'Fastest improving issue',
+      ])
+        tester.getRect(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(GlassCard))
+              .first,
+        ),
+    ];
+    for (final card in cards) {
+      expect(card.top, cards.first.top);
+      expect(card.height, cards.first.height);
+    }
+    final values = tester.widgetList<Text>(
+      find.text('Needs two months of data'),
+    );
+    expect(values, hasLength(2));
+    expect(values.first.style?.fontSize, values.last.style?.fontSize);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('recruiter cannot open admin traces', (tester) async {

@@ -364,7 +364,7 @@ extension _AdminModels on _AdminWorkspaceState {
                                 cells: [
                                   DataCell(
                                     SizedBox(
-                                      width: 225,
+                                      width: 270,
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 12,
@@ -375,10 +375,22 @@ extension _AdminModels on _AdminWorkspaceState {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.baseline,
+                                              textBaseline:
+                                                  TextBaseline.alphabetic,
+                                              spacing: 8,
                                               children: [
                                                 Chip(
                                                   label: Text(
                                                     '${row['version']}',
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontFeatures: [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                    ),
                                                   ),
                                                 ),
                                                 Expanded(
@@ -417,8 +429,10 @@ extension _AdminModels on _AdminWorkspaceState {
                                     ),
                                   ),
                                   DataCell(
-                                    SizedBox(
-                                      width: 80,
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 80,
+                                      ),
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 12,
@@ -486,7 +500,7 @@ extension _AdminModels on _AdminWorkspaceState {
                       ),
                     ),
                   ),
-                _pagination(rows.length),
+                _pagination(rows.length, 'model version'),
               ],
             ),
           ),
@@ -524,7 +538,11 @@ extension _AdminModels on _AdminWorkspaceState {
                           DataColumn(label: Text(heading)),
                       ],
                       rows: [
-                        for (final row in datasets.values)
+                        for (final row in _slice(
+                          datasets.values.toList(),
+                          _datasetPage,
+                          _datasetPageSize,
+                        ))
                           DataRow(
                             cells: [
                               DataCell(
@@ -580,6 +598,15 @@ extension _AdminModels on _AdminWorkspaceState {
                       ],
                     ),
                   ),
+                AdminTableFooter(
+                  total: datasets.length,
+                  noun: 'dataset',
+                  page: _datasetPage,
+                  pageSize: _datasetPageSize,
+                  sizes: const [5, 10, 20],
+                  onPage: _setDatasetPage,
+                  onSize: _setDatasetPageSize,
+                ),
               ],
             ),
           ),

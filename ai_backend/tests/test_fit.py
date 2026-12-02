@@ -73,7 +73,7 @@ def test_unrelated_background_gets_low_score():
     nurse_resume = "WORK EXPERIENCE\nStaff Nurse, Hospital Melaka  2019 - 2024\nPatient care, CPR\nEDUCATION\nDiploma in Nursing"
     result = score_fit(nurse_resume, DATA_ANALYST, "junior")
     assert result.score < 20
-    assert result.label == "Low Match"
+    assert result.label == "Low match"
 
 
 def test_level_mismatch_is_explained():
@@ -89,6 +89,6 @@ def test_role_with_few_ads_uses_occupation_skills():
     assert sources == {"essential", "optional", "tool"}
 
 
-@pytest.mark.parametrize(("score", "label"), [(90, "Strong Match"), (70, "Good Match"), (50, "Partial Match"), (10, "Low Match")])
+@pytest.mark.parametrize(("score", "label"), [(90, "Strong match"), (70, "Good match"), (50, "Partial match"), (10, "Low match")])
 def test_match_labels(score, label):
     assert match_label(score) == label

@@ -22,7 +22,6 @@ class LoginPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return PublicFrame(
       centerContent: true,
-      panel: false,
       showLoginButton: false,
       child: AuthLayout(
         title: 'Log in to CareerBridge',

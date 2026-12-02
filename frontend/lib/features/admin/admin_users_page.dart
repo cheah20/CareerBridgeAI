@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/redesign_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import 'admin_table_footer.dart';
 
 enum _Role {
   seeker('Job seeker'),
@@ -316,38 +318,15 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   onToggle: widget.busy ? null : () => _toggle(u),
                   onRole: widget.busy ? null : (r) => _changeRole(u, r),
                 ),
-              if (sample) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      shown.isEmpty
-                          ? '0 accounts'
-                          : 'Showing ${start + 1}–${start + slice.length} of ${shown.length}',
-                      style: TextStyle(fontSize: 14, color: t.textSub),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: 'Previous page',
-                      onPressed: page > 0
-                          ? () => setState(() => _page = page - 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Text(
-                      'Page ${page + 1} of $pages',
-                      style: TextStyle(fontSize: 14, color: t.text),
-                    ),
-                    IconButton(
-                      tooltip: 'Next page',
-                      onPressed: page < pages - 1
-                          ? () => setState(() => _page = page + 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
+              if (sample)
+                AdminTableFooter(
+                  total: shown.length,
+                  noun: 'account',
+                  page: page,
+                  pageSize: _pageSize,
+                  sizes: const [_pageSize],
+                  onPage: (value) => setState(() => _page = value),
                 ),
-              ],
             ],
           ),
         ),
@@ -483,6 +462,7 @@ class _UserRow extends StatelessWidget {
                           minimumSize: const Size(84, 40),
                           foregroundColor: user.active ? t.danger : t.success,
                           textStyle: const TextStyle(
+                            fontFamily: appFont,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),

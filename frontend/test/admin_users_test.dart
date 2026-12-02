@@ -20,14 +20,25 @@ Future<void> pumpUsers(WidgetTester tester) async {
 void main() {
   testWidgets('search narrows the user list', (tester) async {
     await pumpUsers(tester);
-    expect(find.text('Showing 1–20 of 240'), findsOneWidget);
+    final otherAccount = find.text('aina.rahman0@example.com');
+    final matchingAccounts = find.textContaining(
+      RegExp(r'^priya\..+@example\.com$'),
+    );
+    final lastMatch = find.text('priya.abdullah231@example.com');
+    expect(find.text('Showing 1 to 20 of 240'), findsOneWidget);
+    expect(otherAccount, findsOneWidget);
+    expect(lastMatch, findsNothing);
 
     await tester.enterText(find.byKey(const Key('user-search')), 'priya');
     await tester.pump();
-    expect(find.text('Showing 1–20 of 20'), findsOneWidget);
+    expect(find.text('20 accounts'), findsOneWidget);
+    expect(matchingAccounts, findsNWidgets(20));
+    expect(lastMatch, findsOneWidget);
+    expect(otherAccount, findsNothing);
 
     await tester.enterText(find.byKey(const Key('user-search')), 'nobody here');
     await tester.pump();
+    expect(matchingAccounts, findsNothing);
     expect(
       find.text('No accounts match. Try a shorter search or another role.'),
       findsOneWidget,

@@ -11,7 +11,9 @@ import 'testing_api.dart';
 
 /// Testing mode: every analysis saved in the backend's local logbook.
 class LogbookPage extends ConsumerStatefulWidget {
-  const LogbookPage({super.key});
+  const LogbookPage({super.key, this.initialAnalysis});
+
+  final String? initialAnalysis;
 
   @override
   ConsumerState<LogbookPage> createState() => _LogbookPageState();
@@ -22,6 +24,14 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
   Map<String, dynamic>? _entry;
   String? _error;
   bool _adviceLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialAnalysis case final id?) {
+      _open(id);
+    }
+  }
 
   Future<void> _requestAdvice() async {
     final id = _openId;
@@ -64,6 +74,7 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
+    if (widget.initialAnalysis != null) return _selectedResult(t);
     final entries = ref.watch(logbookProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,24 +130,31 @@ class _LogbookPageState extends ConsumerState<LogbookPage> {
         ),
         if (_openId != null) ...[
           const SizedBox(height: Gaps.card),
-          if (_error != null)
-            Text(_error!, style: TextStyle(color: t.danger))
-          else if (_entry == null)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else
-            AnalysisResultView(
-              entry: _entry!,
-              adviceLoading: _adviceLoading,
-              onRequestAdvice: _requestAdvice,
-              onEntryChanged: (e) => setState(() => _entry = e),
-            ),
+          _selectedResult(t),
         ],
       ],
+    );
+  }
+
+  Widget _selectedResult(GlassTokens t) {
+    if (_error case final error?) {
+      return Text(error, style: TextStyle(color: t.danger));
+    }
+    if (_entry case final entry?) {
+      return AnalysisResultView(
+        entry: entry,
+        showKicker: widget.initialAnalysis == null,
+        showSkillsFirst: widget.initialAnalysis != null,
+        adviceLoading: _adviceLoading,
+        onRequestAdvice: _requestAdvice,
+        onEntryChanged: (e) => setState(() => _entry = e),
+      );
+    }
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: CircularProgressIndicator(),
+      ),
     );
   }
 }

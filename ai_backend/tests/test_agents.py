@@ -2763,3 +2763,49 @@ def test_a_saved_coach_question_can_continue_after_reload(monkeypatch):
     assert result["reply"] == "Start with a SQL project."
     assert result["id"] == original["id"]
     assert chat.turns == []
+
+
+@pytest.mark.parametrize(("text", "reason"), [
+    ("Pay a registration fee to apply.", "asked to pay"),
+    ("No experience needed. Earn RM 900 each day.", "promises earnings"),
+    ("Apply via WhatsApp only.", "directs applicants"),
+    ("Work from home. Guaranteed earnings each day.", "combines working from home"),
+])
+def test_job_check_flags_specific_posting_signals(job_draft, text, reason):
+    from app.agents.job_check import JobDraft, check
+
+    normal = ("Support weekly SQL reports and check spreadsheet totals with a supervisor in Kuala Lumpur. "
+              "Training is provided for junior hires. Hybrid schedule. Salary RM 3,000 per month. "
+              "No registration fee is required.")
+    base = job_draft | {"title": "Junior Data Analyst", "description": normal}
+    assert not any(reason in row["text"] for row in check(JobDraft(**base))["findings"])
+    flagged = base | {"description": f"{normal} {text}"}
+    assert any(reason in row["text"] and row["level"] == "look"
+               for row in check(JobDraft(**flagged))["findings"])
+
+
+@pytest.mark.parametrize(("text", "earnings", "remote"), [
+    ("Junior Data Analyst, hybrid. You will earn RM 3,500 a month.", False, False),
+    ("Remote support role. Make up to RM 4,800 with yearly increments.", False, False),
+    ("Easy-going team in Kuala Lumpur.", False, False),
+    ("Easy-going remote team. Get RM 4,000 per month.", False, False),
+    ("Remote support role. No experience required. Training is provided.", False, False),
+    ("Earn cash as a cashier.", False, False),
+    ("Earn big money every day, no experience needed.", True, False),
+    ("Guaranteed income from home.", True, False),
+    ("Earn cash daily working from home.", True, True),
+    ("Work from home. Earn cash weekly.", True, True),
+    ("Easy money.", True, False),
+    ("Big money.", True, False),
+    ("Quick money.", True, False),
+    ("Guaranteed pay.", True, False),
+    ("Unlimited earnings.", True, False),
+    ("Make up to RM 4,800. No experience required.", True, False),
+])
+def test_job_check_earnings_promises(job_draft, text, earnings, remote):
+    from app.agents.job_check import JobDraft, check
+
+    draft = JobDraft(**(job_draft | {"description": text}))
+    findings = [row["text"] for row in check(draft)["findings"]]
+    assert any("promises earnings" in finding for finding in findings) is earnings
+    assert any("combines working from home" in finding for finding in findings) is remote

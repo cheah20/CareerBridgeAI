@@ -260,6 +260,14 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       phase: 'Phase 4',
     ),
     NavItem(
+      path: '/admin/rejection-trends',
+      label: 'Rejection reasons trends',
+      icon: Icons.bar_chart_outlined,
+      group: 'Reviews',
+      description: 'View monthly counts for recorded rejection reasons.',
+      phase: 'Phase 6',
+    ),
+    NavItem(
       path: '/admin/models',
       label: 'Models & datasets',
       icon: Icons.model_training_outlined,

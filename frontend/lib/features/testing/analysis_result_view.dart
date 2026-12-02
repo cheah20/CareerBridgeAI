@@ -15,11 +15,12 @@ import 'coach_section.dart';
 import 'writing_section.dart';
 
 /// Shows one analysis (a logbook entry from the testing API).
-class AnalysisResultView extends StatelessWidget {
+class AnalysisResultView extends StatefulWidget {
   const AnalysisResultView({
     super.key,
     required this.entry,
     this.showKicker = true,
+    this.showSkillsFirst = false,
     this.adviceLoading = false,
     this.onRequestAdvice,
     this.onEntryChanged,
@@ -27,54 +28,80 @@ class AnalysisResultView extends StatelessWidget {
 
   final Map<String, dynamic> entry;
   final bool showKicker;
+  final bool showSkillsFirst;
   final bool adviceLoading;
   final VoidCallback? onRequestAdvice;
   final ValueChanged<Map<String, dynamic>>? onEntryChanged;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PageHeader(
-        kicker: showKicker ? 'Resume analysis' : '',
-        title: 'Your results',
-        subtitle: 'Review the resume evidence and decide what to improve next.',
-      ),
-      Consumer(
-        builder: (context, ref, _) {
-          final session = ref.watch(sessionProvider);
-          return session.isLoggedIn &&
-                  session.role == UserRole.jobSeeker &&
-                  !session.isPreview
-              ? TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => XrayPage(entryId: entry["id"] as String),
-                    ),
-                  ),
-                  child: const Text("Resume X-ray"),
-                )
-              : const SizedBox.shrink();
-        },
-      ),
-      _result(context),
-      const SizedBox(height: Gaps.card),
-      CoachSection(key: ValueKey(entry['id']), entry: entry),
-      const SizedBox(height: Gaps.card),
-      WritingSection(
-        key: ValueKey('writing-${entry['id']}'),
-        entryId: entry['id'] as String,
-      ),
-    ],
-  );
+  State<AnalysisResultView> createState() => _AnalysisResultViewState();
+}
 
-  Widget _result(BuildContext context) {
+class _AnalysisResultViewState extends State<AnalysisResultView> {
+  final _coachKey = GlobalKey();
+  Map<String, dynamic> get entry => widget.entry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHeader(
+          kicker: widget.showKicker ? 'Resume analysis' : '',
+          title: 'Your results',
+          subtitle:
+              'Review the resume evidence and decide what to improve next.',
+        ),
+        Consumer(
+          builder: (context, ref, _) {
+            final session = ref.watch(sessionProvider);
+            return session.isLoggedIn &&
+                    session.role == UserRole.jobSeeker &&
+                    !session.isPreview
+                ? TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            XrayPage(entryId: entry["id"] as String),
+                      ),
+                    ),
+                    child: const Text("Resume X-ray"),
+                  )
+                : const SizedBox.shrink();
+          },
+        ),
+        _result(context, () {
+          final target = _coachKey.currentContext;
+          if (target != null) {
+            Scrollable.ensureVisible(
+              target,
+              duration: const Duration(milliseconds: 300),
+            );
+          }
+        }),
+        const SizedBox(height: Gaps.card),
+        KeyedSubtree(
+          key: _coachKey,
+          child: CoachSection(key: ValueKey(entry['id']), entry: entry),
+        ),
+        const SizedBox(height: Gaps.card),
+        WritingSection(
+          key: ValueKey('writing-${entry['id']}'),
+          entryId: entry['id'] as String,
+        ),
+      ],
+    );
+  }
+
+  Widget _result(BuildContext context, VoidCallback onPlan) {
     if (entry['format'] == 2) {
       return AssessmentView(
         entry: entry,
-        adviceLoading: adviceLoading,
-        onRequestAdvice: onRequestAdvice,
-        onEntryChanged: onEntryChanged,
+        onPlan: onPlan,
+        showSkillsFirst: widget.showSkillsFirst,
+        adviceLoading: widget.adviceLoading,
+        onRequestAdvice: widget.onRequestAdvice,
+        onEntryChanged: widget.onEntryChanged,
       );
     }
     final t = GlassTokens.of(context);
@@ -300,10 +327,9 @@ class AnalysisResultView extends StatelessWidget {
                                 child: SelectableText(
                                   entry['text'] as String? ?? '',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     height: 1.45,
                                     color: t.textSub,
-                                    fontFamily: 'monospace',
                                   ),
                                 ),
                               ),

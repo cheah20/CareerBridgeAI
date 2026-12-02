@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import '../../app/theme/status_palette.dart';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import 'profile_editor.dart';
+import 'skill_comparison.dart';
 import 'testing_api.dart';
 
 /// Result page: score banner on top, then Overview, Skills, Jobs, Details and Edit details tabs.
@@ -18,10 +20,14 @@ class AssessmentView extends ConsumerStatefulWidget {
     this.adviceLoading = false,
     this.onRequestAdvice,
     this.onEntryChanged,
+    this.onPlan,
+    this.showSkillsFirst = false,
   });
 
   final Map<String, dynamic> entry;
   final bool adviceLoading;
+  final VoidCallback? onPlan;
+  final bool showSkillsFirst;
   final VoidCallback? onRequestAdvice;
 
   /// Called with the updated entry after the Job Seeker corrects their details.
@@ -46,8 +52,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
   final Set<String> _ticked = {};
   final Map<String, Map<String, dynamic>> _previews = {};
   final Set<int> _stepsDone = {};
-  _Tab _tab = _Tab.overview;
-  String? _selected;
+  late _Tab _tab = widget.showSkillsFirst ? _Tab.skills : _Tab.overview;
+  final _coachKey = GlobalKey();
   bool _previewBusy = false;
   String? _previewError;
   bool? _feedbackGiven;
@@ -74,9 +80,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
       _ticked.clear();
       _previews.clear();
       _stepsDone.clear();
-      _selected = null;
       _feedbackGiven = null;
-      _tab = _Tab.overview;
+      _tab = widget.showSkillsFirst ? _Tab.skills : _Tab.overview;
     } else if (!identical(
       old.entry['assessment'],
       widget.entry['assessment'],
@@ -131,7 +136,6 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
 
   void _toggleSkill(String name, bool on) {
     on ? _ticked.add(name) : _ticked.remove(name);
-    _selected = name;
     _refreshPreview();
   }
 
@@ -157,7 +161,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
         final wide = box.maxWidth >= 900;
         final panel = switch (_tab) {
           _Tab.overview => _overview(wide),
-          _Tab.skills => _skillsPanel(wide),
+          _Tab.skills => _skillsPanel(),
           _Tab.jobs => _jobsPanel(wide),
           _Tab.details => _detailsPanel(wide),
           _Tab.edit => ProfileEditor(
@@ -185,11 +189,18 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
   Widget _banner(bool wide) {
     final t = GlassTokens.of(context);
     final a = _shown;
-    final score = a['score'] as int;
-    final band = _Band.of(score, t);
     final role = widget.entry['role'] as Map<String, dynamic>;
     final file = widget.entry['file'] as Map<String, dynamic>;
-    final parts = (a['parts'] as Map).cast<String, dynamic>();
+    final parts =
+        (a['parts'] as Map?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
+    if (parts.isEmpty) {
+      return GlassCard(
+        child: Text('No score was recorded for ${role['title']}.'),
+      );
+    }
+    final score = a['score'] as int;
+    final band = _Band.of(score, t);
     final rescored = widget.entry['rescored_from'];
 
     final scoreText = Text.rich(
@@ -696,10 +707,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => setState(() => _tab = _Tab.jobs),
-                child: Text(
-                  'See all roles',
-                  style: TextStyle(color: t.accent),
-                ),
+                child: Text('See all roles', style: TextStyle(color: t.accent)),
               ),
             ),
         ],
@@ -823,6 +831,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
       );
     }
     return GlassCard(
+      key: _coachKey,
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -837,316 +846,54 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
 
   // Skills
 
-  Widget _skillsPanel(bool wide) {
-    final t = GlassTokens.of(context);
-    if (_skills.isEmpty) {
-      return GlassCard(
-        child: Text(
-          'This job title has no skill list yet.',
-          style: TextStyle(fontSize: 15, color: t.textSub),
-        ),
+  void _scrollToCoach() {
+    if (widget.onPlan case final callback?) {
+      callback();
+      return;
+    }
+    setState(() => _tab = _Tab.overview);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _coachKey.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 300),
+        );
+      }
+    });
+  }
+
+  Widget _skillsPanel() {
+    if (_saved['skills_detail'] == null) {
+      return const GlassCard(
+        child: Text('This job title has no skill list yet.'),
       );
     }
-    _selected ??=
-        (_skills.firstWhere(
-              (s) => s['found'] == null,
-              orElse: () => _skills.first,
-            ))['name']
-            as String;
-    final ads = _skills.any((s) => s['share'] != null);
-    Widget group(bool core) => Column(
+    final missing = _skills.where((skill) => skill['found'] == null);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Label(core ? 'Core skills you have' : 'Bonus skills you have'),
-        _haveTags(core),
-        const SizedBox(height: 18),
-        _Label(core ? 'Core skills to add' : 'Bonus skills to consider'),
-        _needList(core),
-      ],
-    );
-    return GlassCard(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Head(
-            title: 'Skills for ${(widget.entry['role'] as Map)['title']}',
-            trailing: ads
-                ? 'From real job ads, click a skill to learn more'
-                : 'Click a skill to learn more',
-          ),
-          const SizedBox(height: 18),
-          _Columns(
-            wide: wide,
-            gap: 24,
-            flex: const [10, 10, 11],
-            children: [group(true), group(false), _inspector()],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Already know one of the skills to add? Tick "I have this" to preview your new score. It only counts once it is on your resume.',
-            style: TextStyle(fontSize: 14, color: t.textSub),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _haveTags(bool core) {
-    final t = GlassTokens.of(context);
-    final have = _skills
-        .where((s) => s['core'] == core && s['found'] != null)
-        .toList();
-    if (have.isEmpty) {
-      return Text(
-        'None yet.',
-        style: TextStyle(fontSize: 15, color: t.textSub),
-      );
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final s in have)
-          _SkillTag(
-            label: '${s['name']}',
-            selected: _selected == s['name'],
-            onTap: () => setState(() => _selected = s['name'] as String),
+        SkillComparison(
+          key: ValueKey(widget.entry['id']),
+          skills: _skills,
+          onPlan: _scrollToCoach,
+        ),
+        if (missing.isNotEmpty)
+          ExpansionTile(
+            title: const Text('Preview skills you already know'),
+            children: [
+              for (final skill in missing)
+                CheckboxListTile(
+                  key: Key("have-${skill['name']}"),
+                  title: Text("${skill['name']}"),
+                  subtitle: const Text('I have this'),
+                  value: _ticked.contains(skill['name']),
+                  onChanged: (value) =>
+                      _toggleSkill(skill['name'] as String, value ?? false),
+                ),
+            ],
           ),
       ],
-    );
-  }
-
-  Widget _needList(bool core) {
-    final t = GlassTokens.of(context);
-    final need = _skills
-        .where((s) => s['core'] == core && s['found'] == null)
-        .toList();
-    if (need.isEmpty) {
-      return Text(
-        core ? 'You have every core skill.' : 'Nothing else to add.',
-        style: TextStyle(fontSize: 15, color: t.textSub),
-      );
-    }
-    return Column(
-      children: [
-        for (final s in need)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-            decoration: BoxDecoration(
-              color: (_ticked.contains(s['name']) ? t.success : t.warning)
-                  .withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () =>
-                        setState(() => _selected = s['name'] as String),
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${s['name']}',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: _ticked.contains(s['name'])
-                                  ? t.success
-                                  : t.warning,
-                              decoration: _selected == s['name']
-                                  ? TextDecoration.underline
-                                  : null,
-                            ),
-                          ),
-                          if (s['share'] != null)
-                            TextSpan(
-                              text: '  ${s['share']}% of ads',
-                              style: TextStyle(fontSize: 13, color: t.textSub),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Checkbox(
-                  key: Key('have-${s['name']}'),
-                  value: _ticked.contains(s['name']),
-                  activeColor: t.success,
-                  onChanged: (v) =>
-                      _toggleSkill(s['name'] as String, v ?? false),
-                ),
-                Text(
-                  'I have this',
-                  style: TextStyle(fontSize: 13, color: t.textSub),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _inspector() {
-    final t = GlassTokens.of(context);
-    final s = _skills.firstWhere(
-      (x) => x['name'] == _selected,
-      orElse: () => _skills.first,
-    );
-    final name = s['name'] as String;
-    final found = s['found'] as String?;
-    final ticked = _ticked.contains(name);
-    final status = switch (found) {
-      'work' => 'Shown in your work',
-      'listed' => 'Listed on your resume',
-      _ =>
-        ticked
-            ? 'Ticked as known (preview only)'
-            : (s['core'] == true
-                  ? 'Core skill to add'
-                  : 'Bonus skill to consider'),
-    };
-    final evidence = s['evidence'] as Map<String, dynamic>?;
-    final share = s['share'] as int?;
-    final gain = s['gain'] as num?;
-    final advice = widget.entry['advice'] as Map<String, dynamic>?;
-    final aiTip = (advice?['next_skills'] as List? ?? const [])
-        .cast<Map>()
-        .where(
-          (x) => '${x['skill']}'.toLowerCase().contains(name.toLowerCase()),
-        )
-        .map((x) => '${x['how']}')
-        .firstOrNull;
-    return Container(
-      key: const Key('skill-inspector'),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: t.row,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            name,
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: t.text,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            status,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: found != null || ticked ? t.success : t.warning,
-            ),
-          ),
-          if (share != null) ...[
-            const SizedBox(height: 12),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Asked for in ',
-                    style: TextStyle(fontSize: 14, color: t.textSub),
-                  ),
-                  TextSpan(
-                    text: '$share%',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: t.text,
-                    ),
-                  ),
-                  TextSpan(
-                    text:
-                        ' of ${(widget.entry['role'] as Map)['title']} job ads we studied',
-                    style: TextStyle(fontSize: 14, color: t.textSub),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: share / 100,
-                minHeight: 8,
-                backgroundColor: t.cardEdge,
-                color: t.accent,
-              ),
-            ),
-          ],
-          if (evidence != null) ...[
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              decoration: BoxDecoration(
-                color: t.card,
-                borderRadius: const BorderRadius.horizontal(
-                  right: Radius.circular(10),
-                ),
-                border: Border(left: BorderSide(color: t.success, width: 3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Found in: ${evidence['where']}',
-                    style: TextStyle(fontSize: 13, color: t.textSub),
-                  ),
-                  Text(
-                    '${evidence['text']}',
-                    style: TextStyle(fontSize: 15, height: 1.5, color: t.text),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (found == 'listed') ...[
-            const SizedBox(height: 10),
-            Text(
-              'Mention it in a job line where you used it. A skill shown in your work counts a little more.',
-              style: TextStyle(fontSize: 15, height: 1.5, color: t.textSub),
-            ),
-          ],
-          if (found == null && !ticked && gain != null && gain > 0) ...[
-            const SizedBox(height: 12),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '+$gain points',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: t.success,
-                    ),
-                  ),
-                  TextSpan(
-                    text: ' if you add it to your resume.',
-                    style: TextStyle(fontSize: 15, color: t.textSub),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (found == null) ...[
-            const SizedBox(height: 10),
-            Text(
-              aiTip ?? 'If you already use it, write it in your skills and in one job line. If not, a short course or small project is a good start.',
-              style: TextStyle(fontSize: 15, height: 1.5, color: t.textSub),
-            ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -1369,8 +1116,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
               faded: j['type'] == 'internship' || j['type'] == 'part-time',
             ),
           for (final r
-              in ((_saved['parts'] as Map)['experience'] as Map)['reasons']
-                  as List)
+              in (_saved['parts']?['experience']?['reasons'] as List? ??
+                  const []))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
@@ -1428,8 +1175,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
               style: TextStyle(fontSize: 15, color: t.textSub),
             ),
           for (final r
-              in ((_saved['parts'] as Map)['education'] as Map)['reasons']
-                  as List)
+              in (_saved['parts']?['education']?['reasons'] as List? ??
+                  const []))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
@@ -1509,7 +1256,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
         ((widget.entry['profile'] as Map?)?['uncertain'] as List? ?? const [])
             .map((e) => '$e')
             .toList();
-    final total = (widget.entry['timings'] as Map).values.fold<num>(
+    final timings = widget.entry['timings'] as Map?;
+    final total = (timings ?? const {}).values.fold<num>(
       0,
       (a, b) => a + (b as num),
     );
@@ -1585,7 +1333,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
             if (uncertain.isNotEmpty)
               section('Things we were not sure about', uncertain),
             section('How we read your file', [
-              '${file['name']}, ${file['method']}, ${file['pages']} page(s), ${file['words']} words, ${(total / 1000).toStringAsFixed(1)} s',
+              '${file['name']}, ${file['method']}, ${file['pages']} page(s), ${file['words']} words'
+                  '${timings == null ? '' : ', ${(total / 1000).toStringAsFixed(1)} s'}',
             ]),
             Theme(
               data: Theme.of(context)
@@ -1615,7 +1364,6 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
                           fontSize: 13,
                           height: 1.5,
                           color: t.textSub,
-                          fontFamily: 'monospace',
                         ),
                       ),
                     ),
@@ -1856,45 +1604,6 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _SkillTag extends StatelessWidget {
-  const _SkillTag({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    return Material(
-      color: t.success.withValues(alpha: 0.1),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: selected ? t.success : Colors.transparent),
-      ),
-      child: InkWell(
-        key: Key('skill-$label'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(
-            '✓ $label',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: t.success,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Head extends StatelessWidget {
   const _Head({required this.title, this.trailing, this.big});
   final String title;
@@ -1999,16 +1708,10 @@ class _TimelineItem extends StatelessWidget {
 
 /// Side-by-side columns on wide screens, stacked on narrow ones.
 class _Columns extends StatelessWidget {
-  const _Columns({
-    required this.wide,
-    required this.children,
-    this.gap = 20,
-    this.flex,
-  });
+  const _Columns({required this.wide, required this.children, this.gap = 20});
   final bool wide;
   final List<Widget> children;
   final double gap;
-  final List<int>? flex;
 
   @override
   Widget build(BuildContext context) {
@@ -2028,7 +1731,7 @@ class _Columns extends StatelessWidget {
       children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) SizedBox(width: gap),
-          Expanded(flex: flex?[i] ?? 1, child: children[i]),
+          Expanded(child: children[i]),
         ],
       ],
     );

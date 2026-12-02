@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 from app.agents import admin_patrol, recruit_tools
 from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core.security import get_current_user, require_role
-from app.db import admin_store
+from app.db import admin_alerts, admin_store
 from app.db import supabase as db
 from app.ml import registry
 from app.services.rejection import ADVICE
@@ -40,6 +40,17 @@ class BugReport(Input):
 
 class Triage(Input):
     status: Literal["open", "investigating", "resolved", "closed"]
+    category: Literal["frontend", "backend", "preparation", "duplicate", "cannot_reproduce"] | None = None
+    note: str = Field(default="", max_length=2000)
+    confirmed: StrictBool = False
+
+
+class AlertChange(Input):
+    status: Literal["investigating", "resolved"]
+    expected: Literal["open", "investigating"]
+    category: Literal["fixed", "mitigated", "rolled_back", "transient"] | None = None
+    note: str = Field(default="", max_length=2000)
+    confirmed: StrictBool = False
 
 
 class RuleEdit(Input):
@@ -92,6 +103,30 @@ def dashboard(user: Admin):
     return {**result, "ai_usage": admin_store.usage_this_month()}
 
 
+@router.get("/admin/alerts")
+def alerts(user: Admin):
+    return admin_alerts.list_alerts()
+
+
+@router.post("/admin/alerts/{alert}")
+def change_alert(alert: UUID, body: AlertChange, user: Admin):
+    if body.status == "resolved" and (body.category is None or len(body.note.strip()) < 10 or not body.confirmed):
+        raise HTTPException(422, "Choose a resolution category, enter at least 10 characters and confirm.")
+    row = next((row for row in admin_alerts.list_alerts() if row["id"] == str(alert)), None)
+    if row is None:
+        raise HTTPException(404, "Alert not found.")
+    if row["status"] != body.expected:
+        raise HTTPException(409, "This alert changed. Refresh and check its status.")
+    try:
+        return db.rpc("change_admin_alert", actor=str(user.id), alert=str(alert), alert_kind=row["kind"],
+                      observed=row["observed_at"], expected=body.expected,
+                      next_status=body.status, category=body.category)
+    except db.Refused as exc:
+        if exc.code == "stale_alert":
+            raise HTTPException(409, "This alert changed. Refresh and check its status.") from None
+        raise
+
+
 @router.get("/admin/users", response_model=list[AdminUser])
 def users(
     user: Admin,
@@ -132,6 +167,8 @@ def bug_reports(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int =
 
 @router.post("/admin/bug-reports/{report}/triage")
 def triage(report: UUID, body: Triage, user: Admin):
+    if body.status == "resolved" and (body.category is None or len(body.note.strip()) < 10 or not body.confirmed):
+        raise HTTPException(422, "Choose a resolution category, enter at least 10 characters and confirm.")
     return db.rpc("triage_bug_report", actor=str(user.id), report=str(report), new_status=body.status)
 
 
@@ -350,6 +387,29 @@ class HelperPreference(Input):
 @router.get("/seeker/today", dependencies=[Depends(signed_in_seeker)])
 def helper_today(user: Seeker):
     result = db.rpc("read_helper_today", actor=str(user.id))
+    latest = db.one(
+        "resume_analyses", owner_id=db.eq(str(user.id)), state="eq.completed",
+        order="created_at.desc,id.desc", select="id,result",
+    )
+    result["latest_analysis"] = None
+    if latest is not None:
+        entry = latest["result"]
+        skills = entry.get("assessment", {}).get("skills_detail")
+        result["latest_analysis"] = {
+            "id": latest["id"],
+            "role": entry["role"]["title"],
+            "skills": None if skills is None else [
+                {key: skill[key] for key in ("name", "core", "found", "gain") if key in skill}
+                for skill in skills
+            ],
+        }
+    suggestions = result["suggestions"]
+    if suggestions:
+        job_ids = ",".join(row["job_id"] for row in suggestions)
+        jobs = db.select("jobs", id=f"in.({job_ids})", status="eq.published", select="id,companies(name)")
+        companies = {job["id"]: (job["companies"] or {}).get("name") for job in jobs}
+        for row in suggestions:
+            row["company"] = companies.get(row["job_id"])
     skills = {
         skill for row in result["suggestions"]
         for key in ("shared_skills", "missing_skills") for skill in row["reason"][key]

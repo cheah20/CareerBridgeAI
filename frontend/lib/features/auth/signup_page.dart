@@ -17,7 +17,6 @@ class SignUpPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const PublicFrame(
       centerContent: true,
-      panel: false,
       child: AuthLayout(
         title: 'Join CareerBridge',
         subtitle: 'Choose how you will use CareerBridge. You can add your resume or company details after signing up.',

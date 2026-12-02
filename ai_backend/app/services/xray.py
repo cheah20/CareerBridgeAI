@@ -2,7 +2,7 @@ import base64
 import io
 import re
 
-from app.services.resume_text import MAX_PAGES, detect_kind, extract_text
+from app.services.resume_text import MAX_PAGES, detect_kind, extract_text, pdf_layout_warnings
 from app.services.layout import Box, layout_problems
 
 
@@ -24,7 +24,10 @@ def prepare(data: bytes, entry: dict) -> dict:
         import pymupdf
 
         with pymupdf.open(stream=data, filetype="pdf") as document:
-            for page in list(document)[:MAX_PAGES]:
+            pdf_pages = [document[index] for index in range(min(len(document), MAX_PAGES))]
+            if saved:
+                problems.extend(pdf_layout_warnings(pdf_pages))
+            for page in pdf_pages:
                 images.append(page.get_pixmap(dpi=100).tobytes("png"))
                 boxes = [Box(*line["bbox"], "") for block in page.get_text("dict")["blocks"]
                          for line in block.get("lines", [])]

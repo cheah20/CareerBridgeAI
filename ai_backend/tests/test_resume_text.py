@@ -144,3 +144,39 @@ def test_blank_document_explains_there_is_no_text():
     blank.new_page()
     with pytest.raises(UnsupportedFile, match="No text"):
         extract_text(blank.tobytes())
+
+
+@pytest.mark.parametrize(("layout", "warning"), [
+    ("few words", "Fewer than 40 words"),
+    ("wide gaps", "Two-column or table layout found"),
+    ("table", "Two-column or table layout found"),
+    ("normal", None),
+])
+def test_pdf_layout_warning_reaches_xray_even_with_older_saved_pages(layout, warning):
+    from app.services.xray import prepare
+
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        for index in range(2 if layout == "few words" else 10):
+            y = 64 + index * 22
+            page.insert_text((55, y), "Weekly spreadsheet and report practice")
+            if layout == "wide gaps" and index < 2:
+                page.insert_text((410, y), "Checked totals")
+        if layout == "table":
+            for x in (50, 150, 250):
+                page.draw_line((x, 320), (x, 380))
+            for y in (320, 340, 360, 380):
+                page.draw_line((50, y), (250, y))
+            for y in (334, 354, 374):
+                page.insert_text((55, y), "Practice task")
+                page.insert_text((155, y), "Results")
+        data = doc.tobytes()
+
+    result = extract_text(data)
+    saved = {"file": {"method": "pdf-text", "page_details": result.page_details, "warnings": []}}
+    problems = prepare(data, saved)["layout_problems"]
+    for messages in (result.warnings, problems):
+        if warning is None:
+            assert not any("Fewer than 40" in text or "Two-column or table" in text for text in messages)
+        else:
+            assert any(warning in text for text in messages)

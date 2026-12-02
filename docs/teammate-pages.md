@@ -37,3 +37,6 @@ Company proof uses `POST /recruiter/company/proof?company_id={id}` and `GET /adm
 | 55 Job review | Ong | `admin/admin_workspace.dart` | `/admin/jobs` | Admin job list with deterministic check findings and explicit review | None when signed in |
 
 Ong's company summary cards, tabs, search and queue layout use stored submissions. Rejection categories are included in the existing reason text with a mandatory note. Submitted dates use stored creation times. Contact fields and salary are omitted because the records do not provide them. Job findings show the automatic preparation marker, never a model score. Arrival order is the default; an explicit findings sort has an arrival order reset. Approved today counts stored publication timestamps on the Admin's local calendar date. Complete lists are loaded before totals are shown; a pagination ceiling produces an error instead of partial totals.
+
+- Ong's suspicious job detection research (#61) used EMSCAD via Kaggle (CC0). The job check uses deterministic wording and contact signals from that work.
+- Ong's resume layout research (#62) used synthetic PDFs. Resume X-ray uses her table, selectable text and wide gap rules.

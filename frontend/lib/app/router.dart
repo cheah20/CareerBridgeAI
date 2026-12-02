@@ -236,6 +236,11 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/seeker/resume' => const ResumeProfilePage(),
     '/seeker/roadmap' => const MissionPage(),
     '/seeker/interview' => const MissionPage(interview: true),
+    '/seeker/analyse' when state.uri.queryParameters['analysis'] != null =>
+      LogbookPage(
+        key: ValueKey(state.uri.queryParameters['analysis']),
+        initialAnalysis: state.uri.queryParameters['analysis'],
+      ),
     '/seeker/analyse' => ResumeAnalysisPage(
       key: ValueKey(state.uri.queryParameters['role']),
       initialRole: state.uri.queryParameters['role'],
@@ -255,6 +260,7 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
       page: 'jobs',
       recordId: state.uri.queryParameters['record'],
     ),
+    '/admin/rejection-trends' => const AdminWorkspace(page: 'rejection-trends'),
     '/admin/monitoring' => const AdminWorkspace(page: 'monitoring'),
     '/admin/bug-reports' => const AdminWorkspace(page: 'bug-reports'),
     '/admin/standing-rules' => const AdminWorkspace(page: 'standing-rules'),
@@ -307,6 +313,7 @@ CustomTransitionPage<void> _fade(GoRouterState state, Widget child) {
       '/seeker/analyse' ||
       '/recruiter' ||
       '/admin/reviews' ||
+      '/admin/rejection-trends' ||
       '/admin/monitoring' ||
       '/admin/standing-rules' ||
       '/admin/trace' ||

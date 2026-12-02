@@ -30,14 +30,6 @@ flutter:
     - web/background/
 
   fonts:
-    - family: Atkinson Hyperlegible
-      fonts:
-        - asset: assets/fonts/atkinson/AtkinsonHyperlegible-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/atkinson/AtkinsonHyperlegible-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/atkinson/AtkinsonHyperlegible-Italic.ttf
-          style: italic
     - family: Inter
       fonts:
         - asset: assets/fonts/inter/Inter-Regular.ttf

@@ -215,3 +215,19 @@ extension SectionHeadingText on TextTheme {
     height: 1.5,
   );
 }
+
+abstract final class SkillGapTokens {
+  static const radius = BorderRadius.all(Radius.circular(8));
+  static const cellPadding = EdgeInsets.all(16);
+  static const rowPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+  static const slotPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 10);
+  static const compactPadding = EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 6,
+  );
+  static const sectionGap = 16.0;
+  static const gap = 6.0;
+  static const barHeight = 6.0;
+  static const outlineWidth = 1.5;
+  static const dash = 5.0;
+}

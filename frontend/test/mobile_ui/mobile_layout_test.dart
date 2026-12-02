@@ -23,7 +23,7 @@ void main() {
     container.read(routerProvider).go('/');
     await tester.pumpAndSettle();
     expect(
-      find.text('Find the career your resume is ready for'),
+      find.text('See which skills stand between your resume and the job.'),
       findsOneWidget,
     );
   });

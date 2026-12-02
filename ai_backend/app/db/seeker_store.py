@@ -222,7 +222,7 @@ def get_mission(mission_id: str) -> dict | None:
     if row is None:
         return None
     steps = db.select("mission_steps", mission_id=eq(row["id"]), order="n",
-                      select="n,task,due,status,evidence,evidence_level")
+                      select="id,n,task,due,status,evidence,evidence_level")
     pack = row.get("practice") or {}
     if pack.get("state") == "ready":
         row = dict(row, practice=dict(pack, skills=[
@@ -247,7 +247,7 @@ def practice_done(mission_id: str, skill: str) -> dict:
     return row["practice"]
 
 
-_PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "education": [], "experience": [],
+_PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "languages": [], "education": [], "experience": [],
                      "years_experience": None, "preferred_locations": []}
 
 
