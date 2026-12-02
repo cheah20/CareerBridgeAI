@@ -21,7 +21,7 @@ Model experiments (the training report, GPU training scripts and notebook) are i
 
 ## Setup (Windows)
 
-Full steps are in the main [README](../README.md#run-it-on-your-computer-windows). Short version, in **Anaconda Prompt**:
+In **Anaconda Prompt** (see also the [setup guide](../docs/setup.md)):
 
 ```bat
 conda activate careerbridge-ai

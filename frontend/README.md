@@ -81,7 +81,8 @@ Signed-in pages use the seeker API with the current access token. Preview sessio
 |---|---|
 | `seeker_api.dart` | Authenticated requests and saved-data providers |
 | `seeker_overview_page.dart` | Resume, plan, step and practice counts |
-| `seeker_pages.dart` | Resume profile, learning roadmap and interview preparation |
+| `seeker_pages.dart` | Resume profile |
+| `mission_page.dart` | Learning roadmap and interview preparation |
 
 Resume analysis and coaching reuse the widgets in `lib/features/testing/` with the signed-in API prefix. Profile comparisons read the latest completed analysis by default. Only checked fields are saved when the person confirms them.
 
