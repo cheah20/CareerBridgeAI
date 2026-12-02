@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/redesign_parts.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
@@ -81,9 +82,8 @@ class _RecruiterSupportPageState extends State<RecruiterSupportPage> {
           kicker: 'Recruiter',
           title: 'Help and bug report',
           subtitle: 'Report a problem, a match score that looks wrong, or ask the Admin a question.',
-          trailing: GlassChip(label: 'Sample data'),
+          trailing: StatusChip(label: 'Sample data'),
         ),
-        const SizedBox(height: Gaps.section),
         TwoPane(
           main: GlassCard(
             child: Form(
@@ -182,7 +182,7 @@ class _RecruiterSupportPageState extends State<RecruiterSupportPage> {
                           flex: const [4, 2],
                           cells: [
                             TwoLines(ticket.subject, '${ticket.ref}, ${shortDate(ticket.date)}'),
-                            GlassChip(label: ticket.status, color: ticket.status == 'Resolved' ? t.success : t.warning),
+                            StatusChip(label: ticket.status),
                           ],
                         ),
                     ],

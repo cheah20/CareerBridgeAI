@@ -44,7 +44,7 @@ begin
       values (company, 'Synthetic job ' || n, 'full_time', 'remote', 'entry', 'pending_review',
         case when n <= 2 then array['python'] when n = 3 then array['python', 'sql', 'go'] else array['python', 'go'] end)
       returning * into j;
-    j := public.review_company_job(admin, j.id, 'published', null);
+    j := public.review_company_job(admin, j.id, 'published', 'Reviewed for this check.');
     job_ids := job_ids || j.id;
     perform public.enqueue_job_scout(j.id, 100);
     for t in select * from public.agent_tasks where job_id = j.id and action = 'scout' loop

@@ -1,22 +1,29 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/page_parts.dart';
+import 'job_widgets.dart';
+
 Future<Map<String, dynamic>?> editRecord(
   BuildContext context,
   String title,
   Map<String, dynamic> initial, {
   Map<String, List<String>> choices = const {},
+  Map<String, String> labels = const {},
   Set<String> requiredFields = const {},
   Set<String> numbers = const {},
   Set<String> lists = const {},
+  VoidCallback? preview,
 }) => showDialog<Map<String, dynamic>>(
   context: context,
   builder: (_) => _RecordEditor(
     title: title,
     initial: initial,
     choices: choices,
+    labels: labels,
     requiredFields: requiredFields,
     numbers: numbers,
     lists: lists,
+    preview: preview,
   ),
 );
 
@@ -25,16 +32,20 @@ class _RecordEditor extends StatefulWidget {
     required this.title,
     required this.initial,
     required this.choices,
+    required this.labels,
     required this.requiredFields,
     required this.numbers,
     required this.lists,
+    this.preview,
   });
   final String title;
   final Map<String, dynamic> initial;
   final Map<String, List<String>> choices;
+  final Map<String, String> labels;
   final Set<String> requiredFields;
   final Set<String> numbers;
   final Set<String> lists;
+  final VoidCallback? preview;
   @override
   State<_RecordEditor> createState() => _RecordEditorState();
 }
@@ -51,7 +62,11 @@ class _RecordEditorState extends State<_RecordEditor> {
   };
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: PageHeader(
+      kicker: 'Details',
+      title: widget.title,
+      subtitle: 'Review your changes before saving.',
+    ),
     content: SizedBox(
       width: 650,
       child: SingleChildScrollView(
@@ -70,13 +85,13 @@ class _RecordEditorState extends State<_RecordEditor> {
                               ? fields[key]!.text
                               : widget.choices[key]!.first,
                           decoration: InputDecoration(
-                            labelText: key.replaceAll('_', ' '),
+                            labelText: widget.labels[key] ?? words(key),
                           ),
                           items: [
                             for (final v in widget.choices[key]!)
                               DropdownMenuItem(
                                 value: v,
-                                child: Text(v.replaceAll('_', ' ')),
+                                child: Text(jobLabels[v] ?? words(v)),
                               ),
                           ],
                           onChanged: (v) => fields[key]!.text = v!,
@@ -92,7 +107,7 @@ class _RecordEditorState extends State<_RecordEditor> {
                               ? 4
                               : 1,
                           decoration: InputDecoration(
-                            labelText: key.replaceAll('_', ' '),
+                            labelText: widget.labels[key] ?? words(key),
                           ),
                           validator: (v) {
                             final text = (v ?? '').trim();
@@ -104,6 +119,25 @@ class _RecordEditorState extends State<_RecordEditor> {
                                 ((int.tryParse(text) ?? 0) < 1 ||
                                     (int.tryParse(text) ?? 0) > 10000)) {
                               return 'Enter a whole number from 1 to 10000.';
+                            }
+                            if (key == 'salary_min' || key == 'salary_max') {
+                              if (text.isNotEmpty &&
+                                  !RegExp(r'^\d{1,10}(\.\d{1,2})?$')
+                                      .hasMatch(text)) {
+                                return 'Enter a monthly salary with up to two decimal places.';
+                              }
+                              final from = double.tryParse(
+                                fields['salary_min']?.text.trim() ?? '',
+                              );
+                              final to = double.tryParse(
+                                fields['salary_max']?.text.trim() ?? '',
+                              );
+                              if (key == 'salary_max' &&
+                                  from != null &&
+                                  to != null &&
+                                  from > to) {
+                                return 'Enter an amount at least as large as the starting salary.';
+                              }
                             }
                             if (key == 'application_deadline' &&
                                 text.isNotEmpty &&
@@ -132,6 +166,11 @@ class _RecordEditorState extends State<_RecordEditor> {
       ),
     ),
     actions: [
+      if (widget.preview != null)
+        TextButton(
+          onPressed: widget.preview,
+          child: const Text('Preview talent pool'),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),

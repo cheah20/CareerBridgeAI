@@ -5,9 +5,13 @@ import '../../core/widgets/page_parts.dart';
 
 /// Login and sign-up layout: welcome text left, form right.
 class AuthLayout extends StatelessWidget {
-  const AuthLayout({super.key, required this.kicker, required this.title, required this.subtitle, required this.form});
+  const AuthLayout({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.form,
+  });
 
-  final String kicker;
   final String title;
   final String subtitle;
   final Widget form;
@@ -17,7 +21,7 @@ class AuthLayout extends StatelessWidget {
     final welcome = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageHeader(kicker: kicker, title: title, subtitle: subtitle),
+        PageHeader(title: title, subtitle: subtitle),
         const SizedBox(height: 28),
         const _RoleLine(
           icon: Icons.person_search_outlined,
@@ -27,7 +31,7 @@ class AuthLayout extends StatelessWidget {
         const _RoleLine(
           icon: Icons.apartment_outlined,
           title: 'Recruiters',
-          text: 'Publish jobs and review applicants with AI match results.',
+          text: 'Publish jobs and review applicants in arrival order.',
         ),
         const _RoleLine(
           icon: Icons.admin_panel_settings_outlined,
@@ -41,7 +45,10 @@ class AuthLayout extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < 860) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [welcome, const SizedBox(height: 28), form]);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [welcome, const SizedBox(height: 28), form],
+            );
           }
           return Row(
             children: [
@@ -57,7 +64,11 @@ class AuthLayout extends StatelessWidget {
 }
 
 class _RoleLine extends StatelessWidget {
-  const _RoleLine({required this.icon, required this.title, required this.text});
+  const _RoleLine({
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
 
   final IconData icon;
   final String title;
@@ -86,7 +97,14 @@ class _RoleLine extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.text)),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: t.text,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(text, style: Theme.of(context).textTheme.bodyMedium),
               ],
@@ -119,9 +137,15 @@ class FormMessage extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(isError ? Icons.error_outline : Icons.check_circle_outline, size: 18, color: color),
+          Icon(
+            isError ? Icons.error_outline : Icons.check_circle_outline,
+            size: 18,
+            color: color,
+          ),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: t.text))),
+          Expanded(
+            child: Text(text, style: TextStyle(fontSize: 13, color: t.text)),
+          ),
         ],
       ),
     );
@@ -138,13 +162,19 @@ class BusyLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!busy) return Text(label);
-    return const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2));
+    return const SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
   }
 }
 
 String? validateEmail(String? value) {
   final v = value?.trim() ?? '';
   if (v.isEmpty) return 'Enter your email.';
-  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) return 'Enter a valid email address.';
+  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) {
+    return 'Enter a valid email address.';
+  }
   return null;
 }

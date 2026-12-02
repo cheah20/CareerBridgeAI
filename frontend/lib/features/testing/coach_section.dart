@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import '../../core/widgets/redesign_parts.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
+import '../jobs/job_widgets.dart';
 import 'testing_api.dart';
 
 class CoachSection extends ConsumerStatefulWidget {
@@ -178,12 +181,7 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
                         '${step['tool']}',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      GlassChip(
-                        label: '${step['status']}',
-                        color: step['status'] == 'failed'
-                            ? t.danger
-                            : t.textSub,
-                      ),
+                      StatusChip(label: '${step['status']}'),
                     ],
                   ),
                   Text('${step['result_summary'] ?? ''}'),
@@ -300,9 +298,7 @@ class _ReceiptState extends State<_Receipt> {
         : turns.any((turn) => turn is Map && turn['ok'] == true);
     final steps = (run['steps'] as List? ?? []).length;
     final updated = run['updated_at'] as String?;
-    final time = updated == null
-        ? ''
-        : ' · ${updated.substring(0, updated.length.clamp(0, 16)).replaceFirst('T', ' ')}';
+    final time = updated == null ? '' : ' · ${displayDate(updated)}';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -315,8 +311,8 @@ class _ReceiptState extends State<_Receipt> {
         children: [
           Text(
             usedAi
-                ? 'AI-assisted preparation · Career Coach'
-                : 'Prepared automatically · Career Coach',
+                ? 'AI-assisted preparation · Career coach'
+                : 'Prepared automatically · Career coach',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           Text(
@@ -412,10 +408,7 @@ class _PracticePackState extends ConsumerState<_PracticePack> {
   @override
   Widget build(BuildContext context) {
     final receipt = _pack?['receipt'] as Map?;
-    final finished = receipt?['finished_at'] as String? ?? '';
-    final time = finished
-        .substring(0, finished.length.clamp(0, 16))
-        .replaceFirst('T', ' ');
+    final time = displayDate(receipt?['finished_at']);
     return Card(
       key: const Key('practice-pack'),
       child: Padding(
@@ -431,8 +424,8 @@ class _PracticePackState extends ConsumerState<_PracticePack> {
             if (receipt != null) ...[
               Text(
                 receipt['model_used'] == true
-                    ? 'AI-assisted preparation · Career Coach'
-                    : 'Prepared automatically · Career Coach',
+                    ? 'AI-assisted preparation · Career coach'
+                    : 'Prepared automatically · Career coach',
               ),
               TextButton(
                 key: const Key('practice-receipt'),
@@ -542,11 +535,13 @@ class _AwayDigestState extends ConsumerState<_AwayDigest> {
           children: [
             const Text('While you were away'),
             const Text('Prepared automatically'),
-            Text('${_digest!['window']}, from ${_short(_digest!['from'])}'),
+            Text(
+              '${_digest!['window']}, from ${displayDate(_digest!['from'])}',
+            ),
             Text('${_digest!['notice']}'),
             for (final item in items)
               Text(
-                '${item['sentence']} (${item['count']}) · ${_short(item['at'])}',
+                '${item['sentence']} (${item['count']}) · ${displayDate(item['at'])}',
               ),
             TextButton(
               onPressed: () => setState(() => _open = !_open),
@@ -566,10 +561,4 @@ class _AwayDigestState extends ConsumerState<_AwayDigest> {
       ),
     );
   }
-}
-
-// date and minutes, like the receipt
-String _short(Object? value) {
-  final text = '${value ?? ''}';
-  return text.substring(0, text.length.clamp(0, 16)).replaceFirst('T', ' ');
 }

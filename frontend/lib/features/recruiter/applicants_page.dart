@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/status_palette.dart';
+
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
-import 'recruiter_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import 'recruiter_sample.dart';
 
-const _flex = [2, 4, 4, 2, 3];
-
-// applicants for one job in application order
 class ApplicantsPage extends StatefulWidget {
   const ApplicantsPage({super.key, this.jobId, this.store});
-
   final int? jobId;
   final RecruiterSample? store;
 
@@ -23,222 +21,181 @@ class ApplicantsPage extends StatefulWidget {
 
 class _ApplicantsPageState extends State<ApplicantsPage> {
   RecruiterSample get _s => widget.store ?? recruiterSample;
-
   late int? _jobId =
       widget.jobId ??
-      _s.jobs.where((j) => _s.applicantsFor(j.id).isNotEmpty).firstOrNull?.id;
+      _s.jobs
+          .where((job) => _s.applicantsFor(job.id).isNotEmpty)
+          .firstOrNull
+          ?.id;
   AppStatus? _status;
-
-  void _reset() => setState(() {
-    _status = null;
-  });
-
-  List<Applicant> _shown() {
-    return _s
-        .applicantsFor(_jobId ?? -1)
-        .where((a) => _status == null || a.status == _status)
-        .toList();
-  }
-
-  Widget _filter<T>(
-    String label,
-    T? value,
-    String all,
-    List<T> options,
-    String Function(T) name,
-    ValueChanged<T?> onChanged,
-  ) => SizedBox(
-    width: 200,
-    child: DropdownButtonFormField<T?>(
-      isExpanded: true,
-      initialValue: value,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        DropdownMenuItem(value: null, child: Text(all)),
-        for (final o in options)
-          DropdownMenuItem(value: o, child: Text(name(o))),
-      ],
-      onChanged: (v) => setState(() => onChanged(v)),
-    ),
-  );
+  int _offset = 0;
+  int? _selected;
 
   @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    return ListenableBuilder(
-      listenable: _s,
-      builder: (context, _) {
-        final job = _jobId == null ? null : _s.job(_jobId!);
-        final shown = _shown();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const BackLink(
-              label: 'Back to job postings',
-              path: '/recruiter/jobs',
-            ),
-            const SizedBox(height: 8),
-            PageHeader(
-              kicker: 'Recruiter',
-              title: job == null ? 'Applicants' : 'Applicants: ${job.title}',
-              subtitle: 'In the order people applied. Nothing is ranked or hidden by AI.',
-              trailing: const GlassChip(label: 'Sample data'),
-            ),
-            const SizedBox(height: Gaps.section),
-            GlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 420,
-                    child: DropdownButtonFormField<int>(
-                      isExpanded: true,
-                      key: ValueKey(_jobId),
-                      initialValue: _jobId,
-                      decoration: const InputDecoration(labelText: 'Job'),
-                      items: [
-                        for (final j in _s.jobs)
-                          DropdownMenuItem(value: j.id, child: Text(j.title)),
-                      ],
-                      onChanged: (v) => setState(() => _jobId = v),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _filter(
-                        'Status',
-                        _status,
-                        'All statuses',
-                        AppStatus.values,
-                        (s) => s.label,
-                        (v) => _status = v,
-                      ),
-                      TextButton(
-                        onPressed: _reset,
-                        child: const Text('Reset filters'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Gaps.block),
-            GlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CardHeader(
-                    title:
-                        '${shown.length} applicant${shown.length == 1 ? '' : 's'}',
-                    trailing: 'Oldest application first',
-                  ),
-                  const TableHead(
-                    labels: [
-                      'Skill evidence',
-                      'Applicant',
-                      'Education and background',
-                      'Status',
-                      'Actions',
-                    ],
-                    flex: _flex,
-                  ),
-                  if (shown.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 32),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _s,
+    builder: (context, _) {
+      final arrivals = _s.applicantsFor(_jobId ?? -1);
+      final filtered = arrivals
+          .where((a) => _status == null || a.status == _status)
+          .toList();
+      final shown = filtered.skip(_offset).take(6).toList();
+      final selected =
+          shown.where((a) => a.id == _selected).firstOrNull ??
+          shown.firstOrNull;
+      final skills = _s.job(_jobId ?? -1)?.skills ?? <String>[];
+      int count(Applicant a) => skills
+          .where((skill) => a.evidenceFor(skill) != SkillEvidence.notShown)
+          .length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            kicker: '${_s.company.name} · Sample data',
+            title: 'Applicants',
+            subtitle: 'In the order people applied. Nothing is ranked or hidden by AI.',
+            trailing: SizedBox(
+              width: 320,
+              child: DropdownButtonFormField<int>(
+                initialValue: _jobId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Job'),
+                items: [
+                  for (final job in _s.jobs)
+                    DropdownMenuItem(
+                      value: job.id,
                       child: Text(
-                        'No applicants match these filters. Reset the filters or choose another job.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 15, color: t.textSub),
+                        '${job.title} · ${_s.applicantsFor(job.id).length} applicants',
                       ),
                     ),
-                  for (final a in shown) _ApplicantRow(applicant: a, store: _s),
                 ],
+                onChanged: (value) => setState(() {
+                  _jobId = value;
+                  _offset = 0;
+                  _selected = null;
+                }),
               ),
             ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _ApplicantRow extends StatelessWidget {
-  const _ApplicantRow({required this.applicant, required this.store});
-
-  final Applicant applicant;
-  final RecruiterSample store;
-
-  Future<void> _reject(BuildContext context) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Reject ${applicant.name}?'),
-        content: const Text('Their application status changes to Rejected.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Reject'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final stage in [null, ...AppStatus.values])
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: _status == stage
+                        ? StatusPalette.strongText
+                        : Colors.white,
+                    foregroundColor: _status == stage
+                        ? Colors.white
+                        : StatusPalette.strongText,
+                  ),
+                  onPressed: () => setState(() {
+                    _status = stage;
+                    _offset = 0;
+                    _selected = null;
+                  }),
+                  child: Text(
+                    '${stage?.label ?? 'All'} ${stage == null ? arrivals.length : arrivals.where((a) => a.status == stage).length}',
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('${filtered.length} applicants'),
+          TwoPane(
+            mainFlex: 7,
+            sideFlex: 3,
+            main: ReviewDataTable(
+              headings: const [
+                'Applicant',
+                'Applied date',
+                'Stage',
+                'Skill evidence',
+              ],
+              total: filtered.length,
+              start: _offset,
+              onPrevious: _offset > 0
+                  ? () => setState(() => _offset -= 6)
+                  : null,
+              onNext: _offset + shown.length < filtered.length
+                  ? () => setState(() => _offset += 6)
+                  : null,
+              rows: [
+                for (final a in shown)
+                  [
+                    SizedBox(
+                      width: 180,
+                      child: InkWell(
+                        onTap: () => setState(() => _selected = a.id),
+                        child: NameCell(name: a.name),
+                      ),
+                    ),
+                    Text(shortDate(a.appliedAt)),
+                    StatusChip(label: a.status.label),
+                    SizedBox(
+                      width: 150,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${count(a)} of ${skills.length} skills shown',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: skills.isEmpty
+                                ? 0
+                                : count(a) / skills.length,
+                            minHeight: 3,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+              ],
+            ),
+            side: selected == null
+                ? const GlassCard(
+                    child: Text(
+                      'No applicants match these filters. Choose another stage or job.',
+                    ),
+                  )
+                : GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InitialsAvatar(name: selected.name, size: 64),
+                        const SizedBox(height: 16),
+                        Text(
+                          selected.name,
+                          style: Theme.of(context).textTheme.sectionHeading,
+                        ),
+                        Text('Applied ${shortDate(selected.appliedAt)}'),
+                        StatusChip(label: selected.status.label),
+                        const SizedBox(height: 16),
+                        for (final skill in skills)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              '$skill: ${selected.evidenceFor(skill).label}',
+                            ),
+                          ),
+                        FilledButton(
+                          onPressed: () => context.go(
+                            '/recruiter/applicants/${selected.id}',
+                          ),
+                          child: const Text('Open application'),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ],
-      ),
-    );
-    if (yes == true && context.mounted) {
-      store.setStatus(applicant, AppStatus.rejected);
-      showDone(context, '${applicant.name} is rejected.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    final a = applicant;
-    final ended = a.status == AppStatus.rejected || a.status == AppStatus.hired;
-    return TableLine(
-      flex: _flex,
-      cells: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final skill in store.job(a.jobId)?.skills ?? <String>[])
-              Text(
-                '$skill: ${a.evidenceFor(skill).label}',
-                style: TextStyle(fontSize: 13, color: t.text),
-              ),
-          ],
-        ),
-        TwoLines(a.name, 'Skills: ${a.skills}'),
-        TwoLines(a.education, a.experience),
-        GlassChip(label: a.status.label, color: a.status.color(t)),
-        Wrap(
-          spacing: 4,
-          children: [
-            TextButton(
-              onPressed: () => context.go('/recruiter/applicants/${a.id}'),
-              child: const Text('View'),
-            ),
-            if (!ended)
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: t.danger),
-                onPressed: () => _reject(context),
-                child: const Text('Reject'),
-              ),
-            if (!ended)
-              TextButton(
-                onPressed: () =>
-                    context.go('/recruiter/applicants/${a.id}/manage'),
-                child: const Text('Interview'),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
+      );
+    },
+  );
 }

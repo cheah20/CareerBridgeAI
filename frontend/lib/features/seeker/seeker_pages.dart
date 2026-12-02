@@ -1,12 +1,17 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/list_parts.dart';
+import '../jobs/job_widgets.dart';
 import 'seeker_api.dart';
+
+export 'mission_page.dart';
 
 class ResumeProfilePage extends ConsumerStatefulWidget {
   const ResumeProfilePage({super.key});
@@ -111,46 +116,77 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final name in names.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: TextFormField(
-                      key: ValueKey('$key-$index-${name.key}-${row[name.key]}'),
-                      initialValue: row[name.key] is List
-                          ? (row[name.key] as List).join('\n')
-                          : '${row[name.key] ?? ''}',
-                      decoration: InputDecoration(labelText: name.value),
-                      onChanged: (value) {
-                        row[name.key] = name.key == 'end_year'
-                            ? int.tryParse(value)
-                            : name.key == 'highlights'
-                            ? value.split('\n')
-                            : value;
-                        save();
-                      },
-                    ),
+                LayoutBuilder(
+                  builder: (context, constraints) => Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      for (final name in names.entries)
+                        SizedBox(
+                          width: (constraints.maxWidth - 12) / 2,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: TextFormField(
+                              key: ValueKey(
+                                '$key-$index-${name.key}-${row[name.key]}',
+                              ),
+                              initialValue: row[name.key] is List
+                                  ? (row[name.key] as List).join('\n')
+                                  : '${row[name.key] ?? ''}',
+                              decoration: InputDecoration(
+                                labelText: name.value,
+                                fillColor: Theme.of(context)
+                                    .inputDecorationTheme
+                                    .fillColor,
+                              ),
+                              onChanged: (value) {
+                                row[name.key] = name.key == 'end_year'
+                                    ? int.tryParse(value)
+                                    : name.key == 'highlights'
+                                    ? value.split('\n')
+                                    : value;
+                                save();
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => setState(() {
-                          rows.removeAt(index);
-                          save();
-                        }),
-                  child: const Text('Remove entry'),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Remove entry',
+                    visualDensity: VisualDensity.compact,
+                    color: Theme.of(context).colorScheme.error,
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: busy
+                        ? null
+                        : () => setState(() {
+                            rows.removeAt(index);
+                            save();
+                          }),
+                  ),
                 ),
               ],
             ),
           ),
-        TextButton(
-          onPressed: busy
-              ? null
-              : () => setState(() {
-                  rows.add({});
-                  save();
-                }),
-          child: Text('Add ${key == 'education' ? 'education' : 'experience'}'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.add, size: 18),
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                    rows.add({});
+                    save();
+                  }),
+            label: Text(
+              'Add ${key == 'education' ? 'education' : 'experience'}',
+            ),
+          ),
         ),
       ],
     );
@@ -177,15 +213,15 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PageHeader(
+        PageHeader(
           kicker: 'Your saved information',
           title: 'Resume profile',
           subtitle:
               'Review extracted details and choose which changes to save.',
-        ),
-        TextButton(
-          onPressed: () => context.go('/seeker/analyse'),
-          child: const Text('Upload and analyse a resume'),
+          trailing: OutlinedButton(
+            onPressed: () => context.go('/seeker/analyse'),
+            child: const Text('Upload and analyse a resume'),
+          ),
         ),
         if (message != null) Text(message!),
         resumes.when(
@@ -196,15 +232,24 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
             child: Column(
               children: [
                 const CardHeader(title: 'Saved resumes'),
-                if (rows.isEmpty) const Text('No saved resumes yet.'),
+                if (rows.isEmpty)
+                  const JobEmptyState(
+                    title: 'No saved resumes yet.',
+                    message: 'Upload a resume to start your profile.',
+                  ),
                 for (final row in rows)
                   Material(
                     type: MaterialType.transparency,
                     child: ListTile(
                       title: Text(row['file_name'] as String),
-                      subtitle: row['file_removed'] == true
-                          ? const Text('Photo removed after analysis')
-                          : null,
+                      subtitle: Text(
+                        [
+                          if (row['created_at'] != null)
+                            'Uploaded ${displayDate(row['created_at']).split(',').first}',
+                          if (row['file_removed'] == true)
+                            'Photo removed after analysis',
+                        ].join(' · '),
+                      ),
                       trailing: IconButton(
                         tooltip: 'Delete resume',
                         icon: const Icon(Icons.delete_outline),
@@ -253,7 +298,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: Gaps.card),
         profile.when(
           loading: () => const LinearProgressIndicator(),
           error: (e, _) =>
@@ -369,155 +414,6 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
       ],
     );
   }
-}
-
-class MissionPage extends ConsumerStatefulWidget {
-  const MissionPage({super.key, this.interview = false});
-  final bool interview;
-
-  @override
-  ConsumerState<MissionPage> createState() => _MissionPageState();
-}
-
-class _MissionPageState extends ConsumerState<MissionPage> {
-  bool busy = false;
-  String? message;
-
-  Future<void> done(String path, Map<String, dynamic> body) async {
-    setState(() {
-      busy = true;
-      message = null;
-    });
-    try {
-      await ref
-          .read(seekerApiProvider)
-          .request(path, method: 'POST', body: body);
-    } catch (error) {
-      if (mounted) setState(() => message = '$error');
-    }
-    ref.invalidate(missionsProvider);
-    if (mounted) setState(() => busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      PageHeader(
-        kicker: 'Your confirmed plans',
-        title: widget.interview ? 'Interview prep' : 'Learning roadmap',
-      ),
-      TextButton(
-        onPressed: busy ? null : () => ref.invalidate(missionsProvider),
-        child: const Text('Refresh'),
-      ),
-      if (message != null) Text(message!),
-      ref
-          .watch(missionsProvider)
-          .when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) =>
-                RetryMessage('$e', () => ref.invalidate(missionsProvider)),
-            data: (rows) => Column(
-              children: [
-                if (rows.isEmpty)
-                  const Text('Confirm a plan with your coach to get started.'),
-                for (final mission in rows)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: GlassCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          CardHeader(title: mission['goal'] as String),
-                          Text('Target: ${mission['target_role']}'),
-                          if (!widget.interview)
-                            for (final step in mission['steps'] as List)
-                              Material(
-                                type: MaterialType.transparency,
-                                child: ListTile(
-                                  title: Text(step['task'] as String),
-                                  subtitle: Text(
-                                    'Due: ${step['due'] ?? 'No date'}',
-                                  ),
-                                  trailing: step['status'] == 'done'
-                                      ? const Text('Done')
-                                      : TextButton(
-                                          onPressed:
-                                              busy ||
-                                                  mission['status'] != 'active'
-                                              ? null
-                                              : () => done(
-                                                  '/missions/${mission['id']}/steps/${step['n']}/done',
-                                                  {
-                                                    'version':
-                                                        mission['steps_version'],
-                                                  },
-                                                ),
-                                          child: const Text('Mark done'),
-                                        ),
-                                ),
-                              ),
-                          if (widget.interview) ...[
-                            if (mission['practice']['state'] != 'ready')
-                              const Text(
-                                'Practice is being prepared. Refresh to check again.',
-                              ),
-                            if (mission['practice']['state'] == 'ready') ...[
-                              Text(
-                                mission['practice']['receipt']?['model_used'] ==
-                                        true
-                                    ? 'AI-assisted preparation'
-                                    : 'Prepared automatically',
-                              ),
-                              for (final skill
-                                  in mission['practice']['skills'] as List)
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      skill['skill'] as String,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
-                                    ),
-                                    for (final question
-                                        in skill['questions'] as List)
-                                      Padding(
-                                        padding: const EdgeInsets.all(8),
-                                        child: Text('$question'),
-                                      ),
-                                    if (skill['exercise'] != null)
-                                      Text('${skill['exercise']}'),
-                                    TextButton(
-                                      onPressed:
-                                          busy ||
-                                              skill['practised_at'] != null ||
-                                              mission['status'] != 'active'
-                                          ? null
-                                          : () => done(
-                                              '/agents/missions/${mission['id']}/practice/${Uri.encodeComponent(skill['skill'] as String)}/done',
-                                              {},
-                                            ),
-                                      child: Text(
-                                        skill['practised_at'] != null
-                                            ? 'Practised'
-                                            : 'Mark practised',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                            ],
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-    ],
-  );
 }
 
 class RetryMessage extends StatelessWidget {

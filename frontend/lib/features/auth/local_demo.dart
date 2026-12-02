@@ -68,9 +68,9 @@ class LocalDemoBanner extends ConsumerWidget {
             'Local demo',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
-          const Text('All people and companies here are fictional.'),
-          const Text('Fictional accounts. Choose one, then use Log in.'),
-          for (final account in accounts)
+          const Text('Choose a fictional account, then use Log in.'),
+          for (final account in accounts) ...[
+            const SizedBox(height: 8),
             OutlinedButton(
               key: Key('demo-${account.role}'),
               onPressed: () => onSelect(account),
@@ -82,6 +82,7 @@ class LocalDemoBanner extends ConsumerWidget {
                 }}: ${account.email}',
               ),
             ),
+          ],
         ],
       ),
     );

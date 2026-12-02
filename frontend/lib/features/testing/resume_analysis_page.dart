@@ -5,10 +5,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
 import 'analysis_result_view.dart';
 import 'testing_api.dart';
@@ -19,10 +21,12 @@ class ResumeAnalysisPage extends ConsumerStatefulWidget {
   const ResumeAnalysisPage({
     super.key,
     this.scan = false,
+    this.initialRole,
     this.photoPicker = pickPhoto,
   });
 
   final bool scan;
+  final String? initialRole;
   final Future<({String name, Uint8List bytes})?> Function(bool) photoPicker;
 
   @override
@@ -34,6 +38,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   Uint8List? _bytes;
   String? _field;
   String? _roleId;
+  bool _initialRoleApplied = false;
   String _level = 'junior';
   bool _useLlm = false;
   bool _busy = false;
@@ -159,7 +164,6 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final catalog = ref.watch(catalogProvider);
-    final ready = _bytes != null && _roleId != null && !_busy;
 
     final form = GlassCard(
       child: catalog.when(
@@ -179,6 +183,17 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
           ],
         ),
         data: (cat) {
+          if (!_initialRoleApplied) {
+            _initialRoleApplied = true;
+            for (final field in cat.fields) {
+              if (field.roles.any((role) => role.id == widget.initialRole)) {
+                _field = field.name;
+                _roleId = widget.initialRole;
+                break;
+              }
+            }
+          }
+          final ready = _bytes != null && _roleId != null && !_busy;
           final roles = cat.fields
               .where((f) => f.name == _field)
               .expand((f) => f.roles)
@@ -210,6 +225,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 key: const Key('field'),
+                style: Theme.of(context).textTheme.bodyLarge,
                 initialValue: _field,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Field'),
@@ -230,6 +246,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: ValueKey('role-$_field'),
+                style: Theme.of(context).textTheme.bodyLarge,
                 initialValue: _roleId,
                 isExpanded: true,
                 decoration: InputDecoration(
@@ -251,6 +268,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: const Key('level'),
+                style: Theme.of(context).textTheme.bodyLarge,
                 initialValue: _level,
                 isExpanded: true,
                 decoration: const InputDecoration(
@@ -268,22 +286,24 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               if (!widget.scan)
                 Material(
                   type: MaterialType.transparency, // list tiles draw on the nearest Material, not on glass
-                  child: CheckboxListTile(
-                    key: const Key('use-llm'),
-                    contentPadding: EdgeInsets.zero,
-                    value: _useLlm,
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(() => _useLlm = v ?? false),
-                    title: Text(
-                      'Include AI coach tips',
-                      style: TextStyle(fontSize: 14, color: t.text),
+                  child: OwnerFocusRing(
+                    child: CheckboxListTile(
+                      key: const Key('use-llm'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _useLlm,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _useLlm = v ?? false),
+                      title: Text(
+                        'Include AI coach tips',
+                        style: TextStyle(fontSize: 14, color: t.text),
+                      ),
+                      subtitle: Text(
+                        'Short tips, interview practice and a roadmap. They appear after your score.',
+                        style: TextStyle(fontSize: 12, color: t.textSub),
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
                     ),
-                    subtitle: Text(
-                      'Short tips, interview practice and a roadmap. They appear after your score.',
-                      style: TextStyle(fontSize: 12, color: t.textSub),
-                    ),
-                    controlAffinity: ListTileControlAffinity.leading,
                   ),
                 ),
               if (!widget.scan) const _UsageLine(),
@@ -315,6 +335,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
         : _result != null
         ? AnalysisResultView(
             entry: _result!,
+            showKicker: false,
             adviceLoading: _adviceLoading,
             onRequestAdvice: _requestAdvice,
             onEntryChanged: (e) => setState(() => _result = e),
@@ -355,14 +376,9 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
           )
         else
           PageHeader(
-            kicker:
-                ref.watch(sessionProvider).isLoggedIn &&
-                    !ref.watch(sessionProvider).isPreview
-                ? 'Job seeker'
-                : 'Testing mode',
             title: 'Resume analysis',
             subtitle: 'Upload a resume, choose the job you are aiming for, and see how it fits.',
-            trailing: GlassChip(
+            trailing: StatusChip(
               label:
                   ref.watch(sessionProvider).isLoggedIn &&
                       !ref.watch(sessionProvider).isPreview
@@ -370,14 +386,13 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                   : 'Local logbook',
             ),
           ),
-        const SizedBox(height: Gaps.section),
         LayoutBuilder(
-          builder: (context, c) => c.maxWidth >= 1100
+          builder: (context, c) => c.maxWidth >= 820
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(width: 400, child: form),
-                    const SizedBox(width: Gaps.block),
+                    const SizedBox(width: Gaps.card),
                     Expanded(child: results),
                   ],
                 )
@@ -391,7 +406,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                         child: form,
                       ),
                     ),
-                    const SizedBox(height: Gaps.block),
+                    const SizedBox(height: Gaps.card),
                     results,
                   ],
                 ),

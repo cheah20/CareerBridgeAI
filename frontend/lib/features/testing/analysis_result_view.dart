@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/redesign_parts.dart';
+
 import '../auth/session.dart';
 import 'xray_page.dart';
 
@@ -17,12 +19,14 @@ class AnalysisResultView extends StatelessWidget {
   const AnalysisResultView({
     super.key,
     required this.entry,
+    this.showKicker = true,
     this.adviceLoading = false,
     this.onRequestAdvice,
     this.onEntryChanged,
   });
 
   final Map<String, dynamic> entry;
+  final bool showKicker;
   final bool adviceLoading;
   final VoidCallback? onRequestAdvice;
   final ValueChanged<Map<String, dynamic>>? onEntryChanged;
@@ -31,6 +35,11 @@ class AnalysisResultView extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      PageHeader(
+        kicker: showKicker ? 'Resume analysis' : '',
+        title: 'Your results',
+        subtitle: 'Review the resume evidence and decide what to improve next.',
+      ),
       Consumer(
         builder: (context, ref, _) {
           final session = ref.watch(sessionProvider);
@@ -49,9 +58,9 @@ class AnalysisResultView extends StatelessWidget {
         },
       ),
       _result(context),
-      const SizedBox(height: Gaps.block),
+      const SizedBox(height: Gaps.card),
       CoachSection(key: ValueKey(entry['id']), entry: entry),
-      const SizedBox(height: Gaps.block),
+      const SizedBox(height: Gaps.card),
       WritingSection(
         key: ValueKey('writing-${entry['id']}'),
         entryId: entry['id'] as String,
@@ -118,7 +127,7 @@ class AnalysisResultView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: Gaps.block),
+        const SizedBox(height: Gaps.card),
         TwoPane(
           main: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,7 +172,7 @@ class AnalysisResultView extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: Gaps.block),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -197,7 +206,7 @@ class AnalysisResultView extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: Gaps.block),
+              const SizedBox(height: Gaps.card),
               _AdviceCard(entry: entry),
             ],
           ),
@@ -229,7 +238,7 @@ class AnalysisResultView extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: Gaps.block),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -396,9 +405,7 @@ class _ChipGroup extends StatelessWidget {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [
-              for (final i in items) GlassChip(label: i, color: color),
-            ],
+            children: [for (final i in items) StatusChip(label: i)],
           ),
       ],
     );

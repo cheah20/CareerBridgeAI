@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/features/seeker/today_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +65,7 @@ void main() {
       ProviderScope(
         overrides: [seekerApiProvider.overrideWithValue(api)],
         child: MaterialApp(
-          theme: ThemeData(extensions: const [GlassTokens.paper]),
+          theme: buildAppTheme(GlassTokens.paper),
           home: const Scaffold(body: SingleChildScrollView(child: TodayCard())),
         ),
       ),
@@ -74,8 +77,8 @@ void main() {
     tester,
   ) async {
     await mount(tester, (request) async {
-      expect(request.method, 'GET');
-      expect(request.url.path, '/seeker/today');
+      expectSync(request.method, 'GET');
+      expectSync(request.url.path, '/seeker/today');
       return http.Response(jsonEncode(content()), 200);
     });
     expect(find.text('Today'), findsOneWidget);
@@ -94,17 +97,23 @@ void main() {
       (_) async => http.Response(jsonEncode(content(loaded: true)), 200),
     );
     expect(find.text('Synthetic engineer'), findsOneWidget);
-    expect(
-      find.textContaining(
-        'Shared skills: python. Missing skills: sql. Coverage: 50%.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Draft ready:'), findsOneWidget);
-    expect(find.textContaining('Step due:'), findsOneWidget);
-    expect(find.text('Application update: under review.'), findsOneWidget);
+    expect(find.text('Shared skills'), findsOneWidget);
+    expect(find.text('Missing skills'), findsOneWidget);
+    expect(find.text('Python'), findsOneWidget);
+    expect(find.text('SQL'), findsOneWidget);
+    expect(find.text('Skill coverage 50%'), findsOneWidget);
+    expect(find.text('Drafts ready'), findsOneWidget);
+    expect(find.text('Steps due'), findsOneWidget);
+    expect(find.text('Application update'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Under review'), findsOneWidget);
     expect(find.text('Keep an example you are proud of.'), findsOneWidget);
-    expect(find.text('Prepared automatically'), findsOneWidget);
+    final marker = find.widgetWithText(StatusChip, 'Prepared automatically');
+    final heading = find.widgetWithText(CardHeader, 'Today');
+    expect(find.descendant(of: heading, matching: marker), findsOneWidget);
+    expect(
+      tester.getTopLeft(marker).dx,
+      greaterThan(tester.getTopRight(find.text('Today')).dx),
+    );
   });
 
   testWidgets('error retries without inventing an empty summary', (
@@ -142,7 +151,7 @@ void main() {
       }
       writes.add(request.url.path);
       if (request.url.path == '/seeker/helper-preferences') {
-        expect(jsonDecode(request.body), {
+        expectSync(jsonDecode(request.body), {
           'skill': 'sql',
           'expected_version': 1,
           'confirmed': true,
@@ -154,7 +163,10 @@ void main() {
           200,
         );
       }
-      expect(request.url.path, '/seeker/helper-preferences/saved-edit/undo');
+      expectSync(
+        request.url.path,
+        '/seeker/helper-preferences/saved-edit/undo',
+      );
       preferences = [];
       version = 3;
       return http.Response(
@@ -174,13 +186,50 @@ void main() {
     await tester.tap(find.text('Confirm preference'));
     await tester.pumpAndSettle();
     expect(writes, ['/seeker/helper-preferences']);
-    expect(find.text('Acknowledged skill gaps: sql'), findsOneWidget);
+    expect(find.text('Acknowledged skill gaps: SQL'), findsOneWidget);
     expect(find.text('Synthetic engineer'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(writes.length, 2);
-    expect(find.text('Acknowledged skill gaps: sql'), findsNothing);
+    expect(find.text('Acknowledged skill gaps: SQL'), findsNothing);
     expect(find.text('Your previous preference was restored.'), findsOneWidget);
     expect(find.text('Synthetic engineer'), findsOneWidget);
   });
+  testWidgets(
+    'today uses sections without empty skill labels or double stops at 1280',
+    (tester) async {
+      await mount(tester, (request) async {
+        expectSync(request.method, 'GET');
+        expectSync(request.url.path, '/seeker/today');
+        final data = content(loaded: true);
+        ((data['suggestions'] as List).first['reason']
+                as Map)['missing_skills'] =
+            [];
+        data['steps'] = [
+          {
+            'task': 'Write a fictional SQL practice example.',
+            'due': '2026-11-30',
+          },
+        ];
+        return http.Response(jsonEncode(data), 200);
+      });
+      tester.view.physicalSize = const Size(1280, 900);
+      await tester.pumpAndSettle();
+      for (final section in [
+        'Suggested jobs',
+        'Drafts ready',
+        'Steps due',
+        'Advice',
+      ]) {
+        expect(find.text(section), findsOneWidget);
+      }
+      expect(find.text('Missing skills'), findsNothing);
+      expect(find.text('Due: 30 Nov 2026'), findsOneWidget);
+      expect(find.byType(Checkbox), findsOneWidget);
+      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+        expect(text.data ?? '', isNot(contains('..')));
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

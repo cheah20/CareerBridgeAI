@@ -1,0 +1,257 @@
+import 'package:flutter/material.dart';
+
+import '../../app/theme/fiqz_palette.dart';
+import 'job_widgets.dart';
+
+typedef Fiqz = FiqzPalette;
+
+TextStyle fiqzText(
+  double size, {
+  Color color = Fiqz.text,
+  FontWeight weight = FontWeight.w400,
+  double height = 1.6,
+}) => Fiqz.textStyle.copyWith(
+  fontSize: size,
+  color: color,
+  fontWeight: weight,
+  height: height,
+);
+
+BoxDecoration fiqzBox({
+  Color color = Fiqz.card,
+  Color border = Fiqz.line,
+  double radius = Fiqz.controlRadius,
+}) => BoxDecoration(
+  color: color,
+  border: Border.all(color: border),
+  borderRadius: BorderRadius.circular(radius),
+);
+
+// her page type; the app shell gives the sidebar and scrolling
+class FiqzFrame extends StatelessWidget {
+  const FiqzFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      DefaultTextStyle(style: Fiqz.textStyle, child: child);
+}
+
+class FiqzCard extends StatelessWidget {
+  const FiqzCard({super.key, required this.child, this.color = Fiqz.card});
+  final Widget child;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(Fiqz.cardPadding),
+    decoration: fiqzBox(color: color, radius: Fiqz.cardRadius).copyWith(
+      boxShadow: const [
+        BoxShadow(color: Fiqz.shadow, offset: Offset(0, 1), blurRadius: 2),
+      ],
+    ),
+    child: child,
+  );
+}
+
+class FiqzButton extends StatelessWidget {
+  const FiqzButton(
+    this.label, {
+    super.key,
+    required this.onPressed,
+    this.primary = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+    this.size = 13.3,
+  });
+  final String label;
+  final VoidCallback? onPressed;
+  final bool primary;
+  final EdgeInsets padding;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      backgroundColor: primary ? Fiqz.text : Fiqz.card,
+      foregroundColor: primary ? Fiqz.card : Fiqz.text,
+      disabledBackgroundColor: Fiqz.soft,
+      side: BorderSide(color: primary ? Fiqz.text : Fiqz.line),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Fiqz.controlRadius),
+      ),
+      minimumSize: Size.zero,
+      padding: padding,
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      // her btn font rule is invalid css, so browsers draw it plain
+      textStyle: fiqzText(size, height: 1.15),
+    ),
+    child: Text(label),
+  );
+}
+
+InputDecoration fiqzInput({String? hint}) => InputDecoration(
+  hintText: hint,
+  isDense: true,
+  filled: true,
+  fillColor: Fiqz.card,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(Fiqz.controlRadius),
+    borderSide: const BorderSide(color: Fiqz.line),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(Fiqz.controlRadius),
+    borderSide: const BorderSide(color: Fiqz.accent, width: 2),
+  ),
+);
+
+class FiqzSelect extends StatelessWidget {
+  const FiqzSelect({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+  final String label;
+  final String? value;
+  final Map<String, String> options;
+  final ValueChanged<String?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(label, style: fiqzText(14, weight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      DropdownButtonFormField<String>(
+        key: ValueKey(value),
+        initialValue: value ?? '',
+        isExpanded: true,
+        // her select is 44 px tall
+        decoration: fiqzInput().copyWith(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 13,
+          ),
+        ),
+        dropdownColor: Fiqz.card,
+        style: Fiqz.textStyle,
+        items: [
+          for (final option in options.entries)
+            DropdownMenuItem(
+              value: option.key,
+              child: Text(option.value, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: onChanged,
+      ),
+    ],
+  );
+}
+
+class FiqzPill extends StatelessWidget {
+  const FiqzPill(
+    this.label, {
+    super.key,
+    this.color = Fiqz.text,
+    this.fill = Fiqz.soft,
+    this.border,
+    this.size = Fiqz.small,
+    this.weight = FontWeight.w600,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+  });
+  final String label;
+  final Color color;
+  final Color fill;
+  final Color? border;
+  final double size;
+  final FontWeight weight;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    widthFactor: 1,
+    heightFactor: 1,
+    child: Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: fill,
+        border: border == null ? null : Border.all(color: border!),
+        borderRadius: BorderRadius.circular(Fiqz.pillRadius),
+      ),
+      child: Text(
+        label,
+        style: fiqzText(size, color: color, weight: weight),
+      ),
+    ),
+  );
+}
+
+class JobFit {
+  JobFit(Map job)
+    : matched = (job['matched_skills'] as List? ?? []).cast<String>(),
+      missing = (job['missing_skills'] as List? ?? []).cast<String>(),
+      coverage = (job['coverage'] as num? ?? 0) * 100;
+
+  final List<String> matched;
+  final List<String> missing;
+  final num coverage;
+
+  String get count =>
+      '${matched.length} of ${matched.length + missing.length} skills covered';
+  String get percentage =>
+      '${coverage.toStringAsFixed(coverage % 1 == 0 ? 0 : 1)}%';
+  bool get strong => coverage >= 80;
+
+  Color get color => strong ? Fiqz.green : Fiqz.amber;
+
+  FiqzPill badge({double size = Fiqz.small}) => FiqzPill(
+    strong
+        ? 'Strong Fit'
+        : coverage >= 50
+        ? 'Partial Fit'
+        : 'Low Fit',
+    size: size,
+    color: color,
+    fill: strong ? Fiqz.greenBadge : Fiqz.amberBadge,
+  );
+}
+
+String jobValue(dynamic value) =>
+    const {
+      'full_time': 'Full-time',
+      'part_time': 'Part-time',
+      'on_site': 'On-site',
+      'entry': 'Fresh Graduate',
+      'mid': 'Mid-Level',
+    }[value] ??
+    fieldLabel(value);
+
+String jobSalary(Map job) {
+  final from = job['salary_min'];
+  final to = job['salary_max'];
+  if (from == null && to == null) return 'Salary not stated';
+  final currency = job['currency'] ?? 'MYR';
+  final prefix = currency == 'MYR' ? 'RM' : currency;
+  String amount(dynamic value) {
+    final parts = '$value'.split('.');
+    final whole = parts.first.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+    final fraction = parts.length > 1
+        ? parts[1].replaceFirst(RegExp(r'0+$'), '')
+        : '';
+    return '$prefix $whole${fraction.isEmpty ? '' : '.$fraction'}';
+  }
+
+  if (from == to) return amount(from);
+  if (from == null) return 'Up to ${amount(to)}';
+  if (to == null) return 'From ${amount(from)}';
+  return '${amount(from)} – ${amount(to)}';
+}

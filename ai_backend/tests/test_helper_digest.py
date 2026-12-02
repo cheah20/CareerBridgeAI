@@ -10,7 +10,7 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
-from app.agents import admin_patrol, helper_digest, scout
+from app.agents import admin_patrol, helper_digest, recruit_tools, scout
 from app.api import admin
 from app.core import scope
 from app.core.errors import register_error_handlers
@@ -60,8 +60,11 @@ def api(monkeypatch):
         calls.append((path, body))
         if path.endswith("read_helper_today"):
             assert scope.current().user_id == ids[current[0]]
-            return httpx.Response(200, json={"suggestions": [], "advice":
-                [{"id": str(uuid4()), "reason": "skills"}] if current[0] == "job_seeker" else []})
+            return httpx.Response(200, json={
+                "suggestions": [{"reason": {"shared_skills": ["sql"], "missing_skills": ["power bi"]}}]
+                if current[0] == "job_seeker" else [],
+                "advice": [{"id": str(uuid4()), "reason": "skills"}] if current[0] == "job_seeker" else [],
+            })
         if path.endswith("edit_helper_preference"):
             assert body["confirmed"] is True
             return httpx.Response(200, json={"id": str(uuid4()), "version": 2})
@@ -75,6 +78,7 @@ def api(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("unexpected local or external access")
 
+    monkeypatch.setattr(recruit_tools, "_skills", lambda: ["SQL", "Power BI", "Python"])
     monkeypatch.setattr(db, "_send", send)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(admin_store, "usage_this_month", lambda: {"available": False})
@@ -87,6 +91,13 @@ def api(monkeypatch):
             current[0] = actor
             return client.request(method, path, **kwargs)
         yield SimpleNamespace(request=request, calls=calls, ids=ids)
+
+
+def test_today_keeps_catalogue_spelling_for_returned_skills_only(api):
+    result = api.request("GET", "/seeker/today").json()
+    assert result["skill_labels"] == {"sql": "SQL", "power bi": "Power BI"}
+    assert result["suggestions"][0]["reason"]["missing_skills"] == ["power bi"]
+    assert "skill_labels" not in api.request("GET", "/seeker/today", "other").json()
 
 
 def test_today_advice_is_existing_text_and_owner_scoped(api):

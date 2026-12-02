@@ -95,14 +95,16 @@ def update_entry(entry: dict) -> None:
 
 
 def list_entries(limit: int = 50) -> list[dict]:
-    rows = db.select("resume_analyses", owner_id=eq(_uid()), select="id,created_at,result",
+    rows = db.select("resume_analyses", owner_id=eq(_uid()), state="eq.completed", select="id,created_at,result",
                      order="created_at.desc", limit=str(limit))
     out = []
     for row in rows:
         e = row["result"]
+        assessment = e["assessment"]
         out.append({"id": row["id"], "created_at": e.get("created_at") or row["created_at"],
                     "file_name": e["file"]["name"], "role": e["role"]["title"], "level": e["level"],
-                    "score": e["assessment"]["score"], "label": e["assessment"]["label"],
+                    "score": assessment.get("score"), "label": assessment["label"],
+                    "score_recorded": bool(assessment.get("parts")),
                     "top_direction": (e["directions"]["items"] or [{}])[0].get("name"),
                     "with_advice": e.get("advice") is not None, "format": e.get("format", 2)})
     return out
@@ -221,6 +223,13 @@ def get_mission(mission_id: str) -> dict | None:
         return None
     steps = db.select("mission_steps", mission_id=eq(row["id"]), order="n",
                       select="n,task,due,status,evidence,evidence_level")
+    pack = row.get("practice") or {}
+    if pack.get("state") == "ready":
+        row = dict(row, practice=dict(pack, skills=[
+            dict(item, tip=item.get("tip") or item.get("exercise") or
+                 f"Use a short example to explain how you practised {item['skill']} and what you learned.")
+            for item in pack["skills"]
+        ]))
     return dict(row, steps=steps)
 
 
@@ -245,6 +254,10 @@ _PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "education
 def get_profile() -> dict:
     row = db.one("seeker_profiles", user_id=eq(_uid()), select=",".join(_PROFILE_DEFAULTS))
     return {key: (row or {}).get(key, value) for key, value in _PROFILE_DEFAULTS.items()}
+
+
+def skill_coverage(required: list[str]) -> dict:
+    return db.rpc("seeker_skill_coverage", actor=_uid(), required=required)
 
 
 def save_profile(changes: dict) -> dict:

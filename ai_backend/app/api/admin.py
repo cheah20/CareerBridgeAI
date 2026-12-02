@@ -1,12 +1,13 @@
-from datetime import datetime
+from datetime import UTC, datetime
+from threading import Lock
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
-from app.agents import admin_patrol
-from app.api.seeker import signed_in_seeker
+from app.agents import admin_patrol, recruit_tools
+from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core.security import get_current_user, require_role
 from app.db import admin_store
 from app.db import supabase as db
@@ -34,6 +35,7 @@ class UserChange(Input):
 class BugReport(Input):
     severity: Literal["low", "medium", "high", "critical"]
     description: str = Field(min_length=1, max_length=4000)
+    subject: str | None = Field(default=None, min_length=1, max_length=160)
 
 
 class Triage(Input):
@@ -57,6 +59,13 @@ class EmailSettings(Input):
     enabled: bool
 
 
+class ModelChange(Input):
+    current_version: str | None = Field(max_length=40)
+    target_version: str = Field(max_length=40)
+    reason: str = Field(default="", max_length=3000)
+
+
+_model_change_lock = Lock()
 Version = Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
 
 
@@ -84,8 +93,15 @@ def dashboard(user: Admin):
 
 
 @router.get("/admin/users", response_model=list[AdminUser])
-def users(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
-    return admin_store.read(user.id, "users", limit, offset)
+def users(
+    user: Admin,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2147483647),
+    q: str | None = Query(None, max_length=160),
+    role: UserRole | None = None,
+):
+    return db.rpc("search_admin_users", actor=str(user.id), page_size=limit, page_offset=offset,
+                  query=q, selected_role=role)
 
 
 @router.post("/admin/users/{target}/change")
@@ -95,12 +111,17 @@ def change_user(target: UUID, body: UserChange, user: Admin):
 
 @router.post("/bug-reports")
 def report_bug(body: BugReport, user: User):
-    return db.rpc("file_bug_report", actor=str(user.id), severity=body.severity, description=body.description)
+    fields = {"actor": str(user.id), "severity": body.severity, "description": body.description}
+    if body.subject is not None:
+        if not body.subject.strip() or not body.description.strip():
+            raise HTTPException(422, "Enter a subject and message.")
+        return db.rpc("file_bug_report_with_subject", **fields, subject=body.subject.strip())
+    return db.rpc("file_bug_report", **fields)
 
 
 @router.get("/bug-reports")
 def my_bugs(user: User):
-    return db.select("bug_reports", owner_id=db.eq(user.id), select="id,severity,description,status,created_at",
+    return db.select("bug_reports", owner_id=db.eq(user.id), select="id,severity,subject,description,status,created_at",
                      order="created_at.desc,id", limit="100")
 
 
@@ -141,6 +162,14 @@ def deletions(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Q
     return admin_store.read(user.id, "deletions", limit, offset)
 
 
+@router.get("/account/deletion-request")
+def deletion_status(user: User):
+    row = db.one("profiles", id=db.eq(str(user.id)), select="deletion_requested_at")
+    if row is None:
+        raise HTTPException(404, "Account not found.")
+    return {"requested": row.get("deletion_requested_at") is not None}
+
+
 @router.post("/account/deletion-request")
 def request_deletion(user: User):
     return db.rpc("request_account_deletion", actor=str(user.id), cancel=False)
@@ -149,6 +178,22 @@ def request_deletion(user: User):
 @router.delete("/account/deletion-request")
 def cancel_deletion(user: User):
     return db.rpc("request_account_deletion", actor=str(user.id), cancel=True)
+
+
+@router.get("/admin/notifications", dependencies=[Depends(signed_in_admin)])
+def admin_notifications(user: Admin):
+    return db.select("notifications", user_id=db.eq(user.id),
+                     select="id,kind,title,body,link,read_at,created_at", order="created_at.desc,id.asc", limit="100")
+
+
+@router.post("/admin/notifications/{notification}/read", dependencies=[Depends(signed_in_admin)])
+def admin_mark_read(notification: UUID, user: Admin):
+    row = db.one("notifications", id=db.eq(notification), user_id=db.eq(user.id), select="id,read_at")
+    if row is None:
+        raise HTTPException(404, "Notification not found.")
+    if row["read_at"] is None:
+        db.update("notifications", {"read_at": datetime.now(UTC).isoformat()}, id=db.eq(notification), user_id=db.eq(user.id), read_at="is.null")
+    return {"read": True}
 
 
 @router.get("/seeker/notifications")
@@ -190,22 +235,34 @@ def models(user: Admin):
 
 
 @router.post("/admin/models/{version}/deploy")
-def deploy_model(version: Version, user: Admin):
-    return _change_model("deploy", version, user)
+def deploy_model(version: Version, user: Admin, body: ModelChange | None = None):
+    return _change_model("deploy", version, user, body)
 
 
 @router.post("/admin/models/rollback")
-def rollback_model(user: Admin):
-    return _change_model("rollback", None, user)
+def rollback_model(user: Admin, body: ModelChange | None = None):
+    return _change_model("rollback", None, user, body)
 
 
-def _change_model(action, version, user):
+def _change_model(action, version, user, body):
+    with _model_change_lock:
+        return _apply_model_change(action, version, user, body)
+
+
+def _apply_model_change(action, version, user, body):
     reg = registry.load()
     target = version if action == "deploy" else registry.rollback_target(reg)
     if target is None or not registry.has(reg, target):
         raise HTTPException(404, "Model version not found.")
     if target == reg["deployed"]:
         raise HTTPException(409, "This version is already live.")
+    if body is None:
+        raise HTTPException(422, "Compare the current and target versions before confirming.")
+    if body.current_version != reg["deployed"] or body.target_version != target:
+        raise HTTPException(409, "The live or target version changed. Refresh and compare again.")
+    entry = next(row for row in reg["versions"] if row["version"] == target)
+    if registry.needs_reason(registry.deployed_entry(reg), entry) and len(body.reason.strip()) < 10:
+        raise HTTPException(422, "Enter a reason of at least 10 characters.")
     # the audit row is written before the live model changes
     db.rpc("record_model_change", actor=str(user.id), action=action, version=target, previous=reg["deployed"])
     registry.change(reg, action, target)
@@ -293,6 +350,16 @@ class HelperPreference(Input):
 @router.get("/seeker/today", dependencies=[Depends(signed_in_seeker)])
 def helper_today(user: Seeker):
     result = db.rpc("read_helper_today", actor=str(user.id))
+    skills = {
+        skill for row in result["suggestions"]
+        for key in ("shared_skills", "missing_skills") for skill in row["reason"][key]
+    }
+    if skills:
+        try:
+            names = recruit_tools._skills()
+        except FileNotFoundError:
+            names = ()
+        result["skill_labels"] = {name.lower(): name for name in sorted(names) if name.lower() in skills}
     result["advice"] = [{"id": row["id"], "rejection_advice": ADVICE.get(row["reason"])}
                         for row in result["advice"]]
     return result

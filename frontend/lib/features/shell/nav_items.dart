@@ -27,21 +27,31 @@ class NavItem {
 }
 
 /// Items shown in the sidebar: the Testing and Developer groups exist in debug builds only.
-List<NavItem> navItemsFor(UserRole role) => [
-  for (final item in navItemsByRole[role]!)
-    if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer'))
-      item,
-];
+List<NavItem> navItemsFor(UserRole role) {
+  final items = <NavItem>[
+    for (final item in navItemsByRole[role]!)
+      if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer'))
+        item,
+  ];
+  final groups = switch (role) {
+    UserRole.admin => const ['Admin', 'Reviews', 'AI', 'System'],
+    UserRole.recruiter => const ['Recruiter', 'Hiring', 'Account'],
+    UserRole.jobSeeker => const [
+      'Job seeker',
+      'Grow',
+      'Account',
+      'Testing',
+      'Developer',
+    ],
+  };
+  return [
+    for (final group in groups) ...items.where((item) => item.group == group),
+  ];
+}
 
 /// Navigation for each role.
 const Map<UserRole, List<NavItem>> navItemsByRole = {
   UserRole.jobSeeker: [
-    NavItem(
-      path: '/seeker/analyse',
-      label: 'Resume analysis',
-      icon: Icons.science_outlined,
-      group: 'Testing',
-    ),
     NavItem(
       path: '/seeker/settings',
       label: 'Settings',
@@ -67,6 +77,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       group: 'Job seeker',
       description: 'Upload resumes, review the extracted information and correct it before it updates your profile.',
       phase: 'Phase 2',
+    ),
+    NavItem(
+      path: '/seeker/analyse',
+      label: 'Resume analysis',
+      icon: Icons.science_outlined,
+      group: 'Job seeker',
     ),
     NavItem(
       path: '/seeker/jobs',
@@ -100,6 +116,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       description:
           'A step-by-step plan for the skills your target career still needs.',
       phase: 'Phase 3',
+    ),
+    NavItem(
+      path: '/seeker/twin',
+      label: 'Career digital twin',
+      icon: Icons.insights_outlined,
+      group: 'Grow',
     ),
     NavItem(
       path: '/seeker/support',
@@ -160,6 +182,12 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       phase: 'Phase 5',
     ),
     NavItem(
+      path: '/recruiter/talent-pool',
+      label: 'Talent pool',
+      icon: Icons.bar_chart_outlined,
+      group: 'Hiring',
+    ),
+    NavItem(
       path: '/recruiter/interviews',
       label: 'Interviews',
       icon: Icons.event_outlined,
@@ -178,22 +206,28 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
   ],
   UserRole.admin: [
     NavItem(
+      path: '/admin/notifications',
+      label: 'Notifications',
+      icon: Icons.notifications_outlined,
+      group: 'System',
+    ),
+    NavItem(
       path: '/admin/standing-rules',
       label: 'Standing rules',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'AI',
     ),
     NavItem(
       path: '/admin/reviews',
       label: 'Review list',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'Reviews',
     ),
     NavItem(
       path: '/admin/trace',
       label: 'Agent trace',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'AI',
     ),
     NavItem(
       path: '/admin',
@@ -213,7 +247,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       path: '/admin/companies',
       label: 'Company verification',
       icon: Icons.verified_outlined,
-      group: 'Governance',
+      group: 'Reviews',
       description: 'Review company information and proof documents, then verify or reject.',
       phase: 'Phase 5',
     ),
@@ -221,13 +255,13 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       path: '/admin/jobs',
       label: 'Job review',
       icon: Icons.fact_check_outlined,
-      group: 'Governance',
+      group: 'Reviews',
       description: 'Review new job postings and govern published content.',
       phase: 'Phase 4',
     ),
     NavItem(
       path: '/admin/models',
-      label: 'AI models & datasets',
+      label: 'Models & datasets',
       icon: Icons.model_training_outlined,
       group: 'AI',
       description: 'Datasets, training, evaluation metrics, model versions, deployment and rollback.',

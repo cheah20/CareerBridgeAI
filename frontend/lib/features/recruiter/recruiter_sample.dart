@@ -1,6 +1,4 @@
-import 'package:flutter/material.dart';
-
-import '../../app/theme/glass_tokens.dart';
+import 'package:flutter/foundation.dart';
 
 // made-up recruiter data until phases 4–5
 
@@ -13,12 +11,6 @@ enum JobStatus {
   const JobStatus(this.label);
   final String label;
 
-  Color color(GlassTokens t) => switch (this) {
-    JobStatus.open => t.success,
-    JobStatus.review => t.warning,
-    JobStatus.closed => t.danger,
-    JobStatus.draft => t.textSub,
-  };
 }
 
 enum AppStatus {
@@ -33,14 +25,6 @@ enum AppStatus {
   const AppStatus(this.label);
   final String label;
 
-  Color color(GlassTokens t) => switch (this) {
-    AppStatus.shortlisted ||
-    AppStatus.interview ||
-    AppStatus.offer ||
-    AppStatus.hired => t.success,
-    AppStatus.rejected => t.danger,
-    _ => t.textSub,
-  };
 }
 
 enum SkillEvidence {
@@ -52,20 +36,15 @@ enum SkillEvidence {
   final String label;
 }
 
-const experienceLevels = [
-  'Fresh graduate',
-  'Junior (1–2 years)',
-  'Mid level (3–5 years)',
-  'Senior (5+ years)',
-];
+const experienceLevels = ['entry', 'junior', 'mid', 'senior'];
 const educationLevels = [
   'Diploma',
   "Bachelor's degree",
   "Master's degree",
   'No degree required',
 ];
-const workModes = ['On-site', 'Hybrid', 'Remote'];
-const workTypes = ['Full-time', 'Part-time', 'Contract', 'Internship'];
+const workModes = ['on_site', 'hybrid', 'remote'];
+const workTypes = ['full_time', 'part_time', 'contract', 'internship'];
 
 class Job {
   Job({
@@ -255,8 +234,8 @@ class RecruiterSample extends ChangeNotifier {
       skills: ['Flutter', 'Dart', 'REST API', 'Git', 'Firebase'],
       experience: experienceLevels[1],
       education: educationLevels[1],
-      workMode: 'Hybrid',
-      workType: 'Full-time',
+      workMode: 'hybrid',
+      workType: 'full_time',
       location: 'Kuala Lumpur',
       vacancies: 2,
       salary: '',
@@ -270,8 +249,8 @@ class RecruiterSample extends ChangeNotifier {
       skills: ['Python', 'FastAPI', 'PostgreSQL', 'Docker'],
       experience: experienceLevels[1],
       education: educationLevels[1],
-      workMode: 'Remote',
-      workType: 'Full-time',
+      workMode: 'remote',
+      workType: 'full_time',
       location: 'Kuala Lumpur',
       vacancies: 1,
       salary: '',
@@ -286,8 +265,8 @@ class RecruiterSample extends ChangeNotifier {
       skills: ['Excel', 'SQL', 'Power BI'],
       experience: experienceLevels[0],
       education: educationLevels[0],
-      workMode: 'On-site',
-      workType: 'Internship',
+      workMode: 'on_site',
+      workType: 'internship',
       location: 'Bangsar South',
       vacancies: 1,
       salary: '',
@@ -302,8 +281,8 @@ class RecruiterSample extends ChangeNotifier {
       skills: ['Figma', 'User research', 'Prototyping'],
       experience: experienceLevels[1],
       education: educationLevels[1],
-      workMode: 'Hybrid',
-      workType: 'Contract',
+      workMode: 'hybrid',
+      workType: 'contract',
       location: 'Petaling Jaya',
       vacancies: 1,
       salary: '',

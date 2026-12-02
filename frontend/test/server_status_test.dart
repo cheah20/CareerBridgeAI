@@ -24,7 +24,7 @@ void main() {
 
     await logIn(tester, recruiterEmail, 'correct-password');
 
-    expect(find.text('Server connected'), findsOneWidget);
+    expect(find.text('Server connected'), findsNothing);
     expect(home.calls, [UserRole.recruiter]);
   });
 
@@ -57,7 +57,7 @@ void main() {
   );
 
   testWidgets(
-    'a server problem is shown on the home page, not a blank screen',
+    'the seeker home keeps its content without a server status chip',
     (tester) async {
       final container = await pumpApp(
         tester,
@@ -72,7 +72,8 @@ void main() {
       await logIn(tester, seekerEmail, 'correct-password');
 
       expect(find.text('Welcome back'), findsOneWidget);
-      expect(find.text('Server offline, retry'), findsOneWidget);
+      expect(find.text('Server offline, retry'), findsNothing);
+      expect(find.text('Server connected'), findsNothing);
     },
   );
 }

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/glass_tokens.dart';
+import '../../core/widgets/redesign_parts.dart';
+
 import '../../core/widgets/glass.dart';
 
 Future<bool> confirmJobAction(
@@ -87,25 +90,51 @@ class _JobDataViewState extends State<JobDataView> {
 
 String words(dynamic value) => '${value ?? ''}'.replaceAll('_', ' ');
 
-String fieldLabel(String key) {
-  if (key == 'id') return 'Record reference';
+const jobLabels = {
+  'id': 'Record reference',
+  'title': 'Job title',
+  'description': 'Description',
+  'location': 'Location',
+  'work_type': 'Work type',
+  'work_mode': 'Work mode',
+  'experience_level': 'Experience level',
+  'required_skills': 'Required skills',
+  'education_requirement': 'Education requirement',
+  'industry': 'Industry',
+  'full_time': 'Full time',
+  'part_time': 'Part time',
+  'contract': 'Contract',
+  'internship': 'Internship',
+  'temporary': 'Temporary',
+  'on_site': 'On-site',
+  'hybrid': 'Hybrid',
+  'remote': 'Remote',
+  'entry': 'Entry',
+  'junior': 'Junior',
+  'mid': 'Mid',
+  'senior': 'Senior',
+  'lead': 'Lead',
+};
+
+String fieldLabel(dynamic key) {
+  final known = jobLabels[key];
+  if (known != null) return known;
   final label = words(key);
   return label.isEmpty
       ? 'Not provided'
       : '${label[0].toUpperCase()}${label.substring(1)}';
 }
 
-Widget recordText(Map row, Iterable<String> fields) => Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
+Widget recordText(Map row, Iterable<String> fields) => KeyFactsGrid(
+  facts: {
     for (final key in fields)
       if (row[key] != null)
-        key == 'status' || key == 'verification_status'
-            ? statusChip(row[key])
-            : SelectableText(
-                '${fieldLabel(key)}: ${key.endsWith('_at') || key.endsWith('_deadline') ? displayDate(row[key]) : words(row[key])}',
-              ),
-  ],
+        fieldLabel(key): switch (key) {
+          'interview_at' => displayDate(row[key]),
+          'interview_mode' => fieldLabel(row[key]),
+          _ => row[key],
+        },
+  },
 );
 
 Widget reportText(dynamic value) {
@@ -171,20 +200,8 @@ class FactsCard extends StatelessWidget {
   final Map<String, dynamic> facts;
 
   @override
-  Widget build(BuildContext context) => GlassCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final entry in facts.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: SelectableText(
-              '${entry.key}: ${entry.value ?? 'Not provided'}',
-            ),
-          ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      GlassCard(child: KeyFactsGrid(facts: facts));
 }
 
 Widget statusChip(dynamic status) {
@@ -195,6 +212,7 @@ Widget statusChip(dynamic status) {
     'active': 'Active',
     'disabled': 'Disabled',
     'completed': 'Completed',
+    'done': 'Completed',
     'running': 'Running',
     'failed': 'Failed',
     'paused_for_approval': 'Waiting for approval',
@@ -216,29 +234,7 @@ Widget statusChip(dynamic status) {
     'published': 'Published',
     'closed': 'Closed',
   };
-  return Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const Icon(Icons.info_outline, size: 16),
-      const SizedBox(width: 4),
-      Flexible(
-        child: GlassChip(
-          label: labels[status] ?? 'Status unavailable',
-          color: switch (status) {
-            'verified' ||
-            'published' ||
-            'hired' ||
-            'completed' => Colors.green.shade800,
-            'rejected' || 'failed' || 'disabled' => Colors.red.shade800,
-            'pending' ||
-            'pending_review' ||
-            're_review' => Colors.orange.shade900,
-            _ => null,
-          },
-        ),
-      ),
-    ],
-  );
+  return StatusChip(label: labels[status] ?? 'Status unavailable');
 }
 
 class JobEmptyState extends StatelessWidget {
@@ -257,7 +253,7 @@ class JobEmptyState extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Text(title, style: Theme.of(context).textTheme.sectionHeading),
         const SizedBox(height: 6),
         Text(message),
         ?action,

@@ -2,13 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import '../shell/server_status.dart';
+import '../jobs/job_widgets.dart';
 
 /// Admin dashboard with sample numbers (real data arrives in Phases 5 and 6).
 class AdminOverviewPage extends StatefulWidget {
-  const AdminOverviewPage({super.key});
+  const AdminOverviewPage({
+    super.key,
+    this.dashboard,
+    this.models,
+    this.live = false,
+  });
+
+  final Map? dashboard;
+  final Map? models;
+  final bool live;
 
   @override
   State<AdminOverviewPage> createState() => _AdminOverviewPageState();
@@ -31,14 +42,14 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
 
   // Sample counts per application status; they add up to the active total.
   static const _statuses = [
-    ('Applied', 1420),
-    ('Under review', 980),
-    ('Shortlisted', 512),
-    ('Interview', 301),
-    ('Offer', 96),
-    ('Hired', 74),
-    ('Rejected', 88),
-    ('Withdrawn', 20),
+    ('applied', 'Applied', 1420),
+    ('under_review', 'Under review', 980),
+    ('shortlisted', 'Shortlisted', 512),
+    ('interview', 'Interview', 301),
+    ('offer', 'Offer', 96),
+    ('hired', 'Hired', 74),
+    ('rejected', 'Rejected', 88),
+    ('withdrawn', 'Withdrawn', 20),
   ];
 
   String get _time {
@@ -49,57 +60,118 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    final total = _statuses.fold<int>(0, (sum, s) => sum + s.$2);
-    final most = _statuses.map((s) => s.$2).reduce((a, b) => a > b ? a : b);
+    final dashboard = widget.dashboard ?? const {};
+    final breakdown = dashboard['applications_by_status'] as Map?;
+    final statuses = [
+      for (final (status, label, sample) in _statuses)
+        (label, widget.live ? (breakdown?[status] as int?) ?? 0 : sample),
+    ];
+    final total = statuses.fold<int>(0, (sum, s) => sum + s.$2);
+    final most = statuses.fold<int>(0, (max, s) => s.$2 > max ? s.$2 : max);
+    final models = widget.models ?? const {};
+    final deployed = models['deployed'];
+    final model = (models['versions'] as List? ?? [])
+        .whereType<Map>()
+        .where((row) => deployed != null && row['version'] == deployed)
+        .firstOrNull;
+    String value(String key, String sample) =>
+        widget.live ? '${dashboard[key] ?? 'Unavailable'}' : sample;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PageHeader(
-          kicker: 'Admin dashboard',
-          title: 'Everything running smoothly',
-          subtitle: 'System overview and numbers at a glance. Last refreshed at $_time.',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ServerStatusChip(),
-              const SizedBox(width: 8),
-              const GlassChip(label: 'Sample data'),
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: _refreshing ? null : _refresh,
-                icon: _refreshing
-                    ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.refresh, size: 18),
-                label: Text(_refreshing ? 'Refreshing…' : 'Refresh data'),
-              ),
-            ],
+        if (!widget.live)
+          PageHeader(
+            kicker: 'Admin dashboard',
+            title: 'Everything running smoothly',
+            subtitle:
+                'System overview and numbers at a glance. Last refreshed at $_time.',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ServerStatusChip(),
+                const SizedBox(width: 8),
+                const StatusChip(label: 'Sample data'),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: _refreshing ? null : _refresh,
+                  icon: _refreshing
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh, size: 18),
+                  label: Text(_refreshing ? 'Refreshing…' : 'Refresh data'),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: Gaps.section),
         const _SectionTitle('Users per role'),
-        const StatStrip(items: [
-          StatItem('Total users', '12,845', 'All accounts'),
-          StatItem('Job seekers', '10,240', '80% of users'),
-          StatItem('Recruiters', '2,580', 'From verified companies'),
-          StatItem('Admins', '25', 'Granted by the developer'),
-        ]),
-        const SizedBox(height: Gaps.block),
+        StatStrip(
+          items: [
+            StatItem('Total users', value('users', '12,845'), 'All accounts'),
+            StatItem(
+              'Job seekers',
+              value('job_seekers', '10,240'),
+              'All seeker accounts',
+            ),
+            StatItem(
+              'Recruiters',
+              value('recruiters', '2,580'),
+              'Employer accounts',
+            ),
+            StatItem('Admins', value('admins', '25'), 'Admin accounts'),
+          ],
+        ),
+        const SizedBox(height: Gaps.card),
         _SectionTitle('System operations'),
-        StatStrip(items: [
-          const StatItem('Company reviews', '18', 'Waiting for checking'),
-          const StatItem('Job reviews', '42', 'New posts to approve'),
-          StatItem('Active applications', _format(total), 'Across all jobs'),
-          const StatItem('API requests today', '842k', 'Within the daily limit'),
-        ]),
-        const SizedBox(height: Gaps.block),
+        StatStrip(
+          items: [
+            StatItem(
+              'Company reviews',
+              value('pending_companies', '18'),
+              'Waiting for checking',
+            ),
+            StatItem(
+              'Job reviews',
+              value('pending_jobs', '42'),
+              'New posts to approve',
+            ),
+            StatItem(
+              widget.live ? 'Applications' : 'Active applications',
+              value('applications', _format(total)),
+              'Across all jobs',
+            ),
+            if (widget.live)
+              StatItem(
+                'Preparation runs',
+                value('agent_runs', '0'),
+                'Recorded runs',
+              )
+            else
+              const StatItem(
+                'API requests today',
+                '842k',
+                'Within the daily limit',
+              ),
+          ],
+        ),
+        const SizedBox(height: Gaps.card),
         TwoPane(
           main: GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardHeader(title: 'Applications by status', trailing: 'All open jobs'),
-                for (final (label, count) in _statuses)
-                  _StatusRow(label: label, count: count, share: count / most, color: _statusColor(t, label)),
+                const CardHeader(title: 'Applications by status'),
+                if (widget.live && breakdown == null)
+                  const Text('No status counts to display.')
+                else
+                  for (final (label, count) in statuses)
+                    _StatusRow(
+                      label: label,
+                      count: count,
+                      share: most == 0 ? 0 : count / most,
+                      color: _statusColor(t, label),
+                    ),
               ],
             ),
           ),
@@ -111,21 +183,54 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const CardHeader(title: 'Current AI model'),
-                    const _Fact(label: 'Version', value: 'v2, linear SVM with TF-IDF'),
-                    const _Fact(label: 'Deployed', value: '18 Oct 2026'),
-                    _Fact(label: 'Status', badge: GlassChip(label: 'Online', color: t.success)),
+                    _Fact(
+                      label: 'Version',
+                      value: widget.live
+                          ? '${deployed ?? 'Unavailable'}'
+                          : 'v2, linear SVM with TF-IDF',
+                    ),
+                    _Fact(
+                      label: 'Deployed',
+                      value: widget.live
+                          ? displayDate(model?['deployed_at'])
+                          : '18 Oct 2026',
+                    ),
+                    _Fact(
+                      label: 'Status',
+                      badge: StatusChip(
+                        label: widget.live
+                            ? (deployed == null ? 'Unavailable' : 'Active')
+                            : 'Online',
+                      ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: Gaps.block),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const CardHeader(title: 'Recent errors', trailing: 'Last 24 hours'),
-                    _Fact(label: 'Critical errors', badge: GlassChip(label: '0', color: t.textSub)),
-                    _Fact(label: 'Warnings', badge: GlassChip(label: '3', color: t.warning)),
-                    _Fact(label: 'System health', badge: GlassChip(label: 'Good', color: t.success)),
+                    CardHeader(
+                      title: widget.live ? 'Recorded errors' : 'Recent errors',
+                      trailing: widget.live ? null : 'Last 24 hours',
+                    ),
+                    if (widget.live)
+                      _Fact(label: 'Failed runs', value: value('errors', '0'))
+                    else ...[
+                      _Fact(
+                        label: 'Critical errors',
+                        badge: StatusChip(label: '0'),
+                      ),
+                      _Fact(
+                        label: 'Warnings',
+                        badge: StatusChip(label: '3'),
+                      ),
+                      _Fact(
+                        label: 'System health',
+                        badge: StatusChip(label: 'Good'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -138,7 +243,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
 
   static String _format(int n) {
     final s = n.toString();
-    return s.length > 3 ? '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}' : s;
+    return s.length > 3
+        ? '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}'
+        : s;
   }
 
   // Green for good outcomes, amber while waiting, red for rejected, grey for the rest.
@@ -161,14 +268,26 @@ class _SectionTitle extends StatelessWidget {
     final t = GlassTokens.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Text(text, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: t.text)),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: t.text,
+        ),
+      ),
     );
   }
 }
 
 /// One application status: name, a bar against the largest status, and the count.
 class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.label, required this.count, required this.share, required this.color});
+  const _StatusRow({
+    required this.label,
+    required this.count,
+    required this.share,
+    required this.color,
+  });
 
   final String label;
   final int count;
@@ -182,11 +301,19 @@ class _StatusRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 14, color: t.text))),
+          SizedBox(
+            width: 110,
+            child: Text(label, style: TextStyle(fontSize: 14, color: t.text)),
+          ),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(value: share, minHeight: 8, backgroundColor: t.row, color: color),
+              child: LinearProgressIndicator(
+                value: share,
+                minHeight: 8,
+                backgroundColor: t.row,
+                color: color,
+              ),
             ),
           ),
           SizedBox(
@@ -194,7 +321,11 @@ class _StatusRow extends StatelessWidget {
             child: Text(
               _AdminOverviewPageState._format(count),
               textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.text),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: t.text,
+              ),
             ),
           ),
         ],
@@ -218,11 +349,26 @@ class _Fact extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          SizedBox(width: 120, child: Text(label, style: TextStyle(fontSize: 14, color: t.textSub))),
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 14, color: t.textSub),
+            ),
+          ),
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: badge ?? Text(value ?? '', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.text)),
+              child:
+                  badge ??
+                  Text(
+                    value ?? '',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: t.text,
+                    ),
+                  ),
             ),
           ),
         ],

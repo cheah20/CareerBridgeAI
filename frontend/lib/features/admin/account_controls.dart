@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_theme.dart';
+import '../../app/theme/status_palette.dart';
+
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/glass.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
 import 'job_helper_settings.dart';
+import '../shell/notification_count.dart';
 
 class AccountControls extends ConsumerStatefulWidget {
   const AccountControls({super.key, required this.page});
@@ -22,11 +29,12 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   String? _message;
   bool _busy = false;
   bool? _applicationEmails;
+  bool? _deletionRequested;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
+    Future.microtask(widget.page == 'settings' ? _loadSettings : _load);
   }
 
   // only seekers receive application emails, so only they get the switch
@@ -35,16 +43,41 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       ref.read(sessionProvider).role == UserRole.jobSeeker &&
       !ref.read(sessionProvider).isPreview;
 
+  Future<void> _loadSettings() async {
+    await _loadEmails();
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      final data = ref.read(sessionProvider).isPreview
+          ? {'requested': false}
+          : await ref.read(jobsApiProvider).call('/account/deletion-request')
+                as Map;
+      if (mounted) {
+        setState(() => _deletionRequested = data['requested'] == true);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _loadEmails() async {
     if (!_seekerSettings) return;
+    setState(() => _busy = true);
     try {
       final data =
           await ref.read(jobsApiProvider).call('/seeker/emails') as Map;
       if (mounted) {
-        setState(() => _applicationEmails = data['application_emails'] == true);
+        setState(() {
+          _applicationEmails = data['application_emails'] == true;
+          _message = null;
+        });
       }
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -86,12 +119,13 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       _rows = [];
       _message = null;
       _applicationEmails = null;
-      Future.microtask(widget.page == 'settings' ? _loadEmails : _load);
+      _deletionRequested = null;
+      Future.microtask(widget.page == 'settings' ? _loadSettings : _load);
     }
   }
 
   String get _path => widget.page == 'notifications'
-      ? '/${ref.read(sessionProvider).role == UserRole.recruiter ? 'recruiter' : 'seeker'}/notifications'
+      ? '/${ref.read(sessionProvider).role!.apiValue == 'job_seeker' ? 'seeker' : ref.read(sessionProvider).role!.apiValue}/notifications'
       : '/bug-reports';
 
   Future<void> _load() async {
@@ -123,7 +157,14 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       if (!ref.read(sessionProvider).isPreview) {
         await ref.read(jobsApiProvider).call(path, method: method, body: body);
       }
-      if (widget.page != 'settings') await _load();
+      if (widget.page == 'settings') {
+        await _loadSettings();
+      } else {
+        await _load();
+      }
+      if (widget.page == 'notifications') {
+        ref.invalidate(unreadNotificationCountProvider);
+      }
       if (mounted) {
         setState(() {
           _message = 'Your request was received.';
@@ -168,108 +209,300 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
     }
   }
 
+  Future<void> _markAll() async {
+    setState(() => _busy = true);
+    try {
+      for (final row in _rows.where((row) => row['read_at'] == null)) {
+        if (!mounted) return;
+        if (!ref.read(sessionProvider).isPreview) {
+          await ref
+              .read(jobsApiProvider)
+              .call('$_path/${row['id']}/read', method: 'POST');
+        }
+      }
+      await _load();
+      ref.invalidate(unreadNotificationCountProvider);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _message =
+              'Some notifications could not be marked as read. Try again.';
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  bool _today(dynamic row) {
+    final date = DateTime.tryParse('${row['created_at']}')?.toLocal();
+    final now = DateTime.now();
+    return date != null &&
+        date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+  }
+
+  String _notificationGroup(Map row) => row['read_at'] == null
+      ? 'New'
+      : _today(row)
+      ? 'Today'
+      : 'Earlier';
+
+  Widget _notifications() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final group in ['New', 'Today', 'Earlier'])
+        if (_rows.any((row) => _notificationGroup(row) == group)) ...[
+          const SizedBox(height: 24),
+          Text(
+            group,
+            style: const TextStyle(
+              fontSize: 14,
+              color: StatusPalette.accountHint,
+            ),
+          ),
+          const SizedBox(height: 10),
+          GlassCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final row in _rows.where(
+                  (row) => _notificationGroup(row) == group,
+                ))
+                  _notification(row),
+              ],
+            ),
+          ),
+        ],
+    ],
+  );
+
+  Widget _notification(Map row) {
+    final title = '${row['title'] ?? 'Notification'}';
+    var body = '${row['body'] ?? ''}'.trim();
+    String? marker;
+    for (final label in ['Prepared automatically', 'AI-assisted preparation']) {
+      if (body.startsWith('$label.')) {
+        marker = label;
+        body = body.substring(label.length + 1).trim();
+        break;
+      }
+    }
+    String comparable(String text) =>
+        text.trim().toLowerCase().replaceFirst(RegExp(r'[.!?]+$'), '');
+    return NotificationListItem(
+      title: title,
+      body: comparable(body) == comparable(title) ? '' : body,
+      marker: marker,
+      time: displayDate(row['created_at']),
+      kind: '${row['kind']}'.contains('interview')
+          ? 'INT'
+          : '${row['kind']}'.contains('report')
+          ? 'REP'
+          : '${row['kind']}'.contains('job')
+          ? 'JOB'
+          : 'notice',
+      unread: row['read_at'] == null,
+      onTap: _busy || row['read_at'] != null
+          ? null
+          : () => _send('$_path/${row['id']}/read'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(sessionProvider);
+    final recruiter = ref.watch(sessionProvider).role == UserRole.recruiter;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageHeader(
-          kicker: 'Account',
+          kicker: widget.page == 'support' ? 'Account' : '',
           title: switch (widget.page) {
             'settings' => 'Account settings',
             'notifications' => 'Notifications',
             _ => 'Help and bug reports',
           },
-          trailing: widget.page == 'settings'
-              ? null
-              : OutlinedButton(
-                  onPressed: _busy ? null : _load,
-                  child: const Text('Refresh or retry'),
-                ),
-          subtitle: session.isPreview
-              ? 'Sample data'
-              : 'You choose what to send.',
+          trailing: switch (widget.page) {
+            'notifications' => AvailableAction(
+              label: _rows.any((row) => row['read_at'] == null)
+                  ? 'Mark all as read'
+                  : 'Refresh',
+              primary: true,
+              onPressed: _busy
+                  ? null
+                  : _rows.any((row) => row['read_at'] == null)
+                  ? _markAll
+                  : _load,
+            ),
+            'settings' => AvailableAction(
+              label: 'Retry email settings',
+              onPressed: !_busy && _seekerSettings && _applicationEmails == null
+                  ? _loadEmails
+                  : null,
+            ),
+            _ => AvailableAction(
+              label: 'Refresh',
+              onPressed: _busy ? null : _load,
+            ),
+          },
+          subtitle: switch (widget.page) {
+            'notifications' =>
+              '${_rows.where((row) => row['read_at'] == null).length} unread. Open a notification to mark it as read.',
+            'settings' =>
+              'Choose what CareerBridge sends and manage your account.',
+            _ => 'Report a problem and check the progress of your reports.',
+          },
         ),
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
         if (widget.page == 'settings') ...[
           if (_seekerSettings) const JobHelperSettings(),
-          if (_applicationEmails != null)
-            SwitchListTile(
-              value: _applicationEmails!,
-              onChanged: _busy ? null : _setEmails,
-              title: const Text('Email me when an application changes'),
-              subtitle: const Text('Interview invitations are always emailed.'),
+          if (_applicationEmails != null) ...[
+            if (_seekerSettings) const SizedBox(height: Gaps.card),
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CardHeader(title: 'Email'),
+                  OwnerFocusRing(
+                    child: SwitchListTile(
+                      value: _applicationEmails!,
+                      onChanged: _busy ? null : _setEmails,
+                      title: const Text('Email me when an application changes'),
+                      subtitle: const Text(
+                        'Interview invitations are always emailed.',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          TextButton(
-            onPressed: _busy ? null : () => _deletion(false),
-            child: const Text('Request account deletion'),
-          ),
-          TextButton(
-            onPressed: _busy ? null : () => _deletion(true),
-            child: const Text('Cancel deletion request'),
+          ],
+          if (_seekerSettings || _applicationEmails != null)
+            const SizedBox(height: Gaps.card),
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CardHeader(title: 'Delete account'),
+                const Text(
+                  'You can cancel a deletion request before your account is disabled.',
+                ),
+                if (_deletionRequested == null)
+                  OutlinedButton(
+                    onPressed: _busy ? null : _loadSettings,
+                    child: const Text('Retry account settings'),
+                  )
+                else
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    onPressed: _busy
+                        ? null
+                        : () => _deletion(_deletionRequested!),
+                    child: Text(
+                      _deletionRequested!
+                          ? 'Cancel deletion request'
+                          : 'Request account deletion',
+                    ),
+                  ),
+              ],
+            ),
           ),
         ] else ...[
           if (widget.page == 'support') ...[
-            const Text(
-              'Describe what happened and what you expected. Leave out private information.',
-            ),
-            TextField(
-              controller: _description,
-              maxLength: 4000,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Problem description',
-              ),
-            ),
-            DropdownButton<String>(
-              value: _severity,
-              items: [
-                for (final value in ['low', 'medium', 'high', 'critical'])
-                  DropdownMenuItem(value: value, child: Text(value)),
-              ],
-              onChanged: (value) => setState(() => _severity = value!),
-            ),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () {
-                      if (_description.text.trim().isEmpty) {
-                        setState(
-                          () => _message = 'Please describe the problem.',
-                        );
-                        return;
-                      }
-                      _send(
-                        '/bug-reports',
-                        body: {
-                          'severity': _severity,
-                          'description': _description.text.trim(),
-                        },
-                      );
-                    },
-              child: const Text('Send bug report'),
-            ),
-          ],
-          if (!_busy && _rows.isEmpty) const Text('Nothing here yet.'),
-          for (final row in _rows)
-            ListTile(
-              title: Text(
-                '${row['description'] ?? row['title'] ?? row['kind'] ?? 'Notification'}',
-              ),
-              subtitle: Text(
-                '${row['body'] ?? row['status'] ?? ''} ${displayDate(row['created_at'])}',
-              ),
-              trailing: widget.page == 'notifications'
-                  ? TextButton(
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CardHeader(
+                    title: recruiter
+                        ? 'Submit support ticket'
+                        : 'Report a problem',
+                  ),
+                  const Text(
+                    'Describe what happened and what you expected. Leave out private information.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _description,
+                    maxLength: 4000,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Problem description',
+                    ),
+                  ),
+                  DropdownButtonFormField<String>(
+                    decoration: const InputDecoration(labelText: 'Severity'),
+                    initialValue: _severity,
+                    items: [
+                      for (final value in ['low', 'medium', 'high', 'critical'])
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(fieldLabel(value)),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _severity = value!),
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: recruiter
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    child: FilledButton(
                       onPressed: _busy
                           ? null
-                          : () => _send('$_path/${row['id']}/read'),
-                      child: const Text('Mark read'),
-                    )
-                  : null,
+                          : () {
+                              if (_description.text.trim().isEmpty) {
+                                setState(
+                                  () =>
+                                      _message = 'Please describe the problem.',
+                                );
+                                return;
+                              }
+                              _send(
+                                '/bug-reports',
+                                body: {
+                                  'severity': _severity,
+                                  'description': _description.text.trim(),
+                                },
+                              );
+                            },
+                      child: const Text('Send bug report'),
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 24),
+            CardHeader(title: recruiter ? 'Previous reports' : 'Your reports'),
+          ],
+          if (!_busy && _rows.isEmpty && _message == null)
+            JobEmptyState(
+              title: widget.page == 'notifications'
+                  ? 'You have no notifications yet.'
+                  : 'You have no bug reports yet.',
+              message: widget.page == 'notifications'
+                  ? 'Check back after an application or account update.'
+                  : 'Reports you send appear here with their current status.',
+            ),
+          if (widget.page == 'notifications') _notifications(),
+          if (widget.page == 'support')
+            for (final (index, row) in _rows.indexed) ...[
+              if (index > 0) const SizedBox(height: Gaps.card),
+              Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(16),
+                  title: Text('${row['description'] ?? 'Reported problem'}'),
+                  subtitle: Text(displayDate(row['created_at'])),
+                  trailing: statusChip(row['status']),
+                ),
+              ),
+            ],
         ],
       ],
     );

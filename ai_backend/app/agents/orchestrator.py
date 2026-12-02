@@ -173,7 +173,8 @@ def _run_tool(run: dict, tool: Tool, args) -> tuple[dict, str, str, int, int]:
     raise AssertionError("unreachable")
 
 
-def advance(run: dict, tools: list[Tool], system: str, *, chat=chat_tools, save=store.save_run) -> dict:
+def advance(run: dict, tools: list[Tool], system: str, *, chat=chat_tools, save=store.save_run,
+            on_unavailable=None) -> dict:
     msgs = run["checkpoint"]["messages"]
     if not msgs:
         msgs.append({"role": "system", "content": system})
@@ -181,17 +182,23 @@ def advance(run: dict, tools: list[Tool], system: str, *, chat=chat_tools, save=
                                                 f"Goal: {clean(run['goal'], run['context'].get('known_names'), run)}"})
     allowed = {t.name: t for t in tools}
     schemas = [t.schema() for t in tools]
+    report_failure = "The evidence report could not be prepared." if run["agent"] == "recruitment" else None
     run["status"] = "running"
     while run["steps_used"] < MAX_STEPS:
         try:
             reply = _ask_model(chat, msgs, schemas, run)
         except OverLimit:
-            run.update(status="failed", reply="This conversation reached its length limit. A person can look at this run.")
+            run.update(status="failed", reply=report_failure or "This conversation reached its length limit. A person can look at this run.")
             save(run)
             return run
         except LLMUnavailable as exc:
             _step(run, "language_model", "next step", str(exc), "failed", "The AI service did not answer.")
-            run.update(status="failed", reply="The coach cannot think right now. Your results are saved; please try again later.")
+            if on_unavailable and not any(turn["ok"] for turn in run.get("turns", [])):
+                on_unavailable(run)
+                save(run)
+                return run
+            run.update(status="failed", reply=report_failure or
+                       "The coach cannot think right now. Your results are saved; please try again later.")
             save(run)
             return run
         msgs.append(reply.message)
@@ -261,7 +268,7 @@ def advance(run: dict, tools: list[Tool], system: str, *, chat=chat_tools, save=
             run["status"] = PAUSE_STATUS[paused]
             save(run)
             return run
-    run.update(status="failed", reply="I stopped after the step limit. A person can look at this run.")
+    run.update(status="failed", reply=report_failure or "I stopped after the step limit. A person can look at this run.")
     save(run)
     return run
 

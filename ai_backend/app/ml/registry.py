@@ -59,8 +59,38 @@ def change(registry: dict[str, Any], action: str, version: str) -> None:
                             "action": action, "version": version, "previous": previous}) + "\n")
 
 
+METRICS = ("accuracy", "precision_macro", "recall_macro", "f1_macro", "top3_accuracy")
+DEFAULT_PIPELINE = "Resume career categories"
+
+
+def needs_reason(current: dict[str, Any] | None, target: dict[str, Any]) -> bool:
+    before = (current or {}).get("metrics") or {}
+    after = target.get("metrics") or {}
+    metrics = dict.fromkeys((*METRICS, *before, *after))
+    return any(
+        type(before.get(key)) not in (float, int)
+        or type(after.get(key)) not in (float, int)
+        or after[key] < before[key]
+        for key in metrics
+    )
+
+
 def summary(registry: dict[str, Any] | None = None) -> dict[str, Any]:
     registry = registry or load()
-    return {"deployed": registry["deployed"], "rollback_to": rollback_target(registry), "versions": [
-        {"version": v["version"], "status": v["status"], "algorithm": v.get("algorithm"), "created_at": v.get("created_at"),
-         "dataset": (v.get("dataset") or {}).get("name"), "metrics": v.get("metrics") or {}} for v in registry["versions"]]}
+    versions = []
+    for entry in registry["versions"]:
+        dataset = entry.get("dataset") or {}
+        size = entry.get("dataset_size") or {}
+        count = size.get("train", 0) + size.get("test", 0) if "train" in size and "test" in size else None
+        versions.append({
+            "version": entry["version"], "status": entry["status"],
+            "pipeline": entry.get("pipeline") or DEFAULT_PIPELINE,
+            "algorithm": entry.get("algorithm"), "created_at": entry.get("created_at"),
+            "dataset": dataset.get("name"), "dataset_size": count,
+            "dataset_licence": dataset.get("licence"), "dataset_source": dataset.get("source"),
+            "dataset_split": "; ".join(f"{key.capitalize()}: {size[key]}" for key in ("train", "test", "validation") if key in size) or None,
+            "dataset_updated_at": dataset.get("updated_at"),
+            "metrics": entry.get("metrics") or {},
+            "features": entry.get("features"), "notes": entry.get("notes"),
+        })
+    return {"deployed": registry["deployed"], "rollback_to": rollback_target(registry), "versions": versions}

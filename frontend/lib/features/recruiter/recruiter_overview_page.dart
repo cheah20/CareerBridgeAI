@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/redesign_parts.dart';
+
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
-import '../shell/server_status.dart';
 
 /// Recruiter home with sample data (real data arrives in Phases 4–5).
 class RecruiterOverviewPage extends StatelessWidget {
@@ -15,20 +16,23 @@ class RecruiterOverviewPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageHeader(
-          kicker: 'Company X, recruiter view',
           title: 'Hiring at a glance',
           subtitle:
               'Applicants appear in arrival order. '
               'you review every candidate and make the decision.',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              ServerStatusChip(),
-              GlassChip(label: 'Sample data'),
-            ],
+            children: [StatusChip(label: 'Sample data')],
           ),
         ),
         SizedBox(height: Gaps.section),
+        GlassCard(
+          child: CardHeader(
+            title: 'Company X',
+            status: StatusChip(label: 'Verified'),
+          ),
+        ),
+        SizedBox(height: Gaps.card),
         StatStrip(
           items: [
             StatItem('Active jobs', '3', '1 waiting for review'),
@@ -37,7 +41,7 @@ class RecruiterOverviewPage extends StatelessWidget {
             StatItem('Shortlisted', '6', 'Across all jobs'),
           ],
         ),
-        SizedBox(height: Gaps.block),
+        SizedBox(height: Gaps.card),
         TwoPane(
           main: GlassCard(
             child: Column(

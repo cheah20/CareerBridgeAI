@@ -177,9 +177,26 @@ def test_fixture_replay_and_standing_rule_counterexamples(cluster, monkeypatch, 
         assert all(all(value and value.strip() for value in row) for row in companies)
         assert all(row[3].endswith(".example.test") for row in companies)
         jobs = connection.execute(
-            "select description, location, work_mode, application_deadline >= current_date from public.jobs"
+            """select description, location, work_mode, application_deadline >= current_date,
+                      industry, salary_min, salary_max, currency from public.jobs"""
         ).fetchall()
-        assert all(description and location and mode and open_date for description, location, mode, open_date in jobs)
+        assert all(description and location and mode and open_date and industry
+                   and 0 < minimum < maximum and currency == "MYR"
+                   for description, location, mode, open_date, industry, minimum, maximum, currency in jobs)
+        membership = connection.execute(
+            "select company_id from public.company_members where user_id = %s", (users["recruiter"],)
+        ).fetchone()[0]
+        broad = connection.execute(
+            "select public.talent_pool(%s,%s,%s,'entry','Kuala Lumpur')",
+            (users["recruiter"], membership, ["Python", "SQL"]),
+        ).fetchone()[0]
+        small = connection.execute(
+            "select public.talent_pool(%s,%s,%s,'junior','Kuala Lumpur')",
+            (users["recruiter"], membership, ["SQL", "Excel"]),
+        ).fetchone()[0]
+        assert broad["pool"] == {"count": 30, "hidden": False}
+        assert broad["matching"]["count"] >= 5
+        assert small["matching"] == {"count": None, "hidden": True}
         drafts = connection.execute(
             "select title, description, location, work_mode, required_skills, application_deadline from public.jobs"
         ).fetchall()

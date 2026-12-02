@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from app.agents import orchestrator, store, role_guard
 from app.agents.orchestrator import WrongState, clean
 from app.agents.recruit_tools import RECRUIT_TOOLS
+from app.agents.tools import ToolError
 from app.services import logbook
 
 ANSWER_DAYS = 3
@@ -49,7 +50,7 @@ def start(entry_id: str, job: dict, owner: str, event: dict | None = None, prepa
     if prepare:
         store.save_run(run)
         return run
-    return orchestrator.advance(run, RECRUIT_TOOLS, SYSTEM, **kw)
+    return orchestrator.advance(run, RECRUIT_TOOLS, SYSTEM, on_unavailable=manual_rules_report, **kw)
 
 
 def _mine(run: dict) -> dict:
@@ -170,7 +171,17 @@ def prepare(run: dict, event: dict, **kw) -> dict:
     return run
 
 
-def _rules_report(run: dict) -> None:
+def manual_rules_report(run: dict) -> None:
+    try:
+        _rules_report(run, save_steps=False)
+    except (ToolError, ValueError):
+        run.update(status="failed", finished_at=store.now(),
+                   reply="The evidence report could not be prepared. Check the job requirements and try again.")
+    run["receipt"] = {"kind": "manual", "actor": "Recruitment helper", "trigger": "recruiter request",
+                      "finished_at": run["finished_at"], "model_used": False, "next_decision": "Recruiter review"}
+
+
+def _rules_report(run: dict, *, save_steps: bool = True) -> None:
     run["checkpoint"].update(waiting_for=None, draft=None)
     run["context"].pop("evidence", None)
     for name in ("read_application", "read_resume", "extract_job_skills", "check_evidence", "build_report"):
@@ -195,6 +206,6 @@ def _rules_report(run: dict) -> None:
             run["context"][tool.keep] = result
         if name == "build_report" and "auto_report_version" in run["context"]:
             run.update(status="done", finished_at=store.now(), reply="The evidence report is ready for recruiter review.")
-        else:
+        elif save_steps:
             store.save_run(run)
     run.update(status="done", finished_at=store.now(), reply="The evidence report is ready for recruiter review.")

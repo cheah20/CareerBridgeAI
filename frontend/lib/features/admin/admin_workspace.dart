@@ -1,14 +1,35 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/glass_tokens.dart';
+import '../../app/theme/status_palette.dart';
+
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
 import '../jobs/resume_viewer.dart';
 import 'helper_oversight_card.dart';
+import 'admin_users_page.dart';
+import 'admin_overview_page.dart';
+part 'admin_trace.dart';
+part 'admin_users.dart';
+part 'admin_bug_reports.dart';
+part 'admin_standing_rules.dart';
+part 'admin_job_review.dart';
+part 'admin_company_verification.dart';
+part 'admin_review_queue.dart';
+part 'admin_review_list.dart';
+part 'admin_models.dart';
+part 'admin_overview.dart';
+part 'admin_alerts.dart';
 
 class AdminWorkspace extends ConsumerStatefulWidget {
   const AdminWorkspace({
@@ -29,10 +50,14 @@ class AdminWorkspace extends ConsumerStatefulWidget {
 
 class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   final _queueScroll = ScrollController();
+  Timer? _userSearchTimer;
+  String? _userRole;
+  Map? _userTotals;
 
   @override
   void dispose() {
     _queueScroll.dispose();
+    _userSearchTimer?.cancel();
     super.dispose();
   }
 
@@ -48,6 +73,59 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   String _companyStatus = 'all';
   String _search = '';
   bool _sortFindings = false;
+  String _findingsFilter = 'all';
+  int _page = 0;
+  int _pageSize = 5;
+  String _pipeline = 'all';
+
+  void _showError(String message) {
+    if (mounted) setState(() => _error = message);
+  }
+
+  void _setBusy(bool busy, {bool clearError = false}) {
+    if (!mounted) return;
+    setState(() {
+      _busy = busy;
+      if (clearError) _error = null;
+    });
+  }
+
+  void _searchRecords(String value) => setState(() {
+    _search = value;
+    _page = 0;
+  });
+
+  void _searchUsers(String value) {
+    _userSearchTimer?.cancel();
+    _generation++;
+    setState(() {
+      _search = value;
+      _offset = 0;
+      _busy = true;
+    });
+    _userSearchTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => _load(refreshUserTotals: false),
+    );
+  }
+
+  void _filterUserRole(String? role) {
+    _userRole = role;
+    _offset = 0;
+    _load(refreshUserTotals: false);
+  }
+
+  void _filterFindings(String? value) => setState(() {
+    _findingsFilter = value!;
+    _page = 0;
+  });
+
+  void _filterPipeline(String? value) => setState(() {
+    _pipeline = value!;
+    _page = 0;
+  });
+
+  void _sortByFindings(bool enabled) => setState(() => _sortFindings = enabled);
 
   String get _path => switch (widget.page) {
     'overview' || 'monitoring' => '/admin/dashboard',
@@ -73,7 +151,13 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ? 'pending'
           : widget.reviewStatus ?? 'all';
       _search = '';
+      _userSearchTimer?.cancel();
+      _userRole = null;
+      _userTotals = null;
       _sortFindings = false;
+      _findingsFilter = 'all';
+      _pipeline = 'all';
+      _page = 0;
       _data = null;
       _sources.clear();
       _sourceTimes.clear();
@@ -84,7 +168,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refreshUserTotals = true}) async {
+    _userSearchTimer?.cancel();
     final generation = ++_generation;
     if (widget.page == 'overview' &&
         (_sourceTimes.isNotEmpty || _failedSources.isNotEmpty)) {
@@ -101,9 +186,16 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         () => _data = switch (widget.page) {
           'overview' || 'monitoring' => {
             'users': 3,
+            'active_users': 3,
+            'job_seekers': 1,
+            'recruiters': 1,
+            'admins': 1,
+            'applications': 0,
+            'applications_by_status': <String, int>{},
             'pending_companies': 1,
             'pending_jobs': 1,
             'ai_usage': {
+              'available': true,
               'requests': 0,
               'prompt_tokens': 0,
               'completion_tokens': 0,
@@ -128,29 +220,17 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             },
           ],
           'reviews' => {'companies': [], 'jobs': [], 'incidents': []},
-          'models' => {
-            'deployed': 'v2',
-            'rollback_to': 'v1',
-            'versions': [
-              {
-                'version': 'v1',
-                'status': 'previous',
-                'algorithm': 'Random Forest',
-                'dataset': 'sample-resumes',
-                'metrics': {'f1_macro': 0.66, 'accuracy': 0.72},
-              },
-              {
-                'version': 'v2',
-                'status': 'deployed',
-                'algorithm': 'Linear SVM',
-                'dataset': 'sample-resumes',
-                'metrics': {'f1_macro': 0.71, 'accuracy': 0.76},
-              },
-            ],
-          },
+          'models' => {'deployed': null, 'versions': <dynamic>[]},
           _ => <dynamic>[],
         },
       );
+      if (widget.page == 'monitoring') {
+        setState(() {
+          _sources['reviews'] = _data;
+          _sources['usage'] = _data;
+          _sources['patrol'] = {'last_pass': null};
+        });
+      }
       return;
     }
     setState(() {
@@ -159,6 +239,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     });
     final api = ref.read(jobsApiProvider);
     if (widget.page == 'overview' || widget.page == 'monitoring') {
+      if (widget.page == 'overview' && _sourceTimes.isNotEmpty) {
+        ref.invalidate(helperOversightProvider);
+      }
       for (final entry
           in {
             'reviews': '/admin/dashboard',
@@ -195,7 +278,17 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       return;
     }
     try {
-      final path = '$_path?limit=50&offset=$_offset';
+      final path = Uri(
+        path: _path,
+        queryParameters: {
+          'limit': '50',
+          'offset': '$_offset',
+          if (widget.page == 'users') ...{
+            if (_search.trim().isNotEmpty) 'q': _search.trim(),
+            'role': ?_userRole,
+          },
+        },
+      ).toString();
       final dynamic data;
       if (['companies', 'jobs'].contains(widget.page)) {
         final rows = await api.all('$_path?status=all');
@@ -214,6 +307,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           _refreshed = DateTime.now();
         });
       }
+      if (current() &&
+          widget.page == 'users' &&
+          (refreshUserTotals || _userTotals == null)) {
+        final totals = await api.call('/admin/dashboard') as Map;
+        if (current()) setState(() => _userTotals = totals);
+      }
     } catch (e) {
       if (current()) setState(() => _error = e.toString());
     } finally {
@@ -228,71 +327,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     Map<String, dynamic> body, {
     String method = 'POST',
   }) async {
-    if (body['decision'] == 'rejected') {
-      final reason = TextEditingController();
-      var category = 'Registration documents';
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('What needs to change?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.page == 'companies')
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  items: [
-                    for (final value in [
-                      'Registration documents',
-                      'Company details mismatch',
-                      'Incomplete proof',
-                      'Business address',
-                    ])
-                      DropdownMenuItem(value: value, child: Text(value)),
-                  ],
-                  onChanged: (value) => category = value!,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason category',
-                  ),
-                ),
-              TextField(
-                controller: reason,
-                maxLength: widget.page == 'companies' ? 2900 : 3000,
-                decoration: const InputDecoration(labelText: 'Reason'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Review decision'),
-            ),
-          ],
-        ),
-      );
-      final text = reason.text.trim();
-      reason.dispose();
-      if (accepted != true || !mounted) return;
-      if (text.isEmpty) {
-        setState(
-          () => _error =
-              'Add a short reason so the recruiter knows what to change.',
-        );
-        return;
-      }
-      body[widget.page == 'companies' ? 'reason' : 'note'] =
-          widget.page == 'companies' ? '$category: $text' : text;
-    }
     final selected =
         row['name'] ??
         row['title'] ??
         row['full_name'] ??
         row['version'] ??
-        row['id'];
+        'Selected record';
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -303,8 +343,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               : e.value is bool
               ? (e.value == true ? 'Yes' : 'No')
               : e.value is List
-              ? (e.value as List).map(words).join(', ')
-              : words(e.value)}').join('\n')}',
+              ? (e.value as List).map(_ruleLabel).join(', ')
+              : e.key == 'duty'
+              ? _ruleLabel(e.value)
+              : fieldLabel(e.value)}').join('\n')}',
         ),
         actions: [
           TextButton(
@@ -319,6 +361,92 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       ),
     );
     if (yes != true || !mounted) return;
+    await _write(path, method, body);
+  }
+
+  Future<String?> _confirmNote({
+    required String title,
+    required Widget content,
+    required int minimum,
+    required String fieldLabel,
+    String? confirmation,
+  }) {
+    final form = GlobalKey<FormState>();
+    var note = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  content,
+                  if (minimum > 0) ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      decoration: InputDecoration(labelText: fieldLabel),
+                      maxLength: 3000,
+                      onChanged: (value) => note = value.trim(),
+                      validator: (value) =>
+                          (value ?? '').trim().characters.length < minimum
+                          ? 'Enter at least $minimum characters.'
+                          : null,
+                    ),
+                  ],
+                  if (confirmation != null)
+                    FormField<bool>(
+                      initialValue: false,
+                      validator: (value) => value == true ? null : 'Please confirm that you have reviewed this change.',
+                      builder: (field) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CheckboxListTile(
+                            value: field.value,
+                            onChanged: field.didChange,
+                            title: Text(confirmation),
+                          ),
+                          if (field.hasError)
+                            Text(
+                              field.errorText!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(context, note);
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _write(
+    String path,
+    String method,
+    Map<String, dynamic> body,
+  ) async {
     setState(() => _busy = true);
     try {
       if (!ref.read(sessionProvider).isPreview) {
@@ -337,284 +465,6 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     }
   }
 
-  Future<void> _rule(Map row, bool enabled) async {
-    final expiry = TextEditingController(
-      text: row['expires_at']?.toString() ?? '',
-    );
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Rule ${row['id']} version ${row['version']}'),
-        content: TextField(
-          controller: expiry,
-          decoration: const InputDecoration(labelText: 'Expiry with timezone'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Review change'),
-          ),
-        ],
-      ),
-    );
-    final date = DateTime.tryParse(expiry.text);
-    expiry.dispose();
-    if (accepted != true || !mounted) return;
-    if (enabled &&
-        (date == null || !date.isUtc || !date.isAfter(DateTime.now()))) {
-      setState(() => _error = 'Choose a future expiry with a timezone.');
-      return;
-    }
-    await _act(
-      row,
-      enabled ? 'Enable rule' : 'Revoke rule',
-      '/admin/standing-rules/${row['id']}',
-      {
-        'expected_version': row['version'],
-        'duty': row['scope'],
-        'enabled': enabled,
-        'actions': row['allowed_action_ids'],
-        'expires_at': date?.toUtc().toIso8601String(),
-      },
-      method: 'PUT',
-    );
-  }
-
-  Future<void> _proof(Map row) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final response = await ref
-          .read(jobsApiProvider)
-          .api
-          .send('/admin/companies/${row['id']}/proof', absolute: true);
-      if (!mounted) return;
-      setState(() => _busy = false);
-      final mime = response.headers['content-type']!.split(';').first;
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Company proof'),
-          content: SizedBox(
-            width: 850,
-            height: 600,
-            child: mime.startsWith('image/')
-                ? Image.memory(response.bodyBytes)
-                : ResumeViewer(bytes: response.bodyBytes, mime: mime),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = 'Proof is unavailable. Please refresh and try again.',
-        );
-      }
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
-  Future<void> _trace(Map row) async {
-    setState(() => _busy = true);
-    try {
-      final data = await ref
-          .read(jobsApiProvider)
-          .call('/admin/agent-traces/${row['id']}');
-      if (!mounted) return;
-      setState(() => _busy = false);
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Run steps'),
-          content: SizedBox(
-            width: 600,
-            child: SingleChildScrollView(child: _steps(data as Map)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  String _label(String key) => switch (key) {
-    'id' => 'Record reference',
-    'allowed_action_ids' => 'Permitted actions',
-    'scope' => 'Rule purpose',
-    'ai_usage' => 'Preparation usage',
-    'steps_count' => 'Steps completed',
-    'receipt_marker' => 'Preparation method',
-    'deployed' => 'Live version',
-    'rollback_to' => 'Roll back would restore',
-    'versions' => 'Versions',
-    'algorithm' => 'Method',
-    'dataset' => 'Trained on',
-    'metrics' => 'Evaluation',
-    'f1_macro' => 'F1 score',
-    'accuracy' => 'Accuracy',
-    'precision_macro' => 'Precision',
-    'recall_macro' => 'Recall',
-    'top3_accuracy' => 'Top 3 accuracy',
-    _ => key.replaceAll('_', ' '),
-  };
-
-  List<Widget> _actions(Map row) {
-    final id = row['id'];
-    Widget action(String label, String path, Map<String, dynamic> body) =>
-        TextButton(
-          onPressed: _busy ? null : () => _act(row, label, path, body),
-          child: Text(label),
-        );
-    return switch (widget.page) {
-      'trace' => [
-        TextButton(
-          onPressed: _busy ? null : () => _trace(row),
-          child: const Text('View steps'),
-        ),
-      ],
-      'users' => [
-        if (row['role'] != 'admin') ...[
-          for (final value in ['enable', 'disable'])
-            action(
-              value == 'enable' ? 'Enable account' : 'Disable account',
-              '/admin/users/$id/change',
-              {'action': value},
-            ),
-          for (final role in ['job_seeker', 'recruiter'])
-            action(
-              'Change to ${role == 'job_seeker' ? 'job seeker' : 'recruiter'}',
-              '/admin/users/$id/change',
-              {'action': 'role', 'role': role},
-            ),
-        ],
-      ],
-      'companies' => [
-        TextButton(
-          onPressed: _busy ? null : () => _proof(row),
-          child: const Text('View proof'),
-        ),
-        if (row['verification_status'] == 'pending' ||
-            row['verification_status'] == 're_review')
-          for (final decision in ['verified', 'rejected'])
-            action(
-              decision == 'verified'
-                  ? 'Verify company'
-                  : 'Request company changes',
-              '/admin/companies/$id/review',
-              {'decision': decision},
-            ),
-      ],
-      'jobs' => [
-        if (row['status'] == 'pending_review')
-          for (final decision in ['published', 'rejected'])
-            action(
-              decision == 'published' ? 'Approve job' : 'Request job changes',
-              '/admin/jobs/$id/review',
-              {'decision': decision},
-            ),
-      ],
-      'bug-reports' => [
-        for (final status in ['open', 'investigating', 'resolved', 'closed'])
-          action(
-            '${status[0].toUpperCase()}${status.substring(1)}',
-            '/admin/bug-reports/$id/triage',
-            {'status': status},
-          ),
-      ],
-      'standing-rules' => [
-        for (final enabled in [true, false])
-          TextButton(
-            onPressed: _busy ? null : () => _rule(row, enabled),
-            child: Text(enabled ? 'Enable or edit expiry' : 'Revoke'),
-          ),
-      ],
-      'models' => [
-        if (row['version'] != null && row['status'] != 'deployed')
-          action(
-            'Make this version live',
-            '/admin/models/${row['version']}/deploy',
-            {},
-          ),
-        if (row['status'] == 'deployed' &&
-            _data is Map &&
-            (_data as Map)['rollback_to'] != null)
-          action(
-            'Roll back to ${(_data as Map)['rollback_to']}',
-            '/admin/models/rollback',
-            {},
-          ),
-      ],
-      _ => [],
-    };
-  }
-
-  Widget _reviews(Map data) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final section in ['companies', 'jobs', 'incidents']) ...[
-        Text(switch (section) {
-          'companies' => 'Company checks',
-          'jobs' => 'Job reviews',
-          _ => 'Patrol notices',
-        }, style: Theme.of(context).textTheme.headlineSmall),
-        if ((data[section] as List? ?? []).isEmpty)
-          const JobEmptyState(
-            title: 'No records awaiting review.',
-            message: 'New records appear here when they are ready for review.',
-          ),
-        for (final row in data[section] as List? ?? [])
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (section == 'incidents') ...[
-                  const Text('Standing rule used'),
-                  Text('Rule version: ${row['rule_version'] ?? 'Unavailable'}'),
-                ] else ...[
-                  if (section == 'jobs')
-                    Text('${row['job_title'] ?? 'Job unavailable'}'),
-                  Text('${row['company_name'] ?? 'Company unavailable'}'),
-                  statusChip(row['verification_status'] ?? row['status']),
-                ],
-                Text(
-                  '${section == 'incidents' ? 'Recorded' : 'Submitted'}: ${displayDate(row['created_at'])}',
-                ),
-                if (section != 'incidents')
-                  TextButton(
-                    onPressed: () => context.go(
-                      '/admin/$section?record=${row['id']}&status=${row['verification_status'] ?? 'pending'}',
-                    ),
-                    child: Text(
-                      section == 'companies' ? 'Review company' : 'Review job',
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    ],
-  );
-
   String _sentence(dynamic value) {
     final text = words(value);
     return text.isEmpty
@@ -624,717 +474,304 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   String _text(dynamic value) => value == null ? 'Not provided' : '$value';
 
-  Widget _facts(Map<String, dynamic> values) => FactsCard(facts: values);
-
-  Widget _evaluation(Map version) {
-    final metrics = version['metrics'];
-    if (metrics is! Map || metrics.isEmpty) {
-      return const Text('Evaluation unavailable.');
-    }
-    return _facts({
-      for (final metric in [
-        'f1_macro',
-        'accuracy',
-        'precision_macro',
-        'recall_macro',
-        'top3_accuracy',
-      ])
-        if (metrics[metric] != null) _label(metric): metrics[metric],
-    });
-  }
-
-  Widget _steps(Map data) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const Text('Rule and model references are not recorded in this view.'),
-      for (final step in data['steps'] as List? ?? [])
-        _facts({
-          'Step': step['n'],
-          'Tool': _sentence(step['tool']),
-          'Status': _sentence(step['status']),
-          'Result': step['result'],
-        }),
-      if ((data['steps'] as List? ?? []).isEmpty)
-        const Text('No steps recorded.'),
-    ],
-  );
-
-  bool _expired(Map row) {
-    final expiry = DateTime.tryParse('${row['expires_at']}');
-    return expiry == null || !expiry.isAfter(DateTime.now());
-  }
-
-  Widget _record(Map row) {
-    final page = widget.page;
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (page == 'trace') ...[
-            Text(
-              words(row['kind']),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            statusChip(row['status']),
-            Text(
-              row['receipt_marker'] == 'AI-assisted preparation'
-                  ? 'AI-assisted preparation'
-                  : 'Prepared automatically',
-            ),
-            _facts({
-              'Steps completed': row['steps_count'],
-              'Started': displayDate(row['started_at']),
-              'Updated': displayDate(row['updated_at']),
-              'Finished': displayDate(row['finished_at']),
-            }),
-            const Text('No recorded rule or model link is available.'),
-          ] else if (page == 'standing-rules') ...[
-            Text('Rule purpose: ${words(row['scope'])}'),
-            _facts({
-              'Version': row['version'],
-              'Scope': words(row['scope']),
-              'Enabled': row['enabled'] == true ? 'Yes' : 'No',
-              'Expiry': displayDate(row['expires_at']),
-            }),
-            Text(
-              _expired(row)
-                  ? 'Expired or expiry unavailable'
-                  : row['enabled'] == true
-                  ? 'Enabled until expiry'
-                  : 'Revoked or disabled',
-            ),
-            Text(
-              'Configured actions: ${(row['allowed_action_ids'] as List? ?? []).map(words).join(', ')}',
-            ),
-          ] else if (page == 'models') ...[
-            Text('Version ${_text(row['version'])}'),
-            Text('Registry state: ${_sentence(row['status'])}'),
-            Text('Recorded: ${displayDate(row['created_at'])}'),
-            _facts({'Method': row['algorithm'], 'Trained on': row['dataset']}),
-            for (final metric in [
-              'f1_macro',
-              'accuracy',
-              'precision_macro',
-              'recall_macro',
-              'top3_accuracy',
-            ])
-              if (row['metrics'] is Map && row['metrics'][metric] != null)
-                Text('${_label(metric)}: ${row['metrics'][metric]}'),
-          ] else if (page == 'bug-reports') ...[
-            const Text('Reported issue'),
-            SelectableText(_text(row['description'])),
-            statusChip(row['status']),
-            Text('Reported: ${displayDate(row['created_at'])}'),
-          ] else ...[
-            Text(
-              _text(
-                row[page == 'companies'
-                    ? 'name'
-                    : page == 'jobs'
-                    ? 'title'
-                    : 'full_name'],
-              ),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            if (page == 'jobs') Text(_text(row['company_name'])),
-            statusChip(
-              row['verification_status'] ??
-                  row['status'] ??
-                  row['account_status'],
-            ),
-            _facts(
-              page == 'companies'
-                  ? {
-                      'Registration': row['registration_no'],
-                      'Industry': row['industry'],
-                      'Location': row['location'],
-                    }
-                  : {
-                      'Role': words(row['role']),
-                      'Created': displayDate(row['created_at']),
-                    },
-            ),
-          ],
-          ExpansionTile(
-            title: const Text('Record reference'),
-            children: [SelectableText(_text(row['id'] ?? row['version']))],
-          ),
-          Wrap(spacing: 8, runSpacing: 8, children: _actions(row)),
-        ],
-      ),
-    );
-  }
-
-  Widget _queue(List data) {
-    final companies = widget.page == 'companies';
-    int findings(Map row) => (row['check_findings'] as List? ?? []).length;
-    final now = DateTime.now();
-    bool today(dynamic value) {
-      final date = DateTime.tryParse('$value')?.toLocal();
-      return date != null &&
-          date.year == now.year &&
-          date.month == now.month &&
-          date.day == now.day;
-    }
-
-    final totals = companies
-        ? {
-            'Waiting review': data
-                .where(
-                  (r) => [
-                    'pending',
-                    're_review',
-                  ].contains(r['verification_status']),
-                )
-                .length,
-            'Approved': data
-                .where((r) => r['verification_status'] == 'verified')
-                .length,
-            'Rejected': data
-                .where((r) => r['verification_status'] == 'rejected')
-                .length,
-            'Total': data.length,
-          }
-        : {
-            'Pending review': data
-                .where((r) => r['status'] == 'pending_review')
-                .length,
-            'Approved today': data
-                .where((r) => today(r['published_at']))
-                .length,
-            'Check findings': data.fold<int>(0, (n, r) => n + findings(r)),
-          };
-    final query = _search.trim().toLowerCase();
-    final rows = data.where((r) {
-      final status = r['verification_status'];
-      final matches =
-          _companyStatus == 'all' ||
-          status == _companyStatus ||
-          (_companyStatus == 'pending' && status == 're_review');
-      return (widget.recordId == null || r['id'] == widget.recordId) &&
-          (!companies || matches) &&
-          '${r[companies ? 'name' : 'title'] ?? ''} ${r[companies ? 'registration_no' : 'company_name'] ?? ''}'
-              .toLowerCase()
-              .contains(query);
-    }).toList();
-    if (!companies && _sortFindings) {
-      final arrival = {for (var i = 0; i < data.length; i++) data[i]['id']: i};
-      rows.sort((a, b) {
-        final count = findings(b).compareTo(findings(a));
-        return count != 0
-            ? count
-            : arrival[a['id']]!.compareTo(arrival[b['id']]!);
-      });
-    }
-    Widget cell(String? value) => Text(value ?? 'Not provided');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final entry in totals.entries)
-              SizedBox(
-                width: 210,
-                child: GlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(entry.key),
-                      Text(
-                        '${entry.value}',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-        if (companies)
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final entry in {
-                'all': 'All',
-                'pending': 'Waiting review',
-                'verified': 'Approved',
-                'rejected': 'Rejected',
-              }.entries)
-                ChoiceChip(
-                  label: Text(entry.value),
-                  selected: _companyStatus == entry.key,
-                  onSelected: (_) => setState(() => _companyStatus = entry.key),
-                ),
-            ],
-          ),
-        Text(
-          companies ? 'Verification queue' : 'Job posting queue',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        TextField(
-          key: ValueKey(widget.page),
-          decoration: InputDecoration(
-            labelText: companies
-                ? 'Search company or registration number'
-                : 'Search title or company',
-          ),
-          onChanged: (value) => setState(() => _search = value),
-        ),
-        if (!companies) ...[
-          const Text('Prepared automatically'),
-          const Text('Zero findings means no implemented check triggered.'),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: () => setState(() => _sortFindings = true),
-                child: const Text('Sort by check findings'),
-              ),
-              TextButton(
-                onPressed: () => setState(() => _sortFindings = false),
-                child: const Text('Reset to arrival order'),
-              ),
-            ],
-          ),
-          Text(_sortFindings ? 'Sorted by check findings' : 'Arrival order'),
-        ],
-        if (rows.isEmpty)
-          const JobEmptyState(
-            title: 'Nothing to review.',
-            message: 'No records match this view.',
-          )
-        else
-          GlassCard(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth < 900
-                    ? 900.0
-                    : constraints.maxWidth;
-                final content = width - 120;
-                final widths = companies
-                    ? [0.24, 0.16, 0.13, 0.14, 0.13, 0.20]
-                    : [0.22, 0.14, 0.24, 0.13, 0.12, 0.15];
-                Widget column(int index, Widget child) =>
-                    SizedBox(width: content * widths[index], child: child);
-                return Scrollbar(
-                  controller: _queueScroll,
-                  thumbVisibility: true,
-                  child: SingleChildScrollView(
-                    controller: _queueScroll,
-                    padding: const EdgeInsets.only(bottom: 14),
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: width,
-                      child: DataTable(
-                        horizontalMargin: 10,
-                        columnSpacing: 20,
-                        columns: [
-                          for (final entry in [
-                            companies ? 'Company' : 'Job title and company',
-                            companies
-                                ? 'Registration number'
-                                : 'Location and work mode',
-                            companies ? 'Proof documents' : 'Check findings',
-                            'Submitted',
-                            'Status',
-                            'Actions',
-                          ].asMap().entries)
-                            DataColumn(
-                              label: column(entry.key, Text(entry.value)),
-                            ),
-                        ],
-                        dataRowMinHeight: 90,
-                        dataRowMaxHeight: double.infinity,
-                        rows: [
-                          for (final row in rows)
-                            DataRow(
-                              cells: [
-                                DataCell(
-                                  SizedBox(
-                                    width: content * widths[0],
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            _text(
-                                              row[companies ? 'name' : 'title'],
-                                            ),
-                                          ),
-                                          if (companies) ...[
-                                            for (final field in [
-                                              'industry',
-                                              'location',
-                                            ])
-                                              if ('${row[field] ?? ''}'
-                                                  .trim()
-                                                  .isNotEmpty)
-                                                Text(
-                                                  "${field == 'industry' ? 'Industry' : 'Location'}: ${row[field]}",
-                                                ),
-                                            if (row['verification_status'] ==
-                                                    'rejected' &&
-                                                row['rejection_reason'] != null)
-                                              Text(
-                                                'Rejection reason: ${row['rejection_reason']}',
-                                              ),
-                                          ] else
-                                            Text(_text(row['company_name'])),
-                                          TextButton(
-                                            style: TextButton.styleFrom(
-                                              padding: EdgeInsets.zero,
-                                              minimumSize: Size.zero,
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                            ),
-                                            onPressed: () => showDialog<void>(
-                                              context: context,
-                                              builder: (context) => AlertDialog(
-                                                title: const Text(
-                                                  'Record reference',
-                                                ),
-                                                content: SelectableText(
-                                                  _text(row['id']),
-                                                ),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.pop(context),
-                                                    child: const Text('Close'),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            child: const Text(
-                                              'Reference',
-                                              style: TextStyle(fontSize: 12),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  companies
-                                      ? column(1, cell(row['registration_no']))
-                                      : column(
-                                          1,
-                                          cell(
-                                            '${_text(row['location'])}\n${words(row['work_mode'])}',
-                                          ),
-                                        ),
-                                ),
-                                DataCell(
-                                  companies
-                                      ? column(
-                                          2,
-                                          TextButton(
-                                            onPressed: _busy
-                                                ? null
-                                                : () => _proof(row),
-                                            child: const Text('View proof'),
-                                          ),
-                                        )
-                                      : SizedBox(
-                                          width: content * widths[2],
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 12,
-                                            ),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Text(
-                                                  'Check findings: ${findings(row)}',
-                                                ),
-                                                Wrap(
-                                                  spacing: 4,
-                                                  runSpacing: 4,
-                                                  children: [
-                                                    for (final finding
-                                                        in row['check_findings']
-                                                                as List? ??
-                                                            [])
-                                                      Tooltip(
-                                                        message:
-                                                            '${finding['text']}\n${finding['why']}',
-                                                        child: Chip(
-                                                          label: SizedBox(
-                                                            width:
-                                                                content *
-                                                                    widths[2] -
-                                                                36,
-                                                            child: Text(
-                                                              '${finding['text']}',
-                                                              softWrap: true,
-                                                              maxLines: 2,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                                DataCell(
-                                  column(
-                                    3,
-                                    cell(displayDate(row['created_at'])),
-                                  ),
-                                ),
-                                DataCell(
-                                  column(
-                                    4,
-                                    statusChip(
-                                      row[companies
-                                          ? 'verification_status'
-                                          : 'status'],
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  column(
-                                    5,
-                                    Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: _actions(row)
-                                          .skip(companies ? 1 : 0)
-                                          .toList(),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _value(dynamic value) {
-    if (value is List) {
-      if (value.isEmpty) return const Text('Nothing to review.');
-      if (widget.page == 'standing-rules') {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Current rules'),
-            for (final row in value.where((row) => !_expired(row as Map)))
-              _record(row as Map),
-            const Text('Expired or expiry unavailable'),
-            for (final row in value.where((row) => _expired(row as Map)))
-              _record(row as Map),
-          ],
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final row in value)
-            if (row is Map) _record(row),
-        ],
-      );
-    }
-    if (value is Map && widget.page == 'models') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Live version: ${value['deployed'] ?? 'Model unavailable'}'),
-          const Text(
-            'Registry state does not establish which model a run used.',
-          ),
-          _value(value['versions'] ?? []),
-        ],
-      );
-    }
-    return const Text('Records unavailable.');
-  }
-
-  Widget _source(
-    String key,
-    String title,
-    Widget Function(dynamic) content,
-  ) => GlassCard(
+  Widget _recordCard({
+    required String title,
+    Widget? status,
+    required Map<String, dynamic> facts,
+    dynamic reference,
+    List<Widget> actions = const [],
+  }) => GlassCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
-        Text(
-          'Last successful refresh: ${displayDate(_sourceTimes[key]?.toIso8601String())}',
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.sectionHeading
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              ?status,
+            ],
+          ),
         ),
-        if (_failedSources.contains(key))
-          const Text('Not refreshed. Source unavailable.'),
-        if (!_sources.containsKey(key))
-          Text(
-            _busy && !_failedSources.contains(key)
-                ? 'Loading source...'
-                : 'Source unavailable.',
-          )
-        else
-          content(_sources[key]),
+        KeyFactsGrid(facts: facts, singleRow: true),
+        if (reference != null || actions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (reference != null) _copyReference(reference),
+              ...actions,
+            ],
+          ),
+        ],
       ],
     ),
   );
 
-  Widget _connected() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _source(
-        'reviews',
-        'What needs attention?',
-        (data) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Company checks: ${data['pending_companies'] ?? 'Unavailable'}',
+  Widget _kpis(Map<String, (String, String)> cards) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final entry in cards.entries) ...[
+          if (entry.key != cards.keys.first) const SizedBox(width: 12),
+          Expanded(
+            child: Card(
+              color: _companyStatus == entry.key
+                  ? StatusPalette.selectedCard
+                  : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  width: _companyStatus == entry.key ? 2 : 1,
+                  color: _companyStatus == entry.key
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).dividerColor,
+                ),
+              ),
+              child: InkWell(
+                onTap: () => setState(() {
+                  _companyStatus = entry.key;
+                  _page = 0;
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: Text(entry.value.$1)),
+                          if (_companyStatus == entry.key)
+                            const Chip(
+                              backgroundColor: StatusPalette.infoBackground,
+                              side: BorderSide.none,
+                              label: Text(
+                                'Viewing',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: StatusPalette.infoText,
+                                ),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                      Text(
+                        entry.value.$2,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                      Text(switch (entry.key) {
+                        'all' => 'Click to view all',
+                        'pending' => 'Needs admin action',
+                        'verified' => 'Verified employers',
+                        'rejected' => 'Failed verification',
+                        'findings' => 'Checks to review',
+                        'active' => 'Currently in use',
+                        'pipeline' => 'Live version',
+                        _ => 'Available for deploy or rollback',
+                      }, style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            Text('Job reviews: ${data['pending_jobs'] ?? 'Unavailable'}'),
-            TextButton(
-              onPressed: () => context.go('/admin/reviews'),
-              child: const Text('Open review list'),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  Widget _pagination(int total) {
+    final pages = (total / _pageSize).ceil();
+    final current = pages == 0 ? 0 : _page.clamp(0, pages - 1);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Showing ${total == 0 ? 0 : current * _pageSize + 1} to ${(current * _pageSize + _pageSize).clamp(0, total)} of $total',
+          ),
+          SizedBox(
+            width: 150,
+            child: DropdownButtonFormField<int>(
+              initialValue: _pageSize,
+              decoration: const InputDecoration(labelText: 'Rows per page'),
+              items: [
+                for (final size in [5, 10, 20])
+                  DropdownMenuItem(value: size, child: Text('$size')),
+              ],
+              onChanged: (size) => setState(() {
+                _pageSize = size!;
+                _page = 0;
+              }),
             ),
-          ],
+          ),
+          OutlinedButton(
+            onPressed: current == 0
+                ? null
+                : () => setState(() => _page = current - 1),
+            child: const Text('Prev'),
+          ),
+          for (var page = 0; page < pages; page++)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: page == current
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+                foregroundColor: page == current ? Colors.white : null,
+              ),
+              onPressed: () => setState(() => _page = page),
+              child: Text('${page + 1}'),
+            ),
+          OutlinedButton(
+            onPressed: current + 1 >= pages
+                ? null
+                : () => setState(() => _page = current + 1),
+            child: const Text('Next'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<T> _pageRows<T>(List<T> rows) {
+    final pages = (rows.length / _pageSize).ceil();
+    final current = pages == 0 ? 0 : _page.clamp(0, pages - 1);
+    return rows.skip(current * _pageSize).take(_pageSize).toList();
+  }
+
+  Widget _recordTable(List<String> headings, List<DataRow> rows) => Card(
+    child: LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: DataTable(
+            horizontalMargin: 16,
+            columnSpacing: 16,
+            dataRowMinHeight: 48,
+            dataRowMaxHeight: double.infinity,
+            columns: [
+              for (final heading in headings) DataColumn(label: Text(heading)),
+            ],
+            rows: rows,
+          ),
         ),
       ),
-      _source('patrol', 'Last patrol check', (data) {
-        final pass = data['last_pass'];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Checked: ${displayDate(pass is Map ? pass['at'] : null)}'),
-            Text(
-              pass is Map && pass['findings'] is List
-                  ? 'Recorded findings: ${(pass['findings'] as List).length}'
-                  : 'Patrol findings unavailable.',
-            ),
-            const Text('Findings reset when the server restarts.'),
-          ],
+    ),
+  );
+
+  DataCell _dateCell(dynamic timestamp) =>
+      DataCell(Text(displayDate(timestamp), maxLines: 1, softWrap: false));
+
+  Widget _rowAction(String label, VoidCallback? action) => OutlinedButton(
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    ),
+    onPressed: action,
+    child: Text(label),
+  );
+
+  bool get _ownerPage => const {
+    'trace',
+    'reviews',
+    'bug-reports',
+    'monitoring',
+    'standing-rules',
+  }.contains(widget.page);
+
+  Widget _value(dynamic value) {
+    if (value is List) {
+      if (widget.page == 'users') return _users(value);
+      if (value.isEmpty && _ownerPage) {
+        final (title, message) = switch (widget.page) {
+          'trace' => (
+            'No preparation runs yet.',
+            'Refresh after a preparation run starts to see its recorded steps.',
+          ),
+          'bug-reports' => (
+            'No bug reports yet.',
+            'Refresh to check for newly submitted reports.',
+          ),
+          _ => (
+            'No standing rules yet.',
+            'Refresh to check whether any rules have been configured.',
+          ),
+        };
+        return JobEmptyState(title: title, message: message);
+      }
+      if (value.isEmpty) {
+        return const JobEmptyState(
+          title: 'Nothing to review.',
+          message: 'Records appear here when they are available.',
         );
-      }),
-      if (widget.page == 'overview') ...[
-        _source(
-          'trace',
-          'What was prepared?',
-          (data) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if ((data as List).isEmpty)
-                const Text(
-                  'No records in this view. Preparation elsewhere is not covered.',
-                ),
-              for (final row in data) ...[
-                Text(_sentence(row['kind'])),
-                statusChip(row['status']),
-                Text(
-                  'Recorded: ${displayDate(row['updated_at'] ?? row['started_at'])}',
-                ),
-                OutlinedButton(
-                  onPressed: _busy ? null : () => _trace(row),
-                  child: const Text('View recorded steps'),
-                ),
-                Text(
-                  row['receipt_marker'] == 'AI-assisted preparation'
-                      ? 'AI-assisted preparation'
-                      : 'Prepared automatically',
-                ),
-              ],
-              TextButton(
-                onPressed: () => context.go('/admin/trace'),
-                child: const Text('Open agent traces'),
-              ),
-            ],
-          ),
-        ),
-        _source(
-          'rules',
-          'What is allowed?',
-          (data) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Permissions require a current version check before each action.',
-              ),
-              if (_failedSources.contains('rules'))
-                const Text('Current permissions unavailable.')
-              else
-                for (final row in data as List)
-                  if (row['enabled'] == true && !_expired(row)) ...[
-                    Text(
-                      'Purpose: ${words(row['scope'])}; version ${row['version']}',
+      }
+      if (widget.page == 'standing-rules') return _rules(value);
+      if (widget.page == 'trace') {
+        return _traceTable(value.whereType<Map>().toList());
+      }
+      if (widget.page == 'bug-reports') {
+        return _bugTable(value.whereType<Map>().toList());
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, row) in value.whereType<Map>().indexed) ...[
+            if (index > 0) const SizedBox(height: Gaps.card),
+            switch (widget.page) {
+              'deletion-requests' => GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    CardHeader(
+                      title: '${row['full_name'] ?? 'Name unavailable'}',
+                      status: statusChip(row['account_status']),
                     ),
-                    Text(
-                      'Configured actions: ${(row['allowed_action_ids'] as List? ?? []).map(words).join(', ')}',
+                    KeyFactsGrid(
+                      facts: {
+                        'Requested': displayDate(row['deletion_requested_at']),
+                        'Disable after': displayDate(row['disable_after']),
+                      },
                     ),
-                    Text('Expiry: ${displayDate(row['expires_at'])}'),
                   ],
-              TextButton(
-                onPressed: () => context.go('/admin/standing-rules'),
-                child: const Text('Open standing rules'),
+                ),
               ),
-            ],
-          ),
-        ),
-        _source(
-          'models',
-          'Which model is live?',
-          (data) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Live version: ${data['deployed'] ?? 'Model unavailable'}'),
-              if (data['deployed'] == null)
-                const Text('Evaluation unavailable.')
-              else if (data['versions'] is List)
-                for (final version in data['versions'])
-                  if (version is Map && version['version'] == data['deployed'])
-                    _evaluation(version),
-              const Text(
-                'A registry entry does not establish model use in a run.',
-              ),
-              TextButton(
-                onPressed: () => context.go('/admin/models'),
-                child: const Text('Open models and datasets'),
-              ),
-            ],
-          ),
-        ),
-      ] else
-        _source('usage', 'Preparation usage', (data) {
-          final usage = data['ai_usage'];
-          if (usage is! Map || usage['available'] != true) {
-            return const Text('Usage unavailable');
-          }
-          return _facts({
-            'Period': usage['month'],
-            'Requests': usage['requests'],
-            'Errors': usage['errors'],
-            'Input tokens': usage['prompt_tokens'],
-            'Output tokens': usage['completion_tokens'],
-          });
-        }),
-    ],
+              _ => const Text('Records unavailable.'),
+            },
+          ],
+        ],
+      );
+    }
+    if (value is Map && widget.page == 'models') return _models(value);
+    return const Text('Records unavailable.');
+  }
+
+  Widget _copyReference(dynamic id) => AvailableAction(
+    label: 'Copy reference',
+    onPressed: id == null
+        ? null
+        : () async {
+            await Clipboard.setData(ClipboardData(text: '$id'));
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Reference copied.')),
+              );
+            }
+          },
   );
 
   @override
@@ -1344,31 +781,42 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       return const Text('You do not have access to this page.');
     }
     if (session.isPreview && widget.preview != null) return widget.preview!;
-    return Column(
+    final refreshed = _sourceTimes.values.fold<DateTime?>(
+      _refreshed,
+      (latest, time) => latest == null || time.isAfter(latest) ? time : latest,
+    );
+    final page = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PageHeader(
-          kicker: 'Admin',
-          trailing: Wrap(
-            spacing: 8,
-            children: [
-              if (widget.page == 'reviews')
-                OutlinedButton(
-                  onPressed: () => context.go('/admin/trace'),
-                  child: const Text('View agent traces'),
+          kicker:
+              _ownerPage ||
+                  ['companies', 'jobs', 'models'].contains(widget.page)
+              ? ''
+              : 'Admin',
+          trailing: ['companies', 'jobs', 'models'].contains(widget.page)
+              ? null
+              : Wrap(
+                  spacing: 8,
+                  children: [
+                    if (widget.page == 'reviews')
+                      OutlinedButton(
+                        onPressed: () => context.go('/admin/trace'),
+                        child: const Text('View agent traces'),
+                      ),
+                    AvailableAction(
+                      label: 'Refresh',
+                      onPressed: _busy ? null : _load,
+                    ),
+                  ],
                 ),
-              OutlinedButton(
-                onPressed: _busy ? null : _load,
-                child: const Text('Refresh or retry'),
-              ),
-            ],
-          ),
           title: switch (widget.page) {
             'companies' => 'Company verification',
             'jobs' => 'Job review',
             'trace' => 'Agent traces',
             'models' => 'AI models & datasets',
-            'overview' => 'Admin overview',
+            'overview' => 'Admin dashboard',
+            'users' => 'Users and roles',
             'monitoring' => 'Alerts & API usage',
             'standing-rules' => 'Standing rules',
             'bug-reports' => 'Bug reports',
@@ -1376,6 +824,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             _ =>
               '${widget.page[0].toUpperCase()}${widget.page.substring(1).replaceAll('-', ' ')}',
           },
+          refreshNote: _ownerPage && refreshed != null
+              ? 'Last successful refresh: ${displayDate(refreshed.toIso8601String())}'
+              : null,
           subtitle: switch (widget.page) {
             'companies' => "Check each company's details and proof before recruiters can post jobs.",
             'jobs' => 'Read job details and check findings before deciding whether to publish.',
@@ -1397,34 +848,51 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           },
         ),
         if (_busy) const LinearProgressIndicator(),
-        if (_error != null) Text('$_error Not refreshed.'),
-        if (_refreshed != null)
-          Text(
-            'Last successful refresh: ${displayDate(_refreshed!.toIso8601String())}',
+        if (_error != null)
+          JobEmptyState(
+            title: 'Not refreshed.',
+            message: _error!,
+            action: OutlinedButton(
+              onPressed: _busy ? null : _load,
+              child: const Text('Try again'),
+            ),
           ),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            for (final link in {
-              'overview': 'Admin overview',
-              'trace': 'Agent traces',
-              'standing-rules': 'Standing rules',
-              'models': 'Models & datasets',
-              'monitoring': 'Alerts & API usage',
-              'bug-reports': 'Bug reports',
-            }.entries)
-              if (link.key != widget.page)
-                TextButton(
-                  onPressed: () => context.go('/admin/${link.key}'),
-                  child: Text(link.value),
-                ),
-          ],
-        ),
-        if (widget.page == 'overview' || widget.page == 'monitoring')
-          _connected(),
-        if (widget.page == 'overview' && !ref.watch(sessionProvider).isPreview)
+        if (!_ownerPage &&
+            refreshed != null &&
+            !['companies', 'jobs', 'models'].contains(widget.page))
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: widget.page == 'reviews' ? 0 : Gaps.card,
+            ),
+            child: Text(
+              'Last successful refresh: ${displayDate(refreshed.toIso8601String())}',
+            ),
+          ),
+        if (widget.page == 'overview') ...[
+          if (_failedSources.contains('reviews'))
+            const Text('Not refreshed. Dashboard source unavailable.'),
+          AdminOverviewPage(
+            dashboard: (_sources['reviews'] ?? _data) as Map?,
+            models: _sources['models'] as Map?,
+            live: true,
+          ),
+          const SizedBox(height: Gaps.card),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              onPressed: () => context.go('/admin/reviews'),
+              child: const Text('Open review list'),
+            ),
+          ),
+          const SizedBox(height: Gaps.card),
+        ],
+        if (widget.page == 'overview') _connected(),
+        if (widget.page == 'monitoring') _monitoring(),
+        if (widget.page == 'overview' &&
+            !ref.watch(sessionProvider).isPreview) ...[
+          const SizedBox(height: Gaps.card),
           const HelperOversightCard(),
+        ],
         if (_data != null && !['overview', 'monitoring'].contains(widget.page))
           widget.page == 'reviews' && _data is Map
               ? _reviews(_data as Map)
@@ -1432,30 +900,81 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               ? _queue(_data as List)
               : _value(_data),
         if (_data is List && !['companies', 'jobs'].contains(widget.page))
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              TextButton(
+              AvailableAction(
+                label: 'Previous',
                 onPressed: _busy || _offset == 0
                     ? null
                     : () {
                         _offset -= 50;
-                        _load();
+                        _load(refreshUserTotals: false);
                       },
-                child: const Text('Previous'),
               ),
-              TextButton(
+              AvailableAction(
+                label: 'Next',
                 onPressed:
-                    _busy || (_data as List).length < 50 || _offset >= 10000
+                    _busy ||
+                        (_data as List).length < 50 ||
+                        (widget.page != 'users' && _offset >= 10000)
                     ? null
                     : () {
                         _offset += 50;
-                        _load();
+                        _load(refreshUserTotals: false);
                       },
-                child: const Text('Next'),
               ),
             ],
           ),
       ],
+    );
+    if (!['companies', 'jobs', 'models'].contains(widget.page)) return page;
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          displaySmall: theme.textTheme.displaySmall?.copyWith(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+          ),
+          titleLarge: theme.textTheme.titleLarge?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 15),
+        ),
+        cardTheme: theme.cardTheme.copyWith(
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: theme.dividerColor),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: theme.outlinedButtonTheme.style?.copyWith(
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            ),
+            textStyle: const WidgetStatePropertyAll(
+              TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        dataTableTheme: const DataTableThemeData(
+          headingRowColor: WidgetStatePropertyAll(StatusPalette.tableHeading),
+          headingTextStyle: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: StatusPalette.secondaryText,
+          ),
+        ),
+      ),
+      child: page,
     );
   }
 }

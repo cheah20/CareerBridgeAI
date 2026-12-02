@@ -87,29 +87,29 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   /// Light: paper white, navy text, green and amber. All text is 4.5:1 or more.
   static const paper = GlassTokens(
     brightness: Brightness.light,
-    text: Color(0xFF172033),
-    textSub: Color(0xFF4A5468),
-    textFaint: Color(0xFF656D7C),
-    shell: Color(0xFFFBFBF9),
-    shellEdge: Color(0xFFE3E4E0),
-    bar: Color(0xA8FBFBF9),
+    text: Color(0xFF111827),
+    textSub: Color(0xFF4B5563),
+    textFaint: Color(0xFF5F6B7A),
+    shell: Color(0xFFFFFFFF),
+    shellEdge: Color(0xFFE3E7EE),
+    bar: Color(0xA8FFFFFF),
     card: Color(0xFFFFFFFF),
-    cardEdge: Color(0xFFE3E4E0),
+    cardEdge: Color(0xFFE3E7EE),
     highlight: Color(0x00FFFFFF),
-    row: Color(0xFFF3F4F1),
-    selected: Color(0xFFECEEE9),
-    accent: Color(0xFF2F5BD3),
-    focusCard: Color(0xFF172033),
+    row: Color(0xFFF4F6F9),
+    selected: Color(0xFFE7EEFB),
+    accent: Color(0xFF2F6FDB),
+    focusCard: Color(0xFF111827),
     focusText: Color(0xFFF3F5F8),
     focusTextSub: Color(0xFFC5CBD6),
     focusGlow: Color(0xFF26355A),
-    ink: Color(0xFF172033),
+    ink: Color(0xFF2F6FDB),
     inkText: Color(0xFFFFFFFF),
-    success: Color(0xFF047C58),
-    successSoft: Color(0xFFE8F3ED),
-    warning: Color(0xFF9A5A0E),
-    danger: Color(0xFFB3261E),
-    sceneBase: Color(0xFFFBFBF9),
+    success: Color(0xFF04694B),
+    successSoft: Color(0xFFE6F4EE),
+    warning: Color(0xFF8A4B06),
+    danger: Color(0xFFA3231B),
+    sceneBase: Color(0xFFF4F6F9),
     sceneBlobs: [],
     sceneVeil: Color(0x00000000),
     blurSigma: 16,
@@ -205,4 +205,13 @@ class SceneBlob {
   /// Position and size as fractions of the screen (0 to 1, may go past the edges).
   final Rect bounds;
   final Color color;
+}
+
+extension SectionHeadingText on TextTheme {
+  TextStyle? get sectionHeading => titleLarge?.copyWith(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.15,
+    height: 1.5,
+  );
 }

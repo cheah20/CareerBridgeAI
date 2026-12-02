@@ -5,36 +5,62 @@ import 'glass.dart';
 
 /// Small context line, big title and one supporting sentence.
 class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.kicker, required this.title, this.subtitle, this.trailing});
+  const PageHeader({
+    super.key,
+    this.kicker = '',
+    required this.title,
+    this.subtitle,
+    this.refreshNote,
+    this.trailing,
+    this.contextStatus,
+  });
 
   final String kicker;
+  final Widget? contextStatus;
   final String title;
   final String? subtitle;
+  final String? refreshNote;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = GlassTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(kicker, style: TextStyle(fontSize: 15, color: t.textSub))),
-            ?trailing,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (kicker.isNotEmpty) ...[
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(kicker, style: TextStyle(fontSize: 14, color: t.textSub)),
+                ?contextStatus,
+              ],
+            ),
+            const SizedBox(height: 6),
           ],
-        ),
-        const SizedBox(height: 4),
-        Text(title, style: theme.textTheme.displaySmall?.copyWith(color: t.text)),
-        if (subtitle != null) ...[
-          const SizedBox(height: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Text(subtitle!, style: theme.textTheme.bodyMedium),
+          Row(
+            children: [
+              Expanded(child: Text(title, style: theme.textTheme.displaySmall)),
+              if (trailing != null) ...[const SizedBox(width: 24), trailing!],
+            ],
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 6),
+            Text(subtitle!, style: theme.textTheme.bodyMedium),
+          ],
+          if (refreshNote != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              refreshNote!,
+              style: TextStyle(fontSize: 14, color: t.textSub),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -61,7 +87,9 @@ class StatStrip extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final columns = constraints.maxWidth < 560 ? 2 : items.length;
+          final columns = constraints.maxWidth < 560 && items.length > 1
+              ? 2
+              : items.length;
           final width = constraints.maxWidth / columns;
           return Wrap(
             children: [
@@ -71,8 +99,12 @@ class StatStrip extends StatelessWidget {
                   // Thin dividers between columns and rows.
                   decoration: BoxDecoration(
                     border: Border(
-                      left: index % columns == 0 ? BorderSide.none : BorderSide(color: t.cardEdge),
-                      top: index < columns ? BorderSide.none : BorderSide(color: t.cardEdge),
+                      left: index % columns == 0
+                          ? BorderSide.none
+                          : BorderSide(color: t.cardEdge),
+                      top: index < columns
+                          ? BorderSide.none
+                          : BorderSide(color: t.cardEdge),
                     ),
                   ),
                   child: Padding(
@@ -80,7 +112,12 @@ class StatStrip extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(item.label, style: TextStyle(fontSize: 14, color: t.textSub), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          item.label,
+                          style: TextStyle(fontSize: 14, color: t.textSub),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 2),
                         Text(
                           item.value,
@@ -91,7 +128,14 @@ class StatStrip extends StatelessWidget {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                        Text(item.caption, style: theme.textTheme.bodySmall?.copyWith(color: t.textSub), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          item.caption,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: t.textSub,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
@@ -106,7 +150,14 @@ class StatStrip extends StatelessWidget {
 
 /// Title row of a card.
 class CardHeader extends StatelessWidget {
-  const CardHeader({super.key, required this.title, this.trailing});
+  const CardHeader({
+    super.key,
+    required this.title,
+    this.trailing,
+    this.status,
+  });
+
+  final Widget? status;
 
   final String title;
   final String? trailing;
@@ -114,12 +165,27 @@ class CardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
+    final heading = Text(
+      title,
+      style: Theme.of(context).textTheme.sectionHeading
+          ?.copyWith(color: t.text),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: t.text))),
-          if (trailing != null) Text(trailing!, style: TextStyle(fontSize: 12, color: t.textFaint)),
+          Expanded(
+            child: status == null
+                ? heading
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [heading, status!],
+                  ),
+          ),
+          if (trailing != null)
+            Text(trailing!, style: TextStyle(fontSize: 12, color: t.textFaint)),
         ],
       ),
     );
@@ -128,7 +194,12 @@ class CardHeader extends StatelessWidget {
 
 /// Placeholder for a feature that a later phase will build.
 class ComingSoonPage extends StatelessWidget {
-  const ComingSoonPage({super.key, required this.title, required this.description, required this.phase});
+  const ComingSoonPage({
+    super.key,
+    required this.title,
+    required this.description,
+    required this.phase,
+  });
 
   final String title;
   final String description;
@@ -140,8 +211,11 @@ class ComingSoonPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PageHeader(kicker: 'Coming in $phase', title: title, subtitle: description),
-        const SizedBox(height: 20),
+        PageHeader(
+          kicker: 'Coming in $phase',
+          title: title,
+          subtitle: description,
+        ),
         GlassCard(
           child: Row(
             children: [

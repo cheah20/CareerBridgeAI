@@ -1,5 +1,7 @@
 import 'dart:ui' as ui;
 
+import '../../app/theme/status_palette.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
@@ -12,8 +14,12 @@ class SceneBackground extends StatefulWidget {
   State<SceneBackground> createState() => _SceneBackgroundState();
 }
 
-class _SceneBackgroundState extends State<SceneBackground> with SingleTickerProviderStateMixin {
-  late final AnimationController _drift = AnimationController(vsync: this, duration: const Duration(seconds: 20));
+class _SceneBackgroundState extends State<SceneBackground>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _drift = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 20),
+  );
 
   @override
   void didChangeDependencies() {
@@ -35,7 +41,9 @@ class _SceneBackgroundState extends State<SceneBackground> with SingleTickerProv
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     if (t.sceneBlobs.isEmpty) return ColoredBox(color: t.sceneBase);
-    final scene = RepaintBoundary(child: CustomPaint(painter: _ScenePainter(t.sceneBase, t.sceneBlobs)));
+    final scene = RepaintBoundary(
+      child: CustomPaint(painter: _ScenePainter(t.sceneBase, t.sceneBlobs)),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -78,23 +86,35 @@ class _ScenePainter extends CustomPainter {
       canvas.translate(rect.center.dx, rect.center.dy);
       canvas.scale(rect.width / 2, rect.height / 2);
       final paint = Paint()
-        ..shader = ui.Gradient.radial(Offset.zero, 1, [
-          blob.color,
-          blob.color.withValues(alpha: blob.color.a * 0.55),
-          blob.color.withValues(alpha: 0),
-        ], [0, 0.45, 1]);
+        ..shader = ui.Gradient.radial(
+          Offset.zero,
+          1,
+          [
+            blob.color,
+            blob.color.withValues(alpha: blob.color.a * 0.55),
+            blob.color.withValues(alpha: 0),
+          ],
+          [0, 0.45, 1],
+        );
       canvas.drawCircle(Offset.zero, 1, paint);
       canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_ScenePainter old) => old.base != base || old.blobs != blobs;
+  bool shouldRepaint(_ScenePainter old) =>
+      old.base != base || old.blobs != blobs;
 }
 
 /// Frosted bar: whatever scrolls under it shows through, blurred.
 class GlassBar extends StatelessWidget {
-  const GlassBar({super.key, required this.child, this.border = const Border(), this.radius = 0, this.color});
+  const GlassBar({
+    super.key,
+    required this.child,
+    this.border = const Border(),
+    this.radius = 0,
+    this.color,
+  });
 
   final Widget child;
   final BoxBorder border;
@@ -111,7 +131,11 @@ class GlassBar extends StatelessWidget {
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: t.blurSigma, sigmaY: t.blurSigma),
         child: DecoratedBox(
-          decoration: BoxDecoration(color: color ?? t.bar, border: border, borderRadius: radius > 0 ? BorderRadius.circular(radius) : null),
+          decoration: BoxDecoration(
+            color: color ?? t.bar,
+            border: border,
+            borderRadius: radius > 0 ? BorderRadius.circular(radius) : null,
+          ),
           child: child,
         ),
       ),
@@ -128,12 +152,20 @@ class PhotoBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Color(0xFF1C2238)),
+        const ColoredBox(color: StatusPalette.photoBackground),
         ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3, tileMode: TileMode.clamp),
-          child: const Image(image: AssetImage('web/background/kl-skyline.jpg'), fit: BoxFit.cover, alignment: Alignment(-0.2, 0)),
+          imageFilter: ui.ImageFilter.blur(
+            sigmaX: 3,
+            sigmaY: 3,
+            tileMode: TileMode.clamp,
+          ),
+          child: const Image(
+            image: AssetImage('web/background/kl-skyline.jpg'),
+            fit: BoxFit.cover,
+            alignment: Alignment(-0.2, 0),
+          ),
         ),
-        const ColoredBox(color: Color(0x47101528)),
+        const ColoredBox(color: StatusPalette.photoVeil),
       ],
     );
   }
@@ -146,9 +178,11 @@ class GlassCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(20),
     this.selected = false,
+    this.radius = 16,
   });
 
   final Widget child;
+  final double radius;
   final EdgeInsetsGeometry padding;
 
   /// Brighter "lifted" glass for the selected item.
@@ -161,7 +195,7 @@ class GlassCard extends StatelessWidget {
       color: selected ? t.selected : t.card,
       edge: selected ? t.text.withValues(alpha: 0.25) : t.cardEdge,
       highlight: t.highlight,
-      radius: 12,
+      radius: radius,
       padding: padding,
       child: child,
     );
@@ -199,7 +233,10 @@ class _GlassSurface extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [highlight.withValues(alpha: highlight.a * 0.35), highlight.withValues(alpha: 0)],
+            colors: [
+              highlight.withValues(alpha: highlight.a * 0.35),
+              highlight.withValues(alpha: 0),
+            ],
             stops: const [0, 0.08],
           ),
         ),
@@ -230,31 +267,9 @@ class FocusCard extends StatelessWidget {
         ),
       ),
       padding: const EdgeInsets.all(20),
-      child: DefaultTextStyle.merge(style: TextStyle(color: t.focusText), child: child),
-    );
-  }
-}
-
-/// Small pill label, e.g. "Sample data" or a status.
-class GlassChip extends StatelessWidget {
-  const GlassChip({super.key, required this.label, this.color});
-
-  final String label;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: t.row,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: t.cardEdge),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color ?? t.textSub),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: t.focusText),
+        child: child,
       ),
     );
   }

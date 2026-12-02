@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
+import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_overview_page.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
@@ -162,7 +163,7 @@ Future<void> showPage(
   FakeSeekerApi api,
   Widget page,
 ) async {
-  tester.view.physicalSize = const Size(1200, 1600);
+  tester.view.physicalSize = const Size(1280, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -172,8 +173,15 @@ Future<void> showPage(
         sessionProvider.overrideWith(GuestSession.new),
       ],
       child: MaterialApp(
-        theme: ThemeData(extensions: const [GlassTokens.paper]),
-        home: Scaffold(body: SingleChildScrollView(child: page)),
+        theme: buildAppTheme(GlassTokens.paper),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(272, 28, 40, 48),
+              child: page,
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -181,12 +189,30 @@ Future<void> showPage(
 }
 
 void main() {
+  for (final (title, page) in <(String, Widget)>[
+    ('Welcome back', const SeekerOverviewPage()),
+    ('Resume profile', const ResumeProfilePage()),
+    ('Your Learning Roadmap', const MissionPage()),
+    ('Interview Practice Questions', const MissionPage(interview: true)),
+  ]) {
+    testWidgets('$title fits beside the sidebar at 1280 pixels', (
+      tester,
+    ) async {
+      final api = FakeSeekerApi();
+      await showPage(tester, api, page);
+      expect(find.text(title), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(api.writes, isEmpty);
+    });
+  }
+
   testWidgets('overview counts come from saved records', (tester) async {
     final api = FakeSeekerApi();
     await showPage(tester, api, const SeekerOverviewPage());
     expect(find.text('Saved resumes: 1'), findsOneWidget);
-    expect(find.text('Latest analysis score: 73'), findsOneWidget);
-    expect(find.text('Applications: 1'), findsOneWidget);
+    expect(find.text('Latest analysis'), findsOneWidget);
+    expect(find.text('73'), findsOneWidget);
+    expect(find.text('Applications'), findsOneWidget);
     expect(find.text('Data analyst'), findsOneWidget);
     expect(find.text('Upload a resume'), findsOneWidget);
     expect(api.writes, isEmpty);
@@ -197,15 +223,16 @@ void main() {
   testWidgets('home shows honest empty and error states', (tester) async {
     final api = FakeSeekerApi()..empty = true;
     await showPage(tester, api, const SeekerOverviewPage());
-    expect(find.text('Applications: 0'), findsOneWidget);
-    expect(find.textContaining('No analysis yet.'), findsOneWidget);
+    expect(find.text('Applications'), findsOneWidget);
+    expect(find.text('0'), findsWidgets);
+    expect(find.text('Not analysed yet'), findsOneWidget);
     expect(find.textContaining('No recommendations yet.'), findsOneWidget);
     expect(find.text('Data analyst'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     api.fail = true;
     await showPage(tester, api, const SeekerOverviewPage());
     expect(find.textContaining('Please try again.'), findsWidgets);
-    expect(find.text('Applications: 0'), findsNothing);
+    expect(find.text('Applications'), findsNothing);
     expect(api.writes, isEmpty);
   });
 
@@ -244,7 +271,10 @@ void main() {
         find.text('These skills are not claimed as experience: Python'),
         findsOneWidget,
       );
-      expect(find.textContaining('Your profile or the job changed'), findsOneWidget);
+      expect(
+        find.textContaining('Your profile or the job changed'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Nothing is sent or applied'), findsOneWidget);
       expect(api.writes, isEmpty);
       await tester.ensureVisible(find.text('Dismiss'));
@@ -312,10 +342,14 @@ void main() {
     final api = FakeSeekerApi();
     await showPage(tester, api, const MissionPage());
     expect(find.text('Build a query'), findsOneWidget);
-    await tester.tap(find.text('Mark done'));
+    await tester.ensureVisible(find.text('Build a query'));
+    await tester.tap(find.text('Build a query'));
     await tester.pumpAndSettle();
     expect(api.writes.single['path'], '/missions/mission/steps/1/done');
-    expect(find.text('Done'), findsOneWidget);
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
   });
 
   testWidgets('practice displays questions and records practice', (

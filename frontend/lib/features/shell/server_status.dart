@@ -5,8 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/config.dart';
-import '../../app/theme/glass_tokens.dart';
-import '../../core/widgets/glass.dart';
+import '../../core/widgets/redesign_parts.dart';
 import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 
@@ -22,10 +21,13 @@ abstract class HomeApi {
   Future<HomeInfo> fetchHome(String accessToken, UserRole role);
 }
 
-final homeApiProvider = Provider<HomeApi>((ref) => HttpHomeApi(AppConfig.apiBaseUrl));
+final homeApiProvider = Provider<HomeApi>(
+  (ref) => HttpHomeApi(AppConfig.apiBaseUrl),
+);
 
 class HttpHomeApi implements HomeApi {
-  HttpHomeApi(this._baseUrl, {http.Client? client}) : _client = client ?? http.Client();
+  HttpHomeApi(this._baseUrl, {http.Client? client})
+    : _client = client ?? http.Client();
 
   final String _baseUrl;
   final http.Client _client;
@@ -35,7 +37,10 @@ class HttpHomeApi implements HomeApi {
     final http.Response response;
     try {
       response = await _client
-          .get(Uri.parse('$_baseUrl/${role.pathSegment}/home'), headers: {'Authorization': 'Bearer $accessToken'})
+          .get(
+            Uri.parse('$_baseUrl/${role.pathSegment}/home'),
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
           .timeout(const Duration(seconds: 15));
     } catch (_) {
       throw const AuthFailure('Cannot reach the CareerBridge server.');
@@ -43,7 +48,9 @@ class HttpHomeApi implements HomeApi {
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
       final error = body['error'] as Map<String, dynamic>?;
-      throw AuthFailure(error?['message'] as String? ?? 'The server refused this request.');
+      throw AuthFailure(
+        error?['message'] as String? ?? 'The server refused this request.',
+      );
     }
     return HomeInfo(role: body['role'] as String, area: body['area'] as String);
   }
@@ -62,24 +69,29 @@ final serverCheckProvider = FutureProvider.autoDispose<HomeInfo?>((ref) async {
 
 /// Small header chip: is this role's area connected to the backend?
 class ServerStatusChip extends ConsumerWidget {
-  const ServerStatusChip({super.key});
+  const ServerStatusChip({super.key, this.showConnected = true});
+
+  final bool showConnected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = GlassTokens.of(context);
     final session = ref.watch(sessionProvider);
-    if (!session.isLoggedIn || session.isPreview) return const SizedBox.shrink(); // nothing to check
-    final chip = ref.watch(serverCheckProvider).when(
-          data: (info) => info == null
+    if (!session.isLoggedIn || session.isPreview) {
+      return const SizedBox.shrink();
+    } // nothing to check
+    final chip = ref
+        .watch(serverCheckProvider)
+        .when(
+          data: (info) => info == null || !showConnected
               ? const SizedBox.shrink() // guest or developer preview: nothing to check
-              : GlassChip(label: 'Server connected', color: t.success),
-          loading: () => const GlassChip(label: 'Checking server…'),
+              : const StatusChip(label: 'Server connected'),
+          loading: () => const StatusChip(label: 'Checking server…'),
           error: (error, _) => Tooltip(
             message: '$error Tap to try again.',
             child: InkWell(
               borderRadius: BorderRadius.circular(999),
               onTap: () => ref.invalidate(serverCheckProvider),
-              child: GlassChip(label: 'Server offline, retry', color: t.danger),
+              child: const StatusChip(label: 'Server offline, retry'),
             ),
           ),
         );

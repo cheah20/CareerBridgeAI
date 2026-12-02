@@ -1,15 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
-import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/jobs/applications_page.dart';
 import 'package:careerbridge_ai/features/jobs/job_browse_page.dart';
+import 'package:careerbridge_ai/features/jobs/job_detail_page.dart';
+import 'package:careerbridge_ai/features/jobs/talent_pool_page.dart';
+import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:careerbridge_ai/features/jobs/jobs_api.dart';
 import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/features/jobs/recruiter_workspace.dart';
+import 'package:careerbridge_ai/features/recruiter/job_form_page.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,7 +55,7 @@ Map<String, dynamic> job({String status = 'published'}) => {
   'education_requirement': null,
   'industry': null,
   'vacancy_count': 1,
-  'application_deadline': '2026-12-15',
+  'application_deadline': '2090-12-15',
   'status': status,
 };
 Map<String, dynamic> application({String status = 'applied'}) => {
@@ -84,6 +89,8 @@ class ContractServer {
   String? rejectionReason;
   String jobStatus = 'draft';
   int resumes = 1;
+  bool appliesWithNote = false;
+  double coverage = .5;
   bool autoReports = false;
   bool emailConfigured = true;
   bool emailed = false;
@@ -126,9 +133,45 @@ class ContractServer {
           },
       ];
     } else if (path == '/jobs' || path == '/seeker/jobs/recommended') {
-      value = empty ? [] : [job()];
+      expectSync(request.url.queryParameters['limit'], '100');
+      expectSync(request.url.queryParameters['offset'], '0');
+      value = empty || request.url.queryParameters['location'] == 'Penang'
+          ? []
+          : [path == '/jobs' ? job() : seekerJob()];
     } else if (path == '/jobs/$jobId') {
       value = job();
+    } else if (path == '/seeker/jobs/$jobId') {
+      value = seekerJob();
+    } else if (path == '/recruiter/talent-pool') {
+      expectSync(method, 'POST');
+      final body = jsonDecode(request.body) as Map;
+      expectSync(body['experience_level'], 'junior');
+      expectSync(body['location'], 'Singapore');
+      final skills = body['skills'] as List;
+      expectSync(skills, anyOf(isEmpty, equals(['Dart'])));
+      value = {
+        'pool': {'count': 20, 'hidden': false},
+        'matching': {
+          'count': skills.isEmpty ? 6 : null,
+          'hidden': skills.isNotEmpty,
+        },
+        'per_requirement': [
+          if (skills.isNotEmpty)
+            {'kind': 'skill', 'value': 'Dart', 'count': 8, 'hidden': false},
+          {
+            'kind': 'experience',
+            'value': 'junior',
+            'count': null,
+            'hidden': true,
+          },
+          {
+            'kind': 'location',
+            'value': 'Singapore',
+            'count': 0,
+            'hidden': false,
+          },
+        ],
+      };
     } else if (path == '/seeker/resumes') {
       value = [
         if (resumes > 0) {'id': resumeId, 'file_name': 'Sample resume'},
@@ -143,6 +186,7 @@ class ContractServer {
         expectSync(jsonDecode(request.body), {
           'job_id': jobId,
           'resume_id': resumeId,
+          if (appliesWithNote) 'note': 'I built a small Flutter app.',
         });
       }
       value = method == 'POST'
@@ -237,6 +281,11 @@ class ContractServer {
           {'skill': 'Dart', 'evidence_level': 'missing', 'proof': null},
         ],
       };
+    } else if (path == '/recruiter/applications/$applicationId/history') {
+      expectSync(request.method, 'GET');
+      value = [
+        {'id': 1, 'to_status': 'applied', 'changed_at': '2026-11-09T10:00:00Z'},
+      ];
     } else if (path == '/recruiter/applications/$applicationId/status') {
       final body = jsonDecode(request.body) as Map;
       status = body['status'] as String;
@@ -320,6 +369,14 @@ class ContractServer {
     );
   }
 
+  Map<String, dynamic> seekerJob() => {
+    ...job(),
+    'coverage': coverage,
+    'required_skills': ['Dart', 'SQL'],
+    'matched_skills': ['Dart'],
+    'missing_skills': ['SQL'],
+  };
+
   Iterable<http.Request> get writes => seen.where((r) => r.method != 'GET');
 }
 
@@ -329,9 +386,12 @@ Future<ProviderContainer> pumpPage(
   ContractServer server, {
   bool company = true,
   double textScale = 1,
+  bool desktopLayout = false,
+  Size? viewport,
   UserRole role = UserRole.recruiter,
 }) async {
-  tester.view.physicalSize = const Size(1400, 1800);
+  tester.view.physicalSize =
+      viewport ?? Size(desktopLayout ? 1280 : 1400, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final client = MockClient(server.respond);
@@ -358,7 +418,16 @@ Future<ProviderContainer> pumpPage(
               .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        home: Scaffold(body: SingleChildScrollView(child: page)),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: desktopLayout
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(272, 28, 40, 48),
+                    child: page,
+                  )
+                : page,
+          ),
+        ),
       ),
     ),
   );
@@ -387,7 +456,120 @@ Widget recruiter(String page) => RecruiterWorkspace(
   preview: const Text('Preview sample'),
 );
 
+Future<void> choose(WidgetTester tester, Finder menu, String option) async {
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  for (final page in [
+    'home',
+    'jobs',
+    'new',
+    'edit',
+    'interviews',
+    'applicants',
+    'detail',
+    'company',
+  ]) {
+    testWidgets('$page fits the content beside the sidebar at 1280 pixels', (
+      tester,
+    ) async {
+      final server = ContractServer();
+      await pumpPage(tester, recruiter(page), server, desktopLayout: true);
+      if (page == 'jobs') {
+        await press(tester, 'Post a job');
+        expect(
+          find.widgetWithText(FilledButton, 'Save changes'),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+      expect(server.writes, isEmpty);
+      expect(find.text('Preview sample'), findsNothing);
+    });
+  }
+
+  testWidgets(
+    'job details open from the list and return to it at 1366 pixels',
+    (tester) async {
+      tester.view.physicalSize = const Size(1366, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final server = ContractServer();
+      final client = MockClient(server.respond);
+      addTearDown(client.close);
+      final container = ProviderContainer(
+        overrides: [
+          sessionProvider.overrideWith(() => SignedSession(UserRole.jobSeeker)),
+          jobsApiProvider.overrideWithValue(
+            JobsApi(SeekerApi(client, () => UniqueKey().toString())),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final router = container.read(routerProvider);
+      router.go('/seeker/jobs');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: buildAppTheme(GlassTokens.paper),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await press(tester, 'View Detail');
+      expect(router.state.uri.path, '/seeker/jobs/$jobId');
+      expect(find.text('Skill Fit Breakdown'), findsOneWidget);
+      // already on screen; scrolling it to the top would hide it under the app bar
+      await tester.tap(find.text('← Back to Job List'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/seeker/jobs');
+      expect(find.text('Recommended Open Jobs'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('job details fit at 1280 pixels', (tester) async {
+    await pumpPage(
+      tester,
+      const JobDetailPage(jobId: jobId),
+      ContractServer(),
+      role: UserRole.jobSeeker,
+      desktopLayout: true,
+    );
+    expect(find.text('✓ Matching Skills (1)'), findsOneWidget);
+    expect(find.text('✕ Missing Skills (1)'), findsOneWidget);
+    expect(find.text('Dart'), findsOneWidget);
+    expect(find.text('SQL'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('applications and application details fit at 1280 pixels', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      const ApplicationsPage(),
+      ContractServer(),
+      role: UserRole.jobSeeker,
+      desktopLayout: true,
+    );
+    await tester.tap(find.text('Sample engineer').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Status history'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final role in [UserRole.jobSeeker, UserRole.recruiter]) {
     testWidgets('$role desktop page supports enlarged text', (tester) async {
       final server = ContractServer()..status = 'interview';
@@ -403,12 +585,11 @@ void main() {
       expect(tester.takeException(), isNull);
       if (role == UserRole.recruiter) {
         expect(
-          find.widgetWithText(OutlinedButton, 'View evidence'),
+          find.widgetWithText(FilledButton, 'Open application'),
           findsWidgets,
         );
         expect(find.text('Interview'), findsWidgets);
-        expect(find.text('Applicant pages'), findsOneWidget);
-        expect(find.text('Job pages'), findsOneWidget);
+        expect(find.textContaining('Showing 1–2 of 2'), findsOneWidget);
       }
       expect(server.writes, isEmpty);
     });
@@ -460,21 +641,22 @@ void main() {
       await pumpPage(tester, const ApplicationsPage(), server);
       await tester.tap(find.text('Sample engineer'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Interview mode:'), findsNothing);
+      expect(find.text('Interview mode'), findsNothing);
       expect(find.textContaining('Interview: Not recorded'), findsNothing);
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
       expect(
         find.widgetWithText(OutlinedButton, 'Withdraw application'),
         findsOneWidget,
       );
-      expect(find.widgetWithText(OutlinedButton, 'Answer'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Answer'), findsOneWidget);
       expect(find.textContaining('applied ·'), findsNothing);
-      expect(find.widgetWithText(GlassChip, 'Applied'), findsNWidgets(2));
+      expect(find.widgetWithText(StatusChip, 'Applied'), findsNWidgets(2));
       await press(tester, 'Back to applications');
       server.status = 'interview';
       await tester.tap(find.text('Sample engineer'));
       await tester.pumpAndSettle();
-      expect(find.text('Interview mode: video'), findsOneWidget);
+      expect(find.text('Interview mode'), findsOneWidget);
+      expect(find.text('Video'), findsOneWidget);
     },
   );
 
@@ -547,32 +729,90 @@ void main() {
     expect(server.writes, isEmpty);
   });
 
+  for (final page in ['applicants', 'interviews']) {
+    testWidgets(
+      '$page table fits beside the applicant preview at 1366 pixels',
+      (tester) async {
+        final server = ContractServer();
+        if (page == 'interviews') server.status = 'interview';
+        await pumpPage(
+          tester,
+          recruiter(page),
+          server,
+          desktopLayout: true,
+          viewport: const Size(1366, 900),
+        );
+        final viewport = find.ancestor(
+          of: find.byType(DataTable),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is SingleChildScrollView &&
+                widget.scrollDirection == Axis.horizontal,
+          ),
+        );
+        final bounds = tester.getRect(viewport);
+        final table = find.byType(DataTable);
+        final columns = tester.widget<DataTable>(table).columns;
+        final expectedHeadings = [
+          'Applicant',
+          'Applied',
+          'Stage',
+          if (page == 'applicants') 'Skill evidence' else 'Interview date',
+        ];
+        expect(
+          columns.map((column) => (column.label as Text).data),
+          expectedHeadings,
+        );
+        for (final text in [
+          for (final column in columns) find.byWidget(column.label),
+          find.descendant(
+            of: table,
+            matching: find.text(
+              page == 'applicants'
+                  ? '1 of 1 skills shown'
+                  : displayDate('2026-12-01T09:00:00Z'),
+            ),
+          ),
+        ]) {
+          expect(text, findsOneWidget);
+          final rect = tester.getRect(text);
+          expect(rect.left, greaterThanOrEqualTo(bounds.left));
+          expect(rect.right, lessThanOrEqualTo(bounds.right));
+          expect(rect.bottom, lessThanOrEqualTo(900));
+        }
+        expect(tester.getRect(table).right, lessThanOrEqualTo(bounds.right));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('interviews load company applicants with interview status only', (
     tester,
   ) async {
     final server = ContractServer()..status = 'interview';
     await pumpPage(tester, recruiter('interviews'), server);
     expect(find.text('Interviews'), findsOneWidget);
-    expect(
-      find.text('Interview at: ${displayDate('2026-12-01T09:00:00Z')}'),
-      findsOneWidget,
-    );
-    expect(find.text('Synthetic Rowan'), findsOneWidget);
+    expect(find.text('Interview date'), findsOneWidget);
+    expect(find.text(displayDate('2026-12-01T09:00:00Z')), findsWidgets);
+    expect(find.text('Synthetic Rowan'), findsWidgets);
     final reads = server.seen.where(
       (r) => r.url.path == '/recruiter/jobs/$jobId/applicants',
     );
     expect(reads, hasLength(1));
-    expect(reads.single.url.queryParameters['status'], 'interview');
+    expect(reads.single.url.queryParameters['status'], isNull);
+    expect(find.text('Interview 2'), findsOneWidget);
+    expect(find.text('Applied 0'), findsOneWidget);
     expect(reads.single.url.queryParameters['company_id'], companyId);
     expect(server.writes, isEmpty);
     expect(find.text('Preview sample'), findsNothing);
   });
 
   testWidgets('one membership opens without typing an ID', (tester) async {
-    final server = ContractServer();
+    // the interviews page lists interview-stage applicants only
+    final server = ContractServer()..status = 'interview';
     await pumpPage(tester, recruiter('interviews'), server, company: false);
     expect(find.text('Company ID'), findsNothing);
-    expect(find.text('Synthetic Rowan'), findsOneWidget);
+    expect(find.text('Synthetic Rowan'), findsWidgets);
     expect(server.seen.first.url.path, '/recruiter/companies');
     expect(find.text('Preview sample'), findsNothing);
   });
@@ -583,7 +823,7 @@ void main() {
     ) async {
       final server = ContractServer()..status = 'interview';
       await pumpPage(tester, recruiter('interviews'), server);
-      expect(find.text('Synthetic Rowan'), findsOneWidget);
+      expect(find.text('Synthetic Rowan'), findsWidgets);
       server.failPath = '/recruiter/jobs/$jobId/applicants';
       server.failCode = code;
       // a fresh page reloads through the refused path
@@ -601,15 +841,17 @@ void main() {
   ) async {
     final server = ContractServer();
     await pumpPage(tester, recruiter('manage'), server);
-    await press(tester, 'Set rejected');
+    await press(tester, 'Reject…');
     expect(server.writes, isEmpty);
-    await tester.tap(find.text('skills').last);
+    await tester.tap(find.widgetWithText(SimpleDialogOption, 'Skills'));
     await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
     await press(tester, 'Cancel');
     expect(server.writes, isEmpty);
-    await press(tester, 'Set rejected');
-    await tester.tap(find.text('skills').last);
+    await press(tester, 'Reject…');
+    await tester.tap(find.widgetWithText(SimpleDialogOption, 'Skills'));
     await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
     await press(tester, 'Confirm');
     expect(server.writes.single.method, 'PUT');
     expect(server.rejectionReason, 'skills');
@@ -637,87 +879,161 @@ void main() {
   });
 
   testWidgets(
-    'public listings use published API without credentials and show details',
+    'public listings and detail use the public API without credentials',
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, const JobBrowsePage(public: true), server);
       expect(find.text('Sample engineer'), findsOneWidget);
+      expect(find.text('View Detail'), findsOneWidget);
+      expect(find.textContaining('skills covered'), findsNothing);
       expect(server.seen.single.headers.containsKey('Authorization'), isFalse);
-      await tester.tap(find.text('Sample engineer'));
-      await tester.pumpAndSettle();
-      expect(find.text('Log in to apply'), findsOneWidget);
+      await pumpPage(
+        tester,
+        const JobDetailPage(jobId: jobId, public: true),
+        server,
+      );
+      expect(find.text('Sign in to apply'), findsOneWidget);
       expect(find.textContaining('Build accessible tools.'), findsOneWidget);
+      expect(server.seen.last.url.path, '/jobs/$jobId');
+      expect(server.seen.last.headers.containsKey('Authorization'), isFalse);
       expect(server.writes, isEmpty);
-      expect(find.textContaining('coverage'), findsNothing);
     },
   );
+
+  testWidgets('job filters apply on the server and reset an empty result', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      const JobBrowsePage(),
+      server,
+      role: UserRole.jobSeeker,
+    );
+    expect(server.seen.single.url.path, '/seeker/jobs/recommended');
+    await choose(
+      tester,
+      find.byType(DropdownButtonFormField<String>).first,
+      'Penang',
+    );
+    expect(server.seen, hasLength(1));
+    await press(tester, 'Apply Filters');
+    expect(server.seen.last.url.queryParameters['location'], 'Penang');
+    expect(find.text('No open jobs match these filters'), findsOneWidget);
+    await tester.tap(find.text('Reset All').last);
+    await tester.pumpAndSettle();
+    expect(server.seen.last.url.queryParameters, isNot(contains('location')));
+    expect(find.text('Showing 1 open job'), findsOneWidget);
+  });
+
+  for (final (coverage, label) in [
+    (0.8, 'Strong Fit'),
+    (.79, 'Partial Fit'),
+    (.5, 'Partial Fit'),
+    (.49, 'Low Fit'),
+  ]) {
+    testWidgets('coverage $coverage uses $label and profile wording', (
+      tester,
+    ) async {
+      final server = ContractServer()..coverage = coverage;
+      await pumpPage(tester, const JobBrowsePage(), server);
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('1 of 2 skills covered'), findsOneWidget);
+      expect(find.textContaining('AI Match'), findsNothing);
+    });
+  }
+
+  testWidgets('seeker applies only after choosing a resume and confirming', (
+    tester,
+  ) async {
+    final server = ContractServer()..appliesWithNote = true;
+    await pumpPage(
+      tester,
+      const JobDetailPage(jobId: jobId),
+      server,
+      role: UserRole.jobSeeker,
+    );
+    await press(tester, 'Apply Now');
+    final confirm = find.widgetWithText(
+      OutlinedButton,
+      'Confirm & Submit Application',
+    );
+    expect(tester.widget<OutlinedButton>(confirm).onPressed, isNull);
+    expect(find.text('Not ready'), findsNothing);
+    await choose(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Sample resume',
+    );
+    await press(tester, 'Cancel');
+    expect(server.writes, isEmpty);
+    await press(tester, 'Apply Now');
+    await choose(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Sample resume',
+    );
+    await tester.enterText(
+      find.byType(TextField),
+      'I built a small Flutter app.',
+    );
+    await press(tester, 'Confirm & Submit Application');
+    expect(server.writes.single.url.path, '/seeker/applications');
+    expect(find.text('Applied'), findsNWidgets(2));
+  });
+
+  testWidgets('missing completed resumes disable applying', (tester) async {
+    final server = ContractServer()..resumes = 0;
+    await pumpPage(tester, const JobDetailPage(jobId: jobId), server);
+    await press(tester, 'Apply Now');
+    expect(
+      find.text('Upload a completed resume before applying.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Confirm & Submit Application'),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(server.writes, isEmpty);
+  });
+
   testWidgets(
-    'seeker searches and applies only after resume choice and explicit confirmation',
+    'talent pool shows aggregate counts and debounces requirement changes',
     (tester) async {
       final server = ContractServer();
-      await pumpPage(tester, const JobBrowsePage(), server);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Search job titles'),
-        'engineer',
-      );
-      await press(tester, 'Search');
-      expect(server.seen.last.url.queryParameters['search'], 'engineer');
-      await tester.tap(find.text('Sample engineer'));
+      await pumpPage(tester, const TalentPoolPage(initialJob: jobId), server);
+      expect(find.text('Talent Pool Simulator'), findsOneWidget);
+      expect(find.text('20'), findsOneWidget);
+      expect(find.text('Fewer than 5'), findsWidgets);
+      expect(find.text('0 profiles'), findsOneWidget);
+      expect(find.text('Sample data'), findsNothing);
+      expect(server.writes, hasLength(1));
+      expect(jsonDecode(server.writes.single.body)['skills'], ['Dart']);
+      final dartToggle = find.widgetWithText(InkWell, 'Skill: Dart');
+      await tester.ensureVisible(dartToggle);
+      await tester.tap(dartToggle);
+      await tester.pump(const Duration(milliseconds: 249));
+      expect(server.writes, hasLength(1));
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pumpAndSettle();
+      expect(server.writes, hasLength(2));
+      expect(jsonDecode(server.writes.last.body)['skills'], isEmpty);
+      expect(find.text('6'), findsOneWidget);
+      final item = navItemsFor(UserRole.recruiter)
+          .singleWhere((item) => item.path == '/recruiter/talent-pool');
+      expect((item.label, item.group), ('Talent pool', 'Hiring'));
       expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Apply with this resume'),
-            )
-            .onPressed,
-        isNull,
+        navItemsFor(UserRole.jobSeeker)
+            .any((item) => item.path == '/recruiter/talent-pool'),
+        isFalse,
       );
-      expect(find.text('Not ready'), findsNothing);
-      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sample resume').last);
-      await tester.pumpAndSettle();
-      await press(tester, 'Apply with this resume');
-      expect(server.writes, isEmpty);
-      await press(tester, 'Cancel');
-      expect(server.writes, isEmpty);
-      await tester.tap(find.text('Sample engineer'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Sample resume').last);
-      await tester.pumpAndSettle();
-      await press(tester, 'Apply with this resume');
-      await press(tester, 'Confirm');
-      expect(server.writes.single.url.path, '/seeker/applications');
-      expect(find.text('Application submitted.'), findsOneWidget);
     },
   );
-  testWidgets(
-    'recommended calls seeker API and missing completed resumes disable applying',
-    (tester) async {
-      final server = ContractServer()..resumes = 0;
-      await pumpPage(tester, const JobBrowsePage(), server);
-      await tester.tap(find.byType(SwitchListTile));
-      await tester.pumpAndSettle();
-      expect(server.seen.last.url.path, '/seeker/jobs/recommended');
-      await tester.tap(find.text('Sample engineer'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Upload a completed resume before applying.'),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Apply with this resume'),
-            )
-            .onPressed,
-        isNull,
-      );
-      expect(server.writes, isEmpty);
-    },
-  );
+
   testWidgets(
     'applications show history and answer requests, withdrawal needs confirmation',
     (tester) async {
@@ -745,14 +1061,8 @@ void main() {
       await press(tester, 'Withdraw application');
       await press(tester, 'Confirm');
       expect(server.status, 'withdrawn');
-      expect(
-        tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Withdraw application'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Withdraw application'), findsNothing);
+      expect(server.writes.length, 2);
     },
   );
   testWidgets(
@@ -761,7 +1071,7 @@ void main() {
       final server = ContractServer();
       await pumpPage(tester, recruiter('company'), server, company: false);
       expect(find.text('Company ID'), findsNothing);
-      expect(find.text('Name: Example company'), findsOneWidget);
+      expect(find.text('Example company'), findsWidgets);
       await press(tester, 'Edit company');
       await tester.enterText(find.widgetWithText(TextFormField, 'name'), '');
       await press(tester, 'Save changes');
@@ -786,7 +1096,7 @@ void main() {
       expect(find.text('Please complete this field.'), findsOneWidget);
       expect(server.writes, isEmpty);
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'title'),
+        find.widgetWithText(TextFormField, 'Job title'),
         'New draft',
       );
       await press(tester, 'Save changes');
@@ -811,28 +1121,28 @@ void main() {
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, recruiter('applicants'), server);
-      expect(find.text('Dart: missing'), findsOneWidget);
-      expect(find.text('Synthetic Rowan'), findsOneWidget);
-      expect(find.text('Dart: documented'), findsOneWidget);
+      expect(find.text('0 of 1 skills shown'), findsOneWidget);
+      expect(find.text('1 of 1 skills shown'), findsOneWidget);
+      expect(find.text('Synthetic Rowan'), findsWidgets);
       expect(
-        tester.getTopLeft(find.text('Synthetic Rowan')).dy,
+        tester.getTopLeft(find.text('Synthetic Rowan').first).dy,
         lessThan(tester.getTopLeft(find.text('Synthetic Willow')).dy),
       );
       expect(find.text('Skill'), findsNothing);
       expect(find.textContaining('coverage'), findsNothing);
-      expect(find.byType(DropdownButtonFormField<String>), findsNWidgets(2));
-      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+      await tester.tap(find.text('Shortlisted 0'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('shortlisted').last);
-      await tester.pumpAndSettle();
+      expect(find.text('Synthetic Rowan'), findsNothing);
+      expect(find.text('Synthetic Willow'), findsNothing);
+      expect(find.text('No applicants for this selection.'), findsOneWidget);
       expect(
         server.seen
             .where((r) => r.url.path.endsWith('/applicants'))
-            .last
-            .url
-            .queryParameters['status'],
-        'shortlisted',
+            .every((r) => r.url.queryParameters['status'] == null),
+        isTrue,
       );
+      expect(server.writes, isEmpty);
     },
   );
   testWidgets('resume loading ends before the viewer is closed', (
@@ -842,16 +1152,11 @@ void main() {
     await pumpPage(tester, recruiter('detail'), server);
     final pending = Completer<http.Response>();
     server.pending = pending;
-    await tester.tap(find.widgetWithText(TextButton, 'View resume'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'View resume'));
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.text('Submitted resume'), findsNothing);
-    expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'View resume'))
-          .onPressed,
-      isNull,
-    );
+    expect(find.text('View resume'), findsNothing);
     pending.complete(
       http.Response(
         'Sample resume text',
@@ -872,7 +1177,8 @@ void main() {
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, recruiter('detail'), server);
-      expect(find.text('Dart: missing'), findsOneWidget);
+      expect(find.text('Dart'), findsOneWidget);
+      expect(find.text('Missing'), findsOneWidget);
       await press(tester, 'View resume');
       expect(find.text('Submitted resume'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -897,14 +1203,7 @@ void main() {
         '/recruiter/applications/$applicationId/requests/$requestId/approve',
         '/recruiter/applications/$applicationId/requests/$requestId/share',
       ]);
-      expect(
-        tester
-            .widget<TextButton>(
-              find.widgetWithText(TextButton, 'Approve and share'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Approve and share'), findsNothing);
     },
   );
   testWidgets('applied status cannot skip stages or schedule an interview', (
@@ -913,32 +1212,18 @@ void main() {
     final server = ContractServer();
     await pumpPage(tester, recruiter('manage'), server);
     for (final label in [
-      'Set shortlisted',
-      'Set offer',
-      'Set hired',
+      'Move to Shortlisted',
+      'Move to Offer',
+      'Move to Hired',
       'Schedule interview',
     ]) {
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, label))
-            .onPressed,
-        isNull,
-      );
+      expect(find.text(label), findsNothing);
     }
     expect(
-      tester
-          .widget<TextButton>(
-            find.widgetWithText(TextButton, 'Set under review'),
-          )
-          .onPressed,
-      isNotNull,
+      find.widgetWithText(FilledButton, 'Move to Under review'),
+      findsOneWidget,
     );
-    expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Set rejected'))
-          .onPressed,
-      isNotNull,
-    );
+    expect(find.widgetWithText(OutlinedButton, 'Reject…'), findsOneWidget);
     expect(server.writes, isEmpty);
   });
 
@@ -947,27 +1232,16 @@ void main() {
     (tester) async {
       final server = ContractServer()..status = 'offer';
       await pumpPage(tester, recruiter('manage'), server);
-      await press(tester, 'Set hired');
+      await press(tester, 'Move to Hired');
       expect(server.writes, isEmpty);
       await press(tester, 'Cancel');
       expect(server.status, 'offer');
-      await press(tester, 'Set hired');
+      await press(tester, 'Move to Hired');
       await press(tester, 'Confirm');
       expect(server.status, 'hired');
-      expect(
-        tester
-            .widget<TextButton>(
-              find.widgetWithText(TextButton, 'Schedule interview'),
-            )
-            .onPressed,
-        isNull,
-      );
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Set rejected'))
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Schedule interview'), findsNothing);
+      expect(find.text('Reject…'), findsNothing);
+      expect(find.text('Move to Hired'), findsNothing);
     },
   );
   testWidgets(
@@ -975,7 +1249,7 @@ void main() {
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, recruiter('manage'), server);
-      await press(tester, 'Set under review');
+      await press(tester, 'Move to Under review');
       await press(tester, 'Confirm');
       expect(server.status, 'under_review');
       expect(find.text('Send this email?'), findsOneWidget);
@@ -1007,7 +1281,7 @@ void main() {
   ) async {
     final server = ContractServer()..emailConfigured = false;
     await pumpPage(tester, recruiter('manage'), server);
-    await press(tester, 'Set under review');
+    await press(tester, 'Move to Under review');
     await press(tester, 'Confirm');
     expect(find.text('Send this email?'), findsNothing);
     expect(find.textContaining('Email is not set up'), findsOneWidget);
@@ -1075,11 +1349,20 @@ void main() {
           find.textContaining('The service could not complete'),
           findsOneWidget,
         );
+        final content = switch (page) {
+          'new' => find.byType(JobFormPage),
+          'detail' || 'manage' => find.text('Synthetic Rowan'),
+          _ => find.text('Example company'),
+        };
         expect(find.text('Preview sample'), findsNothing);
-        expect(find.text('Example company'), findsNothing);
+        expect(content, findsNothing);
         server.fail = false;
         await press(tester, 'Try again');
-        expect(find.text('Example company'), findsOneWidget);
+        expect(content, findsWidgets);
+        if (page == 'new') {
+          expect(tester.widget<JobFormPage>(content).companyId, companyId);
+        }
+        expect(server.writes, isEmpty);
       },
     );
   }
@@ -1089,9 +1372,9 @@ void main() {
     ) async {
       final server = ContractServer()..empty = true;
       await pumpPage(tester, JobBrowsePage(public: public), server);
-      expect(find.text('No published jobs found.'), findsOneWidget);
+      expect(find.text('No open jobs match these filters'), findsOneWidget);
       server.fail = true;
-      await press(tester, 'Search');
+      await press(tester, 'Apply Filters');
       expect(
         find.text('Jobs are unavailable. Please try again.'),
         findsOneWidget,
@@ -1116,18 +1399,22 @@ void main() {
             JobsApi(SeekerApi(client, () => null)),
           ),
         ],
-        child: const MaterialApp(
-          home: Scaffold(body: JobBrowsePage(public: true)),
+        child: MaterialApp(
+          theme: buildAppTheme(GlassTokens.paper),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: JobBrowsePage(public: true)),
+          ),
         ),
       ),
     );
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Search'))
-          .onPressed,
-      isNull,
+      find
+          .byType(AbsorbPointer)
+          .evaluate()
+          .any((element) => (element.widget as AbsorbPointer).absorbing),
+      isTrue,
     );
     server.pending!.complete(http.Response('[]', 200));
     await tester.pumpAndSettle();
@@ -1152,16 +1439,15 @@ void main() {
   });
   testWidgets('failed application does not report success', (tester) async {
     final server = ContractServer()..failPath = '/seeker/applications';
-    await pumpPage(tester, const JobBrowsePage(), server);
-    await tester.tap(find.text('Sample engineer'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sample resume').last);
-    await tester.pumpAndSettle();
-    await press(tester, 'Apply with this resume');
-    await press(tester, 'Confirm');
-    expect(find.text('Application submitted.'), findsNothing);
+    await pumpPage(tester, const JobDetailPage(jobId: jobId), server);
+    await press(tester, 'Apply Now');
+    await choose(
+      tester,
+      find.byType(DropdownButtonFormField<String>),
+      'Sample resume',
+    );
+    await press(tester, 'Confirm & Submit Application');
+    expect(find.text('Applied'), findsNothing);
     expect(
       find.text('Your application could not be submitted. Please try again.'),
       findsOneWidget,

@@ -28,6 +28,7 @@ class Gateway:
         self.calls = []
         self.users = {}
         self.bugs = []
+        self.application_statuses = ["applied", "applied", "interview"]
         self.notifications = []
         self.rules = {}
         self.audit = []
@@ -41,19 +42,42 @@ class Gateway:
     def rpc(self, name, a):
         actor = a["actor"]
         self.active(actor)
-        if name in ("admin_read", "admin_change_user", "triage_bug_report", "edit_admin_rule"):
+        if name in ("admin_read", "search_admin_users", "admin_change_user", "triage_bug_report", "edit_admin_rule"):
             self.active(actor, "admin")
+        if name == "search_admin_users":
+            assert set(a) == {"actor", "page_size", "page_offset", "query", "selected_role"}
+            query = (a["query"] or "").strip().lower()
+            rows = [
+                {"id": key, "full_name": row.get("full_name"), "role": row["role"], "account_status": row["status"]}
+                for key, row in self.users.items()
+                if query in (row.get("full_name") or "").lower()
+                and (a["selected_role"] is None or row["role"] == a["selected_role"])
+            ]
+            return rows[a["page_offset"]:a["page_offset"] + a["page_size"]]
         if name == "admin_read":
-            if a["view_name"] in ("users", "deletions"):
+            if a["view_name"] == "deletions":
                 return [{"id": key, "full_name": row.get("full_name"), "role": row["role"],
                          "account_status": row["status"], "deletion_requested_at": row.get("deletion_requested_at"),
                          "disable_after": row.get("disable_after")}
                         for key, row in self.users.items()
-                        if a["view_name"] == "users" or row.get("deletion_requested_at")]
+                        if row.get("deletion_requested_at")]
             if a["view_name"] == "reviews":
                 return {"companies": [], "jobs": [], "incidents": []}
             if a["view_name"] == "stats":
-                return {"users": len(self.users), "applications": 0, "agent_runs": 0, "errors": 0}
+                return {
+                    "users": len(self.users),
+                    "active_users": sum(row["status"] == "active" for row in self.users.values()),
+                    **{key: sum(row["role"] == role for row in self.users.values())
+                       for key, role in (("job_seekers", "job_seeker"), ("recruiters", "recruiter"), ("admins", "admin"))},
+                    "applications": len(self.application_statuses),
+                    "applications_by_status": {
+                        status: self.application_statuses.count(status)
+                        for status in ("applied", "under_review", "shortlisted", "interview",
+                                       "offer", "hired", "rejected", "withdrawn")
+                    },
+                    "agent_runs": 0,
+                    "errors": 0,
+                }
             if a["view_name"] == "rules":
                 return list(self.rules.values())
             return []
@@ -66,8 +90,10 @@ class Gateway:
                 target["status"] = "disabled" if a["action"] == "disable" else "active"
             self.audit.append((actor, a["target"], a["action"]))
             return {"saved": True}
-        if name == "file_bug_report":
+        if name in {"file_bug_report", "file_bug_report_with_subject"}:
             row = {"id": uid(), "owner_id": actor, "severity": a["severity"], "description": a["description"], "status": "open"}
+            if name == "file_bug_report_with_subject":
+                row["subject"] = a["subject"]
             self.bugs.append(row)
             return row
         if name == "triage_bug_report":
@@ -115,6 +141,17 @@ class Gateway:
         if path.startswith("/rest/v1/rpc/"):
             assert method == "POST"
             return httpx.Response(200, json=self.rpc(path.rsplit("/", 1)[1], kwargs["json"]))
+        if path == "/rest/v1/profiles":
+            assert method == "GET"
+            params = kwargs["params"]
+            assert params["select"] == "deletion_requested_at"
+            assert params["limit"] == "1"
+            actor = params["id"][3:]
+            assert params["id"] == "eq." + actor
+            row = self.users.get(actor)
+            return httpx.Response(200, json=[] if row is None else [
+                {"deletion_requested_at": row.get("deletion_requested_at")}
+            ])
         if path == "/rest/v1/user_agent_settings":
             assert method == "GET" and kwargs["params"]["select"] in ("reminders_on,daily_alert_limit", "application_emails")
             actor = kwargs["params"]["user_id"][3:]
@@ -160,6 +197,8 @@ def api(monkeypatch, tmp_path):
 
 
 ADMIN_ROUTES = [
+    ("GET", "/admin/notifications", None),
+    ("POST", f"/admin/notifications/{uid()}/read", None),
     ("GET", "/admin/dashboard", None), ("GET", "/admin/users", None),
     ("POST", f"/admin/users/{uid()}/change", {"action": "disable"}),
     ("GET", "/admin/bug-reports", None),
@@ -282,7 +321,8 @@ def models(monkeypatch, tmp_path):
     monkeypatch.setattr(registry, "CHANGES_FILE", tmp_path / "deployments.jsonl")
     registry.save({"deployed": "v2", "versions": [
         {"version": "v1", "status": "previous", "algorithm": "Random Forest", "metrics": {"f1_macro": 0.66},
-         "dataset": {"name": "synthetic-a", "licence": "CC0"}, "file": "v1/model.joblib"},
+         "dataset": {"name": "synthetic-a", "licence": "CC0"}, "dataset_size": {"train": 35, "test": 10},
+         "file": "v1/model.joblib"},
         {"version": "v2", "status": "deployed", "algorithm": "Linear SVM", "metrics": {"f1_macro": 0.71},
          "dataset": {"name": "synthetic-a"}, "file": "v2/model.joblib"}]})
     return registry
@@ -293,20 +333,46 @@ def test_model_changes_are_explicit_admin_actions_with_audit(api, models):
     assert listed["deployed"] == "v2" and listed["rollback_to"] == "v1"
     assert [v["version"] for v in listed["versions"]] == ["v1", "v2"]
     assert "file" not in listed["versions"][0] and listed["versions"][0]["dataset"] == "synthetic-a"
+    assert listed["versions"][0]["dataset_size"] == 45
+    assert listed["versions"][0]["dataset_licence"] == "CC0"
+    assert listed["versions"][1]["dataset_size"] is None
+    assert listed["versions"][1]["pipeline"] == "Resume career categories"
     assert api.request("POST", "/admin/models/v9/deploy", "admin").status_code == 404
     assert api.request("POST", "/admin/models/v2/deploy", "admin").status_code == 409
     assert api.request("POST", "/admin/models/..%2F..%2Fetc/deploy", "admin").status_code in (404, 422)
     assert api.db.audit == [] and models.load()["deployed"] == "v2"
-    changed = api.request("POST", "/admin/models/v1/deploy", "admin").json()
+    deploy = {"current_version": "v2", "target_version": "v1", "reason": "Checked the regression."}
+    for reason in ("", " short "):
+        assert api.request("POST", "/admin/models/v1/deploy", "admin",
+                           json={**deploy, "reason": reason}).status_code == 422
+    assert api.request("POST", "/admin/models/v1/deploy", "admin",
+                       json={**deploy, "current_version": "v0"}).status_code == 409
+    assert api.db.audit == [] and models.load()["deployed"] == "v2"
+    changed = api.request("POST", "/admin/models/v1/deploy", "admin", json=deploy).json()
     assert changed["deployed"] == "v1" and models.load()["deployed"] == "v1"
     assert api.db.audit == [(api.ids["admin"], "v1", "deploy")]
-    rolled = api.request("POST", "/admin/models/rollback", "admin").json()
+    assert api.request("POST", "/admin/models/rollback", "admin").status_code == 422
+    rolled = api.request("POST", "/admin/models/rollback", "admin",
+                         json={"current_version": "v1", "target_version": "v2",
+                          "reason": "Checked the recorded metrics."}).json()
     assert rolled["deployed"] == "v2" and rolled["rollback_to"] == "v1"
     assert api.db.audit[-1] == (api.ids["admin"], "v2", "rollback")
     assert len(models.CHANGES_FILE.read_text().splitlines()) == 2
     api.db.users[api.ids["admin"]]["status"] = "disabled"
     assert api.request("POST", "/admin/models/v1/deploy", "admin").status_code == 403
     assert models.load()["deployed"] == "v2"
+
+
+def test_model_comparison_without_regression_can_confirm_without_reason(api, models):
+    data = models.load()
+    data["versions"][0]["metrics"] = dict.fromkeys(models.METRICS, 0.8)
+    data["versions"][1]["metrics"] = dict.fromkeys(models.METRICS, 0.7)
+    models.save(data)
+    body = {"current_version": "v2", "target_version": "v1"}
+    assert api.request("POST", "/admin/models/v1/deploy", "admin").status_code == 422
+    assert api.db.audit == []
+    assert api.request("POST", "/admin/models/v1/deploy", "admin", json=body).json()["deployed"] == "v1"
+
 
 
 def test_rule_edits_require_exact_version_and_forbid_l4(api):
@@ -338,7 +404,32 @@ def test_usage_reads_current_month_without_private_fields(monkeypatch, tmp_path)
 def test_dashboard_uses_database_and_usage_log(api):
     response = api.request("GET", "/admin/dashboard", "admin")
     assert response.status_code == 200
-    assert response.json()["users"] == 4 and response.json()["ai_usage"]["available"] is False
+    assert response.json() == {
+        "users": 4, "active_users": 4, "job_seekers": 2, "recruiters": 1, "admins": 1,
+        "applications": 3, "applications_by_status": {
+            "applied": 2, "under_review": 0, "shortlisted": 0, "interview": 1,
+            "offer": 0, "hired": 0, "rejected": 0, "withdrawn": 0,
+        },
+        "agent_runs": 0, "errors": 0, "ai_usage": {"month": datetime.now(UTC).strftime("%Y-%m"), "available": False},
+    }
+
+
+def test_admin_user_search_filters_before_paging_and_refuses_non_admin(api):
+    api.db.users[api.ids["recruiter"]]["full_name"] = "Rowan Birch"
+    api.db.users[api.ids["other"]]["full_name"] = "Synthetic Rowan"
+    params = {"q": " ROwAn ", "limit": 1, "offset": 1}
+    response = api.request("GET", "/admin/users", "admin", params=params)
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [api.ids["other"]]
+    assert api.db.calls[-1][2]["json"]["query"] == " ROwAn "
+    response = api.request("GET", "/admin/users", "admin", params={"q": "Rowan", "role": "recruiter"})
+    assert [row["id"] for row in response.json()] == [api.ids["recruiter"]]
+    assert api.request("GET", "/admin/users", "admin", params={"q": "%"}).json() == []
+    for role in ("recruiter", "job_seeker"):
+        previous = len(api.db.calls)
+        denied = api.request("GET", "/admin/users", role, params=params)
+        assert denied.status_code == 403
+        assert len(api.db.calls) == previous
 
 
 def test_database_failure_never_falls_back_to_local_files(api, monkeypatch):
@@ -520,3 +611,75 @@ def test_admin_names_are_projected_only_for_admin(api):
             denied = api.request("GET", path, role)
             assert denied.status_code == 403
             assert "Synthetic Rowan" not in denied.text
+
+
+def test_admin_notifications_are_owner_scoped_and_foreign_ids_fail(api, monkeypatch):
+    mine, foreign = uid(), uid()
+    rows = [
+        {"id": mine, "user_id": api.ids["admin"], "read_at": None, "title": "System update"},
+        {"id": foreign, "user_id": api.ids["other"], "read_at": None, "title": "Private update"},
+    ]
+    calls = []
+
+    def send(method, path, **kw):
+        calls.append((method, path, kw))
+        assert path == "/rest/v1/notifications"
+        params = kw["params"]
+        assert params["user_id"] == db.eq(api.ids["admin"])
+        selected = [row for row in rows if db.eq(row["user_id"]) == params["user_id"]]
+        if "id" in params:
+            selected = [row for row in selected if db.eq(row["id"]) == params["id"]]
+        if method == "PATCH":
+            assert params["id"] == db.eq(mine)
+            assert params["read_at"] == "is.null"
+            for row in selected:
+                row.update(kw["json"])
+        else:
+            assert method == "GET"
+        return httpx.Response(200, json=selected)
+
+    monkeypatch.setattr(db, "_send", send)
+    response = api.request("GET", "/admin/notifications", "admin")
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [mine]
+    assert api.request("POST", f"/admin/notifications/{foreign}/read", "admin").status_code == 404
+    assert rows[1]["read_at"] is None
+    assert api.request("POST", f"/admin/notifications/{mine}/read", "admin").status_code == 200
+    assert rows[0]["read_at"] is not None
+    assert sum(method == "PATCH" for method, _, _ in calls) == 1
+    assert api.request("POST", f"/admin/notifications/{mine}/read", "admin").status_code == 200
+    assert sum(method == "PATCH" for method, _, _ in calls) == 1
+
+
+@pytest.mark.parametrize("actor", ["admin", "job_seeker", "recruiter"])
+def test_deletion_status_reads_only_current_account(api, actor):
+    other = api.ids["other"]
+    api.db.users[other]["deletion_requested_at"] = "2026-11-20T00:00:00Z"
+    response = api.request("GET", "/account/deletion-request", actor)
+    assert response.status_code == 200
+    assert response.json() == {"requested": False}
+    assert api.db.calls[-1][2]["params"]["id"] == "eq." + api.ids[actor]
+    api.db.users[api.ids[actor]]["deletion_requested_at"] = "2026-11-21T00:00:00Z"
+    assert api.request("GET", "/account/deletion-request", actor).json() == {"requested": True}
+    assert api.request("GET", "/account/deletion-request", "other").json() == {"requested": True}
+    assert api.request("GET", "/account/deletion-request", None).status_code == 401
+
+
+def test_deletion_status_never_falls_back_to_local_data(api, monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise db.StoreUnavailable("unavailable")
+
+    monkeypatch.setattr(db, "_send", unavailable)
+    assert api.request("GET", "/account/deletion-request", "job_seeker").status_code == 503
+
+
+def test_report_subject_is_separate_and_owned(api):
+    body = {"severity": "medium", "subject": "  Resume upload  ", "description": "The upload did not finish."}
+    response = api.request("POST", "/bug-reports", "job_seeker", json=body)
+    assert response.status_code == 200
+    assert response.json()["subject"] == "Resume upload"
+    assert response.json()["description"] == body["description"]
+    assert api.request("GET", "/bug-reports", "job_seeker").json() == [response.json()]
+    assert api.request("GET", "/bug-reports", "recruiter").json() == []
+    assert api.request("POST", "/bug-reports", "job_seeker", json={**body, "subject": " "}).status_code == 422
+    assert api.request("POST", "/bug-reports", "job_seeker", json={**body, "description": " "}).status_code == 422

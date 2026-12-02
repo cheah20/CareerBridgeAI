@@ -1,0 +1,229 @@
+part of 'recruiter_workspace.dart';
+
+extension _RecruiterJobs on _RecruiterState {
+  Widget newJobForm(String company) =>
+      JobFormPage(key: ValueKey(company), jobsApi: api, companyId: company);
+
+  Future<void> editJob([Map? job]) async {
+    final fields = <String, dynamic>{
+      'title': '',
+      'description': '',
+      'location': null,
+      'work_type': 'full_time',
+      'work_mode': 'on_site',
+      'experience_level': 'entry',
+      'required_skills': <String>[],
+      'education_requirement': null,
+      'industry': null,
+      'salary_min': null,
+      'salary_max': null,
+      'vacancy_count': 1,
+      'application_deadline': null,
+    };
+    if (job != null) {
+      for (final key in fields.keys) {
+        fields[key] = job[key];
+      }
+    }
+    final body = await editRecord(
+      context,
+      job == null ? 'Post a job' : 'Edit job',
+      fields,
+      labels: {
+        ...jobLabels,
+        'salary_min': 'Monthly salary from (MYR)',
+        'salary_max': 'Monthly salary to (MYR)',
+      },
+      preview: job?['status'] == 'draft'
+          ? () => context.push('/recruiter/talent-pool?job=${job!['id']}')
+          : null,
+      requiredFields: {'title'},
+      numbers: {'vacancy_count'},
+      lists: {'required_skills'},
+      choices: {
+        'work_type': [
+          'full_time',
+          'part_time',
+          'contract',
+          'internship',
+          'temporary',
+        ],
+        'work_mode': ['on_site', 'remote', 'hybrid'],
+        'experience_level': ['entry', 'junior', 'mid', 'senior', 'lead'],
+      },
+    );
+    if (body == null || !mounted) return;
+    await act(() async {
+      final saved = await call(
+        job == null ? '/jobs' : '/jobs/${job['id']}',
+        method: job == null ? 'POST' : 'PUT',
+        body: {...body, 'currency': 'MYR'},
+      ) as Map;
+      // every saved draft is checked right away; the findings are only shown here
+      final findings = await call('/jobs/${saved['id']}/check', method: 'POST');
+      check = {'job': saved['title'], ...findings as Map};
+      await refresh();
+    });
+  }
+
+  Future<void> jobAction(Map job, String action) async {
+    if (!await confirmJobAction(
+      context,
+      '${words(action)} job?',
+      '${job['title']}',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await act(() async {
+      await call(
+        '/jobs/${job['id']}${action == 'delete' ? '' : '/$action'}',
+        method: action == 'delete' ? 'DELETE' : 'POST',
+      );
+      await refresh();
+    });
+  }
+
+  Widget jobList() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (jobs.isEmpty && !busy && error == null)
+        const JobEmptyState(
+          title: 'No jobs yet.',
+          message:
+              'Post a job when your company is ready to receive applications.',
+        ),
+      for (final (index, row) in jobs.indexed) ...[
+        if (index > 0) const SizedBox(height: Gaps.card),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardHeader(
+                  title: '${row['title']}',
+                  status: statusChip(row['status']),
+                ),
+                const SizedBox(height: 12),
+                KeyFactsGrid(
+                  facts: {
+                    'Location': row['location'],
+                    'Work mode': fieldLabel(row['work_mode']),
+                    'Closing date': row['application_deadline'] == null
+                        ? null
+                        : displayDate(row['application_deadline']),
+                  },
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    button(
+                      'Applicants',
+                      primary: ![
+                        'draft',
+                        'rejected',
+                        'closed',
+                      ].contains(row['status']),
+                      () =>
+                          context.go('/recruiter/applicants?job=${row['id']}'),
+                    ),
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Edit job',
+                        () => editJob(row as Map),
+                        enabled: ['draft', 'rejected'].contains(row['status']),
+                      ),
+                    if (row['status'] == 'published')
+                      button(
+                        'Close job',
+                        () => jobAction(row as Map, 'close'),
+                        enabled: row['status'] == 'published',
+                      ),
+                    if (row['status'] == 'draft')
+                      button(
+                        'Delete draft',
+                        () => jobAction(row as Map, 'delete'),
+                        enabled: row['status'] == 'draft',
+                      ),
+                    if (['draft', 'published'].contains(row['status']))
+                      button(
+                        'Preview talent pool',
+                        () => context.go(
+                          '/recruiter/talent-pool?job=${row['id']}',
+                        ),
+                      ),
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Check draft',
+                        () => act(() async {
+                          final data = await call(
+                            '/jobs/${row['id']}/check',
+                            method: 'POST',
+                          );
+                          if (mounted) {
+                            check = {'job': row['title'], ...data as Map};
+                          }
+                        }),
+                      ),
+                    if (['draft', 'rejected'].contains(row['status']))
+                      button(
+                        'Submit for review',
+                        primary: true,
+                        () => jobAction(row as Map, 'submit'),
+                        enabled: ['draft', 'rejected'].contains(row['status']),
+                      ),
+                    if (row['status'] == 'closed')
+                      button(
+                        'Reopen job',
+                        primary: true,
+                        () => jobAction(row as Map, 'reopen'),
+                        enabled: row['status'] == 'closed',
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      if (check != null) ...[
+        Text('Draft check: ${check!['job']}'),
+        const Text(
+          'Findings are for your company to review. They do not verify a job or remove it from view.',
+        ),
+        if ((check!['findings'] as List).isEmpty)
+          const Text('No issues found in this check.'),
+        for (final f in check!['findings'] as List)
+          Text('${f['level']}: ${f['text']} ${f['why']}'),
+      ],
+      const SizedBox(height: Gaps.card),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          button('Previous jobs', () {
+            jobOffset -= 20;
+            load();
+          }, enabled: jobOffset > 0),
+          button('Next jobs', () {
+            jobOffset += 20;
+            load();
+          }, enabled: jobs.length == 20),
+        ],
+      ),
+    ],
+  );
+
+  int evidenceShown(Map a) => (a['skills'] as List? ?? [])
+      .where(
+        (skill) => [
+          'verified',
+          'documented',
+          'self_reported',
+        ].contains(skill['evidence_level']),
+      )
+      .length;
+}

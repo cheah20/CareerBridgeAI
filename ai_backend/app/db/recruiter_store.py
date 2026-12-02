@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from app.db import seeker_store, supabase as db
 from app.db.supabase import eq
 
-JOB_COLUMNS = "id,company_id,title,description,location,work_type,work_mode,experience_level,required_skills,education_requirement,industry,vacancy_count,application_deadline,status,published_at"
+JOB_COLUMNS = "id,company_id,title,description,location,work_type,work_mode,experience_level,required_skills,education_requirement,industry,vacancy_count,application_deadline,status,published_at,salary_min,salary_max,currency"
 APPLICATION_COLUMNS = "id,job_id,seeker_id,resume_id,status,rejection_reason,applied_at,cover_note,interview_at,interview_mode,interview_place,interview_link,interview_note"
 EXECUTOR_ID = seeker_store.new_id()
 COMPANY_COLUMNS = "id,name,registration_no,industry,website,description,location,verification_status,rejection_reason"
@@ -60,23 +60,37 @@ def company_profile(company):
     return required(db.one("companies", id=eq(company), select=COMPANY_COLUMNS))
 
 
+def job_company_name(row):
+    row = dict(row)
+    company = row.pop("companies", None)
+    return dict(row, company_name=company["name"]) if company else row
+
+
 def job(job_id, company=None, public=False):
     filters = {"id": eq(job_id), "select": JOB_COLUMNS}
     if company is not None:
         filters["company_id"] = eq(membership(company))
     if public:
         filters["status"] = "eq.published"
-    return required(db.one("jobs", **filters))
+        filters["select"] += ",companies(name)"
+    row = required(db.one("jobs", **filters))
+    return job_company_name(row) if public else row
+
+
+def seeker_application(row):
+    from app.services.rejection import ADVICE
+
+    row = dict(row)
+    if row["status"] == "rejected":
+        row["rejection_advice"] = ADVICE.get(row.get("rejection_reason"))
+    return application_names(row)
 
 
 def application(application_id, company=None):
     if company is None:
-        from app.services.rejection import ADVICE
-
-        row = dict(required(db.one("applications", id=eq(application_id), seeker_id=eq(uid()),
-                                  select=APPLICATION_COLUMNS + ",jobs(title,companies(name))")))
-        row["rejection_advice"] = ADVICE.get(row.get("rejection_reason")) if row["status"] == "rejected" else None
-        return application_names(row)
+        return seeker_application(required(db.one(
+            "applications", id=eq(application_id), seeker_id=eq(uid()),
+            select=APPLICATION_COLUMNS + ",jobs(title,companies(name))")))
     membership(company)
     row = required(db.one("applications", id=eq(application_id), **{"jobs.company_id": eq(company)},
                           select=APPLICATION_COLUMNS + ",jobs!inner(company_id)"))
@@ -110,14 +124,16 @@ def requests(application_id, company, limit, offset):
     return db.select("application_requests", **filters)
 
 
-def history(application_id, limit, offset):
-    application(application_id)
+def history(application_id, limit, offset, company=None):
+    application(application_id, company)
     return db.select("application_status_history", application_id=eq(application_id),
                      select="id,application_id,from_status,to_status,changed_at", order="changed_at.asc,id.asc", limit=str(limit), offset=str(offset))
 
 
 def download(application_id, company):
     row = application(application_id, company)
+    if row.get("resume_id") is None:
+        raise HTTPException(404, "Resume file was removed after applying.")
     resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
                              upload_state="eq.completed", select="id,storage_path,mime_type,parsed_data"))
     membership(company)
@@ -147,14 +163,18 @@ def email_draft(application_id, company):
 
 def entry_for_application(application_id, company):
     row = application(application_id, company)
-    analysis = db.one("resume_analyses", resume_id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
-                               state="eq.completed", order="created_at.desc,id.desc", select="result")
-    if analysis:
-        entry = dict(analysis["result"])
+    # the resume can be deleted after applying; the application stays with no evidence
+    if row.get("resume_id") is None:
+        entry = {"markdown": ""}
     else:
-        resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
-                                 upload_state="eq.completed", select="parsed_markdown"))
-        entry = {"markdown": resume.get("parsed_markdown") or ""}
+        analysis = db.one("resume_analyses", resume_id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                          state="eq.completed", order="created_at.desc,id.desc", select="result")
+        if analysis:
+            entry = dict(analysis["result"])
+        else:
+            resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                                     upload_state="eq.completed", select="parsed_markdown"))
+            entry = {"markdown": resume.get("parsed_markdown") or ""}
     if not entry.get("profile"):
         entry["profile"] = {"skills": []}
     entry.setdefault("assessment", {})
@@ -249,7 +269,7 @@ def start_preparation(application_id, company, **kw):
     tools = RECRUIT_TOOLS
     if not db.rpc("contact_preparation_allowed", actor=uid(), application=str(application_id)):
         tools = [tool for tool in tools if tool.name != "request_evidence"]
-    return orchestrator.advance(run, tools, recruitment.SYSTEM, **kw)
+    return orchestrator.advance(run, tools, recruitment.SYSTEM, on_unavailable=recruitment.manual_rules_report, **kw)
 
 
 def public_report(run):
@@ -258,8 +278,9 @@ def public_report(run):
             "marker": "AI-assisted preparation" if any(t.get("ok") for t in run.get("turns", [])) else "Prepared automatically"}
 
 
-def recommended(limit, offset):
-    return db.rpc("recommended_jobs", actor=uid(), page_size=limit, page_offset=offset)
+def recommended(limit, offset, **filters):
+    return db.rpc("recommended_jobs", actor=uid(), page_size=limit, page_offset=offset,
+                  **{key: value for key, value in filters.items() if value is not None})
 
 
 def application_run(application_id, company, run_id):

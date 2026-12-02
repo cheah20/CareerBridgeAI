@@ -54,8 +54,14 @@ ThemeData buildAppTheme(GlassTokens t) {
     fontFamily: appFont,
   );
 
+  final bodyStyle = text.bodyLarge?.copyWith(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    height: 1.5,
+  );
+
   final pillShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(10),
   );
   const buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
   const buttonText = TextStyle(
@@ -78,20 +84,26 @@ ThemeData buildAppTheme(GlassTokens t) {
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
       ),
-      titleMedium: text.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        fontSize: 17,
-      ),
-      bodyLarge: text.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
+      titleMedium: bodyStyle,
+      bodyLarge: bodyStyle,
       bodyMedium: text.bodyMedium?.copyWith(
         color: t.textSub,
-        fontSize: 15,
+        fontSize: 16,
         height: 1.5,
       ),
       labelSmall: text.labelSmall?.copyWith(
         color: t.textFaint,
         fontSize: 13,
         letterSpacing: 0,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      margin: EdgeInsets.zero,
+      color: t.card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: t.cardEdge),
       ),
     ),
     iconTheme: IconThemeData(color: t.textSub, size: 20),
@@ -102,16 +114,18 @@ ThemeData buildAppTheme(GlassTokens t) {
         foregroundColor: t.inkText,
         shape: pillShape,
         padding: buttonPadding,
+        minimumSize: const Size(0, 44),
         textStyle: buttonText,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: t.text,
-        backgroundColor: t.row,
-        side: BorderSide(color: t.cardEdge),
+        backgroundColor: t.card,
+        side: const BorderSide(color: Color(0xFFCBD2DC)),
         shape: pillShape,
         padding: buttonPadding,
+        minimumSize: const Size(0, 44),
         textStyle: buttonText,
       ),
     ),
@@ -128,22 +142,22 @@ ThemeData buildAppTheme(GlassTokens t) {
       hintStyle: TextStyle(color: t.textFaint),
       labelStyle: TextStyle(color: t.textSub),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: t.cardEdge),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: t.cardEdge),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: t.accent, width: 1.5),
       ),
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: t.focusCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
       ),
       textStyle: TextStyle(
         inherit: false,
@@ -177,4 +191,126 @@ ThemeData buildAppTheme(GlassTokens t) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   );
+}
+
+class OwnerPageTheme extends StatelessWidget {
+  const OwnerPageTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final tokens = GlassTokens.of(context);
+    final focus = BorderSide(color: tokens.accent, width: 2);
+    final focusFill = tokens.accent.withValues(alpha: 0.24);
+
+    ButtonStyle focusStyle(ButtonStyle? style) =>
+        (style ?? const ButtonStyle()).copyWith(
+          foregroundBuilder: (context, states, child) {
+            if (!states.contains(WidgetState.focused)) return child!;
+            final shape =
+                style?.shape?.resolve(states) ??
+                const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(10)),
+                );
+            return DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: ShapeDecoration(shape: shape.copyWith(side: focus)),
+              child: child,
+            );
+          },
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.focused)
+                ? focusFill
+                : style?.overlayColor?.resolve(states);
+          }),
+        );
+
+    TextStyle? figures(TextStyle? style) =>
+        style?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+    return Theme(
+      data: base.copyWith(
+        focusColor: focusFill,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: tokens.accent,
+          selectionColor: tokens.accent.withValues(alpha: 0.28),
+          selectionHandleColor: tokens.accent,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: focusStyle(base.filledButtonTheme.style),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: focusStyle(base.outlinedButtonTheme.style),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: focusStyle(base.textButtonTheme.style),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: focusStyle(base.iconButtonTheme.style).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused) ? focus : null,
+            ),
+          ),
+        ),
+        segmentedButtonTheme: SegmentedButtonThemeData(
+          style: focusStyle(base.segmentedButtonTheme.style),
+        ),
+        dataTableTheme: base.dataTableTheme.copyWith(
+          headingRowColor: WidgetStatePropertyAll(tokens.row),
+          headingTextStyle: base.textTheme.bodySmall?.copyWith(
+            color: tokens.textSub,
+            fontWeight: FontWeight.w600,
+          ),
+          dataTextStyle: figures(
+            base.textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.35),
+          ),
+        ),
+        textTheme: base.textTheme.copyWith(
+          bodyLarge: figures(base.textTheme.bodyLarge),
+          bodyMedium: figures(base.textTheme.bodyMedium),
+          bodySmall: figures(base.textTheme.bodySmall),
+          headlineSmall: figures(base.textTheme.headlineSmall),
+          displaySmall: figures(base.textTheme.displaySmall),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class OwnerFocusRing extends StatefulWidget {
+  const OwnerFocusRing({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<OwnerFocusRing> createState() => _OwnerFocusRingState();
+}
+
+class _OwnerFocusRingState extends State<OwnerFocusRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.findAncestorWidgetOfExactType<OwnerPageTheme>() == null) {
+      return widget.child;
+    }
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: _focused
+              ? Border.all(color: GlassTokens.of(context).accent, width: 2)
+              : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: widget.child,
+      ),
+    );
+  }
 }

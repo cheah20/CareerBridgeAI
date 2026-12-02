@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../app/theme/status_palette.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1654,9 +1655,9 @@ class _Band {
 }
 
 const _partColors = {
-  'skills': Color(0xFF2F6FDB),
-  'experience': Color(0xFF0F9F8F),
-  'education': Color(0xFF8B5CF6),
+  'skills': StatusPalette.linkText,
+  'experience': StatusPalette.experienceChart,
+  'education': StatusPalette.educationChart,
 };
 const _partLabels = {
   'skills': 'Skills',

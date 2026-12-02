@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/widgets/redesign_parts.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
@@ -119,9 +120,8 @@ class _ApplicantManagePageState extends State<ApplicantManagePage> {
           PageHeader(
             kicker: 'Applied for ${job?.title ?? 'a closed job'}',
             title: 'Manage ${a.name}',
-            trailing: GlassChip(label: 'Now: ${a.status.label}', color: a.status.color(t)),
+            trailing: StatusChip(label: 'Now: ${a.status.label}'),
           ),
-          const SizedBox(height: Gaps.section),
           GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

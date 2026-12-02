@@ -1,4 +1,5 @@
 import copy
+import re
 import socket
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -10,7 +11,7 @@ import pytest
 from app.agents import events, orchestrator, recruitment, store
 from app.api import jobs
 from app.db import supabase as db
-from app.llm.client import LLMUnavailable, ToolReply
+from app.llm.client import BudgetExceeded, LLMUnavailable, ToolReply
 from tests.conftest import make_token
 
 
@@ -28,9 +29,17 @@ class Database:
         self.contact_rule = True
         self.pending_stale = False
         self.rule_notifications = 0
+        self.clock = datetime(2026, 11, 1, tzinfo=UTC)
+
+    def now(self):
+        # a fixed clock that only moves forward, so history order never depends on the host clock
+        self.clock += timedelta(seconds=1)
+        return self.clock.isoformat()
 
     def add(self, table, **fields):
         row = {"id": uid(), **fields}
+        if table == "jobs":
+            row.setdefault("draft_version", 1)
         self.tables[table].append(row)
         return row
 
@@ -66,9 +75,25 @@ class Database:
                 self.rule_notifications = 1
             return self.contact_rule
         if name == "recommended_jobs":
-            p = self.require("seeker_profiles", user_id=a["actor"])
-            rows = [dict(r, coverage=len(set(r["required_skills"]) & set(p["skills"])) / max(len(r["required_skills"]), 1))
-                    for r in self.tables["jobs"] if r["status"] == "published"]
+            p = self.one("seeker_profiles", user_id=a["actor"]) or {"skills": []}
+            owned = {skill.strip().lower() for skill in p["skills"]}
+            rows = []
+            for r in self.tables["jobs"]:
+                if r["status"] != "published" or any(
+                    r.get("id" if key == "job_id" else key) != a[key]
+                    for key in ("job_id", "location", "work_type", "experience_level", "industry") if key in a
+                ):
+                    continue
+                salary = r.get("salary_max")
+                if salary is None:
+                    salary = r.get("salary_min")
+                if "min_salary" in a and (salary is None or float(salary) < float(a["min_salary"])):
+                    continue
+                matched = [skill for skill in r["required_skills"] if skill.strip().lower() in owned]
+                missing = [skill for skill in r["required_skills"] if skill.strip().lower() not in owned]
+                rows.append(dict(r, coverage=len(matched) / max(len(r["required_skills"]), 1),
+                                 matched_skills=matched, missing_skills=missing,
+                                 applied=self.one("applications", job_id=r["id"], seeker_id=a["actor"]) is not None))
             return sorted(rows, key=lambda r: -r["coverage"])[a["page_offset"]:a["page_offset"] + a["page_size"]]
         if name == "save_company_profile":
             self.require("company_members", company_id=a["company"], user_id=a["actor"])
@@ -86,16 +111,18 @@ class Database:
                 raise db.Refused("invalid_job_state")
             row.update(a["fields"], status="draft")
             return row
-        if name in ("submit_company_job", "review_company_job", "manage_company_job"):
+        if name in ("submit_company_job", "review_checked_job", "manage_company_job"):
             row = self.require("jobs", id=a["job"])
             if name == "submit_company_job":
                 if row["status"] not in ("draft", "rejected"):
                     raise db.Refused("invalid_job_state")
                 row["status"] = "pending_review"
-            elif name == "review_company_job":
+            elif name == "review_checked_job":
+                if a["expected_version"] != row["draft_version"]:
+                    raise db.Refused("job_review_changed")
                 if row["status"] != "pending_review" or (a["decision"] == "rejected" and not a["note"]):
                     raise db.Refused("invalid_review")
-                row["status"] = a["decision"]
+                row.update(status=a["decision"], review_note=a["note"])
             elif a["action"] == "delete":
                 if row["status"] not in ("draft", "rejected"):
                     raise db.Refused("invalid_job_state")
@@ -113,7 +140,7 @@ class Database:
             self.require("jobs", id=a["job"], status="published")
             self.require("resumes", id=a["resume"], owner_id=a["actor"], upload_state="completed")
             row = self.add("applications", job_id=a["job"], seeker_id=a["actor"], resume_id=a["resume"], cover_note=a["note"],
-                           status="applied", applied_at=datetime.now(UTC).isoformat())
+                           status="applied", applied_at=self.now())
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
                      application_id=row["id"], to_status="applied", changed_at=row["applied_at"])
             return row
@@ -123,7 +150,7 @@ class Database:
                 raise db.Refused("invalid_application_state")
             next_status = "withdrawn" if name == "withdraw_application" else "rejected" if name == "reject_application" else a["next_status"]
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
-                     application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=datetime.now(UTC).isoformat())
+                     application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=self.now())
             if name == "reject_application":
                 row["rejection_reason"] = a["reason"]
             row.update(status=next_status, **a.get("interview", {}))
@@ -216,7 +243,7 @@ class Database:
             self.actor_application({**a, "application": row["application_id"]})
             if row["version"] != a["expected_version"]:
                 raise db.Refused("stale_run")
-            row.update(version=row["version"] + 1, status=a["new_status"], context=a["new_context"], reply=a["new_reply"], model_calls=a["calls"])
+            row.update(version=row["version"] + 1, status=a["new_status"], context=a["new_context"], reply=a["new_reply"], receipt=a["new_receipt"], model_calls=a["calls"])
             saved = self.one("agent_checkpoints", run_id=row["id"]) or self.add("agent_checkpoints", run_id=row["id"])
             saved["state"] = a["checkpoint"]
             return row["version"]
@@ -251,6 +278,15 @@ class Database:
                 continue
             if key == "jobs.company_id":
                 rows = [r for r in rows if self.require("jobs", id=r["job_id"])["company_id"] == value[3:]]
+            elif key == "or":
+                condition = re.fullmatch(
+                    r"\(salary_max\.gte\.([0-9.]+),and\(salary_max\.is\.null,salary_min\.gte\.\1\)\)", value)
+                assert condition
+                rows = [
+                    r for r in rows
+                    if (salary := r.get("salary_max") if r.get("salary_max") is not None else r.get("salary_min"))
+                    is not None and float(salary) >= float(condition[1])
+                ]
             elif value == "not.is.null":
                 rows = [r for r in rows if r.get(key) is not None]
             elif value.startswith("eq."):
@@ -268,7 +304,7 @@ class Database:
         projection = filters.get("select", "")
         if table == "company_members" and "companies(" in projection:
             rows = [{"companies": copy.deepcopy(self.one("companies", id=row["company_id"]))} for row in rows]
-        if table == "jobs" and "companies(name)" in projection:
+        if table == "jobs" and "companies(name" in projection:
             for row in rows:
                 row["companies"] = self.one("companies", id=row["company_id"])
         if table == "applications" and "jobs(title,companies(name))" in projection:
@@ -378,6 +414,8 @@ def body_for(path, j):
         return {"interview_at": "2026-12-01T10:00:00Z", "interview_mode": "phone"}
     if path.endswith("/status"):
         return {"status": "shortlisted"}
+    if path.endswith("/talent-pool"):
+        return {"skills": ["SQL"]}
     if path.endswith("/auto-reports"):
         return {"enabled": True}
     if path.endswith("/email"):
@@ -426,6 +464,20 @@ def test_resume_download_rechecks_membership_and_hides_storage(journey):
     database.tables["company_members"].clear()
     database.calls.clear()
     assert call("GET", path).status_code == 404
+    assert not any("/storage/" in p for _, p, _ in database.calls)
+
+
+def test_an_application_whose_resume_was_deleted_still_opens(journey):
+    database, call, actors, c, _, a, _, _, _ = journey
+    row = next(r for r in database.tables["applications"] if r["id"] == a)
+    row["resume_id"] = None
+    database.calls.clear()
+    response = call("GET", f"/recruiter/applications/{a}?company_id={c}")
+    assert response.status_code == 200, response.text
+    assert all(skill["evidence_level"] == "missing" for skill in response.json()["skills"])
+    # no lookup is sent with an empty resume id
+    assert not any("eq.None" in str(kw.get("params")) for _, _, kw in database.calls)
+    assert call("GET", f"/recruiter/applications/{a}/resume?company_id={c}").status_code == 404
     assert not any("/storage/" in p for _, p, _ in database.calls)
 
 
@@ -515,10 +567,10 @@ def test_job_company_review_and_public_contracts(journey):
     assert call("POST", root + "/submit", params=params).status_code == 200
     assert call("POST", root + "/submit", params=params).status_code == 400
     assert call("GET", "/admin/jobs", "admin").json()[0]["id"] == job
-    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "rejected", "note": "Clarify duties"}).status_code == 200
+    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "rejected", "category": "Job description", "note": "Clarify duties"}).status_code == 200
     assert call("PUT", root, params=params, json=JOB).status_code == 200
     assert call("POST", root + "/submit", params=params).status_code == 200
-    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "published"}).status_code == 200
+    assert call("POST", f"/admin/jobs/{job}/review", "admin", json={"decision": "published", "note": "Checked the job duties."}).status_code == 200
     assert call("GET", f"/jobs/{job}", "other").status_code == 200
     assert call("GET", "/jobs?search=Data&work_mode=remote", "other").status_code == 200
     assert call("POST", root + "/close", params=params).status_code == 200
@@ -652,17 +704,44 @@ def test_recommendations_use_only_callers_profile_and_admin_missing_ids_are_hidd
     assert call("POST", f"/admin/companies/{uid()}/review", "admin", json={"decision": "verified"}).status_code == 404
 
 
-def test_unavailable_model_never_claims_assisted_preparation(journey, monkeypatch):
-    _, call, _, c, _, a, _, _, _ = journey
+@pytest.mark.parametrize("failure", [LLMUnavailable, BudgetExceeded])
+def test_unavailable_model_never_claims_assisted_preparation(journey, monkeypatch, failure):
+    database, call, _, c, _, a, _, _, _ = journey
     def chat(*args, **kw):
-        raise LLMUnavailable("unavailable")
+        raise failure("unavailable")
     monkeypatch.setattr(orchestrator, "MODEL_RETRY_WAIT", 0)
     advance = orchestrator.advance
     monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
     response = call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c})
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "failed"
-    assert response.json()["marker"] == "Prepared automatically"
+    result = response.json()
+    assert result["status"] == "done"
+    assert result["marker"] == "Prepared automatically"
+    assert result["report"]["skills"][0]["evidence_level"] == "self_reported"
+    run = database.require("agent_runs", id=result["id"])
+    assert run["receipt"]["model_used"] is False
+    assert run["reply"] == "The evidence report is ready for recruiter review."
+    assert call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c}).json() == result
+    assert len(database.tables["agent_runs"]) == 1
+
+
+
+def test_rules_report_failure_uses_recruiter_wording(journey, monkeypatch):
+    database, call, _, c, job_id, a, _, _, _ = journey
+    job = database.require("jobs", id=job_id)
+    job.update(description="", required_skills=[])
+
+    def chat(*args, **kw):
+        raise BudgetExceeded("unavailable")
+
+    advance = orchestrator.advance
+    monkeypatch.setattr(orchestrator, "advance", lambda *args, **kw: advance(*args, chat=chat, **kw))
+    response = call("POST", f"/recruiter/applications/{a}/report", params={"company_id": c})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "failed" and result["report"] is None
+    run = database.require("agent_runs", id=result["id"])
+    assert run["reply"] == "The evidence report could not be prepared. Check the job requirements and try again."
 
 
 def test_report_resumes_checkpoint_after_process_restart_without_duplicate_run(journey, monkeypatch):
@@ -712,6 +791,9 @@ def test_rejection_requires_fixed_reason_and_stays_with_owner(journey):
     response = call("GET", f"/seeker/applications/{a}", "job_seeker")
     assert response.json()["rejection_advice"] == ADVICE["skills"]
     assert response.json()["rejection_reason"] == "skills"
+    listing = call("GET", "/seeker/applications", "job_seeker").json()
+    assert [(row["rejection_reason"], row["rejection_advice"]) for row in listing] == [
+        ("skills", ADVICE["skills"])]
     assert call("GET", f"/seeker/applications/{a}", "other").status_code == 404
     assert call("PUT", path, json=body).status_code == 400
     history = database.tables["application_status_history"]
@@ -907,3 +989,138 @@ def test_admin_job_check_returns_zero_without_an_assurance_label(journey):
     for path, field in ((f"/admin/jobs/{job}/review", "note"),
                         (f"/admin/companies/{row['company_id']}/review", "reason")):
         assert call("POST", path, "admin", json={"decision": "rejected", field: "   "}).status_code == 422
+
+
+def test_recruiter_history_requires_membership_and_the_selected_company(journey):
+    database, call, actors, company, job, application, *_ = journey
+    database.add("application_status_history", id=1, application_id=application, from_status=None,
+                 to_status="applied", changed_at="2026-11-01T00:00:00Z")
+    path = f"/recruiter/applications/{application}/history"
+    params = {"company_id": company}
+    assert call("GET", path, params=params).json()[0]["to_status"] == "applied"
+    assert call("GET", path, "foreign", params=params).status_code == 404
+    assert call("GET", path, "job_seeker", params=params).status_code == 403
+    foreign_company = database.add("companies", name="Other company", verification_status="verified")
+    database.add("company_members", user_id=str(actors["recruiter"]), company_id=foreign_company["id"])
+    assert call("GET", path, params={"company_id": foreign_company["id"]}).status_code == 404
+    assert call("GET", f"/recruiter/applications/{uid()}/history", params=params).status_code == 404
+
+
+@pytest.mark.parametrize("verified,has_findings", [(False, False), (True, True), (True, False)])
+def test_approval_note_depends_on_company_and_findings(journey, verified, has_findings):
+    database, call, _, company, job, *_ = journey
+    company_row = database.require("companies", id=company)
+    company_row["verification_status"] = "verified" if verified else "pending"
+    row = database.require("jobs", id=job)
+    row.update(status="pending_review", application_deadline="2099-12-31",
+               description="Short" if has_findings else "Review records and prepare reports for the team. " * 5)
+    listed = call("GET", "/admin/jobs", "admin").json()[0]
+    assert listed["company_verified"] is verified
+    assert bool(listed["check_findings"]) is has_findings
+    path = f"/admin/jobs/{job}/review"
+    for role in ("recruiter", "job_seeker"):
+        assert call("POST", path, role, json={"decision": "published", "note": "Checked the job duties."}).status_code == 403
+    assert call("POST", path, "admin", json={"decision": "rejected", "note": "Add details"}).status_code == 422
+    if not verified or has_findings:
+        for note in (None, "  short  "):
+            assert call("POST", path, "admin", json={"decision": "published", "note": note}).status_code == 422
+            assert row["status"] == "pending_review"
+    note = "Checked the job duties." if not verified or has_findings else None
+    approval = {"decision": "published", "note": note, "expected_version": listed["draft_version"]}
+    row["draft_version"] += 1
+    assert call("POST", path, "admin", json=approval).status_code == 409
+    assert row["status"] == "pending_review"
+    approval["expected_version"] = row["draft_version"]
+    assert call("POST", path, "admin", json=approval).status_code == 200
+    assert row["review_note"] == note
+
+
+def test_public_and_seeker_job_filters_use_salary_max_then_min(journey):
+    database, call, actors, company, job, _, _, _, _ = journey
+    row = database.require("jobs", id=job)
+    row.update(location="Kuala Lumpur", industry="Software", salary_min=2800, salary_max=3800)
+    alternatives = [
+        ("minimum", {"salary_min": 3500, "salary_max": None}),
+        ("under", {"salary_min": 2800, "salary_max": 3400}),
+        ("unknown", {"salary_min": None, "salary_max": None}),
+        ("industry", {"industry": "Design"}),
+        ("location", {"location": "Penang"}),
+        ("experience", {"experience_level": "junior"}),
+        ("type", {"work_type": "contract"}),
+        ("draft", {"status": "draft"}),
+    ]
+    ids = {}
+    for key, fields in alternatives:
+        ids[key] = database.add("jobs", **{**row, "id": uid(), **fields})["id"]
+    params = {"location": "Kuala Lumpur", "industry": "Software", "work_type": "full_time",
+              "experience_level": "entry", "min_salary": "3500.00"}
+    for path in ("/jobs", "/seeker/jobs/recommended"):
+        response = call("GET", path, "job_seeker", params=params)
+        assert response.status_code == 200, response.text
+        assert {item["id"] for item in response.json()} == {job, ids["minimum"]}
+        response = call("GET", path, "job_seeker", params={k: v for k, v in params.items() if k != "min_salary"})
+        assert {item["id"] for item in response.json()} == {job, ids["minimum"], ids["under"], ids["unknown"]}
+        for value in ("-1", "Infinity", "123.456"):
+            assert call("GET", path, "job_seeker", params={"min_salary": value}).status_code == 422
+    assert call("GET", f"/jobs/{job}", "job_seeker").json()["company_name"] == "Synthetic Company"
+
+
+def test_seeker_detail_uses_owned_skills_and_application(journey):
+    database, call, actors, _, job, _, _, _, _ = journey
+    row = database.require("jobs", id=job)
+    row["required_skills"] = ["sql", "Dart"]
+    path = f"/seeker/jobs/{job}"
+    mine = call("GET", path, "job_seeker").json()
+    other = call("GET", path, "other").json()
+    assert (mine["matched_skills"], mine["missing_skills"], mine["coverage"], mine["applied"]) == (
+        ["sql"], ["Dart"], 0.5, True)
+    assert (other["matched_skills"], other["missing_skills"], other["coverage"], other["applied"]) == (
+        [], ["sql", "Dart"], 0, False)
+    assert call("GET", path, "recruiter").status_code == 403
+    row["status"] = "draft"
+    assert call("GET", path, "job_seeker").status_code == 404
+
+
+def test_salary_order_validates_before_saving(journey):
+    database, call, _, company, _, _, _, _, _ = journey
+    params = {"company_id": company}
+    refused = call("POST", "/recruiter/jobs", params=params, json={**JOB, "salary_min": 5000, "salary_max": 4000})
+    assert refused.status_code == 422
+    assert not any(path.endswith("/save_company_job") for _, path, _ in database.calls)
+    valid = call("POST", "/recruiter/jobs", params=params, json={**JOB, "salary_min": "3500.50", "salary_max": 4000})
+    assert valid.status_code == 200
+    assert valid.json()["salary_min"] == "3500.50"
+    assert valid.json()["currency"] == "MYR"
+    job_path = "/recruiter/jobs/" + valid.json()["id"]
+    edit = call("PUT", job_path, params=params, json={**JOB, "title": "Edited draft"})
+    assert edit.status_code == 200
+    assert edit.json()["salary_min"] == "3500.50"
+    cleared = call("PUT", job_path, params=params, json={**JOB, "salary_min": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["salary_min"] is None
+
+
+def test_talent_pool_rpc_is_company_scoped_and_returns_only_aggregates(journey, monkeypatch):
+    database, call, actors, company, _, _, _, _, _ = journey
+    real_rpc = database.rpc
+    result = {"pool": {"count": 8, "hidden": False}, "matching": {"count": None, "hidden": True},
+              "per_requirement": [{"kind": "skill", "value": "SQL", "count": 5, "hidden": False}]}
+
+    def rpc(name, args):
+        assert name == "talent_pool"
+        assert args == {"actor": str(actors["recruiter"]), "company": company, "skills": ["SQL"],
+                        "experience_level": "mid", "location": "Kuala Lumpur"}
+        return {**result, "internal_id": uid()}
+
+    monkeypatch.setattr(database, "rpc", rpc)
+    params = {"company_id": company}
+    body = {"skills": ["SQL"], "experience_level": "mid", "location": "Kuala Lumpur"}
+    path = "/recruiter/talent-pool"
+    response = call("POST", path, params=params, json=body)
+    assert response.status_code == 200
+    assert response.json() == result
+    monkeypatch.setattr(database, "rpc", real_rpc)
+    assert call("POST", path, "foreign", params=params, json=body).status_code == 404
+    assert call("POST", path, "job_seeker", params=params, json=body).status_code == 403
+    assert call("POST", path, params=params, json={"skills": ["SQL"] * 31}).status_code == 422
+    assert sum(path.endswith("/rpc/talent_pool") for _, path, _ in database.calls) == 1

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/status_palette.dart';
+
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
@@ -32,7 +35,9 @@ class PublicFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final compact = ScreenSize.of(context).isCompact;
-    final body = panel ? GlassPanel(padding: EdgeInsets.all(compact ? 18 : 32), child: child) : child;
+    final body = panel
+        ? GlassPanel(padding: EdgeInsets.all(compact ? 18 : 32), child: child)
+        : child;
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -50,7 +55,9 @@ class PublicFrame extends StatelessWidget {
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: maxWidth),
                         child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 24),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 12 : 24,
+                          ),
                           child: _NavRow(showLoginButton: showLoginButton),
                         ),
                       ),
@@ -61,12 +68,17 @@ class PublicFrame extends StatelessWidget {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) => SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 24, vertical: compact ? 16 : 40),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 12 : 24,
+                      vertical: compact ? 16 : 40,
+                    ),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           maxWidth: maxWidth,
-                          minHeight: centerContent ? constraints.maxHeight - (compact ? 32 : 80) : 0,
+                          minHeight: centerContent
+                              ? constraints.maxHeight - (compact ? 32 : 80)
+                              : 0,
                         ),
                         child: centerContent ? Center(child: body) : body,
                       ),
@@ -96,40 +108,59 @@ class _NavRow extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => context.go('/'),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: t.ink, borderRadius: BorderRadius.circular(8)),
-                      child: Text(
-                        'C',
-                        style: TextStyle(color: t.inkText, fontWeight: FontWeight.w700, fontSize: 16),
+              child: OwnerFocusRing(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => context.go('/'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: t.ink,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'C',
+                          style: TextStyle(
+                            color: t.inkText,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        'CareerBridge',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: t.text),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'CareerBridge',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 17,
+                            color: t.text,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           if (constraints.maxWidth >= 640 || !showLoginButton)
-            TextButton(onPressed: () => context.go('/jobs'), child: const Text('Browse jobs')),
+            TextButton(
+              onPressed: () => context.go('/jobs'),
+              child: const Text('Browse jobs'),
+            ),
           if (showLoginButton) ...[
             const SizedBox(width: 8),
-            FilledButton(onPressed: () => context.go('/login'), child: const Text('Log in')),
+            FilledButton(
+              onPressed: () => context.go('/login'),
+              child: const Text('Log in'),
+            ),
           ],
         ],
       ),
@@ -139,7 +170,11 @@ class _NavRow extends StatelessWidget {
 
 /// Frosted panel that sits on the photo. Thick enough that text stays easy to read.
 class GlassPanel extends StatelessWidget {
-  const GlassPanel({super.key, required this.child, this.padding = const EdgeInsets.all(32)});
+  const GlassPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(32),
+  });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -152,13 +187,24 @@ class GlassPanel extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
-          BoxShadow(color: Color(0x40101528), blurRadius: 50, offset: Offset(0, 20), spreadRadius: -10),
+          BoxShadow(
+            color: StatusPalette.publicShadow,
+            blurRadius: 50,
+            offset: Offset(0, 20),
+            spreadRadius: -10,
+          ),
         ],
       ),
       child: GlassBar(
         radius: 16,
-        color: light ? const Color(0xDEFBFBF9) : const Color(0xCC12141C),
-        border: Border.all(color: light ? const Color(0xCCFFFFFF) : const Color(0x24FFFFFF)),
+        color: light
+            ? StatusPalette.publicLightSurface
+            : StatusPalette.publicDarkSurface,
+        border: Border.all(
+          color: light
+              ? StatusPalette.publicLightBorder
+              : StatusPalette.publicDarkBorder,
+        ),
         child: Padding(padding: padding, child: child),
       ),
     );
