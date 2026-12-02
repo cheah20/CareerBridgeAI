@@ -16,14 +16,14 @@
 |---|---|---|---|---|
 | 1 | Oct 15 – Oct 21 | 0 + 1 | Setup done; DB schema v1; sign-up / login works for all roles | Done |
 | 2 | Oct 22 – Oct 28 | 1 | RLS + role permissions verified with test accounts; app shell per role | In Progress |
-| 3 | Oct 29 – Nov 4 | 2 | Upload PDF/DOCX resume, extract text, show parsed result | Todo |
-| 4 | Nov 5 – Nov 11 | 2 | OCR for JPG/PNG; profile sync; dataset selected | Todo |
-| 5 | Nov 12 – Nov 18 | 3 | 4 ML models compared; rule-based match score shown | Todo |
-| 6 | Nov 19 – Nov 25 | 3 + 4 | LLM explanations/advice; job posting + Admin job review | Todo |
-| 7 | Nov 26 – Dec 2 | 4 + 5 | Apply / withdraw / status flow; Recruiter applicant management | Todo |
-| 8 | Dec 3 – Dec 9 | 5 | Admin dashboard, company verification, model versions | Todo |
-| 9 | Dec 10 – Dec 16 | 6 | Email, bug reports, monitoring, usage alerts; cloud deployment | Todo |
-| 10 | Dec 17 – Dec 23 | 7 | Full testing, documentation, demo preparation (buffer week) | Todo |
+| 3 | Oct 29 – Nov 4 | 2 | Upload PDF/DOCX resume, extract text, show parsed result | Review |
+| 4 | Nov 5 – Nov 11 | 2 | OCR for JPG/PNG; profile sync; dataset selected | Review |
+| 5 | Nov 12 – Nov 18 | 3 | 4 ML models compared; rule-based match score shown | Review |
+| 6 | Nov 19 – Nov 25 | 3 + 4 | LLM explanations/advice; job posting + Admin job review | Review |
+| 7 | Nov 26 – Dec 2 | 4 + 5 | Apply / withdraw / status flow; Recruiter applicant management | In Progress |
+| 8 | Dec 3 – Dec 9 | 5 | Admin dashboard, company verification, model versions | In Progress |
+| 9 | Dec 10 – Dec 16 | 6 | Email, bug reports, monitoring, usage alerts; cloud deployment | In Progress |
+| 10 | Dec 17 – Dec 23 | 7 | Full testing, documentation, demo preparation (buffer week) | In Progress |
 
 ---
 
@@ -34,6 +34,20 @@
 | Progress 1 | Week of Oct 26 | Early stage: plan, database, login, and the core AI flow working |
 | Progress 2 | Mid-project | Jobs and applications working; Recruiter and Admin pages started |
 | Progress 3 | 1–2 weeks before the final presentation | Near pre-demo: all P1 features working on the hosted demo |
+
+### Status on 2026-12-01
+
+"Review" means the code and its tests are finished and the task waits for a check on the live system. No task has been checked there since login (1.6).
+
+| Area | State |
+|---|---|
+| Resume and AI (phases 2 and 3) | Built; live check left |
+| Jobs, applications, recruiter and Admin pages (phases 4 and 5) | Built, except supporting documents (4.3) and taking down a published job (5.5) |
+| Emails, bug reports, logs, backup, account deletion (phase 6) | Partly built; what is left is in each row below |
+| Deployment, test report on the live system, hosted demo (phases 6 and 7) | Not done |
+| Android APK (7.4) | Not started |
+
+Next: restore and back up the live database, apply the migrations, deploy, then check every role there.
 
 ### Progress 1 snapshot (2026-10-25)
 
@@ -104,12 +118,12 @@ block diagram, ERD, low-fidelity wireframes, Gantt chart and work allocation.
 
 | ID | Task | Priority | Due | Depends on | Status |
 |---|---|---|---|---|---|
-| 2.1 | Private storage bucket + upload via FastAPI (type/size validation, 10 MB) (bucket + checked upload done; saving to the bucket left) | P1 | Nov 1 | 1.6 | In Progress |
-| 2.2 | PDF / DOCX text extraction → normalized Markdown (extraction module + CLI done, 12 tests) | P1 | Nov 3 | 2.1 | In Progress |
-| 2.3 | Structured field extraction + Resume Profile page (view / correct) (AI reading + "Edit details" tab done in testing mode; saving to Supabase left) | P1 | Nov 6 | 2.2 | In Progress |
-| 2.4 | OCR for JPG / PNG (RapidOCR, also scanned PDF pages; terminal version done) | P2 | Nov 8 | 2.2 | In Progress |
-| 2.5 | Profile sync: show differences, user confirms updates | P2 | Nov 10 | 2.3 | Todo |
-| 2.6 | Background task status (Pending / Processing / Completed / Failed) (done in testing mode; real accounts left) | P2 | Nov 11 | 2.2 | In Progress |
+| 2.1 | Private storage bucket + upload via FastAPI (type/size validation, 10 MB) (live upload not checked yet) | P1 | Nov 1 | 1.6 | Review |
+| 2.2 | PDF / DOCX text extraction → normalized Markdown (extraction module + CLI done, 12 tests) | P1 | Nov 3 | 2.1 | Review |
+| 2.3 | Structured field extraction + Resume Profile page (view / correct) (saved to the profile; live check left) | P1 | Nov 6 | 2.2 | Review |
+| 2.4 | OCR for JPG / PNG (RapidOCR, also scanned PDF pages) | P2 | Nov 8 | 2.2 | Review |
+| 2.5 | Profile sync: show differences, user confirms updates | P2 | Nov 10 | 2.3 | Review |
+| 2.6 | Background task status (Pending / Processing / Completed / Failed) (works for signed-in accounts; live check left) | P2 | Nov 11 | 2.2 | Review |
 
 ### Phase 3: AI core
 
@@ -117,41 +131,41 @@ block diagram, ERD, low-fidelity wireframes, Gantt chart and work allocation.
 |---|---|---|---|---|---|
 | 3.1 | Select public dataset (check licence): ResumeAtlas (MIT) + Kaggle Resume (CC0), O*NET, ESCO, job-posting sets | P1 | Nov 11 | - | Done |
 | 3.2 | Train & compare LR / KNN / RF / SVM (Accuracy, Precision, Recall, F1); fine-tuned Transformer, see [research/](../research/README.md) | P1 | Nov 16 | 3.1 | Done |
-| 3.3 | Rule-based match score + match levels (e.g. "84%, Strong Match"); terminal version done, thresholds provisional | P1 | Nov 18 | 2.3 | In Progress |
+| 3.3 | Rule-based match score + match levels (e.g. "84%, Strong Match"); thresholds provisional | P1 | Nov 18 | 2.3 | Review |
 | 3.4 | Choose LLM provider; backend-only key; usage logging | P1 | Nov 20 | - | Done |
-| 3.5 | LLM explanations, skill gaps, resume advice, interview questions, roadmap (terminal report done; UI pending) | P1 | Nov 25 | 3.3, 3.4 | In Progress |
-| 3.6 | Per-user rate limit + usage alerts (80% / 100%) + no-key mock mode (all done; uses one local tester until login is connected) | P2 | Nov 25 | 3.4 | In Progress |
+| 3.5 | LLM explanations, skill gaps, resume advice, interview questions, roadmap | P1 | Nov 25 | 3.3, 3.4 | Review |
+| 3.6 | Per-user rate limit + usage alerts (80% / 100%) + no-key mock mode (counts each signed-in user; live check left) | P2 | Nov 25 | 3.4 | Review |
 
 ### Phase 4: Jobs & applications
 
 | ID | Task | Priority | Due | Depends on | Status |
 |---|---|---|---|---|---|
-| 4.1 | Job posting form + Admin review for new jobs | P1 | Nov 25 | 1.6 | Todo |
-| 4.2 | Job search, filters, recommendations sorted by match | P1 | Nov 28 | 3.3, 4.1 | Todo |
-| 4.3 | Apply with resume / supporting documents; withdraw | P1 | Nov 30 | 4.1, 2.1 | Todo |
-| 4.4 | Application status tracking (8 statuses + history) | P1 | Dec 2 | 4.3 | Todo |
+| 4.1 | Job posting form + Admin review for new jobs | P1 | Nov 25 | 1.6 | Review |
+| 4.2 | Job search, filters, recommendations sorted by match | P1 | Nov 28 | 3.3, 4.1 | Review |
+| 4.3 | Apply with resume / supporting documents; withdraw (resume and withdraw done; supporting documents left) | P1 | Nov 30 | 4.1, 2.1 | In Progress |
+| 4.4 | Application status tracking (8 statuses + history) | P1 | Dec 2 | 4.3 | Review |
 
 ### Phase 5: Recruiter & Admin features
 
 | ID | Task | Priority | Due | Depends on | Status |
 |---|---|---|---|---|---|
-| 5.1 | Company profile + Admin company verification | P1 | Dec 1 | 1.6 | Todo |
-| 5.2 | Applicant management, filters, authorized document viewer | P1 | Dec 4 | 4.3 | Todo |
-| 5.3 | Interview arrangement | P2 | Dec 5 | 4.4 | Todo |
-| 5.4 | Admin dashboard (stats, pending reviews, model, errors, API usage) (page done with sample numbers; real data left) | P1 | Dec 8 | 4.4 | In Progress |
-| 5.5 | User & role management; job/content governance (users page done with sample accounts; saving changes and job governance left) | P2 | Dec 8 | 1.2 | In Progress |
-| 5.6 | Model & dataset management: versions, evaluation, deploy, rollback (registry + CLI done; Admin UI pending) | P1 | Dec 9 | 3.2 | In Progress |
+| 5.1 | Company profile + Admin company verification | P1 | Dec 1 | 1.6 | Review |
+| 5.2 | Applicant management, filters, authorized document viewer | P1 | Dec 4 | 4.3 | Review |
+| 5.3 | Interview arrangement | P2 | Dec 5 | 4.4 | Review |
+| 5.4 | Admin dashboard (stats, pending reviews, model, errors, API usage) (real data; live check left) | P1 | Dec 8 | 4.4 | Review |
+| 5.5 | User & role management; job/content governance (saving changes done; taking down a published job left) | P2 | Dec 8 | 1.2 | In Progress |
+| 5.6 | Model & dataset management: versions, evaluation, deploy, rollback (Admin page done; live check left) | P1 | Dec 9 | 3.2 | Review |
 
 ### Phase 6: Notifications, monitoring, operations
 
 | ID | Task | Priority | Due | Depends on | Status |
 |---|---|---|---|---|---|
-| 6.1 | Choose email provider; application / status / interview emails | P2 | Dec 12 | 4.4 | Todo |
-| 6.2 | Bug reports (statuses, severity) + Admin email | P2 | Dec 13 | 6.1 | Todo |
-| 6.3 | Error logging, alerts, audit logs (90-day retention) | P2 | Dec 14 | - | Todo |
-| 6.4 | Backup & recovery approach (check Supabase plan limits) | P2 | Dec 14 | - | Todo |
-| 6.5 | Account deletion with 30-day grace period | P3 | Dec 15 | 1.2 | Todo |
-| 6.6 | Cloud deployment (frontend + FastAPI) + health checks | P1 | Dec 16 | all P1 | Todo |
+| 6.1 | Choose email provider; application / status / interview emails (status and interview emails need approval; the application receipt and the opt-in summary notice are automatic; no live mail sent yet, forgot-password left) | P2 | Dec 12 | 4.4 | In Progress |
+| 6.2 | Bug reports (statuses, severity) + Admin email (reports and triage done; Admin email left) | P2 | Dec 13 | 6.1 | In Progress |
+| 6.3 | Error logging, alerts, audit logs (90-day retention) (alerts and audit done; 90-day retention left) | P2 | Dec 14 | - | In Progress |
+| 6.4 | Backup & recovery approach (check Supabase plan limits) (count check and guide done; live backup and restore left) | P2 | Dec 14 | - | In Progress |
+| 6.5 | Account deletion with 30-day grace period (30-day wait disables the account; stored data is not erased) | P3 | Dec 15 | 1.2 | In Progress |
+| 6.6 | Cloud deployment (frontend + FastAPI) + health checks (guide written; Dockerfile and deployment left) | P1 | Dec 16 | all P1 | In Progress |
 
 ### Phase 7: Testing, documentation, demo
 
@@ -159,7 +173,7 @@ block diagram, ERD, low-fidelity wireframes, Gantt chart and work allocation.
 |---|---|---|---|---|---|
 | 7.1 | Test plan + test report (roles, upload, AI, workflows, failures) (draft plan: [testing/test-plan.md](testing/test-plan.md)) | P1 | Dec 20 | 6.6 | In Progress |
 | 7.2 | Documentation: README, setup, API, DB structure, AI model report (README, setup, [api.md](api.md), [database.md](database.md), AI report done; final pass left) | P1 | Dec 21 | - | In Progress |
-| 7.3 | Demo test accounts, sample data, backup plan | P1 | Dec 22 | 6.6 | Todo |
+| 7.3 | Demo test accounts, sample data, backup plan (local demo accounts and data done; hosted demo left) | P1 | Dec 22 | 6.6 | In Progress |
 | 7.4 | Android APK build | P3 | Dec 23 | 6.6 | Todo |
 
 ---
