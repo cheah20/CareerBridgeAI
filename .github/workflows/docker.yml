@@ -1,0 +1,30 @@
+name: Backend image
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - ai_backend/requirements.txt
+      - ai_backend/app/**
+      - ai_backend/data/catalog/roles.json
+      - .github/workflows/docker.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t careerbridge-backend .
+      - name: Start the image without a network and check it
+        run: |
+          trap 'docker logs backend; docker rm -f backend' EXIT
+          docker run -d --name backend --network none -e PORT=8081 -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_PUBLISHABLE_KEY=example careerbridge-backend
+          for i in $(seq 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' backend)" = healthy ] && break
+            sleep 2
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' backend)" = healthy
+          docker exec backend sh -ec 'test "$(id -u)" -ne 0 && test -w /srv/data && test ! -e /srv/.env && test ! -e /srv/app/agents/gate_test.py && test ! -e /srv/app/agents/demo_check.js'
+          docker exec backend python -c "import cv2, pymupdf, onnxruntime, sklearn, tokenizers; from app.matching.roles import load_roles; from app.services.resume_text import _get_ocr; assert load_roles(); _get_ocr()"
+          docker image inspect --format 'image size: {{.Size}} bytes' careerbridge-backend

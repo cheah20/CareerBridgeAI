@@ -1,0 +1,8 @@
+*
+!ai_backend/requirements.txt
+!ai_backend/app/**/*.py
+!ai_backend/app/agents/demo.html
+!ai_backend/app/demo/*.sql
+!ai_backend/data/catalog/roles.json
+ai_backend/app/agents/gate_test.py
+**/__pycache__
