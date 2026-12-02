@@ -5,7 +5,7 @@ import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
-import 'package:careerbridge_ai/core/widgets/redesign_parts.dart';
+import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/recruiter/job_form_page.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'admin_workspace_test.dart' show showPage;
 import 'fakes.dart';
 import 'helpers.dart';
 
@@ -259,4 +260,43 @@ void main() {
     expect(find.text('Create your account'), findsNothing);
     expect(tester.widget<PageHeader>(find.byType(PageHeader)).kicker, isEmpty);
   });
+
+  testWidgets(
+    'shared page header aligns its action with the title and leaves 24 pixels',
+    (tester) async {
+      await showPage(
+        tester,
+        Column(
+          children: [
+            PageHeader(
+              kicker: 'Job seeker',
+              title: 'Example page',
+              trailing: OutlinedButton(
+                onPressed: () {},
+                child: const Text('Example action'),
+              ),
+            ),
+            const SizedBox(
+              key: Key('first-card'),
+              height: 80,
+              width: double.infinity,
+            ),
+          ],
+        ),
+        MockClient((request) async => throw StateError('unexpected request')),
+        desktopLayout: true,
+      );
+      final title = tester.getRect(find.text('Example page'));
+      final action = tester.getRect(
+        find.widgetWithText(OutlinedButton, 'Example action'),
+      );
+      expect(title.center.dy, closeTo(action.center.dy, 1));
+      expect(
+        tester.getTopLeft(find.byKey(const Key('first-card'))).dy -
+            [title.bottom, action.bottom].reduce((a, b) => a > b ? a : b),
+        closeTo(24, 1),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

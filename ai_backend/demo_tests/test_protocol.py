@@ -448,7 +448,7 @@ def test_clean_catalog_and_working_synthetic_models(tmp_path, monkeypatch):
     import joblib
     from pathlib import Path
 
-    source = Path(os.environ.get("RELAY_CATALOG_DIR") or Path(__file__).parents[1] / "data/catalog") / "roles.json"
+    source = Path(os.environ.get("CATALOG_DIR") or Path(__file__).parents[1] / "data/catalog") / "roles.json"
     original = Path.open
 
     def clean_only(path, *args, **kwargs):

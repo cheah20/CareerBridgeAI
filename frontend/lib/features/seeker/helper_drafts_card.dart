@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 import 'seeker_api.dart';
 import 'seeker_pages.dart';
 

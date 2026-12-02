@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/config.dart';
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 

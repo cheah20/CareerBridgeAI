@@ -68,7 +68,7 @@ def extra_seekers(connection):
 def catalog(state):
     folder = state / "runtime" / "catalog"
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    source = Path(os.environ.get("RELAY_CATALOG_DIR") or Path(__file__).resolve().parents[2] / "data/catalog")
+    source = Path(os.environ.get("CATALOG_DIR") or Path(__file__).resolve().parents[2] / "data/catalog")
     public = json.loads((source / "roles.json").read_text(encoding="utf-8"))
     roles = public["roles"]
     by_name = {}

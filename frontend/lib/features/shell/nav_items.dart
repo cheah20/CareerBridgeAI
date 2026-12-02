@@ -49,7 +49,6 @@ List<NavItem> navItemsFor(UserRole role) {
   ];
 }
 
-/// Navigation for each role.
 const Map<UserRole, List<NavItem>> navItemsByRole = {
   UserRole.jobSeeker: [
     NavItem(

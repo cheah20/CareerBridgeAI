@@ -1,5 +1,3 @@
-"""Career Coach agent."""
-
 import uuid
 
 from app.agents import orchestrator, store, role_guard

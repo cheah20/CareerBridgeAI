@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/widgets/redesign_parts.dart';
+import '../../core/widgets/record_widgets.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +37,7 @@ class LandingPage extends ConsumerWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: Text(
-              'Upload your resume, pick the job you want, and get the gap skill by skill, measured against real Malaysian job ads.',
+              'Upload your resume, pick the job you want, and get the gap skill by skill, measured against public job ads.',
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: t.textSub,
                 fontSize: 17,

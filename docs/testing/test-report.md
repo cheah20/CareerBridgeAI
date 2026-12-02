@@ -1,5 +1,23 @@
 # Test report
 
+## 1 December 2026
+
+Run on the owner's machine with a local Postgres. No live database, model provider or email was used.
+
+| Check | Result |
+|---|---|
+| Backend tests (`python -m pytest tests`) | 890 passed, 3 skipped |
+| Local demo tests (`ai_backend/demo_tests`) | 64 passed |
+| Flutter tests | 313 passed |
+| `flutter analyze lib test` | No issues |
+| Brain page check | Passed |
+| SQL checks on a fresh migration replay | 27 files, all passed |
+| Upload race check (`replay_seeker_journey.py`) | Passed |
+
+The three skipped cases ask whether a role is refused its own area, which does not apply. The container build, the live system and real email still have to be tested.
+
+## 11 November 2026
+
 Results from this clean export on 11 November 2026. External services and live database writes were not used.
 
 | Command | Result |
