@@ -40,7 +40,7 @@ This is a Workshop II project at UTeM, made for desktop browsers. It is not onli
 | Forgot password | Not built |
 | Bug report emails to the Admin | Not built |
 | Deleting logs after 90 days | Not built |
-| Deployment | Not done; there is no Dockerfile yet |
+| Deployment | Not done; the Dockerfile is written but nothing is online yet |
 | Phone layouts and Android app | Later, after the desktop website |
 
 [docs/progress.md](docs/progress.md) has the state of every task.
