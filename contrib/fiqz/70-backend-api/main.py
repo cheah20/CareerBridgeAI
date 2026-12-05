@@ -1,3 +1,5 @@
+import sys
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -6,6 +8,10 @@ from pydantic import BaseModel
 
 import llm
 import store
+
+# Task #71: skill extraction lives in the sibling folder 71-skill-extraction
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "71-skill-extraction"))
+import extractor  # noqa: E402
 
 app = FastAPI(title="CareerBridge Recruiter & Jobs API")
 
@@ -224,6 +230,19 @@ def simulator_counts(req: SimulatorRequest):
         "fitting_candidates": remaining if enabled else SAMPLE_POOL_SIZE,
         "requirements": breakdown,
     }
+
+
+class ExtractRequest(BaseModel):
+    text: str
+
+
+# Task #71: send {"text": "..."}, get back the required and nice_to_have skills.
+# Default is exact matching (best F1 on the 30 labelled jobs); add ?method=fuzzy for typo-tolerant matching.
+@app.post("/jobs/extract-skills")
+def extract_skills(req: ExtractRequest, method: Literal["exact", "fuzzy"] = "exact"):
+    if method == "fuzzy":
+        return extractor.extract_fuzzy(req.text)
+    return extractor.extract_exact(req.text)
 
 
 # works with or without an api key
