@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerBridge – Update Status &amp; Rejection Reason</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+  <div class="layout">
+    <!-- Left Navigation Menu -->
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../33-company-profile/index.html">Company Profile</a>
+      <a href="../34-my-job-posts/index.html">My Job Posts</a>
+      <a href="../35-create-job/index.html">Post a Job</a>
+      <a href="../36-applicants/index.html">Applicants</a>
+      <a href="../37-applicant-detail/index.html">Applicant Detail</a>
+       <a href="../73-evidence-report/index.html">Evidence Report</a>
+      <a href="index.html" class="active">Interview & Status</a>
+      <a href="../68-talent-simulator/index.html">Talent Simulator</a>
+      <a href="../66-job-list/index.html">Browse Jobs (Seeker)</a>
+      <a href="../74-evidence-reply/index.html">Evidence Reply (Seeker)</a>
+      <a href="../39-contact-admin/index.html">Contact Admin</a>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main>
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:20px;">
+        <div>
+          <h1 class="page-title">Manage Candidate: Aina Example</h1>
+          <p class="page-sub">Applied for: <strong>Junior Mobile App Developer</strong> &bull; Current Status: <span id="currentBadge" class="status ok">Shortlisted</span></p>
+        </div>
+        <div style="flex-shrink:0; display:flex; gap:10px;">
+          <a href="../37-applicant-detail/index.html" class="btn" style="text-decoration:none; white-space:nowrap;">&larr; Back to Detail</a>
+          <a href="../36-applicants/index.html" class="btn" style="text-decoration:none; white-space:nowrap;">Applicant List</a>
+        </div>
+      </div>
+   
+      <section class="card" style="margin-top:20px;">
+        <h2 style="margin:0 0 8px 0;">1. Update Candidate Status</h2>
+        <p class="muted" style="margin:0 0 16px 0; font-size:14px;">
+          Selecting a new status records an entry in the candidate audit trail. Choosing <strong>Rejected</strong> requires selecting one standardized rejection reason.
+        </p> 
+
+        <form id="statusForm">
+          <label for="statusSelect">Application Stage *</label>
+          <select id="statusSelect" style="max-width:320px;">
+            <option value="Applied">Applied</option>
+            <option value="Under Review">Under Review</option>
+            <option value="Shortlisted">Shortlisted</option>
+            <option value="Interview">Interview</option>
+            <option value="Offer">Offer</option>
+            <option value="Hired">Hired</option>
+            <option value="Rejected" selected>Rejected</option>
+          </select>
+
+         
+          <div id="rejectionReasonBox" class="reject-box"> <!-- Reason Box -->
+            <label for="rejectionReason">Rejection Reason * (Select one)</label>
+            <select id="rejectionReason" required>
+              <option value="">-- Choose a fixed reason --</option>
+              <option value="Missing skill">Missing skill</option>
+              <option value="Not enough experience">Not enough experience</option>
+              <option value="Missing certificate">Missing certificate</option>
+              <option value="Role filled">Role filled</option>
+            </select>
+            <p class="muted" style="margin:8px 0 0 0; font-size:12px; color:#7f1d1d;">
+              Standardized reasons ensure fair, structured feedback without free-text bias.
+            </p>
+          </div>
+
+          <p style="margin-top:16px;">
+            <button type="submit" class="btn primary">Update Status Only</button>
+          </p>
+          <p id="statusError" style="margin:8px 0 0 0; font-size:13px; font-weight:600; color:var(--bad); display:none;"></p>
+        </form>
+      </section>
+
+      <section class="card" style="margin-top:20px;">
+        <h2 style="margin:0 0 8px 0;">2. Schedule Interview &amp; Dispatch Invitation</h2>
+        <p class="muted" style="margin:0 0 16px 0; font-size:14px;">
+          Set the appointment details below. An official calendar invitation and meeting link will be sent to <code>aina.example@email.test</code>.
+        </p>
+
+        <form id="interviewForm">
+          <div class="grid-2">
+            <div>
+              <label for="interviewDate">Interview Date *</label>
+              <input id="interviewDate" type="date" value="2026-11-28" required>
+            </div>
+            <div>
+              <label for="interviewTime">Interview Time (MYT) *</label>
+              <input id="interviewTime" type="time" value="10:30" required>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <label for="interviewPlace">Location / Meeting URL *</label>
+            <input id="interviewPlace" value="Google Meet: https://meet.google.com/abc-defg-hij (or Room 2B, Bangsar South)" required>
+          </div>
+
+          <div style="margin-top:14px;">
+            <label for="interviewNotes">Notes for Candidate <span class="muted" style="font-weight:400;">(Optional)</span></label>
+            <textarea id="interviewNotes" rows="3">Please come prepared with your Flutter development environment ready to showcase your campus parcel delivery app.</textarea>
+          </div>
+
+          <p style="margin-top:20px; display:flex; gap:12px;">
+            <button type="submit" class="btn primary">Confirm &amp; Send Invitation</button>
+            <a href="../37-applicant-detail/index.html" class="btn" style="text-decoration:none;">Cancel</a>
+          </p>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Floating Corner Toast -->
+  <div id="toastBanner" class="toast-banner" role="status"></div>
+
+  <!-- Centered Modal for Interview Invitation -->
+  <dialog id="interviewModal">
+    <div style="text-align:center;">
+      <div style="font-size:40px; margin-bottom:8px;">📅</div>
+      <h3 style="margin:0 0 8px 0;">Interview Invitation Sent</h3>
+      <p style="margin:0 0 20px 0; font-size:14px; color:var(--sub); line-height:1.6;">
+        Status set to <strong>Interview</strong> and calendar invite emailed to <strong>Aina Example</strong>.
+      </p>
+      <button id="closeModalBtn" class="btn primary" style="width:100%;">Understood</button>
+    </div>
+  </dialog>
+
+  <script src="../_shared/popup.js"></script>
+  <script src="script.js"></script>
+
+</body>
+</html>
