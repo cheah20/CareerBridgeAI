@@ -1,0 +1,153 @@
+{
+  "clean": {
+    "Method A (Exact Matching)": {
+      "all skills": {
+        "precision": 0.9090909090909091,
+        "recall": 0.975609756097561,
+        "f1": 0.9411764705882352
+      },
+      "required only": {
+        "precision": 0.8850574712643678,
+        "recall": 0.9625,
+        "f1": 0.9221556886227545
+      },
+      "nice_to_have only": {
+        "precision": 0.9555555555555556,
+        "recall": 1.0,
+        "f1": 0.9772727272727273
+      }
+    },
+    "Method B (Fuzzy Matching)": {
+      "all skills": {
+        "precision": 0.8695652173913043,
+        "recall": 0.975609756097561,
+        "f1": 0.9195402298850575
+      },
+      "required only": {
+        "precision": 0.8555555555555555,
+        "recall": 0.9625,
+        "f1": 0.9058823529411764
+      },
+      "nice_to_have only": {
+        "precision": 0.8958333333333334,
+        "recall": 1.0,
+        "f1": 0.945054945054945
+      }
+    }
+  },
+  "typo_stress_test": {
+    "Method A (Exact Matching)": {
+      "all skills": {
+        "precision": 0.88,
+        "recall": 0.7154471544715447,
+        "f1": 0.789237668161435
+      },
+      "required only": {
+        "precision": 0.8571428571428571,
+        "recall": 0.75,
+        "f1": 0.7999999999999999
+      },
+      "nice_to_have only": {
+        "precision": 0.9333333333333333,
+        "recall": 0.6511627906976745,
+        "f1": 0.767123287671233
+      }
+    },
+    "Method B (Fuzzy Matching)": {
+      "all skills": {
+        "precision": 0.85,
+        "recall": 0.8292682926829268,
+        "f1": 0.8395061728395061
+      },
+      "required only": {
+        "precision": 0.8395061728395061,
+        "recall": 0.85,
+        "f1": 0.84472049689441
+      },
+      "nice_to_have only": {
+        "precision": 0.8717948717948718,
+        "recall": 0.7906976744186046,
+        "f1": 0.8292682926829267
+      }
+    }
+  },
+  "errors_method_a": [
+    {
+      "text": "Maintain web applications built with Node.js, React, and MySQL. AWS deployment knowledge i",
+      "missed": [],
+      "extra": [
+        "Web Applications"
+      ]
+    },
+    {
+      "text": "Manage Linux servers, networking, and AWS cloud infrastructure. Terraform or Kubernetes kn",
+      "missed": [],
+      "extra": [
+        "Cloud Infrastructure",
+        "Networking"
+      ]
+    },
+    {
+      "text": "Develop enterprise REST APIs using Java and Spring Boot with MySQL. Git version control is",
+      "missed": [],
+      "extra": [
+        "Version Control"
+      ]
+    },
+    {
+      "text": "Build ETL data pipelines using Python, SQL, and Apache Spark. AWS or Airflow experience is",
+      "missed": [],
+      "extra": [
+        "Data Pipelines",
+        "ETL"
+      ]
+    },
+    {
+      "text": "Develop native iOS apps in Swift using Xcode and Git. Familiarity with SwiftUI is an advan",
+      "missed": [],
+      "extra": [
+        "Xcode"
+      ]
+    },
+    {
+      "text": "Define product roadmaps, user stories, and Agile sprints using Jira. Data analysis with SQ",
+      "missed": [],
+      "extra": [
+        "Data Analysis",
+        "User Stories"
+      ]
+    },
+    {
+      "text": "Troubleshoot Windows, Linux, and office networking issues. Basic SQL or PowerShell knowled",
+      "missed": [],
+      "extra": [
+        "troubleshoot"
+      ]
+    },
+    {
+      "text": "Develop text classification and information extraction pipelines in Python. Familiarity wi",
+      "missed": [
+        "NLP"
+      ],
+      "extra": [
+        "information extraction"
+      ]
+    },
+    {
+      "text": "Gather business requirements, create ERD diagrams, and write SQL queries. Power BI reporti",
+      "missed": [
+        "Requirements Analysis"
+      ],
+      "extra": [
+        "Business Requirements"
+      ]
+    },
+    {
+      "text": "Write clear API documentation and user manuals in Markdown and Git. Basic REST API underst",
+      "missed": [
+        "Technical Writing"
+      ],
+      "extra": []
+    }
+  ]
+}
