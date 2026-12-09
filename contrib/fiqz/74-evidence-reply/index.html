@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerBridge – Evidence Request</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="layout">
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../33-company-profile/index.html">Company Profile</a>
+      <a href="../34-my-job-posts/index.html">My Job Posts</a>
+      <a href="../35-create-job/index.html">Post a Job</a>
+      <a href="../36-applicants/index.html">Applicants</a>
+      <a href="../37-applicant-detail/index.html">Applicant Detail</a>
+      <a href="../73-evidence-report/index.html">Evidence Report</a>
+      <a href="../38-interview/index.html">Interview &amp; Status</a>
+      <a href="../68-talent-simulator/index.html">Talent Simulator</a>
+      <a href="../66-job-list/index.html">Browse Jobs (Seeker)</a>
+      <a href="index.html" class="active">Evidence Reply (Seeker)</a>
+      <a href="../39-contact-admin/index.html">Contact Admin</a>
+    </nav>
+
+    <main>
+      <h1 class="page-title">Proof request</h1>
+      <p class="page-sub" id="subtitle">Loading…</p>
+
+      <div id="load-error" class="notice bad" role="alert" hidden></div>
+
+      <div class="reply-layout">
+        <section class="card" aria-labelledby="request-h">
+          <h2 id="request-h">What is being asked</h2>
+          <div id="request"></div>
+        </section>
+
+        <section class="card" aria-labelledby="reply-h">
+          <h2 id="reply-h">Your reply</h2>
+          <div id="reply-area"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="../_shared/popup.js"></script>
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
