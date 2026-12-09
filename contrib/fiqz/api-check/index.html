@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerBridge – API &amp; AI check</title>
+  <style>
+    :root { --bg:#F4F6F9; --card:#fff; --soft:#F1F4F8; --line:#E1E6ED; --text:#111827; --sub:#4B5563; --ok:#15803D; --warn:#B45309; --bad:#B91C1C; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif; padding:32px; }
+    h1 { margin:0 0 4px; } .sub { color:var(--sub); margin:0 0 20px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:14px; }
+    .row { display:flex; gap:12px; align-items:flex-start; }
+    .icon { width:28px; font-size:20px; text-align:center; flex-shrink:0; }
+    .name { font-weight:600; } .req { color:var(--sub); font-size:13px; font-family:ui-monospace,Consolas,monospace; }
+    pre { background:var(--soft); border-radius:10px; padding:10px 12px; margin:8px 0 0; font-size:12.5px; white-space:pre-wrap; word-break:break-word; max-height:180px; overflow:auto; }
+    .tag { display:inline-block; font-size:11px; font-weight:700; padding:1px 8px; border-radius:999px; margin-left:8px; background:var(--soft); color:var(--sub); }
+    .tag.ai { background:#E8F0FD; color:#2F6FDB; }
+    button { font:600 14px inherit; padding:9px 16px; border-radius:10px; border:1px solid var(--line); background:#2F6FDB; color:#fff; cursor:pointer; }
+    #summary { font-weight:700; margin-left:14px; }
+  </style>
+</head>
+<body>
+  <h1>API &amp; AI check</h1>
+  <p class="sub">Tests the back end in <code>70-backend-api</code> and the AI functions from #71 and #72. These tests only read; nothing is saved.</p>
+  <p><button id="runBtn">Run all checks</button><span id="summary"></span></p>
+  <div id="list"></div>
+
+  <script src="../_shared/api.js"></script>
+  <script>
+    const TESTS = [
+      { name: "API is running", ai: false, method: "GET", path: "/health",
+        pass: d => d.status === "ok" },
+      { name: "Company profile (page 33)", ai: false, method: "GET", path: "/company",
+        pass: d => !!d.name },
+      { name: "Job list (pages 34, 66)", ai: false, method: "GET", path: "/jobs",
+        pass: d => Array.isArray(d) && d.length > 0 },
+      { name: "Job detail (page 67)", ai: false, method: "GET", path: "/jobs/1",
+        pass: d => d.id === 1 },
+      { name: "Applicants of job 1 (page 36)", ai: false, method: "GET", path: "/jobs/1/applicants",
+        pass: d => Array.isArray(d) && d.length > 0 },
+      { name: "Applicant detail (page 37)", ai: false, method: "GET", path: "/applications/101",
+        pass: d => d.id === 101 && Array.isArray(d.status_history) },
+      { name: "#71 skill extraction (exact)", ai: true, method: "POST", path: "/jobs/extract-skills",
+        body: { text: "We need Flutter, Dart and REST API experience. Firebase is a plus." },
+        pass: d => d.required.includes("Flutter") && d.nice_to_have.includes("Firebase") },
+      { name: "#71 skill extraction (fuzzy, typos)", ai: true, method: "POST", path: "/jobs/extract-skills?method=fuzzy",
+        body: { text: "Must know Fluter and Dartt, plus RESTful APIs." },
+        pass: d => d.required.length > 0 },
+      { name: "#72 talent counts for the simulator (page 68)", ai: true, method: "POST", path: "/simulator/counts",
+        body: { enabled_requirements: ["flutter", "dart", "rest_api", "exp_1_plus", "bachelors", "kl_selangor"] },
+        pass: d => d.pool_size === 400 && typeof d.fitting_candidates === "number" },
+      { name: "#72 talent counts (free form)", ai: true, method: "POST", path: "/recruiter/talent-simulator",
+        body: { skills: ["Flutter", "Dart"], min_years: 1, min_education: "Bachelor's", locations: ["Kuala Lumpur", "Selangor"] },
+        pass: d => d.pool_size === 400 && typeof d.total === "number" },
+      { name: "LLM summary (optional, OpenRouter)", ai: true, method: "POST", path: "/ai/summary",
+        body: { text: "Build cross-platform mobile features using Flutter and Dart and integrate REST APIs." },
+        pass: d => !!d.summary,
+        note: d => d.source === "llm" ? "Real LLM answered." : "source = sample: no OPENROUTER_API_KEY set, so the first 120 characters are returned. This is normal." },
+    ];
+
+    const list = document.getElementById("list");
+    const summary = document.getElementById("summary");
+    list.innerHTML = TESTS.map((t, i) => `
+      <div class="card"><div class="row"><div class="icon" id="i${i}">⏳</div><div style="flex:1">
+        <div><span class="name">${t.name}</span><span class="tag ${t.ai ? "ai" : ""}">${t.ai ? "AI" : "API"}</span></div>
+        <div class="req">${t.method} ${t.path}</div>
+        <pre id="o${i}" hidden></pre>
+      </div></div></div>`).join("");
+
+    async function runAll() {
+      let ok = 0;
+      summary.textContent = "Running…"; summary.style.color = "";
+      for (const [i, t] of TESTS.entries()) {
+        const icon = document.getElementById("i" + i), out = document.getElementById("o" + i);
+        icon.textContent = "⏳"; out.hidden = true;
+        try {
+          const data = await api(t.path, { method: t.method, body: t.body });
+          const good = t.pass(data);
+          icon.textContent = good ? "✅" : "⚠️";
+          out.textContent = (t.note ? t.note(data) + "\n\n" : "") + JSON.stringify(data, null, 2);
+          if (good) ok++;
+        } catch (err) {
+          icon.textContent = "❌";
+          out.textContent = String(err.message || err) + (i === 0 ? "\n\nIs the API running? In the 70-backend-api folder run: fastapi dev main.py" : "");
+        }
+        out.hidden = false;
+      }
+      summary.textContent = `${ok} / ${TESTS.length} passed`;
+      summary.style.color = ok === TESTS.length ? "var(--ok)" : "var(--bad)";
+    }
+    document.getElementById("runBtn").addEventListener("click", runAll);
+    runAll();
+  </script>
+</body>
+</html>
