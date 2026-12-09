@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerBridge – Job List (Sorted by Match %)</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="layout">
+    <!-- Left Navigation Menu -->
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../33-company-profile/index.html">Company Profile</a>
+      <a href="../34-my-job-posts/index.html">My Job Posts</a>
+      <a href="../35-create-job/index.html">Post a Job</a>
+      <a href="../36-applicants/index.html">Applicants</a>
+      <a href="../37-applicant-detail/index.html">Applicant Detail</a>
+       <a href="../73-evidence-report/index.html">Evidence Report</a>
+      <a href="../69-rejection-reason/index.html">Interview &amp; Status</a>
+      <a href="../68-talent-simulator/index.html">Talent Simulator</a>
+      <a href="index.html" class="active">Job List (Seeker)</a>
+      <a href="../67-job-detail/index.html">Job Detail (Seeker)</a>
+      <a href="../74-evidence-reply/index.html">Evidence Reply (Seeker)</a>
+      <a href="../39-contact-admin/index.html">Contact Admin</a>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main>
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:20px;">
+        <div>
+          <h1 class="page-title">Recommended Open Jobs</h1>
+          <p class="page-sub">Showing open vacancies matched to candidate profile <strong>Aina Example</strong>, sorted by AI Match % (highest first).</p>
+        </div>
+        <div style="flex-shrink:0;">
+          <span class="status ok">AI Fit Active</span>
+        </div>
+      </div>
+
+      <!-- 5 Required Filters Card -->
+      <section class="card" style="margin-top:20px; background:var(--soft);">
+        <h3 style="margin:0 0 12px 0; font-size:16px;">Filter Open Jobs</h3>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:12px; align-items:end;">
+          <div>
+            <label for="filterLocation" style="margin-top:0;">Location</label>
+            <select id="filterLocation">
+              <option value="All">All Locations</option>
+              <option value="Kuala Lumpur">Kuala Lumpur</option>
+              <option value="Selangor">Selangor</option>
+              <option value="Johor Bahru">Johor Bahru</option>
+              <option value="Penang">Penang</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterSalary" style="margin-top:0;">Min Salary (MYR)</label>
+            <select id="filterSalary">
+              <option value="0">Any Salary</option>
+              <option value="2500">RM 2,500+</option>
+              <option value="3500">RM 3,500+</option>
+              <option value="4500">RM 4,500+</option>
+              <option value="6000">RM 6,000+</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterWorkType" style="margin-top:0;">Work Type</label>
+            <select id="filterWorkType">
+              <option value="All">All Work Types</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Contract">Contract</option>
+              <option value="Internship">Internship</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterExp" style="margin-top:0;">Experience Level</label>
+            <select id="filterExp">
+              <option value="All">All Levels</option>
+              <option value="Fresh Graduate">Fresh Graduate</option>
+              <option value="Junior">Junior (1–2 yrs)</option>
+              <option value="Mid-Level">Mid-Level (3–5 yrs)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filterIndustry" style="margin-top:0;">Industry</label>
+            <select id="filterIndustry">
+              <option value="All">All Industries</option>
+              <option value="Information Technology">Information Technology</option>
+              <option value="FinTech">FinTech &amp; Banking</option>
+              <option value="E-Commerce">E-Commerce &amp; Retail</option>
+              <option value="Telecommunications">Telecommunications</option>
+            </select>
+          </div>
+        </div>
+
+        <p style="margin:14px 0 0 0; display:flex; gap:10px; align-items:center;">
+          <button type="button" id="applyFiltersBtn" class="btn primary">Apply Filters</button>
+          <button type="button" id="resetFiltersBtn" class="btn">Reset All</button>
+          <span id="resultCount" class="muted" style="margin-left:auto; font-size:13px; font-weight:600;">Showing 5 open jobs</span>
+        </p>
+      </section>
+
+      <!-- Job Results Container (Sorted by Match % Descending) -->
+      <section class="card" style="margin-top:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h2 style="margin:0;">Open Vacancies</h2>
+          <span class="muted" style="font-size:13px;">Sorted by: <strong>AI Match % (Highest First)</strong></span>
+        </div>
+
+        <div id="jobListContainer"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="../_shared/popup.js"></script>
+  <script src="../_shared/api.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
