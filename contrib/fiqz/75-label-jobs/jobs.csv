@@ -1,0 +1,31 @@
+id,text,required,nice_to_have
+1,"Build cross-platform mobile apps using Flutter and Dart and connect to REST APIs. Experience with Git and Firebase is a plus.",Flutter|Dart|REST API,Git|Firebase
+2,"Analyze sales and operational data using SQL, Excel, and Power BI. Knowledge of Python or Tableau is preferred.",SQL|Excel|Power BI,Python|Tableau
+3,"Develop backend services with Python, FastAPI, and PostgreSQL. Docker and CI/CD experience would be an advantage.",Python|FastAPI|PostgreSQL,Docker|CI/CD
+4,"Create responsive web interfaces using HTML, CSS, JavaScript, and React. Familiarity with TypeScript is a bonus.",HTML|CSS|JavaScript|React,TypeScript
+5,"Maintain web applications built with Node.js, React, and MySQL. AWS deployment knowledge is good to have.",Node.js|React|MySQL,AWS
+6,"Design wireframes and interactive prototypes in Figma with strong UI/UX principles. Basic HTML and CSS knowledge is preferred.",Figma|UI/UX,HTML|CSS
+7,"Write automated and manual test cases using Selenium and Python. Familiarity with Jira and CI/CD is a plus.",Selenium|Python,Jira|CI/CD
+8,"Manage Linux servers, networking, and AWS cloud infrastructure. Terraform or Kubernetes knowledge is advantageous.",Linux|AWS,Terraform|Kubernetes
+9,"Train predictive models in Python using Scikit-learn and Pandas. Experience with PyTorch or Docker is optional.",Python|Scikit-learn|Pandas,PyTorch|Docker
+10,"Build interactive dashboards in MS Power BI and write complex SQL queries. Data warehousing experience is preferred.",Power BI|SQL,Data Warehousing
+11,"Develop enterprise REST APIs using Java and Spring Boot with MySQL. Git version control is a plus.",Java|Spring Boot|REST API|MySQL,Git
+12,"Automate build pipelines using Docker, Kubernetes, and CI/CD on Linux. AWS certification is a bonus.",Docker|Kubernetes|CI/CD|Linux,AWS
+13,"Monitor network security, perform vulnerability assessments, and manage Linux logs. Python scripting is preferred.",Network Security|Linux,Python
+14,"Administer PostgreSQL and MySQL databases, backups, and query tuning. Knowledge of MongoDB is good to have.",PostgreSQL|MySQL,MongoDB
+15,"Build ETL data pipelines using Python, SQL, and Apache Spark. AWS or Airflow experience is a plus.",Python|SQL|Apache Spark,AWS|Airflow
+16,"Build native Android applications using Kotlin and REST APIs. Firebase or Jetpack Compose knowledge is preferred.",Kotlin|Android|REST API,Firebase
+17,"Develop native iOS apps in Swift using Xcode and Git. Familiarity with SwiftUI is an advantage.",Swift|iOS|Git,SwiftUI
+18,"Define product roadmaps, user stories, and Agile sprints using Jira. Data analysis with SQL is a plus.",Agile|Jira,SQL
+19,"Run SEO, social media campaigns, and content copywriting. Experience with Canva or Google Analytics is preferred.",SEO|Social Media|Copywriting,Canva|Google Analytics
+20,"Troubleshoot Windows, Linux, and office networking issues. Basic SQL or PowerShell knowledge is optional.",Windows|Linux|Networking,SQL|PowerShell
+21,"Build single-page applications using Vue.js, JavaScript, and CSS. Experience with TypeScript and Git is preferred.",Vue.js|JavaScript|CSS,TypeScript|Git
+22,"Develop text classification and information extraction pipelines in Python. Familiarity with PyTorch is a plus.",Python|NLP,PyTorch
+23,"Gather business requirements, create ERD diagrams, and write SQL queries. Power BI reporting is an advantage.",Requirements Analysis|SQL,Power BI
+24,"Maintain web portals built with PHP, Laravel, and MySQL. JavaScript and Git knowledge is preferred.",PHP|Laravel|MySQL,JavaScript|Git
+25,"Configure routers, switches, firewalls, and TCP/IP networking. Linux administration is a bonus.",Networking|TCP/IP,Linux
+26,"Write firmware in C and C++ for microcontrollers. Python test automation is good to have.",C|C++,Python
+27,"Develop 2D and 3D interactive games using Unity and C#. Blender 3D modeling is a plus.",Unity|C#,Blender
+28,"Write clear API documentation and user manuals in Markdown and Git. Basic REST API understanding is preferred.",Technical Writing|Markdown|Git,REST API
+29,"Configure enterprise resource planning modules and analyze data in MS Excel and SQL. Power BI knowledge is advantageous.",Excel|SQL,Power BI
+30,"Perform statistical modeling and data cleaning with Python, Pandas, and Scikit-learn. SQL and Power BI are preferred.",Python|Pandas|Scikit-learn,SQL|Power BI
