@@ -1,0 +1,116 @@
+/* CareerBridge look. Keep this top part the same on every page. */
+:root {
+  --bg: #F4F6F9;        /* page background */
+  --card: #FFFFFF;      /* cards */
+  --soft: #F1F4F8;      /* soft boxes, table header */
+  --line: #E1E6ED;      /* borders */
+  --text: #111827;      /* main text */
+  --sub: #4B5563;       /* grey text */
+  --accent: #2F6FDB;    /* links, highlights */
+  --ok: #15803D;        /* good, done */
+  --warn: #B45309;      /* waiting, needs attention */
+  --bad: #B91C1C;       /* errors, rejected */
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Inter", "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.6; }
+a { color: var(--accent); }
+
+/* Layout: menu on the left, page on the right */
+.layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.menu { background: var(--card); border-right: 1px solid var(--line); padding: 20px 14px; }
+.brand { font-weight: 700; font-size: 18px; padding: 0 10px 18px; }
+.menu a { display: block; padding: 9px 12px; border-radius: 10px; color: var(--sub); text-decoration: none; font-weight: 500; }
+.menu a:hover { background: var(--soft); }
+.menu a.active { background: var(--soft); color: var(--text); }
+main { padding: 28px 36px; max-width: 1400px; }
+.page-title { font-size: 30px; font-weight: 700; margin: 0 0 4px; }
+.page-sub { color: var(--sub); margin: 0 0 24px; }
+
+/* Cards and grids */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: 0 1px 2px rgba(17,24,39,.05); }
+.card h2 { font-size: 20px; margin: 0 0 12px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.stack { display: grid; gap: 20px; }
+.number { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.muted { color: var(--sub); font-size: 15px; }
+
+/* Buttons */
+.btn { display: inline-block; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 9px 16px; border-radius: 10px; font: 600 14px inherit; cursor: pointer; }
+.btn:hover { border-color: var(--sub); }
+.btn.primary { background: var(--text); color: #FFFFFF; border-color: var(--text); }
+.btn.danger { color: var(--bad); }
+
+/* Status labels */
+.status { display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.status.ok { color: var(--ok); background: #E7F6EC; }
+.status.warn { color: var(--warn); background: #FDF1E4; }
+.status.bad { color: var(--bad); background: #FDECEC; }
+.status.info { color: var(--accent); background: #E8F0FD; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th { text-align: left; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--sub); background: var(--soft); padding: 10px 12px; }
+td { padding: 12px; border-top: 1px solid var(--line); }
+
+/* Forms */
+label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--card); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.tabs button { border: 0; background: none; padding: 10px 16px; font: 600 15px inherit; color: var(--sub); border-bottom: 3px solid transparent; cursor: pointer; }
+.tabs button.active { color: var(--text); border-bottom-color: var(--text); }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .grid-2, .grid-4 { grid-template-columns: 1fr; }
+}
+
+/* ---- Your own styles below this line ---- */
+
+/* ===== Task #73: Evidence report ===== */
+.back-link { color: var(--sub); text-decoration: none; font-size: 14px; font-weight: 600; }
+.back-link:hover { color: var(--text); }
+.layout > * { min-width: 0; }   /* lets the wide table scroll inside its box on a phone */
+.section-gap { margin-top: 20px; }
+.table-wrap { overflow-x: auto; }
+td { vertical-align: top; }
+.number-small { font-size: 22px; padding-top: 6px; }
+
+.bar { height: 8px; background: var(--soft); border-radius: 999px; margin-top: 10px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+/* Evidence tags: each level has its own border style, so colour is not the only clue */
+.tag { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 2px solid transparent; white-space: nowrap; }
+.tag.verified { background: var(--ok); color: #FFFFFF; border-color: var(--ok); }
+.tag.documented { background: #E7F6EC; color: var(--ok); border-color: var(--ok); }
+.tag.self_reported { background: #FFFFFF; color: var(--warn); border: 2px dashed var(--warn); }
+.tag.hypothetical { background: #FFFFFF; color: var(--sub); border: 2px dotted var(--sub); }
+.tag.unknown { background: var(--soft); color: var(--sub); border-color: var(--line); }
+
+.req { font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+.req.yes { color: var(--text); }
+.req.no { color: var(--sub); }
+
+.quote { margin: 0; padding: 4px 0 4px 12px; border-left: 3px solid var(--line); color: var(--text); }
+.legend { display: grid; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.legend-item { display: block; }
+
+.missing-list { margin: 0; padding-left: 20px; }
+.missing-list li { margin-bottom: 6px; }
+.label-small { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--sub); margin-top: 14px; }
+.label-small:first-child { margin-top: 0; }
+#reply p { margin: 2px 0 6px; }
+.reply-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.consent { font-size: 14px; font-weight: 600; margin-left: auto; }
+.consent.yes { color: var(--ok); }
+.consent.unknown { color: var(--sub); }
+
+.notice { padding: 12px 16px; border-radius: 12px; font-size: 15px; margin: 0 0 16px; }
+.notice.info { background: #E8F0FD; color: #1D4ED8; }
+.notice.warn { background: #FDF1E4; color: var(--warn); }
+.notice.bad { background: #FDECEC; color: var(--bad); }
+.notice.section-gap { margin-top: 20px; }

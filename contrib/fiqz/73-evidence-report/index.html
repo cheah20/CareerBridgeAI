@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerBridge – Evidence Report</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="layout">
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../33-company-profile/index.html">Company Profile</a>
+      <a href="../34-my-job-posts/index.html">My Job Posts</a>
+      <a href="../35-create-job/index.html">Post a Job</a>
+      <a href="../36-applicants/index.html">Applicants</a>
+      <a href="../37-applicant-detail/index.html">Applicant Detail</a>
+      <a href="index.html" class="active">Evidence Report</a>
+      <a href="../38-interview/index.html">Interview &amp; Status</a>
+      <a href="../68-talent-simulator/index.html">Talent Simulator</a>
+      <a href="../66-job-list/index.html">Browse Jobs (Seeker)</a>
+      <a href="../74-evidence-reply/index.html">Evidence Reply (Seeker)</a>
+      <a href="../39-contact-admin/index.html">Contact Admin</a>
+    </nav>
+
+    <main>
+      <a href="../37-applicant-detail/index.html" class="back-link">&larr; Back to Applicant Detail</a>
+      <h1 class="page-title" id="title">Evidence report</h1>
+      <p class="page-sub" id="subtitle">Loading…</p>
+
+      <div id="load-error" class="notice bad" role="alert" hidden></div>
+
+      <div class="grid-4" id="summary"></div>
+
+      <section class="card section-gap" aria-labelledby="skills-h">
+        <h2 id="skills-h">Required skills and their proof</h2>
+        <p class="muted">Each skill the job asks for, the line in the resume that supports it, and how strong that proof is.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Skill</th><th>Evidence level</th><th>Proof from the resume</th><th>Where it was found</th></tr></thead>
+            <tbody id="skills-body"></tbody>
+          </table>
+        </div>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <div class="grid-2 section-gap">
+        <section class="card" aria-labelledby="missing-h">
+          <h2 id="missing-h">What is missing</h2>
+          <p class="muted">Skills the job asks for that the assistant could not find in the resume.</p>
+          <div id="missing"></div>
+        </section>
+
+        <section class="card" aria-labelledby="reply-h">
+          <h2 id="reply-h">Candidate’s answer to the agent</h2>
+          <div id="reply"></div>
+        </section>
+      </div>
+
+      <p class="notice info section-gap" id="note"></p>
+    </main>
+  </div>
+
+  <!-- data.js is only a backup copy of evidence-report.json for when this page is opened from disk -->
+  <script src="../_shared/popup.js"></script>
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
