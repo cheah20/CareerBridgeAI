@@ -1,0 +1,401 @@
+id,skills_written,years_experience,location,education,true_skills
+P001,Git|Flutter|REST API,1,Perak,Diploma,Flutter|REST API|Git
+P002,MYSQL|GIT|REST API|Java|Linux|Docker|SQL,6,Selangor,Bachelor's,Java|SQL|MySQL|Docker|Git|REST API|Linux
+P003,Figma|Excel|LARAVEL,3,Johor,Diploma,Excel|Figma|Laravel
+P004,SQL|Python,6,Kuala Lumpur,Bachelor's,Python|SQL
+P005,Figma|Excel,4,Johor,Diploma,Excel|Figma
+P006,FIGMA|Excel,0,Negeri Sembilan,Bachelor's,Excel|Figma
+P007,CSS|Git|MySQL|JavaScript|HTML,5,Kelantan,Bachelor's,JavaScript|HTML|CSS|Git|MySQL
+P008,REST Web Services|SQL|linux|MySQL,5,Melaka,Bachelor's,SQL|MySQL|REST API|Linux
+P009,Git|PHP,0,Penang,Bachelor's,PHP|Git
+P010,aws|Git|REST API|MYSQL|Spring-Boot,2,Selangor,SPM,Spring Boot|MySQL|Git|REST API|AWS
+P011,JavaScript|Node.js|react|CSS|MySQL,10,Johor,Bachelor's,JavaScript|CSS|React|Node.js|MySQL
+P012,Dart lang|Flutter|REST API,9,Penang,Bachelor's,Flutter|Dart|REST API
+P013,Dart|Firebase,3,Sarawak,Master's,Dart|Firebase
+P014,Git|REST API|Flutter,2,Perak,Master's,Flutter|REST API|Git
+P015,SQL|Power BI|PYTHON,7,Kuala Lumpur,Diploma,Python|SQL|Power BI
+P016,git|Excel|SQL|Power-BI|TABLEAU|Python,0,Selangor,Bachelor's,Python|SQL|Excel|Power BI|Tableau|Git
+P017,Git|REST API|Flutter|FIREBASE|Dart language,0,Selangor,SPM,Flutter|Dart|REST API|Firebase|Git
+P018,HTML|Node.js|Git|JavaScript|CSS,0,Sabah,Diploma,JavaScript|HTML|CSS|Node.js|Git
+P019,Linux|Java|MySQL,8,Selangor,Bachelor's,Java|MySQL|Linux
+P020,Git|ReactJS|JavaScript|HTML|REST API|CSS|TYPESCRIPT,0,Penang,Bachelor's,JavaScript|HTML|CSS|React|TypeScript|Git|REST API
+P021,linux|EXCEL,3,Johor,Master's,Excel|Linux
+P022,git|Firebase|Dart|REST API,5,Selangor,SPM,Dart|REST API|Firebase|Git
+P023,SQL|Git|java,1,Kuala Lumpur,Bachelor's,Java|SQL|Git
+P024,REST Web Services|React|JavaScript|HTML|TypeScript|CSS|Git,6,Perak,Bachelor's,JavaScript|HTML|CSS|React|TypeScript|Git|REST API
+P025,CSS|Node|TYPESCRIPT|HTML|JS,9,Negeri Sembilan,Diploma,JavaScript|HTML|CSS|Node.js|TypeScript
+P026,Git|Excel|SQL|PYTHON,9,Selangor,Bachelor's,Python|SQL|Excel|Git
+P027,Kotlin|Swift|REST API|Flutter|Git,0,Selangor,Diploma,Flutter|REST API|Git|Kotlin|Swift
+P028,Firebase|GIT|Dart|REST API|Flutter,8,Kuala Lumpur,Diploma,Flutter|Dart|REST API|Firebase|Git
+P029,Git|JAVA|SQL|SpringBoot|MYSQL,1,Selangor,Bachelor's,Java|Spring Boot|SQL|MySQL|Git
+P030,MySQL|JAVA|SQL,7,Selangor,Bachelor's,Java|SQL|MySQL
+P031,REST Web Services|JavaScript|mysql|CSS,5,Selangor,Bachelor's,JavaScript|CSS|REST API|MySQL
+P032,Kotlin|REST API|Flutter|Dart|Firebase,3,Kuala Lumpur,SPM,Flutter|Dart|REST API|Firebase|Kotlin
+P033,FLUTTER|Kotlin|Git|REST API|Dart lang,4,Kuala Lumpur,Master's,Flutter|Dart|REST API|Git|Kotlin
+P034,Laravel|Git,3,Negeri Sembilan,Bachelor's,Git|Laravel
+P035,Python|Excel|SQL,3,Melaka,Bachelor's,Python|SQL|Excel
+P036,Excel|linux,6,Perak,Master's,Excel|Linux
+P037,Git|REST API|Flutter|DART,5,Kelantan,Bachelor's,Flutter|Dart|REST API|Git
+P038,Excel|SQL|Python,1,Kuala Lumpur,Bachelor's,Python|SQL|Excel
+P039,Excel|laravel,1,Kuala Lumpur,Bachelor's,Excel|Laravel
+P040,JavaScript|git|css|REST Web Services,5,Penang,Bachelor's,JavaScript|CSS|Git|REST API
+P041,laravel|LINUX,5,Johor,Diploma,Linux|Laravel
+P042,Excel|php,5,Johor,Bachelor's,Excel|PHP
+P043,Pytohn|Power BI|Tableau|MS Excel,2,Penang,Master's,Python|Excel|Power BI|Tableau
+P044,git|HTML|MYSQL|React|JS|CSS,4,Selangor,SPM,JavaScript|HTML|CSS|React|Git|MySQL
+P045,REST API|Docker|SQL|Java,2,Sabah,Bachelor's,Java|SQL|Docker|REST API
+P046,Figma|Laravel,4,Kuala Lumpur,Master's,Laravel|Figma
+P047,React|Node JS|HTML|REST API|Git|Java Script|CSS,0,Johor,Master's,JavaScript|HTML|CSS|React|Node.js|Git|REST API
+P048,REST API|SQL|Git|MySQL,3,Kuala Lumpur,Bachelor's,SQL|MySQL|Git|REST API
+P049,PYTHON|Power BI|SQL|tableau,6,Penang,Master's,Python|SQL|Power BI|Tableau
+P050,Excel|Linux,7,Selangor,Diploma,Excel|Linux
+P051,Laravel|Excel,4,Kedah,Bachelor's,Excel|Laravel
+P052,Linux|Figma,1,Johor,Bachelor's,Linux|Figma
+P053,JavaScript|HTML|MySQL|Node.js|CSS|Git|TYPESCRIPT|React,2,Melaka,Bachelor's,JavaScript|HTML|CSS|React|Node.js|TypeScript|Git|MySQL
+P054,mysql|Java Script|CSS|HTML|REST API,0,Sarawak,Bachelor's,JavaScript|HTML|CSS|REST API|MySQL
+P055,Pytohn|PostgreSQL|sql|Excel,7,Selangor,Bachelor's,Python|SQL|Excel|PostgreSQL
+P056,Git|Excel|php,3,Kuala Lumpur,Diploma,Excel|PHP|Git
+P057,Flutter|GIT,5,Selangor,Bachelor's,Flutter|Git
+P058,REST API|SQL|Docker|Spring-Boot,5,Selangor,Diploma,Spring Boot|SQL|Docker|REST API
+P059,Kotlin|Dart lang|Firebase|Git,7,Kuala Lumpur,Diploma,Dart|Firebase|Git|Kotlin
+P060,Git|REST API,5,Selangor,SPM,REST API|Git
+P061,AWS|Linux|JAVA|Git|MySQL,1,Selangor,Bachelor's,Java|MySQL|Git|AWS|Linux
+P062,Java|GIT|Docker|mysql,2,Negeri Sembilan,Bachelor's,Java|MySQL|Docker|Git
+P063,REST API|Dart|Flutter,6,Selangor,Bachelor's,Flutter|Dart|REST API
+P064,CSS|git|HTML,3,Pahang,Bachelor's,HTML|CSS|Git
+P065,FLUTTER|Git|Dart|FIREBASE|REST API,0,Selangor,Bachelor's,Flutter|Dart|REST API|Firebase|Git
+P066,Excel|Laravel|PHP,1,Kuala Lumpur,SPM,Excel|PHP|Laravel
+P067,Excel|PHP|Git|Linux|laravel,2,Selangor,Bachelor's,Excel|PHP|Laravel|Linux|Git
+P068,Power BI|Pytohn|Git|TABLEAU,4,Penang,SPM,Python|Power BI|Tableau|Git
+P069,SQL|Microsoft Power BI|python,0,Selangor,Diploma,Python|SQL|Power BI
+P070,Figma|linux,2,Kuala Lumpur,Master's,Figma|Linux
+P071,REST API|JavaScript|git|React,2,Penang,Master's,JavaScript|React|Git|REST API
+P072,CSS|Node.js|MySQL|JS|HTML|React JS,5,Selangor,Bachelor's,JavaScript|HTML|CSS|React|Node.js|MySQL
+P073,Excel spreadsheets|Pytohn|SQL|TABLEAU,0,Perak,Bachelor's,Python|SQL|Excel|Tableau
+P074,SWIFT|Git|Dart|REST API,0,Selangor,Bachelor's,Dart|REST API|Git|Swift
+P075,git|python|SQL,4,Kuala Lumpur,Bachelor's,Python|SQL|Git
+P076,MySQL|Docker|Linux|SQL|git,7,Selangor,Bachelor's,SQL|MySQL|Docker|Git|Linux
+P077,Git|Spring Boot|restful apis|SQL|Linux,0,Selangor,PhD,Spring Boot|SQL|Git|REST API|Linux
+P078,Linux|laravel,1,Penang,PhD,Laravel|Linux
+P079,Power BI|Python|SQL,4,Kedah,Diploma,Python|SQL|Power BI
+P080,Excel|laravel,1,Selangor,Bachelor's,Excel|Laravel
+P081,GIT|TypeScript|CSS|HTML|React,1,Perak,Master's,HTML|CSS|React|TypeScript|Git
+P082,Flutter|REST-API|Git|Firebase,2,Penang,SPM,Flutter|REST API|Firebase|Git
+P083,SQL|Git|Python|power bi,5,Penang,Diploma,Python|SQL|Power BI|Git
+P084,JavaScript|CSS|Node|git|HTML,12,Kedah,Bachelor's,JavaScript|HTML|CSS|Node.js|Git
+P085,Rest API|Dart lang|Flutter,8,Johor,SPM,Flutter|Dart|REST API
+P086,SQL|Git|REST API|Docker|Java|aws|Linux,1,Selangor,Bachelor's,Java|SQL|Docker|Git|REST API|AWS|Linux
+P087,REST API|Git|Dart,4,Sarawak,Diploma,Dart|REST API|Git
+P088,Excel spreadsheets|Git,4,Melaka,Master's,Excel|Git
+P089,Dart|FLUTTER|REST API|Git|Kotlin,0,Kuala Lumpur,Diploma,Flutter|Dart|REST API|Git|Kotlin
+P090,React|REST-API|CSS|HTML|JavaScript|GIT|MYSQL,5,Sarawak,PhD,JavaScript|HTML|CSS|React|Git|REST API|MySQL
+P091,REST API|React|CSS|TypeScript|JS|HTML,6,Penang,Bachelor's,JavaScript|HTML|CSS|React|TypeScript|REST API
+P092,SQL|power bi|Python,5,Penang,Bachelor's,Python|SQL|Power BI
+P093,Python|Power BI|SQL|MS Excel,0,Kuala Lumpur,Bachelor's,Python|SQL|Excel|Power BI
+P094,PHP|Excel,5,Negeri Sembilan,Master's,Excel|PHP
+P095,Excel|Python,5,Penang,Bachelor's,Python|Excel
+P096,Dart|Flutter|REST API|Git,6,Kuala Lumpur,Diploma,Flutter|Dart|REST API|Git
+P097,GIT|Docker,3,Penang,Diploma,Docker|Git
+P098,Excel spreadsheets|python|sql,3,Penang,Bachelor's,Python|SQL|Excel
+P099,Dart language|Google Flutter,4,Selangor,Bachelor's,Dart|Flutter
+P100,Excel|SQL|Python,4,Negeri Sembilan,Bachelor's,Python|SQL|Excel
+P101,SQL|Java,2,Perak,Diploma,Java|SQL
+P102,Git|DART|Flutter,6,Selangor,Bachelor's,Flutter|Dart|Git
+P103,aws|mysql,0,Sabah,Master's,MySQL|AWS
+P104,Python|power bi|git|Tableau,2,Selangor,Diploma,Python|Power BI|Tableau|Git
+P105,CSS|REST API|Node.js|Java Script|HTML,2,Negeri Sembilan,Master's,JavaScript|HTML|CSS|Node.js|REST API
+P106,SQL|Linux|Git|REST Web Services|DOCKER|spring boot,5,Penang,Bachelor's,Spring Boot|SQL|Docker|Git|REST API|Linux
+P107,REST-API|Docker|AWS|SQL|MySQL,0,Perak,SPM,SQL|MySQL|Docker|REST API|AWS
+P108,Git|ReactJS|Node.js|JavaScript|HTML,1,Kuala Lumpur,Diploma,JavaScript|HTML|React|Node.js|Git
+P109,SQL|Python|EXCEL|Power BI,6,Kuala Lumpur,Diploma,Python|SQL|Excel|Power BI
+P110,spring boot|mysql|sql,3,Penang,Master's,Spring Boot|SQL|MySQL
+P111,CSS|JavaScript|html|GIT|TYPESCRIPT|Node.js,0,Pahang,Bachelor's,JavaScript|HTML|CSS|Node.js|TypeScript|Git
+P112,Dart|Flutter|GIT,1,Kuala Lumpur,Master's,Flutter|Dart|Git
+P113,PHP|excel|LINUX,1,Sabah,Diploma,Excel|PHP|Linux
+P114,Git|Flutter|DART|REST API,0,Sabah,Diploma,Flutter|Dart|REST API|Git
+P115,REST API|GIT|flutter|Dart|Kotlin,0,Johor,SPM,Flutter|Dart|REST API|Git|Kotlin
+P116,Python|Tableau|SQL,0,Kuala Lumpur,Bachelor's,Python|SQL|Tableau
+P117,HTML|TypeScript|MySQL|CSS|Node.js|JavaScript,3,Negeri Sembilan,Bachelor's,JavaScript|HTML|CSS|Node.js|TypeScript|MySQL
+P118,NodeJS|REST API|Git|HTML|JavaScript|CSS,6,Kuala Lumpur,PhD,JavaScript|HTML|CSS|Node.js|Git|REST API
+P119,Python|TABLEAU|Excel|sql,0,Selangor,Bachelor's,Python|SQL|Excel|Tableau
+P120,Excel|laravel,8,Selangor,Bachelor's,Excel|Laravel
+P121,REST API|Spring Boot|SQL|docker|JAVA|Git,4,Kedah,PhD,Java|Spring Boot|SQL|Docker|Git|REST API
+P122,React|JavaScript|Git|CSS,1,Selangor,Bachelor's,JavaScript|CSS|React|Git
+P123,python|Excel|SQL|Tableau,3,Selangor,Diploma,Python|SQL|Excel|Tableau
+P124,SQL|REST API|JAVA|git,4,Selangor,Diploma,Java|SQL|Git|REST API
+P125,Flutter SDK|Git|Dart lang,3,Kuala Lumpur,Bachelor's,Flutter|Dart|Git
+P126,GIT|HTML|JS|MySQL|REST API,5,Kuala Lumpur,Bachelor's,JavaScript|HTML|Git|REST API|MySQL
+P127,React|REST API|CSS|JavaScript|html,1,Selangor,Bachelor's,JavaScript|HTML|CSS|React|REST API
+P128,sql|MYSQL,2,Selangor,Diploma,SQL|MySQL
+P129,Microsoft Excel|PHP|FIGMA,5,Selangor,Master's,Excel|Figma|PHP
+P130,React|CSS|typescript|HTML|JavaScript|Git|Node,5,Penang,Diploma,JavaScript|HTML|CSS|React|Node.js|TypeScript|Git
+P131,css|REST Web Services|Git|HTML|Java Script|React,2,Kuala Lumpur,Bachelor's,JavaScript|HTML|CSS|React|Git|REST API
+P132,CSS|javascript|TypeScript|html|Git|MySQL|React,5,Penang,Bachelor's,JavaScript|HTML|CSS|React|TypeScript|Git|MySQL
+P133,php|Excel,3,Terengganu,Bachelor's,PHP|Excel
+P134,html|JavaScript|CSS|MySQL|Git|React.js,7,Sabah,Bachelor's,JavaScript|HTML|CSS|React|Git|MySQL
+P135,sql|PYTHON|Git,6,Selangor,PhD,Python|SQL|Git
+P136,docker|Java|SQL|git|spring boot,4,Johor,Diploma,Java|Spring Boot|SQL|Docker|Git
+P137,CSS|MySQL|HTML|Java Script,4,Kuala Lumpur,Bachelor's,JavaScript|HTML|CSS|MySQL
+P138,Git|firebase|REST API,5,Selangor,Diploma,REST API|Firebase|Git
+P139,SQL|Python,7,Selangor,Bachelor's,Python|SQL
+P140,Dart lang|FLUTTER,5,Selangor,Bachelor's,Flutter|Dart
+P141,EXCEL|Figma,6,Kuala Lumpur,Diploma,Figma|Excel
+P142,JavaScript|html|Node.js,8,Pahang,Master's,JavaScript|HTML|Node.js
+P143,HTML|JavSacript|React|Git|TypeScript|CSS|REST API,4,Kuala Lumpur,Bachelor's,JavaScript|HTML|CSS|React|TypeScript|Git|REST API
+P144,java|GIT|SQL|MySQL|Rest API|Linux,2,Selangor,Bachelor's,Java|SQL|MySQL|Git|REST API|Linux
+P145,Java|Spring-Boot,0,Kuala Lumpur,Bachelor's,Java|Spring Boot
+P146,Git|Linux,4,Melaka,Bachelor's,Linux|Git
+P147,JavaScript|React|node.js|CSS|Git|REST-API|HTML|MySQL,4,Johor,Diploma,JavaScript|HTML|CSS|React|Node.js|Git|REST API|MySQL
+P148,Laravel|Excel spreadsheets,1,Kuala Lumpur,Bachelor's,Excel|Laravel
+P149,Figma|PHP,0,Kuala Lumpur,Diploma,Figma|PHP
+P150,SQL|Python|Excel|Power BI,3,Selangor,Diploma,Python|SQL|Excel|Power BI
+P151,MySQL|Git|SQL,7,Selangor,Diploma,SQL|MySQL|Git
+P152,SWIFT|Firebase|Flutter|KOTLIN|Git|Dart|REST Web Services,1,Selangor,Bachelor's,Flutter|Dart|REST API|Firebase|Git|Kotlin|Swift
+P153,Tableau|Python|SQL|Git,5,Penang,Master's,Python|SQL|Tableau|Git
+P154,React|JavaScript|CSS|HTML,1,Negeri Sembilan,Bachelor's,JavaScript|HTML|CSS|React
+P155,Dart|REST-API|Git|flutter|firebase,6,Johor,Bachelor's,Flutter|Dart|REST API|Firebase|Git
+P156,REST API|Linux|SQL|Docker|Spring-Boot|GIT,9,Kuala Lumpur,Bachelor's,Spring Boot|SQL|Docker|Git|REST API|Linux
+P157,PYTHON|Excel|PostgreSQL|sql,1,Negeri Sembilan,Diploma,Python|SQL|Excel|PostgreSQL
+P158,Excel|PHP,0,Selangor,Bachelor's,Excel|PHP
+P159,css|REST API|html|Node.js|ReactJS|javascript,7,Perak,Bachelor's,JavaScript|HTML|CSS|React|Node.js|REST API
+P160,CSS|React JS|Git|TypeScript|HTML|mysql|javascript|Node.js,0,Selangor,Bachelor's,JavaScript|HTML|CSS|React|Node.js|TypeScript|Git|MySQL
+P161,Git|REST API|firebase|Google Flutter|Dart,8,Selangor,Bachelor's,Flutter|Dart|REST API|Firebase|Git
+P162,PHP|GIT,2,Melaka,SPM,PHP|Git
+P163,FIGMA|Excel,5,Sabah,Bachelor's,Excel|Figma
+P164,Dart|REST API|Flutter,3,Kelantan,SPM,Flutter|Dart|REST API
+P165,GIT|dart,0,Selangor,Bachelor's,Dart|Git
+P166,AWS|REST API|SQL|JAVA|GIT,6,Kedah,Bachelor's,Java|SQL|Git|REST API|AWS
+P167,MySQL|JavaScript|REST API|TypeScript|HTML,9,Selangor,Bachelor's,JavaScript|HTML|TypeScript|REST API|MySQL
+P168,Git|React|JavaScript|CSS|mysql|HTML|Node.js,1,Selangor,Bachelor's,JavaScript|HTML|CSS|React|Node.js|Git|MySQL
+P169,REST API|Java|Spring Boot|GIT|mysql,5,Kelantan,Bachelor's,Java|Spring Boot|MySQL|Git|REST API
+P170,Microsoft Excel|python|SQL,4,Johor,Bachelor's,Python|SQL|Excel
+P171,Docker|sql|MySQL|REST API|Git|AWS,2,Johor,Bachelor's,SQL|MySQL|Docker|Git|REST API|AWS
+P172,spring boot|REST API|java,8,Kuala Lumpur,Bachelor's,Java|Spring Boot|REST API
+P173,Git|Firebase|Dart,4,Selangor,Bachelor's,Dart|Firebase|Git
+P174,power bi|SQL|postgresql|Excel|Python|GIT,7,Sabah,Diploma,Python|SQL|Excel|Power BI|Git|PostgreSQL
+P175,Spring Boot|JAVA|aws,4,Kedah,Bachelor's,Java|Spring Boot|AWS
+P176,SQL|Git|Python,2,Kedah,Bachelor's,Python|SQL|Git
+P177,Flutter|Kotlin|Dart,6,Kuala Lumpur,Master's,Flutter|Dart|Kotlin
+P178,JS|CSS|HTML|node.js|MySQL,3,Selangor,Master's,JavaScript|HTML|CSS|Node.js|MySQL
+P179,Git|SQL|Excel|Python,1,Selangor,Diploma,Python|SQL|Excel|Git
+P180,laravel|Git,4,Johor,Master's,Laravel|Git
+P181,Linux|Figma|Excel|GIT,2,Negeri Sembilan,Bachelor's,Excel|Figma|Linux|Git
+P182,REST API|Git|Dart|firebase,3,Kuala Lumpur,Diploma,Dart|REST API|Firebase|Git
+P183,Excel|git|Figma,8,Perak,Bachelor's,Excel|Figma|Git
+P184,node.js|CSS|HTML|JavaScript|React|Git|REST API,2,Perak,Bachelor's,JavaScript|HTML|CSS|React|Node.js|Git|REST API
+P185,SQL|MySQL|REST API development,0,Kelantan,Bachelor's,SQL|MySQL|REST API
+P186,Dart|git|Flutter|Firebase,2,Penang,Bachelor's,Flutter|Dart|Firebase|Git
+P187,firebase|Flutter|swift|Git|REST API,5,Penang,Master's,Flutter|REST API|Firebase|Git|Swift
+P188,CSS|HTML|Node.js|javascript|React.js,1,Pahang,Bachelor's,JavaScript|HTML|CSS|React|Node.js
+P189,Excel|php,8,Penang,Diploma,PHP|Excel
+P190,Flutter|REST Web Services,4,Perak,SPM,Flutter|REST API
+P191,SQL|AWS|git|JAVA,4,Kuala Lumpur,Bachelor's,Java|SQL|Git|AWS
+P192,MySQL|Git|JavaScript|HTML|CSS,0,Selangor,Bachelor's,JavaScript|HTML|CSS|Git|MySQL
+P193,AWS|Java,1,Sarawak,SPM,Java|AWS
+P194,SQL|Linux|mysql,4,Selangor,Bachelor's,SQL|MySQL|Linux
+P195,Firebase|flutter|dart,1,Selangor,Bachelor's,Flutter|Dart|Firebase
+P196,Google Flutter|REST Web Services|Dart,4,Johor,Bachelor's,Flutter|Dart|REST API
+P197,Git|MySQL|Docker|java,4,Perak,Bachelor's,Java|MySQL|Docker|Git
+P198,Git|PHP|Excel,4,Johor,Master's,Excel|PHP|Git
+P199,MS Excel|Laravel,8,Selangor,SPM,Excel|Laravel
+P200,Git|Power BI|Python|SQL|POSTGRESQL,6,Johor,Master's,Python|SQL|Power BI|Git|PostgreSQL
+P201,GIT|Docker|java|linux,3,Kuala Lumpur,Diploma,Java|Docker|Git|Linux
+P202,Excel|git|Python|SQL,1,Perak,Diploma,Python|SQL|Excel|Git
+P203,Excel|PYTHON|SQL,3,Kuala Lumpur,Master's,Python|SQL|Excel
+P204,REST API|LINUX|MYSQL,3,Perak,Master's,MySQL|REST API|Linux
+P205,SQL|Python|Tableau|MS Power BI|Git,2,Penang,Bachelor's,Python|SQL|Power BI|Tableau|Git
+P206,Python|EXCEL,4,Selangor,Bachelor's,Python|Excel
+P207,PHP|EXCEL,1,Selangor,PhD,Excel|PHP
+P208,Power BI|tableau|SQL|Excel|Python,0,Kuala Lumpur,Bachelor's,Python|SQL|Excel|Power BI|Tableau
+P209,Firebase|Flutter|Git|Dart,6,Perak,Bachelor's,Flutter|Dart|Firebase|Git
+P210,Firebase|Swift|Rest API|Dart|Git,5,Sabah,Bachelor's,Dart|REST API|Firebase|Git|Swift
+P211,SQL|REST API|docker|Java,5,Penang,Bachelor's,Java|SQL|Docker|REST API
+P212,MySQL|Git|Node.js|JavaScript|CSS|React,3,Selangor,Bachelor's,JavaScript|CSS|React|Node.js|Git|MySQL
+P213,Tableau|Python|SQL|Power BI,3,Selangor,Bachelor's,Python|SQL|Power BI|Tableau
+P214,REST-API|css|javascript|Node.js|react,2,Melaka,Master's,JavaScript|CSS|React|Node.js|REST API
+P215,RESTful API|JavaScript|react|Git|CSS|HTML,3,Penang,Diploma,JavaScript|HTML|CSS|React|Git|REST API
+P216,SQL|tableau|MS Excel|Python,5,Sarawak,Diploma,Python|SQL|Excel|Tableau
+P217,REST API|docker|Java|MySQL,5,Johor,Bachelor's,Java|MySQL|Docker|REST API
+P218,Flutter|GIT|REST API|Firebase,3,Selangor,Master's,Flutter|REST API|Firebase|Git
+P219,Python|Power BI|TABLEAU|sql,6,Selangor,Bachelor's,Python|SQL|Power BI|Tableau
+P220,Git|Figma,4,Perak,Diploma,Figma|Git
+P221,HTML|CSS|Git|MySQL|REST API|JavaScript,1,Johor,Bachelor's,JavaScript|HTML|CSS|Git|REST API|MySQL
+P222,Laravel|excel,8,Johor,Bachelor's,Laravel|Excel
+P223,TypeScript|MYSQL|React|CSS|REST API|JavaScript|Git,0,Selangor,Bachelor's,JavaScript|CSS|React|TypeScript|Git|REST API|MySQL
+P224,CSS|HTML|TYPESCRIPT|MySQL|REST API|React,3,Kuala Lumpur,Bachelor's,HTML|CSS|React|TypeScript|REST API|MySQL
+P225,Flutter|REST Web Services|Firebase|Dart,4,Kuala Lumpur,Bachelor's,Flutter|Dart|REST API|Firebase
+P226,firebase|Flutter|Rest API,2,Selangor,Diploma,Flutter|REST API|Firebase
+P227,Git|SQL|spring boot,5,Terengganu,Diploma,Spring Boot|SQL|Git
+P228,Excel|Figma,0,Kuala Lumpur,Bachelor's,Excel|Figma
+P229,AWS|Spring Boot|Java|Docker|git,1,Sabah,Bachelor's,Java|Spring Boot|Docker|Git|AWS
+P230,GIT|swift|Flutter,0,Selangor,Diploma,Flutter|Git|Swift
+P231,Microsoft Excel|Git|FIGMA|PHP,0,Perak,Master's,Excel|Figma|PHP|Git
+P232,Python|Git,1,Kedah,Bachelor's,Python|Git
+P233,HTML|react|git|javascript|CSS,4,Selangor,Bachelor's,JavaScript|HTML|CSS|React|Git
+P234,Git|Google Flutter|REST Web Services|Dart,2,Selangor,Bachelor's,Flutter|Dart|REST API|Git
+P235,Dart|restful apis|git|Flutter,5,Sarawak,Master's,Flutter|Dart|REST API|Git
+P236,Swift|REST API|Flutter,7,Kuala Lumpur,Bachelor's,Flutter|REST API|Swift
+P237,EXCEL|Git,5,Selangor,Bachelor's,Excel|Git
+P238,Git|SQL|MySQL|Java,3,Kuala Lumpur,Master's,Java|SQL|MySQL|Git
+P239,firebase|REST API|Git|Flutter|DART|Kotlin,1,Kuala Lumpur,Bachelor's,Flutter|Dart|REST API|Firebase|Git|Kotlin
+P240,Microsoft Power BI|Git|Python|SQL|Tableau|Excel,8,Sabah,Master's,Python|SQL|Excel|Power BI|Tableau|Git
+P241,SQL|Python|Power BI,1,Kuala Lumpur,Bachelor's,Python|SQL|Power BI
+P242,SQL|MYSQL,5,Sarawak,Bachelor's,SQL|MySQL
+P243,HTML|React JS|Node.js|Git|CSS|JavaScript,2,Kuala Lumpur,Diploma,JavaScript|HTML|CSS|React|Node.js|Git
+P244,spring boot|REST API development|SQL|Java,3,Selangor,Bachelor's,Java|Spring Boot|SQL|REST API
+P245,GIT|PowerBI|SQL,4,Sabah,Diploma,SQL|Power BI|Git
+P246,Power BI|PostgreSQL|SQL|Python|Tableau,3,Selangor,Bachelor's,Python|SQL|Power BI|Tableau|PostgreSQL
+P247,Figma|Excel,5,Penang,Master's,Excel|Figma
+P248,SQL|MySQL|REST API|Spring Boot|Linux,4,Selangor,Diploma,Spring Boot|SQL|MySQL|REST API|Linux
+P249,Excel|power bi|Tableau,3,Selangor,Diploma,Excel|Power BI|Tableau
+P250,mysql|Linux|JAVA,4,Kuala Lumpur,Bachelor's,Java|MySQL|Linux
+P251,Excel|linux,3,Kuala Lumpur,Bachelor's,Excel|Linux
+P252,GIT|REST API|Flutter|DART,6,Selangor,Bachelor's,Flutter|Dart|REST API|Git
+P253,Python|sql|Tableau,3,Kuala Lumpur,Diploma,Python|SQL|Tableau
+P254,CSS|MySQL|React|NodeJS|html|Java Script|GIT,0,Kuala Lumpur,Bachelor's,JavaScript|HTML|CSS|React|Node.js|Git|MySQL
+P255,Docker|SQL|Java|Spring Boot|REST API,1,Selangor,Bachelor's,Java|Spring Boot|SQL|Docker|REST API
+P256,Dart|Flutter|Git|Firebase,4,Sarawak,Diploma,Flutter|Dart|Firebase|Git
+P257,PostgreSQL|Power BI|Tableau|sql|Python|MS Excel,5,Sabah,Master's,Python|SQL|Excel|Power BI|Tableau|PostgreSQL
+P258,Flutetr|REST API|Git,4,Perak,Diploma,Flutter|REST API|Git
+P259,sql|Power BI,5,Kuala Lumpur,Diploma,SQL|Power BI
+P260,REST API|SQL,5,Selangor,Bachelor's,SQL|REST API
+P261,Git|React.js|CSS|HTML|JavaScript,3,Kedah,Master's,JavaScript|HTML|CSS|React|Git
+P262,PowerBI|sql|Excel,5,Kuala Lumpur,Bachelor's,SQL|Excel|Power BI
+P263,Swift|REST API|Firebase|GIT|dart|Flutter,0,Melaka,Diploma,Flutter|Dart|REST API|Firebase|Git|Swift
+P264,Flutter|REST API|Firebase|Kotlin,4,Kuala Lumpur,Bachelor's,Flutter|REST API|Firebase|Kotlin
+P265,Git|html|MySQL|JavaScript|CSS|Node.js|React.js,1,Sabah,Diploma,JavaScript|HTML|CSS|React|Node.js|Git|MySQL
+P266,Git|SQL,5,Terengganu,Master's,SQL|Git
+P267,Dart|Kotlin|flutter|Git,1,Selangor,Bachelor's,Flutter|Dart|Git|Kotlin
+P268,GIT|linux|MySQL|SQL|java|Spring-Boot,5,Perak,Bachelor's,Java|Spring Boot|SQL|MySQL|Git|Linux
+P269,KOTLIN|REST API|Flutter|Firebase,2,Kuala Lumpur,Master's,Flutter|REST API|Firebase|Kotlin
+P270,react|Node|HTML|JS|REST API|CSS|TypecSript,3,Sarawak,Bachelor's,JavaScript|HTML|CSS|React|Node.js|TypeScript|REST API
+P271,git|Node JS|html|Java Script|CSS|REST API|React,1,Kuala Lumpur,Bachelor's,JavaScript|HTML|CSS|React|Node.js|Git|REST API
+P272,HTML|Git|JavaScript|CSS|React|Node.js|TypeScript,0,Penang,Bachelor's,JavaScript|HTML|CSS|React|Node.js|TypeScript|Git
+P273,HTML|react|Git|JavaScript|CSS|REST API|TypeScript|Node.js,0,Sabah,Master's,JavaScript|HTML|CSS|React|Node.js|TypeScript|Git|REST API
+P274,SQL|Excel|Python,5,Selangor,Master's,Python|SQL|Excel
+P275,git|spring boot|REST API|Linux|MySQL|Java|aws,4,Penang,Bachelor's,Java|Spring Boot|MySQL|Git|REST API|AWS|Linux
+P276,Git|Dokcer|Java|Spring Boot|REST API development,0,Negeri Sembilan,Bachelor's,Java|Spring Boot|Docker|Git|REST API
+P277,sql|python,0,Sabah,Diploma,Python|SQL
+P278,Power BI|sql|PYTHON|git,12,Kuala Lumpur,Bachelor's,Python|SQL|Power BI|Git
+P279,Git|REST API,3,Kuala Lumpur,Diploma,Git|REST API
+P280,PHP|Figma|Laravel,6,Pahang,Bachelor's,Figma|PHP|Laravel
+P281,MYSQL|AWS|DOCKER|SpringBoot,8,Selangor,Master's,Spring Boot|MySQL|Docker|AWS
+P282,Kotlin|Dart|REST API|Flutter,3,Kuala Lumpur,Bachelor's,Flutter|Dart|REST API|Kotlin
+P283,Java|LINUX|SQL|Git|REST API|Docker,0,Selangor,Bachelor's,Java|SQL|Docker|Git|REST API|Linux
+P284,REST API|Docker|Spring Boot|MySQL|Git|SQL|Java,2,Melaka,Bachelor's,Java|Spring Boot|SQL|MySQL|Docker|Git|REST API
+P285,Excel|Python|sql|Power BI,0,Johor,SPM,Python|SQL|Excel|Power BI
+P286,MySQL|LINUX|Git|Docker|restful apis,8,Johor,Master's,MySQL|Docker|Git|REST API|Linux
+P287,restful apis|Flutter|Git,7,Johor,Bachelor's,Flutter|REST API|Git
+P288,Python|TABLEAU|Excel,0,Kedah,Bachelor's,Python|Excel|Tableau
+P289,CSS|HTML|javascript|REST API|React,3,Selangor,Diploma,JavaScript|HTML|CSS|React|REST API
+P290,Git|REST API|dart|Swift,4,Kuala Lumpur,Diploma,Dart|REST API|Git|Swift
+P291,Laravel|Excel,2,Johor,SPM,Excel|Laravel
+P292,Dart|flutter|Swift,1,Selangor,Bachelor's,Flutter|Dart|Swift
+P293,Python|Excel,0,Kuala Lumpur,Bachelor's,Python|Excel
+P294,SQL|python|Git,4,Negeri Sembilan,PhD,Python|SQL|Git
+P295,Spring Boot|GIT|Java|Linux,0,Penang,Diploma,Java|Spring Boot|Git|Linux
+P296,Git|JS|CSS|react|HTML,3,Kuala Lumpur,Master's,JavaScript|HTML|CSS|React|Git
+P297,Git|Excel,4,Kuala Lumpur,SPM,Excel|Git
+P298,Firebase|REST API|dart,5,Selangor,Diploma,Dart|REST API|Firebase
+P299,Git|kotlin|REST API|Dart|Flutter,5,Selangor,Diploma,Flutter|Dart|REST API|Git|Kotlin
+P300,CSS|Git|HTML|React|Node JS|JavaScript|MySQL|REST API,5,Selangor,Bachelor's,JavaScript|HTML|CSS|React|Node.js|Git|REST API|MySQL
+P301,Python|SQL|Excel,2,Penang,Bachelor's,Python|SQL|Excel
+P302,Excel|Figma,1,Selangor,PhD,Figma|Excel
+P303,REST API|SQL|AWS|GIT,4,Kuala Lumpur,Master's,SQL|Git|REST API|AWS
+P304,Linux|Laravel,3,Penang,Bachelor's,Laravel|Linux
+P305,Dart|Kotlin|Git|firebase,5,Kuala Lumpur,Bachelor's,Dart|Firebase|Git|Kotlin
+P306,Flutter|REST API|Dart language,4,Kuala Lumpur,Bachelor's,Flutter|Dart|REST API
+P307,Dokcer|Git|MySQL|Linux|Java|AWS,3,Pahang,Bachelor's,Java|MySQL|Docker|Git|AWS|Linux
+P308,HTML|TypeScript|React.js|REST API|GIT|javascript|CSS,2,Kuala Lumpur,Bachelor's,JavaScript|HTML|CSS|React|TypeScript|Git|REST API
+P309,Excel|PHP|Figma,0,Melaka,Diploma,Excel|Figma|PHP
+P310,sql|Python,0,Selangor,Diploma,Python|SQL
+P311,Dart language|Flutter|Git|REST API,3,Penang,Master's,Flutter|Dart|REST API|Git
+P312,PHP|Figma,0,Perak,Bachelor's,PHP|Figma
+P313,React|CSS|HTML|JS|REST API,1,Johor,Bachelor's,JavaScript|HTML|CSS|React|REST API
+P314,MySQL|Spring Boot|AWS|LINUX|GIT,5,Selangor,Bachelor's,Spring Boot|MySQL|Git|AWS|Linux
+P315,GIT|REST API|Flutter|Dart,2,Negeri Sembilan,Diploma,Flutter|Dart|REST API|Git
+P316,figma|Git,5,Kuala Lumpur,Bachelor's,Figma|Git
+P317,Excel|Laravel,3,Selangor,Bachelor's,Excel|Laravel
+P318,REST API|SQL|Spring Boot,2,Selangor,Diploma,Spring Boot|SQL|REST API
+P319,JavaScript|Node JS|TypeScript|HTML,7,Sarawak,Bachelor's,JavaScript|HTML|Node.js|TypeScript
+P320,Tableau|python|SQL|Excel spreadsheets,1,Sarawak,Master's,Python|SQL|Excel|Tableau
+P321,Git|POSTGRESQL|SQL|Python,2,Kuala Lumpur,Bachelor's,Python|SQL|Git|PostgreSQL
+P322,LARAVEL|Excel spreadsheets,2,Selangor,Bachelor's,Excel|Laravel
+P323,Kotlin|REST API|Swift|Dart language|Flutter,5,Kedah,Diploma,Flutter|Dart|REST API|Kotlin|Swift
+P324,SQL|Excel|GIT|POSTGRESQL|PYTHON,2,Penang,Diploma,Python|SQL|Excel|Git|PostgreSQL
+P325,Dart|REST API,4,Kuala Lumpur,Bachelor's,Dart|REST API
+P326,NodeJS|Git|javascript|CSS|mysql|HTML,6,Penang,Bachelor's,JavaScript|HTML|CSS|Node.js|Git|MySQL
+P327,Flutter|REST API|Git|Dart,0,Selangor,Bachelor's,Flutter|Dart|REST API|Git
+P328,git|Excel|Figma,4,Kuala Lumpur,Bachelor's,Excel|Figma|Git
+P329,PowerBI|SQL|Python,4,Kuala Lumpur,SPM,Python|SQL|Power BI
+P330,git|Excel,5,Penang,Bachelor's,Excel|Git
+P331,PHP|Laravel,0,Johor,Diploma,PHP|Laravel
+P332,git|Swift|Dart|Flutter,0,Kuala Lumpur,Bachelor's,Flutter|Dart|Git|Swift
+P333,CSS|HTML|Git|JavaScript|REST API,5,Johor,Diploma,JavaScript|HTML|CSS|Git|REST API
+P334,SQL|Python,0,Sabah,Diploma,Python|SQL
+P335,SQL|Python|Power BI|Git,6,Selangor,Bachelor's,Python|SQL|Power BI|Git
+P336,Laraevl|Excel,5,Johor,Bachelor's,Excel|Laravel
+P337,CSS|MYSQL|JavaScript|HTML|REST Web Services|TypeScript|GIT,1,Perak,Bachelor's,JavaScript|HTML|CSS|TypeScript|Git|REST API|MySQL
+P338,node.js|HTML|Java Script|CSS,2,Selangor,Bachelor's,JavaScript|HTML|CSS|Node.js
+P339,Python|sql|Tableau|Excel|postgresql,4,Perak,Master's,Python|SQL|Excel|Tableau|PostgreSQL
+P340,GIT|Figma|Excel,0,Penang,Master's,Excel|Figma|Git
+P341,SQL|Power BI|Python|Git,6,Kuala Lumpur,Master's,Python|SQL|Power BI|Git
+P342,Flutter|Kotlin|REST API,6,Kuala Lumpur,Bachelor's,Flutter|REST API|Kotlin
+P343,SQL|DOCKER|REST API,5,Kuala Lumpur,Bachelor's,SQL|Docker|REST API
+P344,PostgreSQL|Python|SQL|Excel|Power BI,3,Selangor,Diploma,Python|SQL|Excel|Power BI|PostgreSQL
+P345,React|REST Web Services|JavaScript|git,5,Kuala Lumpur,Bachelor's,JavaScript|React|Git|REST API
+P346,Power-BI|SQL|PostgreSQL|Git|Excel,2,Selangor,Bachelor's,SQL|Excel|Power BI|Git|PostgreSQL
+P347,Git|Flutter|Dart|Swift|REST API,3,Kuala Lumpur,Bachelor's,Flutter|Dart|REST API|Git|Swift
+P348,Python|excel|Tableau,2,Sabah,Bachelor's,Python|Excel|Tableau
+P349,Firebase|flutter|Git|REST API,2,Kelantan,Bachelor's,Flutter|REST API|Firebase|Git
+P350,Git|REST API|firebase|Flutter,2,Penang,Diploma,Flutter|REST API|Firebase|Git
+P351,Git|TABLEAU|SQL|Excel|Python|Power-BI,2,Kuala Lumpur,Bachelor's,Python|SQL|Excel|Power BI|Tableau|Git
+P352,Flutter SDK|Dart|git|REST API,3,Kuala Lumpur,Diploma,Flutter|Dart|REST API|Git
+P353,Power BI|SQL|Python|Tableau,3,Selangor,Diploma,Python|SQL|Power BI|Tableau
+P354,React|JavaScript|HTML|css|git,2,Selangor,Bachelor's,JavaScript|HTML|CSS|React|Git
+P355,aws|SQL|git|Linux|JAVA|Spring Boot,0,Penang,Bachelor's,Java|Spring Boot|SQL|Git|AWS|Linux
+P356,Power BI|SQL|Excel|TABLEAU|Pyhton,0,Melaka,Master's,Python|SQL|Excel|Power BI|Tableau
+P357,Node.js|MySQL|CSS|TYPESCRIPT|JavaScript|HTML,6,Perak,Diploma,JavaScript|HTML|CSS|Node.js|TypeScript|MySQL
+P358,Java|Linux|SQL|Docker|AWS|REST API development|Git|mysql|SpringBoot,4,Selangor,Bachelor's,Java|Spring Boot|SQL|MySQL|Docker|Git|REST API|AWS|Linux
+P359,HTML|CSS|JS|MySQL,2,Johor,Bachelor's,JavaScript|HTML|CSS|MySQL
+P360,Git|Dart language|Flutter|Firebase,1,Johor,Bachelor's,Flutter|Dart|Firebase|Git
+P361,Excel|Power BI|SQL|Python,0,Kelantan,Master's,Python|SQL|Excel|Power BI
+P362,React|CSS|REST API|node.js|JavaScript|HTML,0,Sabah,Diploma,JavaScript|HTML|CSS|React|Node.js|REST API
+P363,CSS|react|html|TypeScript|JavaScript,2,Kuala Lumpur,Diploma,JavaScript|HTML|CSS|React|TypeScript
+P364,EXCEL|PHP,0,Selangor,Bachelor's,Excel|PHP
+P365,TABLEAU|Python|SQL,4,Sabah,Bachelor's,Python|SQL|Tableau
+P366,Flutter SDK|Dart language|REST API|Git,2,Kuala Lumpur,Diploma,Flutter|Dart|REST API|Git
+P367,FIGMA|PHP,4,Selangor,Diploma,Figma|PHP
+P368,JavaScript|MySQL|CSS,7,Selangor,Diploma,JavaScript|CSS|MySQL
+P369,PostgreSQL|Python|Excel,3,Selangor,Bachelor's,Python|Excel|PostgreSQL
+P370,Docker|AWS|sql,5,Selangor,Master's,SQL|Docker|AWS
+P371,git|REST API|Kotlin|Dart,1,Terengganu,SPM,Dart|REST API|Git|Kotlin
+P372,Excel|Power BI|git,3,Sarawak,Diploma,Excel|Power BI|Git
+P373,Node|restful apis|CSS|HTML|JavaScript|React|GIT,4,Kuala Lumpur,Master's,JavaScript|HTML|CSS|React|Node.js|Git|REST API
+P374,sql|Excel spreadsheets|python|Power BI,2,Sarawak,Diploma,Python|SQL|Excel|Power BI
+P375,PowerBI|SQL|PYTHON|PostgreSQL,4,Selangor,Diploma,Python|SQL|Power BI|PostgreSQL
+P376,Tableau|SQL|Excel|python,6,Selangor,Diploma,Python|SQL|Excel|Tableau
+P377,HTML|Git|restful apis|CSS|JavaScript,0,Selangor,Bachelor's,JavaScript|HTML|CSS|Git|REST API
+P378,Python|Git|MS Excel|Power BI|sql,5,Selangor,SPM,Python|SQL|Excel|Power BI|Git
+P379,excel|Figma|PHP,5,Kuala Lumpur,Bachelor's,Excel|Figma|PHP
+P380,JavaScript|React|css|TypeScript|Git,2,Selangor,Bachelor's,JavaScript|CSS|React|TypeScript|Git
+P381,Power BI|TABLEAU|git|PYTHON|Excel,6,Melaka,Bachelor's,Python|Excel|Power BI|Tableau|Git
+P382,Flutter|Kotlin,1,Johor,Bachelor's,Flutter|Kotlin
+P383,Dart|flutter|REST API|Firebase,1,Penang,Bachelor's,Flutter|Dart|REST API|Firebase
+P384,JavaScript|REST Web Services|CSS|HTML,7,Selangor,Bachelor's,JavaScript|HTML|CSS|REST API
+P385,power bi|SQL|Tableau|PYTHON,2,Negeri Sembilan,Diploma,Python|SQL|Power BI|Tableau
+P386,React|CSS|Node.js|Git|MySQL|HTML|JavaScript,7,Perak,Diploma,JavaScript|HTML|CSS|React|Node.js|Git|MySQL
+P387,PYTHON|sql|Power BI,2,Selangor,Diploma,Python|SQL|Power BI
+P388,Python|SQL,4,Selangor,SPM,Python|SQL
+P389,DART|Flutter SDK|GIT,5,Sabah,Master's,Flutter|Dart|Git
+P390,SQL|Excel|Power BI|Python,5,Negeri Sembilan,Bachelor's,Python|SQL|Excel|Power BI
+P391,linux|Laravel,6,Kuala Lumpur,PhD,Laravel|Linux
+P392,css|JavaScript|TypeScript|HTML|Node.js|react,3,Selangor,Bachelor's,JavaScript|HTML|CSS|React|Node.js|TypeScript
+P393,EXCEL|Power BI|SQL,7,Kuala Lumpur,Bachelor's,SQL|Excel|Power BI
+P394,firebase|REST API|Dart|flutter,1,Kuala Lumpur,Master's,Flutter|Dart|REST API|Firebase
+P395,MYSQL|Git,6,Kuala Lumpur,Diploma,MySQL|Git
+P396,AWS|Git|REST API|SQL,0,Johor,Bachelor's,SQL|Git|REST API|AWS
+P397,REST API|Git|Flutter,0,Selangor,Master's,Flutter|REST API|Git
+P398,git|restful apis|Flutter,5,Pahang,PhD,Flutter|REST API|Git
+P399,Excel|TABLEAU,3,Johor,Bachelor's,Excel|Tableau
+P400,PYTHON|SQL,2,Negeri Sembilan,Bachelor's,Python|SQL

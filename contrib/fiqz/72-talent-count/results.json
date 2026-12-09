@@ -1,0 +1,158 @@
+{
+  "per_job": {
+    "Mobile developer": {
+      "true_count": 12,
+      "A (exact names)": {
+        "count": 3,
+        "missed": 9,
+        "wrong": 0
+      },
+      "B (cleaned by #71)": {
+        "count": 9,
+        "missed": 3,
+        "wrong": 0
+      },
+      "B+ (cleaned + fuzzy)": {
+        "count": 9,
+        "missed": 3,
+        "wrong": 0
+      }
+    },
+    "Data analyst": {
+      "true_count": 10,
+      "A (exact names)": {
+        "count": 4,
+        "missed": 6,
+        "wrong": 0
+      },
+      "B (cleaned by #71)": {
+        "count": 10,
+        "missed": 0,
+        "wrong": 0
+      },
+      "B+ (cleaned + fuzzy)": {
+        "count": 10,
+        "missed": 0,
+        "wrong": 0
+      }
+    },
+    "Web developer": {
+      "true_count": 11,
+      "A (exact names)": {
+        "count": 2,
+        "missed": 9,
+        "wrong": 0
+      },
+      "B (cleaned by #71)": {
+        "count": 9,
+        "missed": 2,
+        "wrong": 0
+      },
+      "B+ (cleaned + fuzzy)": {
+        "count": 9,
+        "missed": 2,
+        "wrong": 0
+      }
+    },
+    "Office analyst": {
+      "true_count": 21,
+      "A (exact names)": {
+        "count": 8,
+        "missed": 13,
+        "wrong": 0
+      },
+      "B (cleaned by #71)": {
+        "count": 21,
+        "missed": 0,
+        "wrong": 0
+      },
+      "B+ (cleaned + fuzzy)": {
+        "count": 21,
+        "missed": 0,
+        "wrong": 0
+      }
+    },
+    "Backend developer": {
+      "true_count": 2,
+      "A (exact names)": {
+        "count": 0,
+        "missed": 2,
+        "wrong": 0
+      },
+      "B (cleaned by #71)": {
+        "count": 2,
+        "missed": 0,
+        "wrong": 0
+      },
+      "B+ (cleaned + fuzzy)": {
+        "count": 2,
+        "missed": 0,
+        "wrong": 0
+      }
+    }
+  },
+  "scores": {
+    "A (exact names)": {
+      "precision": 1.0,
+      "recall": 0.30357142857142855,
+      "f1": 0.4657534246575342,
+      "missed": 39,
+      "wrong": 0,
+      "count": 17
+    },
+    "B (cleaned by #71)": {
+      "precision": 1.0,
+      "recall": 0.9107142857142857,
+      "f1": 0.9532710280373832,
+      "missed": 5,
+      "wrong": 0,
+      "count": 51
+    },
+    "B+ (cleaned + fuzzy)": {
+      "precision": 1.0,
+      "recall": 0.9107142857142857,
+      "f1": 0.9532710280373832,
+      "missed": 5,
+      "wrong": 0,
+      "count": 51
+    }
+  },
+  "mobile_job_unlocked": {
+    "truth": {
+      "skill:Flutter": 1,
+      "skill:Dart": 5,
+      "skill:REST API": 9,
+      "experience": 2,
+      "education": 6,
+      "location": 7,
+      "_total": 12
+    },
+    "A (exact names)": {
+      "skill:Flutter": 3,
+      "skill:Dart": 8,
+      "skill:REST API": 4,
+      "experience": 1,
+      "education": 4,
+      "location": 0,
+      "_total": 3
+    },
+    "B (cleaned by #71)": {
+      "skill:Flutter": 1,
+      "skill:Dart": 5,
+      "skill:REST API": 12,
+      "experience": 2,
+      "education": 6,
+      "location": 5,
+      "_total": 9
+    },
+    "B+ (cleaned + fuzzy)": {
+      "skill:Flutter": 1,
+      "skill:Dart": 5,
+      "skill:REST API": 12,
+      "experience": 2,
+      "education": 6,
+      "location": 5,
+      "_total": 9
+    }
+  }
+}
