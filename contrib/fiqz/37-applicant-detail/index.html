@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerBridge – Applicant Detail</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+  <div class="layout">
+    <!-- Left Navigation Menu -->
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../33-company-profile/index.html">Company Profile</a>
+      <a href="../34-my-jobs/index.html">My Job Posts</a>
+      <a href="../35-create-job/index.html">Post a Job</a>
+      <a href="../36-applicants/index.html">Applicants</a>
+      <a href="index.html" class="active">Applicant Detail</a>
+      <a href="../73-evidence-report/index.html">Evidence Report</a>
+      <a href="../38-interview/index.html">Interview &amp; Status</a>
+      <a href="../68-talent-simulator/index.html">Talent Simulator</a>
+      <a href="../66-job-list/index.html">Browse Jobs (Seeker)</a>
+      <a href="../74-evidence-reply/index.html">Evidence Reply (Seeker)</a>
+      <a href="../39-contact-admin/index.html">Contact Admin</a>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main>
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:20px;">
+        <div>
+          <a href="../36-applicants/index.html" class="muted" style="text-decoration:none; font-size:13px; font-weight:600;">&larr; Back to Applicants</a>
+          <h1 class="page-title" style="margin-top:6px;">Applicant Detail: Aina Example</h1>
+          <p class="page-sub">Applied for: <strong>Junior Mobile App Developer</strong> &bull; Current Status: <span class="status ok">Shortlisted</span></p>
+        </div>
+        <div style="flex-shrink:0; display:flex; gap:10px;">
+          <a href="../38-interview/index.html" class="btn primary" style="text-decoration:none; white-space:nowrap;">Update Status / Interview &rarr;</a>
+        </div>
+      </div>
+
+      <div class="detail-grid">
+        <!-- Left Column: Resume File Viewer Area -->
+        <section class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
+            <div>
+              <h2 style="margin:0;">Submitted Resume</h2>
+              <p class="muted" style="margin:4px 0 0 0; font-size:13px;">Authorized application file: <code>aina_example_resume.pdf</code></p>
+            </div>
+            <button type="button" class="btn" data-demo="Downloading authorized resume: aina_example_resume.pdf (demo)">Download Original PDF</button>
+          </div>
+
+          <div class="doc-preview">
+            <h3 style="margin:0 0 4px 0; font-size:18px;">AINA EXAMPLE</h3>
+            <p class="muted" style="margin:0 0 14px 0; font-size:13px;">
+              aina.example@email.test &bull; +60 12-345 6789 &bull; Petaling Jaya, Selangor
+            </p>
+
+            <hr style="border:none; border-top:1px solid var(--line); margin:12px 0;">
+
+            <h4 style="margin:12px 0 6px 0;">Education</h4>
+            <p style="margin:0 0 10px 0;">
+              <strong>Bachelor of Computer Science (Software Engineering)</strong><br>
+              Universiti Teknikal Malaysia Melaka (UTeM) &bull; 2022 – 2026
+            </p>
+
+            <h4 style="margin:12px 0 6px 0;">Internship &amp; Experience</h4>
+            <p style="margin:0 0 10px 0;">
+              <strong>Junior Mobile Developer Intern</strong> — Tech Hub Sdn Bhd (6 Months)<br>
+              Built cross-platform UI screens in Flutter and integrated RESTful APIs with Git version control.
+            </p>
+
+            <h4 style="margin:12px 0 6px 0;">Key Projects</h4>
+            <p style="margin:0;">
+              <strong>Campus Parcel &amp; Errand App</strong> — Developed with Flutter, Dart, and Firebase to track deliveries and notifications.
+            </p>
+          </div>
+        </section>
+
+        <!-- Right Column: AI Match Breakdown + Status History -->
+        <div class="stack">
+          <section class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h2 style="margin:0; font-size:18px;">AI Match Breakdown</h2>
+              <span class="status ok">Strong Match</span>
+            </div>
+
+            <div style="margin:14px 0; padding:14px; background:var(--soft); border-radius:10px; display:flex; align-items:baseline; justify-content:space-between;">
+              <span class="number" style="font-size:32px; color:var(--ok);">94%</span>
+              <span class="muted" style="font-size:12px;">Decision support only &bull; Recruiter decides</span>
+            </div>
+
+            <p class="muted" style="margin:0 0 12px 0; font-size:13px;">
+              Candidate shows strong alignment in Flutter, Dart, and REST API integration. Recruiter reviews full context before making hiring decisions.
+            </p>
+
+            <div style="margin-top:10px;">
+              <strong style="font-size:13px; color:var(--ok);">Matching Skills</strong>
+              <div>
+                <span class="tag tag-match">Flutter</span>
+                <span class="tag tag-match">Dart</span>
+                <span class="tag tag-match">REST API</span>
+                <span class="tag tag-match">Git</span>
+                <span class="tag tag-match">Firebase</span>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <strong style="font-size:13px; color:var(--bad);">Missing / Recommended Skills</strong>
+              <div>
+                <span class="tag tag-missing">CI/CD Pipelines</span>
+                <span class="tag tag-missing">Native Swift/Kotlin</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 style="margin:0 0 12px 0; font-size:18px;">Application Status History</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Transition</th>
+                  <th>Changed By</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>24 Oct 2026</td>
+                  <td>Under Review &rarr; <span class="status ok">Shortlisted</span></td>
+                  <td>Recruiter</td>
+                </tr>
+                <tr>
+                  <td>22 Oct 2026</td>
+                  <td>Applied &rarr; <span class="status info">Under Review</span></td>
+                  <td>Recruiter</td>
+                </tr>
+                <tr>
+                  <td>21 Oct 2026</td>
+                  <td>&mdash; &rarr; <span class="status warn">Applied</span></td>
+                  <td>Aina Example</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <p style="margin:18px 0 0 0;">
+              <a href="../38-interview/index.html" class="btn primary" style="text-decoration:none; width:100%; text-align:center;">Update Status / Schedule Interview</a>
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <p id="message" class="muted" style="margin-top:16px; font-weight:600;"></p>
+    </main>
+  </div>
+  <script src="../_shared/popup.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
