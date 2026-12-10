@@ -144,3 +144,4 @@ def test_supabase_password_settings():
 
     assert config["auth"]["minimum_password_length"] >= 8
     assert config["auth"]["email"]["secure_password_change"] is True
+    assert config["auth"]["email"]["otp_expiry"] == 600

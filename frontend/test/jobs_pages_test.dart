@@ -83,6 +83,7 @@ class ContractServer {
   bool fail = false;
   String? failPath;
   int failCode = 403;
+  String failBody = '{}';
   bool empty = false;
   bool shared = false;
   String status = 'applied';
@@ -118,7 +119,7 @@ class ContractServer {
     if (!path.startsWith('/jobs')) {
       expectSync(request.headers['Authorization'], isNotEmpty);
     }
-    if (path == failPath) return http.Response('{}', failCode);
+    if (path == failPath) return http.Response(failBody, failCode);
     dynamic value;
     if (path.startsWith('/recruiter/') && path != '/recruiter/companies') {
       expectSync(request.url.queryParameters['company_id'], companyId);
@@ -1134,6 +1135,34 @@ void main() {
       await press(tester, 'Confirm');
       expect(server.jobStatus, 'pending_review');
       expect(find.text('Submit for review'), findsNothing);
+    },
+  );
+  testWidgets(
+    'job submit shows the API message while the company is unverified',
+    (tester) async {
+      final server = ContractServer()
+        ..failPath = '/recruiter/jobs/$jobId/submit'
+        ..failBody = jsonEncode({
+          'error': {
+            'code': 'forbidden',
+            'message': 'Your company must be verified before you can submit a job for review.',
+          },
+        });
+      await pumpPage(tester, recruiter('jobs'), server);
+      await press(tester, 'Post a job');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Job title'),
+        'New draft',
+      );
+      await press(tester, 'Save changes');
+      await press(tester, 'Submit for review');
+      await press(tester, 'Confirm');
+      expect(
+        find.text(
+          'Your company must be verified before you can submit a job for review.',
+        ),
+        findsOneWidget,
+      );
     },
   );
   testWidgets(

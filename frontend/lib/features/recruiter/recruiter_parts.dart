@@ -190,3 +190,6 @@ class FieldPair extends StatelessWidget {
 
 void showDone(BuildContext context, String message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+String errorText(Object error) =>
+    '$error'.replaceFirst('Exception: ', '');

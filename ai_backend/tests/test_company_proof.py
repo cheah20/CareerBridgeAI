@@ -59,7 +59,10 @@ def test_upload_view_replace_and_isolation(proof, client):
 
 
 @pytest.mark.parametrize("data,mime", [(b"<html>proof</html>", "text/html"),
-    (b"%PDF-1.7", "image/png"), (b"", "application/pdf"), (b"x" * (10 * 1024 * 1024 + 1), "application/pdf")], ids=["html", "mismatched", "empty", "oversize"])
+    (b"%PDF-1.7", "image/png"), (b"", "application/pdf"),
+    (b"RIFF0000WEBPsynthetic", "image/webp"),
+    (b"x" * (5 * 1024 * 1024 + 1), "application/pdf")],
+    ids=["html", "mismatched", "empty", "webp", "oversize"])
 def test_invalid_upload_never_reaches_storage(proof, data, mime):
     database, call, company = proof
     response = call("POST", f"/recruiter/company/proof?company_id={company}", files={"file": ("proof.pdf", data, mime)})
@@ -85,7 +88,6 @@ def test_audit_failure_never_returns_file(proof, monkeypatch):
     ("pdf", b"%PDF-1.7 synthetic proof", "application/pdf"),
     ("png", b"\x89PNG\r\n\x1a\nsynthetic", "image/png"),
     ("jpeg", b"\xff\xd8\xffsynthetic", "image/jpeg"),
-    ("webp", b"RIFF0000WEBPsynthetic", "image/webp"),
 ])
 def test_proof_handlers_keep_storage_private_and_audit_reads(proof, journey, kind, data, mime):
     import asyncio
@@ -161,6 +163,24 @@ def test_proof_handlers_refuse_foreign_membership_invalid_type_and_failed_audit(
     with scope.use(scope.Scope(str(actors["admin"]), UserRole.ADMIN)):
         with pytest.raises(db.StoreUnavailable):
             jobs.view_proof(UUID(company))
+
+
+def test_view_proof_hides_legacy_webp_files(proof, journey):
+    from uuid import UUID
+
+    from fastapi import HTTPException
+
+    from app.api import jobs
+    from app.core import scope
+    from app.schemas.user import UserRole
+
+    database, _, company = proof
+    database.tables["companies"][0]["proof_document_path"] = f"{company}/{uid()}.webp"
+    with scope.use(scope.Scope(str(journey[2]["admin"]), UserRole.ADMIN)):
+        with pytest.raises(HTTPException) as refused:
+            jobs.view_proof(UUID(company))
+        assert refused.value.status_code == 404
+    assert not any("/storage/" in url for _, url, _ in database.calls)
 
 
 @pytest.mark.parametrize("path", ["other/00000000-0000-4000-8000-000000000001.pdf", "../other/proof.pdf", "{company}/../other/proof.pdf"])

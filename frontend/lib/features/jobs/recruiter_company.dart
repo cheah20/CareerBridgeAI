@@ -6,7 +6,7 @@ extension _RecruiterCompany on _RecruiterState {
     if (selected == null) return;
     final file = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
     );
     if (file == null || !mounted || companyId != selected) {
       return;
@@ -139,7 +139,7 @@ extension _RecruiterCompany on _RecruiterState {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'One PDF or image up to 10 MB. A new upload replaces the previous proof.',
+                    'One PDF, PNG or JPEG up to 5 MB. A new upload replaces the previous proof.',
                   ),
                 ],
               ),

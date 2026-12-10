@@ -585,6 +585,39 @@ def test_job_company_review_and_public_contracts(journey):
         assert call("GET", path, "other").status_code == 422
 
 
+@pytest.mark.parametrize("status", ["pending", "re_review", "rejected"])
+def test_unverified_company_cannot_submit_or_reopen_but_can_edit_profile(journey, status):
+    database, call, _, company, job, *_ = journey
+    database.require("companies", id=company)["verification_status"] = status
+    row = database.require("jobs", id=job)
+    row["status"] = "draft"
+    params = {"company_id": company}
+    refused = call("POST", f"/recruiter/jobs/{job}/submit", params=params)
+    assert refused.status_code == 403
+    assert refused.json()["error"]["message"] == "Your company must be verified before you can submit a job for review."
+    assert row["status"] == "draft"
+    row["status"] = "closed"
+    assert call("POST", f"/recruiter/jobs/{job}/reopen", params=params).status_code == 403
+    assert row["status"] == "closed"
+    assert not any(path.endswith(("/rpc/submit_company_job", "/rpc/manage_company_job")) for _, path, _ in database.calls)
+    assert call("PUT", "/recruiter/company", params=params, json={"name": "Updated Company"}).status_code == 200
+
+
+def test_verified_company_can_submit_and_reopen(journey):
+    database, call, _, company, job, *_ = journey
+    database.require("companies", id=company)["verification_status"] = "verified"
+    row = database.require("jobs", id=job)
+    row["status"] = "draft"
+    params = {"company_id": company}
+    submitted = call("POST", f"/recruiter/jobs/{job}/submit", params=params)
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "pending_review"
+    row["status"] = "closed"
+    reopened = call("POST", f"/recruiter/jobs/{job}/reopen", params=params)
+    assert reopened.status_code == 200
+    assert reopened.json()["status"] == "pending_review"
+
+
 def test_real_recruitment_loop_persists_restores_and_never_uses_local_files(journey, monkeypatch):
     database, call, _, c, _, a, _, _, _ = journey
     monkeypatch.setattr("app.agents.recruit_tools._skills", lambda: ["SQL"])

@@ -17,6 +17,7 @@ import '../auth/session.dart';
 import '../shell/server_status.dart';
 import '../../core/widgets/page_parts.dart';
 import '../recruiter/job_form_page.dart';
+import '../recruiter/recruiter_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
 import 'record_form.dart';
@@ -116,7 +117,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     }
   }
 
-  Future<void> act(Future<void> Function() action) async {
+  Future<void> act(
+    Future<void> Function() action, {
+    bool showDetail = false,
+  }) async {
     if (busy) return;
     final session = ref.read(sessionProvider);
     setState(() {
@@ -125,10 +129,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     });
     try {
       await action();
-    } catch (_) {
+    } catch (err) {
       if (mounted && ref.read(sessionProvider) == session) {
         setState(() {
-          error = 'The service could not complete this action. Check your access and try again.';
+          error = showDetail ? errorText(err) : 'The service could not complete this action. Check your access and try again.';
           company = null;
           jobs = [];
           applicants = [];

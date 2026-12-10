@@ -24,6 +24,12 @@ def membership(company):
     return str(company)
 
 
+def require_verified(company):
+    status = required(db.one("companies", id=eq(company), select="verification_status"))["verification_status"]
+    if status != "verified":
+        raise HTTPException(403, "Your company must be verified before you can submit a job for review.")
+
+
 def companies():
     rows = db.select("company_members", user_id=eq(uid()),
                      select="companies(id,name,verification_status)", order="company_id.asc")
