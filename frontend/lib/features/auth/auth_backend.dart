@@ -33,8 +33,18 @@ abstract class AuthBackend {
 
   Future<void> resendSignupCode(String email);
 
+  /// Leaves the page for Google; the login arrives when the browser comes back.
+  Future<void> signInWithGoogle();
+
+  bool get googleLinked;
+
+  Future<void> linkGoogle();
+
   /// Sets a new password for the login opened from a reset link.
   Future<void> updatePassword(String password);
+
+  /// Uses the 6-digit code from the reset email, so it works on any device.
+  Future<void> resetWithCode(String email, String code, String password);
 }
 
 /// Profile data from the backend (`GET /me`).
@@ -100,14 +110,33 @@ class UnconfiguredAuthBackend implements AuthBackend {
   Future<void> resendSignupCode(String email) => Future.error(_failure);
 
   @override
+  Future<void> signInWithGoogle() => Future.error(_failure);
+
+  @override
+  bool get googleLinked => false;
+
+  @override
+  Future<void> linkGoogle() => Future.error(_failure);
+
+  @override
   Future<void> updatePassword(String password) => Future.error(_failure);
+
+  @override
+  Future<void> resetWithCode(String email, String code, String password) => Future.error(_failure);
 }
 final profileApiProvider = Provider<ProfileApi>((ref) => HttpProfileApi(AppConfig.apiBaseUrl));
 
 class SupabaseAuthBackend implements AuthBackend {
-  SupabaseAuthBackend(this._client);
+  SupabaseAuthBackend(this._client) {
+    // only a reset link or code may change the password without the old one
+    _client.auth.onAuthStateChange.listen((state) {
+      if (state.event == sb.AuthChangeEvent.passwordRecovery) _recovering = true;
+      if (state.event == sb.AuthChangeEvent.signedOut) _recovering = false;
+    });
+  }
 
   final sb.SupabaseClient _client;
+  bool _recovering = false;
 
   @override
   String? get currentAccessToken => _client.auth.currentSession?.accessToken;
@@ -176,27 +205,64 @@ class SupabaseAuthBackend implements AuthBackend {
   }
 
   @override
-  Future<void> updatePassword(String password) async {
-    if (_client.auth.currentSession == null) {
-      throw const AuthFailure('This reset link has expired. Ask for a new one.');
-    }
+  Future<void> signInWithGoogle() async {
     try {
-      await _client.auth.updateUser(sb.UserAttributes(password: password));
+      await _client.auth.signInWithOAuth(sb.OAuthProvider.google, redirectTo: Uri.base.origin);
     } on sb.AuthException catch (e) {
       throw AuthFailure(_friendly(e));
     }
   }
 
-  static String _friendly(sb.AuthException e) => switch (e.code) {
-    'invalid_credentials' => 'Email or password is incorrect.',
-    'email_not_confirmed' => 'Please confirm your email first. Check your inbox for the link.',
-    'user_already_exists' || 'email_exists' => 'An account with this email already exists. Try logging in.',
-    'otp_expired' => 'This code is wrong or has expired. Check it or send a new one.',
-    'same_password' => 'Choose a password you have not used here before.',
-    'weak_password' => 'Choose a stronger password (at least 8 characters).',
-    'over_email_send_rate_limit' || 'over_request_rate_limit' => 'Too many attempts. Please wait a few minutes and try again.',
-    _ => e.message,
-  };
+  @override
+  bool get googleLinked => _client.auth.currentUser?.identities?.any((i) => i.provider == 'google') ?? false;
+
+  @override
+  Future<void> linkGoogle() async {
+    try {
+      await _client.auth.linkIdentity(sb.OAuthProvider.google, redirectTo: Uri.base.toString());
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String password) async {
+    if (!_recovering || _client.auth.currentSession == null) {
+      throw const AuthFailure('This reset link has expired. Ask for a new one.');
+    }
+    try {
+      await _client.auth.updateUser(sb.UserAttributes(password: password));
+      _recovering = false;
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
+  Future<void> resetWithCode(String email, String code, String password) async {
+    try {
+      await _client.auth.verifyOTP(type: sb.OtpType.recovery, email: email, token: code);
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+    _recovering = true;
+    await updatePassword(password);
+  }
+
+  static String _friendly(sb.AuthException e) => e is sb.AuthRetryableFetchException
+      ? 'Cannot reach the sign-in service. Please try again in a moment.'
+      : switch (e.code) {
+        'invalid_credentials' => 'Email or password is incorrect.',
+        'email_not_confirmed' => 'Please confirm your email first. Check your inbox for the link.',
+        'user_already_exists' || 'email_exists' => 'An account with this email already exists. Try logging in.',
+        'identity_already_exists' => 'This Google account is already linked to another CareerBridge account.',
+        'manual_linking_disabled' => 'Linking Google is not turned on yet.',
+        'otp_expired' => 'This code is wrong or has expired. Check it or send a new one.',
+        'same_password' => 'Choose a password you have not used here before.',
+        'weak_password' => 'Choose a stronger password (at least 8 characters).',
+        'over_email_send_rate_limit' || 'over_request_rate_limit' => 'Too many attempts. Please wait a few minutes and try again.',
+        _ => e.message,
+      };
 }
 
 class HttpProfileApi implements ProfileApi {

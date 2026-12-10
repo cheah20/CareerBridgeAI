@@ -21,7 +21,10 @@ class FakeAuthBackend implements AuthBackend {
   final signUps = <Map<String, String>>[];
   final resets = <String>[];
   final codes = <String>[];
+  int googleSignIns = 0;
+  bool google = false;
   String? newPassword;
+  bool recovering = false;
 
   final _changes = StreamController<String?>.broadcast();
   String? _token;
@@ -36,7 +39,23 @@ class FakeAuthBackend implements AuthBackend {
   Future<void> sendPasswordReset(String email) async => resets.add(email);
 
   @override
-  Future<void> updatePassword(String password) async => newPassword = password;
+  Future<void> updatePassword(String password) async {
+    if (!recovering) {
+      throw const AuthFailure(
+        'This reset link has expired. Ask for a new one.',
+      );
+    }
+    newPassword = password;
+  }
+
+  @override
+  Future<void> resetWithCode(String email, String code, String password) async {
+    if (code != '123456') {
+      throw const AuthFailure('This code is wrong or has expired.');
+    }
+    recovering = true;
+    await updatePassword(password);
+  }
 
   @override
   Future<void> verifySignupCode(String email, String code) async {
@@ -51,6 +70,15 @@ class FakeAuthBackend implements AuthBackend {
   @override
   Future<void> resendSignupCode(String email) async =>
       resets.add('code:$email');
+
+  @override
+  Future<void> signInWithGoogle() async => googleSignIns++;
+
+  @override
+  bool get googleLinked => google;
+
+  @override
+  Future<void> linkGoogle() async => google = true;
 
   @override
   Future<void> signIn({required String email, required String password}) async {

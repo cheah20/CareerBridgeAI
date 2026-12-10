@@ -23,6 +23,7 @@ FakeAuthBackend accounts({bool needsConfirmation = true, String? savedToken}) =>
 final roles = FakeProfileApi({
   seekerEmail: 'job_seeker',
   recruiterEmail: 'recruiter',
+  'new@example.test': 'recruiter',
 });
 
 Future<void> logIn(WidgetTester tester, String email, String password) async {
@@ -188,6 +189,8 @@ void main() {
     await tester.tap(find.byKey(const Key('signup-verify')));
     await tester.pumpAndSettle();
     expect(auth.codes, ['new@example.test']);
+    expect(container.read(sessionProvider).role, UserRole.recruiter);
+    expect(find.text('Hiring at a glance'), findsOneWidget);
   });
 
   testWidgets('sign-up checks the form before sending anything', (

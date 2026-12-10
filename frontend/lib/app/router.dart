@@ -40,13 +40,13 @@ import '../features/shell/app_shell.dart';
 import '../features/shell/nav_items.dart';
 
 const _publicPaths = {'/', '/jobs', '/login', '/signup', '/forgot-password'};
-const _authPaths = {'/login', '/signup', '/forgot-password', '/loading'};
+const _authPaths = {'/login', '/signup', '/loading'};
 
 /// Decides where a request may go.
 String? redirectFor(Session session, Uri uri) {
   final path = uri.path;
-  // The reset link logs the user in; they must stay to set the password.
-  if (path == '/reset-password') return null;
+  // A reset logs the user in; they must stay to set the password.
+  if (path == '/reset-password' || path == '/forgot-password') return null;
   final public =
       _publicPaths.contains(path) || RegExp(r'^/jobs/[^/]+$').hasMatch(path);
   // Remember where the user was going across /login and /loading.

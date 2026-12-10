@@ -8,6 +8,7 @@ import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/record_widgets.dart';
+import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
@@ -380,6 +381,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
           ],
           if (_seekerSettings || _applicationEmails != null)
             const SizedBox(height: Gaps.card),
+          const _GoogleLink(),
+          const SizedBox(height: Gaps.card),
           GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -524,4 +527,49 @@ class NotificationsBell extends StatelessWidget {
       child: const Icon(Icons.notifications_outlined),
     ),
   );
+}
+
+class _GoogleLink extends ConsumerStatefulWidget {
+  const _GoogleLink();
+
+  @override
+  ConsumerState<_GoogleLink> createState() => _GoogleLinkState();
+}
+
+class _GoogleLinkState extends ConsumerState<_GoogleLink> {
+  String? _error;
+
+  Future<void> _link() async {
+    setState(() => _error = null);
+    try {
+      await ref.read(authBackendProvider).linkGoogle();
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final linked = ref.watch(authBackendProvider).googleLinked;
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CardHeader(title: 'Google account'),
+          Text(
+            linked
+                ? 'Your Google account is linked. You can log in with Google or your password.'
+                : 'Link Google to log in without typing your password.',
+          ),
+          if (_error != null) Text(_error!),
+          if (!linked)
+            OutlinedButton(
+              key: const Key('link-google'),
+              onPressed: _link,
+              child: const Text('Link Google account'),
+            ),
+        ],
+      ),
+    );
+  }
 }
