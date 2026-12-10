@@ -52,13 +52,14 @@ class SeekerApi {
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(
-        response.statusCode == 403
-            ? 'You do not have access to this page.'
-            : response.statusCode == 409
-            ? 'This record changed. Refresh and review the latest version.'
-            : response.statusCode == 503
-            ? 'The service is unavailable. Please try again.'
-            : 'This action could not be completed. Refresh and try again.',
+        _apiError(response) ??
+            (response.statusCode == 403
+                ? 'You do not have access to this page.'
+                : response.statusCode == 409
+                ? 'This record changed. Refresh and review the latest version.'
+                : response.statusCode == 503
+                ? 'The service is unavailable. Please try again.'
+                : 'This action could not be completed. Refresh and try again.'),
       );
     }
     return response;
@@ -76,10 +77,9 @@ class SeekerApi {
       'png': 'image/png',
       'jpg': 'image/jpeg',
       'jpeg': 'image/jpeg',
-      'webp': 'image/webp',
     }[extension];
-    if (mime == null || bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
-      throw Exception('Choose a PDF, PNG, JPEG or WebP file up to 10 MB.');
+    if (mime == null || bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+      throw Exception('Choose a PDF, PNG or JPEG file up to 5 MB.');
     }
     final request = http.MultipartRequest(
       'POST',
@@ -131,6 +131,17 @@ class SeekerApi {
         'The server returned an unreadable response. Please try again.',
       );
     }
+  }
+}
+
+String? _apiError(http.Response response) {
+  try {
+    final body = jsonDecode(response.body);
+    final error = body is Map ? body['error'] : null;
+    final message = error is Map ? error['message'] : null;
+    return message is String && message.isNotEmpty ? message : null;
+  } catch (_) {
+    return null;
   }
 }
 

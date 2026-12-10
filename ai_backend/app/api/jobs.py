@@ -30,6 +30,8 @@ Offset = Annotated[int, Query(ge=0, le=10000)]
 CompanyId = Annotated[UUID, Query()]
 Location = Annotated[str | None, Query(max_length=500)]
 Industry = Annotated[str | None, Query(max_length=200)]
+PROOF_MAX_BYTES = 5 * 1024 * 1024
+PROOF_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpeg": "image/jpeg"}
 
 
 @public.get("", response_model=list[s.Job])
@@ -136,6 +138,7 @@ def delete_job(job_id: UUID, company_id: CompanyId):
 @recruiter.post("/jobs/{job_id}/submit", response_model=s.Job)
 def submit_job(job_id: UUID, company_id: CompanyId):
     store.job(job_id, company_id)
+    store.require_verified(company_id)
     return db.rpc("submit_company_job", actor=store.uid(), job=str(job_id))
 
 
@@ -148,6 +151,7 @@ def close_job(job_id: UUID, company_id: CompanyId):
 @recruiter.post("/jobs/{job_id}/reopen", response_model=s.Job)
 def reopen_job(job_id: UUID, company_id: CompanyId):
     store.job(job_id, company_id)
+    store.require_verified(company_id)
     return db.rpc("manage_company_job", actor=store.uid(), company=str(company_id), job=str(job_id), action="reopen")
 
 
@@ -430,27 +434,26 @@ def proof_company(company_id: CompanyId):
 
 @recruiter.post("/company/proof")
 async def upload_proof(company_id: Annotated[UUID, Depends(proof_company)], file: Annotated[UploadFile, File()]):
-    from app.services.resume_text import MAX_FILE_BYTES, UnsupportedFile, detect_kind
+    from app.services.resume_text import UnsupportedFile, detect_kind
 
-    data = await file.read(MAX_FILE_BYTES + 1)
-    if not data or len(data) > MAX_FILE_BYTES:
-        raise HTTPException(400, "Choose a nonempty proof file up to 10 MB.")
+    data = await file.read(PROOF_MAX_BYTES + 1)
+    if not data or len(data) > PROOF_MAX_BYTES:
+        raise HTTPException(400, "Choose a nonempty proof file up to 5 MB.")
     try:
         kind = detect_kind(data)
     except UnsupportedFile:
-        raise HTTPException(400, "Choose a PDF, PNG, JPEG or WebP proof file.") from None
-    types = {"pdf": "application/pdf", "png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
-    if kind not in types or file.content_type != types[kind]:
-        raise HTTPException(400, "Choose a PDF, PNG, JPEG or WebP proof file.")
+        raise HTTPException(400, "Choose a PDF, PNG or JPEG proof file.") from None
+    if kind not in PROOF_TYPES or file.content_type != PROOF_TYPES[kind]:
+        raise HTTPException(400, "Choose a PDF, PNG or JPEG proof file.")
     store.membership(company_id)
     path = f"{company_id}/{uuid4()}.{kind}"
-    db.upload(path, data, types[kind], bucket="company-documents")
+    db.upload(path, data, PROOF_TYPES[kind], bucket="company-documents")
     try:
         previous = db.rpc("set_company_proof", actor=store.uid(), company=str(company_id), path=path)["previous"]
     except db.Refused:
         db.remove(path, bucket="company-documents")
         raise
-    if previous and re.fullmatch(rf"{company_id}/[0-9a-f-]{{36}}\.(pdf|png|jpeg|webp)", previous):
+    if previous and re.fullmatch(rf"{company_id}/[0-9a-f-]{{36}}\.(pdf|png|jpeg)", previous):
         db.remove(previous, bucket="company-documents")
     return {"uploaded": True}
 
@@ -459,11 +462,10 @@ async def upload_proof(company_id: Annotated[UUID, Depends(proof_company)], file
 def view_proof(company_id: UUID):
     row = store.required(db.one("companies", id=eq(company_id), select="proof_document_path"))
     path = row.get("proof_document_path")
-    types = {"pdf": "application/pdf", "png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
     extension = (path or "").rsplit(".", 1)[-1]
-    if not path or not re.fullmatch(rf"{company_id}/[0-9a-f-]{{36}}\.(pdf|png|jpeg|webp)", path):
+    if not path or not re.fullmatch(rf"{company_id}/[0-9a-f-]{{36}}\.(pdf|png|jpeg)", path):
         raise HTTPException(404, "Proof not found.")
     content = db.download(path, bucket="company-documents")
     db.rpc("record_company_proof_view", actor=store.uid(), company=str(company_id))
-    return Response(content, media_type=types[extension], headers={
+    return Response(content, media_type=PROOF_TYPES[extension], headers={
         "Cache-Control": "no-store", "Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff"})

@@ -544,6 +544,14 @@ void main() {
         api.uploadProof('company', Uint8List.fromList([1]), 'html'),
         throwsException,
       );
+      await expectLater(
+        api.uploadProof('company', Uint8List.fromList([1]), 'webp'),
+        throwsException,
+      );
+      await expectLater(
+        api.uploadProof('company', Uint8List(5 * 1024 * 1024 + 1), 'pdf'),
+        throwsException,
+      );
       expect(seen, isEmpty);
       await api.uploadProof(
         'company',

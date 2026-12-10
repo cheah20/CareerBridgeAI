@@ -105,7 +105,7 @@ class _JobFormPageState extends State<JobFormPage> {
             : 'Suggested skills added. Check them before you save.',
       );
     } catch (error) {
-      if (mounted) showDone(context, '$error');
+      if (mounted) showDone(context, errorText(error));
     } finally {
       if (mounted) setState(() => _extracting = false);
     }
@@ -346,7 +346,7 @@ class _JobFormPageState extends State<JobFormPage> {
         if (_revision == revision) await _checkDraft();
       }
     } catch (error) {
-      if (mounted) showDone(context, '$error');
+      if (mounted) showDone(context, errorText(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
