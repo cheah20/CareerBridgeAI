@@ -8,6 +8,9 @@ _TOKEN = re.compile(TOKEN)
 
 # "Microsoft Excel" is also written "Excel"; "Adobe Photoshop" as "Photoshop".
 _VENDORS = {"microsoft", "adobe", "autodesk", "atlassian", "apache", "ibm", "oracle", "google", "amazon", "intuit", "sap"}
+# What is left after the vendor is too common to stand for the product ("Google Analytics" is not "analytics").
+_VENDOR_LEFTOVERS = {"analytics", "database", "office", "cloud", "web services", "ads", "teams", "sheets", "docs", "forms",
+                     "drive"}
 # Parts too vague to be a skill on their own.
 _TOO_GENERIC = {"suite", "management", "preparation", "documentation", "maintenance", "control", "planning", "compliance",
                 "supervision", "systems", "principles", "practice", "practices", "skills", "knowledge", "work",
@@ -92,10 +95,12 @@ def skill_aliases(name: str) -> set[str]:
     key = skill_key(name)
     aliases = {key}
     words = key.split()
-    if len(words) > 1 and words[0] in _VENDORS:
+    if len(words) > 1 and words[0] in _VENDORS and " ".join(words[1:]) not in _VENDOR_LEFTOVERS:
         aliases.add(" ".join(words[1:]))
     # Acronym at the end of a name, e.g. "Amazon Web Services AWS" -> "aws"
     for word in re.findall(r"\b[A-Z][A-Z0-9+#]{1,5}\b", str(name)):
+        if len(words) > 1 and word.lower() in _VENDORS - {"sap"}:
+            continue  # "IBM" alone is usually the employer; "SAP" alone usually means the software
         aliases.add(word.lower())
     # Split names that hold a list, like "AGM / EGM"
     inner = " , ".join(re.findall(r"\(([^)]*)\)", str(name)))

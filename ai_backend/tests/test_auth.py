@@ -1,12 +1,16 @@
+import tomllib
 import uuid
+from pathlib import Path
 from typing import Annotated
 
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.security import require_role
+from app.db import supabase as db
 from app.schemas.user import CurrentUser, UserRole
 from tests.conftest import make_token
 
@@ -80,6 +84,32 @@ def test_inactive_account_is_403(client, profiles):
     assert response.status_code == 403
 
 
+def test_personal_routes_outside_protected_prefixes_are_not_cached(client, profiles, monkeypatch):
+    user_id = uuid.uuid4()
+    profiles[user_id] = {"role": "job_seeker", "account_status": "active"}
+    monkeypatch.setattr(db, "select", lambda *args, **kw: [])
+    monkeypatch.setattr(db, "one", lambda *args, **kw: {"deletion_requested_at": None})
+    monkeypatch.setattr("app.core.trace.activity.record", lambda *args, **kw: None)
+
+    for path in ("/me", "/bug-reports", "/account/deletion-request"):
+        response = client.get(path, headers=auth_header(make_token(user_id)))
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+
+
+def test_cors_preflight_allows_only_used_methods(client):
+    origin = get_settings().cors_origins[0]
+    preflight = {"Origin": origin, "Access-Control-Request-Method": "GET"}
+    allowed = client.options("/me", headers=preflight)
+
+    assert allowed.status_code == 200
+    assert "GET" in allowed.headers["access-control-allow-methods"]
+
+    refused = client.options("/me", headers={**preflight, "Access-Control-Request-Method": "TRACE"})
+    assert refused.status_code == 400
+    assert "TRACE" not in refused.headers.get("access-control-allow-methods", "")
+
+
 # require_role: authorization
 
 @pytest.fixture
@@ -106,3 +136,12 @@ def test_require_role(admin_only_client, profiles, role, expected_status):
     response = admin_only_client.get("/admin-only", headers=auth_header(make_token(user_id)))
 
     assert response.status_code == expected_status
+
+
+def test_supabase_password_settings():
+    root = Path(__file__).resolve().parents[2]
+    config = tomllib.loads((root / "supabase/config.toml").read_text())
+
+    assert config["auth"]["minimum_password_length"] >= 8
+    assert config["auth"]["email"]["secure_password_change"] is True
+    assert config["auth"]["email"]["otp_expiry"] == 600

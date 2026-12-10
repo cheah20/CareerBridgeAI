@@ -21,6 +21,9 @@ def unsupported(draft: str, owned: list[str], candidates: list[str]) -> list[str
         text = re.sub(r"(?<![\w])" + re.escape(clause) + r"(?=[.,;!?]|$)", "", text)
     if writing.unsupported_experience(text) or writing.unsupported_wording(text, owned):
         return ["unsupported experience"]
+    # owned names go first so "Data Visualization" does not read as a claim to "Visualization"
+    for skill in sorted(owned, key=len, reverse=True):
+        text = re.sub(r"(?<!\w)" + re.escape(skill) + r"(?!\w)", " ", text, flags=re.I)
     grams = text_ngrams(text)
     known = set().union(*(strict_aliases(s) for s in owned)) if owned else set()
     return sorted({s for s in candidates if strict_aliases(s) & grams and not strict_aliases(s) & known})

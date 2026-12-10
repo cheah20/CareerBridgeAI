@@ -83,6 +83,7 @@ class ContractServer {
   bool fail = false;
   String? failPath;
   int failCode = 403;
+  String failBody = '{}';
   bool empty = false;
   bool shared = false;
   String status = 'applied';
@@ -118,7 +119,7 @@ class ContractServer {
     if (!path.startsWith('/jobs')) {
       expectSync(request.headers['Authorization'], isNotEmpty);
     }
-    if (path == failPath) return http.Response('{}', failCode);
+    if (path == failPath) return http.Response(failBody, failCode);
     dynamic value;
     if (path.startsWith('/recruiter/') && path != '/recruiter/companies') {
       expectSync(request.url.queryParameters['company_id'], companyId);
@@ -138,6 +139,8 @@ class ContractServer {
       value = empty || request.url.queryParameters['location'] == 'Penang'
           ? []
           : [path == '/jobs' ? job() : seekerJob()];
+    } else if (path == '/seeker/external-jobs') {
+      value = [];
     } else if (path == '/jobs/$jobId') {
       value = job();
     } else if (path == '/seeker/jobs/$jobId') {
@@ -170,6 +173,22 @@ class ContractServer {
             'count': 0,
             'hidden': false,
           },
+        ],
+        'breakdown': [
+          for (final (kind, name) in [
+            if (skills.isNotEmpty) ('skill', 'Dart'),
+            ('experience', 'junior'),
+            ('location', 'Singapore'),
+          ])
+            {
+              'kind': kind,
+              'value': name,
+              'shut_out_alone': {'count': null, 'hidden': true},
+              'fit_without': {'count': null, 'hidden': true},
+              'unlocked': kind == 'skill'
+                  ? {'count': 7, 'hidden': false}
+                  : {'count': null, 'hidden': true},
+            },
         ],
       };
     } else if (path == '/seeker/resumes') {
@@ -887,6 +906,7 @@ void main() {
       expect(find.text('View Detail'), findsOneWidget);
       expect(find.textContaining('skills covered'), findsNothing);
       expect(server.seen.single.headers.containsKey('Authorization'), isFalse);
+      expect(find.text('Show Jobs From Other Sites'), findsNothing);
       await pumpPage(
         tester,
         const JobDetailPage(jobId: jobId, public: true),
@@ -924,6 +944,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.seen.last.url.queryParameters, isNot(contains('location')));
     expect(find.text('Showing 1 open job'), findsOneWidget);
+  });
+
+  testWidgets('outside jobs load only when the seeker asks', (tester) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      const JobBrowsePage(),
+      server,
+      role: UserRole.jobSeeker,
+    );
+    expect(server.seen.single.url.path, '/seeker/jobs/recommended');
+    await press(tester, 'Show Jobs From Other Sites');
+    expect(server.seen.last.url.path, '/seeker/external-jobs');
+    expect(find.text('More Jobs From Other Sites'), findsOneWidget);
+    expect(find.text('Show Jobs From Other Sites'), findsNothing);
   });
 
   for (final (coverage, label) in [
@@ -1010,6 +1045,9 @@ void main() {
       expect(find.text('20'), findsOneWidget);
       expect(find.text('Fewer than 5'), findsWidgets);
       expect(find.text('0 profiles'), findsOneWidget);
+      expect(find.text('7 more people fit without Dart'), findsOneWidget);
+      expect(find.textContaining('fit without Experience'), findsNothing);
+      expect(find.textContaining('fit without Location'), findsNothing);
       expect(find.text('Sample data'), findsNothing);
       expect(server.writes, hasLength(1));
       expect(jsonDecode(server.writes.single.body)['skills'], ['Dart']);
@@ -1023,6 +1061,7 @@ void main() {
       expect(server.writes, hasLength(2));
       expect(jsonDecode(server.writes.last.body)['skills'], isEmpty);
       expect(find.text('6'), findsOneWidget);
+      expect(find.textContaining('more people fit without'), findsNothing);
       final item = navItemsFor(UserRole.recruiter)
           .singleWhere((item) => item.path == '/recruiter/talent-pool');
       expect((item.label, item.group), ('Talent pool', 'Hiring'));
@@ -1114,6 +1153,34 @@ void main() {
       await press(tester, 'Confirm');
       expect(server.jobStatus, 'pending_review');
       expect(find.text('Submit for review'), findsNothing);
+    },
+  );
+  testWidgets(
+    'job submit shows the API message while the company is unverified',
+    (tester) async {
+      final server = ContractServer()
+        ..failPath = '/recruiter/jobs/$jobId/submit'
+        ..failBody = jsonEncode({
+          'error': {
+            'code': 'forbidden',
+            'message': 'Your company must be verified before you can submit a job for review.',
+          },
+        });
+      await pumpPage(tester, recruiter('jobs'), server);
+      await press(tester, 'Post a job');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Job title'),
+        'New draft',
+      );
+      await press(tester, 'Save changes');
+      await press(tester, 'Submit for review');
+      await press(tester, 'Confirm');
+      expect(
+        find.text(
+          'Your company must be verified before you can submit a job for review.',
+        ),
+        findsOneWidget,
+      );
     },
   );
   testWidgets(

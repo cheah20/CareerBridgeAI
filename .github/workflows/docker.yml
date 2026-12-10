@@ -9,12 +9,23 @@ on:
       - ai_backend/app/**
       - ai_backend/data/catalog/roles.json
       - .github/workflows/docker.yml
+  push:
+    tags: ["v*"]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the career model
+        env:
+          MODEL_URL: ${{ secrets.MODEL_URL }}
+        run: |
+          mkdir -p ai_backend/models
+          if [ -n "$MODEL_URL" ]; then curl -fsSL "$MODEL_URL" | tar -xz -C ai_backend/models; fi
       - run: docker build -t careerbridge-backend .
       - name: Start the image without a network and check it
         run: |
@@ -27,4 +38,16 @@ jobs:
           test "$(docker inspect -f '{{.State.Health.Status}}' backend)" = healthy
           docker exec backend sh -ec 'test "$(id -u)" -ne 0 && test -w /srv/data && test ! -e /srv/.env && test ! -e /srv/app/agents/gate_test.py && test ! -e /srv/app/agents/demo_check.js'
           docker exec backend python -c "import cv2, pymupdf, onnxruntime, sklearn, tokenizers; from app.matching.roles import load_roles; from app.services.resume_text import _get_ocr; assert load_roles(); _get_ocr()"
+          if [ -f ai_backend/models/registry.json ]; then
+            docker exec backend python -c "from app.ml.predict import deployed_version, _load; print('model', deployed_version(), type(_load(deployed_version())).__name__)"
+          fi
           docker image inspect --format 'image size: {{.Size}} bytes' careerbridge-backend
+      - name: Publish the tagged image
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image=ghcr.io/${{ github.repository_owner }}/careerbridge-backend
+          echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag careerbridge-backend "$image:$GITHUB_REF_NAME"
+          docker push "$image:$GITHUB_REF_NAME"

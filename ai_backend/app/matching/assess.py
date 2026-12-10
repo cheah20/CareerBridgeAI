@@ -16,6 +16,8 @@ _LEADS = re.compile(r"\b(lead|head|manager|principal|chief|director|supervisor)\
 _LED = re.compile(r"\b(led|lead|leading|managed|manage|supervised|supervise|mentored|coached|headed)\b", re.I)
 LEAD_WITHOUT_PROOF = 0.7   # lead level asks for leading people or projects
 WEIGHTS = {"skills": 0.60, "experience": 0.25, "education": 0.15}
+# Experience counts for more as the level rises; skills take the rest next to education.
+EXPERIENCE_WEIGHT = {"entry": 0.10, "junior": 0.25, "mid": 0.30, "senior": 0.35, "lead": 0.35}
 LISTED_ONLY_CREDIT = 0.85          # skill named in a list but not shown in any job
 TYPE_FACTOR = {"part-time": 0.5, "internship": 0.5, "freelance": 0.6}
 EDUCATION_RANK = {"spm": 1, "stpm": 2, "certificate": 2, "diploma": 3, "bachelor": 4, "professional": 4,
@@ -222,7 +224,7 @@ def _experience(profile: Profile, role: dict, level: str) -> tuple[Part, float |
     if level == "entry" or relevant >= low:
         score = 1.0
     else:
-        score = max(0.15, relevant / low)
+        score = relevant / low
     suggested = next((lv for lv, (lo, hi) in LEVEL_YEARS.items() if lo <= relevant < hi), "lead")
     led = any(_LEADS.search(j.title) or any(_LED.search(h) for h in j.highlights) for j in profile.experience)
     if suggested == "lead" and not any(_LEADS.search(j.title) for j in profile.experience):
@@ -279,6 +281,8 @@ def assess(profile: Profile, clean_markdown: str, role: dict, level: str) -> Ass
     experience, relevant, total, suggested = _experience(profile, role, level)
     education = _education(profile, role)
     parts = {"skills": skills, "experience": experience, "education": education}
+    experience.weight = EXPERIENCE_WEIGHT[level]
+    skills.weight = 1 - WEIGHTS["education"] - experience.weight
 
     known = {k: p for k, p in parts.items() if p.score is not None}
     weight_sum = sum(p.weight for p in known.values()) or 1

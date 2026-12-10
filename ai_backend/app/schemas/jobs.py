@@ -83,10 +83,31 @@ class SeekerJob(Job):
     applied: bool = False
 
 
+class ExternalJob(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: UUID
+    source: str
+    url: str
+    title: str
+    company: str | None = None
+    location: str | None = None
+    snippet: str | None = None
+    estimated_match: int | None = None
+
+
 class TalentRequirements(Input):
     skills: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(default_factory=list, max_length=30)
     experience_level: Experience | None = None
     location: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+class ExtractSkills(Input):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class ExtractedSkills(BaseModel):
+    required: list[str]
+    nice_to_have: list[str]
 
 
 class PoolCount(BaseModel):
@@ -99,10 +120,19 @@ class RequirementCount(PoolCount):
     value: str
 
 
+class RequirementBreakdown(BaseModel):
+    kind: Literal["skill", "experience", "location"]
+    value: str
+    shut_out_alone: PoolCount
+    fit_without: PoolCount
+    unlocked: PoolCount
+
+
 class TalentPool(BaseModel):
     pool: PoolCount
     matching: PoolCount
     per_requirement: list[RequirementCount]
+    breakdown: list[RequirementBreakdown] = []
 
 
 class AdminJob(Job):

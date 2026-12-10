@@ -81,7 +81,7 @@ extension _RecruiterJobs on _RecruiterState {
         method: action == 'delete' ? 'DELETE' : 'POST',
       );
       await refresh();
-    });
+    }, showDetail: true);
   }
 
   Widget jobList() => Column(

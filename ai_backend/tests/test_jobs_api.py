@@ -416,6 +416,8 @@ def body_for(path, j):
         return {"status": "shortlisted"}
     if path.endswith("/talent-pool"):
         return {"skills": ["SQL"]}
+    if path.endswith("/extract-skills"):
+        return {"text": "SQL"}
     if path.endswith("/auto-reports"):
         return {"enabled": True}
     if path.endswith("/email"):
@@ -581,6 +583,39 @@ def test_job_company_review_and_public_contracts(journey):
     assert call("GET", "/seeker/jobs/recommended", "job_seeker").json()[0]["coverage"] == 1
     for path in ("/jobs?limit=101", "/jobs?offset=-1", "/jobs?work_mode=anything", "/jobs?search=x,or(status.eq.draft)"):
         assert call("GET", path, "other").status_code == 422
+
+
+@pytest.mark.parametrize("status", ["pending", "re_review", "rejected"])
+def test_unverified_company_cannot_submit_or_reopen_but_can_edit_profile(journey, status):
+    database, call, _, company, job, *_ = journey
+    database.require("companies", id=company)["verification_status"] = status
+    row = database.require("jobs", id=job)
+    row["status"] = "draft"
+    params = {"company_id": company}
+    refused = call("POST", f"/recruiter/jobs/{job}/submit", params=params)
+    assert refused.status_code == 403
+    assert refused.json()["error"]["message"] == "Your company must be verified before you can submit a job for review."
+    assert row["status"] == "draft"
+    row["status"] = "closed"
+    assert call("POST", f"/recruiter/jobs/{job}/reopen", params=params).status_code == 403
+    assert row["status"] == "closed"
+    assert not any(path.endswith(("/rpc/submit_company_job", "/rpc/manage_company_job")) for _, path, _ in database.calls)
+    assert call("PUT", "/recruiter/company", params=params, json={"name": "Updated Company"}).status_code == 200
+
+
+def test_verified_company_can_submit_and_reopen(journey):
+    database, call, _, company, job, *_ = journey
+    database.require("companies", id=company)["verification_status"] = "verified"
+    row = database.require("jobs", id=job)
+    row["status"] = "draft"
+    params = {"company_id": company}
+    submitted = call("POST", f"/recruiter/jobs/{job}/submit", params=params)
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "pending_review"
+    row["status"] = "closed"
+    reopened = call("POST", f"/recruiter/jobs/{job}/reopen", params=params)
+    assert reopened.status_code == 200
+    assert reopened.json()["status"] == "pending_review"
 
 
 def test_real_recruitment_loop_persists_restores_and_never_uses_local_files(journey, monkeypatch):
@@ -1101,11 +1136,29 @@ def test_salary_order_validates_before_saving(journey):
     assert cleared.json()["salary_min"] is None
 
 
+def test_extract_skills_returns_required_and_nice_to_have(journey):
+    _, call, _, company, _, _, _, _, _ = journey
+    path = "/recruiter/jobs/extract-skills"
+    params = {"company_id": company}
+    body = {"text": "We use SQL and Excel. Python is a plus."}
+    ok = call("POST", path, params=params, json=body)
+    assert ok.status_code == 200
+    assert ok.json() == {"required": ["Excel", "SQL"], "nice_to_have": ["Python"]}
+    assert call("POST", path, "job_seeker", params=params, json=body).status_code == 403
+    assert call("POST", path, "foreign", params=params, json=body).status_code == 404
+    assert call("POST", path, params=params, json={"text": "x" * 20_000}).status_code == 200
+    assert call("POST", path, params=params, json={"text": "x" * 20_001}).status_code == 422
+    assert call("POST", path, params=params, json={"text": "  "}).status_code == 422
+
+
 def test_talent_pool_rpc_is_company_scoped_and_returns_only_aggregates(journey, monkeypatch):
     database, call, actors, company, _, _, _, _, _ = journey
     real_rpc = database.rpc
     result = {"pool": {"count": 8, "hidden": False}, "matching": {"count": None, "hidden": True},
-              "per_requirement": [{"kind": "skill", "value": "SQL", "count": 5, "hidden": False}]}
+              "per_requirement": [{"kind": "skill", "value": "SQL", "count": 5, "hidden": False}],
+              "breakdown": [{"kind": "skill", "value": "SQL", "shut_out_alone": {"count": 5, "hidden": False},
+                             "fit_without": {"count": None, "hidden": True},
+                             "unlocked": {"count": None, "hidden": True}}]}
 
     def rpc(name, args):
         assert name == "talent_pool"
@@ -1125,3 +1178,26 @@ def test_talent_pool_rpc_is_company_scoped_and_returns_only_aggregates(journey, 
     assert call("POST", path, "job_seeker", params=params, json=body).status_code == 403
     assert call("POST", path, params=params, json={"skills": ["SQL"] * 31}).status_code == 422
     assert sum(path.endswith("/rpc/talent_pool") for _, path, _ in database.calls) == 1
+
+
+def test_talent_pool_matches_skill_spellings_and_keeps_requested_names(journey, monkeypatch):
+    database, call, _, company, _, _, _, _, _ = journey
+    sent = []
+
+    def rpc(name, args):
+        sent.append(args["skills"])
+        row = {"shut_out_alone": {"count": 5, "hidden": False}, "fit_without": {"count": 9, "hidden": False},
+               "unlocked": {"count": 6, "hidden": False}}
+        return {"pool": {"count": 20, "hidden": False}, "matching": {"count": 3, "hidden": True},
+                "per_requirement": [{"kind": "skill", "value": item, "count": 5, "hidden": False}
+                                    for item in args["skills"]],
+                "breakdown": [{"kind": "skill", "value": item, **row} for item in args["skills"]]}
+
+    monkeypatch.setattr(database, "rpc", rpc)
+    response = call("POST", "/recruiter/talent-pool", params={"company_id": company},
+                    json={"skills": ["PowerBI", "Power BI", "sql"]})
+    assert response.status_code == 200
+    assert sent == [["Power BI", "Power BI", "SQL"]]
+    data = response.json()
+    assert [row["value"] for row in data["per_requirement"]] == ["PowerBI", "Power BI", "sql"]
+    assert [row["value"] for row in data["breakdown"]] == ["PowerBI", "Power BI", "sql"]

@@ -13,6 +13,8 @@ from app.db import supabase as db
 
 logger = logging.getLogger(__name__)
 
+_PRIVATE_PATHS = {"/me", "/bug-reports", "/account/deletion-request"}
+
 
 def _record_error(status: int, protected: bool) -> None:
     event = "request_failed" if status >= 500 else "request_refused"
@@ -47,7 +49,8 @@ class TraceMiddleware:
                 sent = True
                 headers = MutableHeaders(scope=message)
                 headers["X-Request-ID"] = request_id
-                if scope["path"].startswith(("/seeker/", "/recruiter/", "/admin/", "/internal/")):
+                if (scope["path"].startswith(("/seeker/", "/recruiter/", "/admin/", "/internal/"))
+                        or scope["path"] in _PRIVATE_PATHS):
                     headers["Cache-Control"] = "no-store"
             await send(message)
 

@@ -39,8 +39,8 @@ begin
   path := company::text || '/' || gen_random_uuid()::text || '.pdf';
   second_path := company::text || '/' || gen_random_uuid()::text || '.png';
   perform pg_temp.record('proof bucket is private and bounded', exists (
-    select 1 from storage.buckets where id = 'company-documents' and not public and file_size_limit = 10485760
-      and not ('text/html' = any(allowed_mime_types))));
+    select 1 from storage.buckets where id = 'company-documents' and not public and file_size_limit = 5242880
+      and allowed_mime_types = array['application/pdf', 'image/png', 'image/jpeg']));
   perform pg_temp.record('foreign recruiter cannot attach proof', pg_temp.refused(format('select public.set_company_proof(%L,%L,%L)', other, company, path)));
   perform pg_temp.record('seeker cannot attach proof', pg_temp.refused(format('select public.set_company_proof(%L,%L,%L)', seeker, company, path)));
   perform pg_temp.record('wrong company path refused', pg_temp.refused(format('select public.set_company_proof(%L,%L,%L)', recruiter, company, foreign_company::text || '/' || gen_random_uuid()::text || '.pdf')));

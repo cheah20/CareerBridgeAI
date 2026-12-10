@@ -18,6 +18,7 @@ import '../features/jobs/applications_page.dart';
 import '../features/admin/admin_users_page.dart';
 import '../features/auth/loading_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/auth/reset_page.dart';
 import '../features/auth/session.dart';
 import '../features/auth/signup_page.dart';
 import '../features/public/landing_page.dart';
@@ -38,12 +39,14 @@ import '../features/testing/resume_analysis_page.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/nav_items.dart';
 
-const _publicPaths = {'/', '/jobs', '/login', '/signup'};
+const _publicPaths = {'/', '/jobs', '/login', '/signup', '/forgot-password'};
 const _authPaths = {'/login', '/signup', '/loading'};
 
 /// Decides where a request may go.
 String? redirectFor(Session session, Uri uri) {
   final path = uri.path;
+  // A reset logs the user in; they must stay to set the password.
+  if (path == '/reset-password' || path == '/forgot-password') return null;
   final public =
       _publicPaths.contains(path) || RegExp(r'^/jobs/[^/]+$').hasMatch(path);
   // Remember where the user was going across /login and /loading.
@@ -122,6 +125,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/signup',
         pageBuilder: (context, state) => _fade(state, const SignUpPage()),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        pageBuilder: (context, state) =>
+            _fade(state, const ForgotPasswordPage()),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        pageBuilder: (context, state) =>
+            _fade(state, const ResetPasswordPage()),
       ),
       GoRoute(
         path: '/loading',

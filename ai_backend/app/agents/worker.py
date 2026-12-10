@@ -70,7 +70,7 @@ def kick() -> None:
 
 
 def run_tick() -> dict:
-    from app.agents import admin_patrol, auto_reports, emails, helper_digest
+    from app.agents import admin_patrol, auto_reports, emails, helper_digest, jooble
 
     maintenance = db.rpc("admin_maintenance")
     enqueued = scout.enqueue()
@@ -82,4 +82,4 @@ def run_tick() -> dict:
     return {"tasks": tasks, "scout": {"enqueued": enqueued, "notices": helper_notices, "drafts": drafts_queued},
             "reports": auto_reports.run(), "maintenance": maintenance, "notifications": notifications,
             "emails": emails.deliver(), "helper_digest": {**digest_counts, **helper_digest.deliver()},
-            "patrol": admin_patrol.run()}
+            "patrol": admin_patrol.run(), "outside_jobs": jooble.run()}

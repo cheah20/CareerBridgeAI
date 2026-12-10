@@ -6,6 +6,7 @@ import '../../core/widgets/list_parts.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'outside_jobs.dart';
 
 const _filters = {
   'location': (
@@ -76,6 +77,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
   final industries = <String>{};
   List<dynamic> jobs = [];
   bool busy = true;
+  bool outside = false;
   String? error;
 
   @override
@@ -222,6 +224,14 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                   FiqzButton('Apply Filters', onPressed: load, primary: true),
                   const SizedBox(width: 10),
                   FiqzButton('Reset All', onPressed: reset),
+                  if (!widget.public && !outside) ...[
+                    const SizedBox(width: 10),
+                    // loaded on request so the verified list stays the default view
+                    FiqzButton(
+                      'Show Jobs From Other Sites',
+                      onPressed: () => setState(() => outside = true),
+                    ),
+                  ],
                   const Spacer(),
                   if (!busy && error == null)
                     Text(
@@ -287,6 +297,10 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
             ],
           ),
         ),
+        if (outside) ...[
+          const SizedBox(height: Fiqz.gutter),
+          const OutsideJobs(),
+        ],
       ],
     ),
   );
