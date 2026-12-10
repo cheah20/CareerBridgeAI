@@ -83,6 +83,18 @@ class SeekerJob(Job):
     applied: bool = False
 
 
+class ExternalJob(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: UUID
+    source: str
+    url: str
+    title: str
+    company: str | None = None
+    location: str | None = None
+    snippet: str | None = None
+    estimated_match: int | None = None
+
+
 class TalentRequirements(Input):
     skills: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(default_factory=list, max_length=30)
     experience_level: Experience | None = None

@@ -14,6 +14,10 @@ From `frontend/`, run `flutter pub get`, then `flutter build web --release --dar
 
 The existing `.github/workflows/agent-tick.yml` runs at minutes 13 and 43. Set repository variables `AGENT_TICK_URL` to the HTTPS backend `/internal/tick` endpoint and `AGENT_TICK_AUDIENCE` to the chosen audience. Match backend `TICK_OIDC_AUDIENCE`, `TICK_OIDC_REPOSITORY` (owner/repository), `TICK_OIDC_WORKFLOW_REF` (owner/repository/.github/workflows/agent-tick.yml@refs/heads/branch) and `TICK_OIDC_REF` (refs/heads/branch). These are configuration, not secrets. The workflow obtains a short-lived GitHub OIDC token with id-token permission. The backend checks RS256 signature, issuer, audience, expiry, issue time, not-before, repository, workflow and branch. Mismatches fail closed. No service key belongs in Actions. Schedules are best effort; pending tasks wait for a later pass.
 
+## Outside job listings
+
+Set `JOOBLE_API_KEY` in the backend's private environment store to show Jooble listings on the seeker Job matches page; leave it empty to turn the feed off. Request a key at https://jooble.org/api/about. Apply the `external_jobs` migration first. The tick fetches once a day, about 20 calls for popular catalogue titles in Malaysia, well under the 100 calls a day a key allows. A refused or failed call stops the fetch until the next day. Listings not seen for 14 days are deleted and at most 2000 are kept. They are recommend-only: seekers open them on Jooble and cannot apply in the app.
+
 ## Health and release checks
 
 `GET /health` returns status, service and version. It is a process liveness check, not proof of database, model or provider readiness. The container polls it locally. Before opening traffic, check login, own-account isolation, private file download, a manual application and exact draft approval using synthetic data in staging. Replay every SQL check on a disposable database first. Check OIDC denial cases and a permitted bounded tick in staging. Keep the previous image and static bundle for rollback; database changes are additive and need separate review. Deployment, image build and live readiness remain unverified until the owner runs them.
