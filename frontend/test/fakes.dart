@@ -21,6 +21,8 @@ class FakeAuthBackend implements AuthBackend {
   final signUps = <Map<String, String>>[];
   final resets = <String>[];
   final codes = <String>[];
+  int googleSignIns = 0;
+  bool google = false;
   String? newPassword;
 
   final _changes = StreamController<String?>.broadcast();
@@ -51,6 +53,15 @@ class FakeAuthBackend implements AuthBackend {
   @override
   Future<void> resendSignupCode(String email) async =>
       resets.add('code:$email');
+
+  @override
+  Future<void> signInWithGoogle() async => googleSignIns++;
+
+  @override
+  bool get googleLinked => google;
+
+  @override
+  Future<void> linkGoogle() async => google = true;
 
   @override
   Future<void> signIn({required String email, required String password}) async {

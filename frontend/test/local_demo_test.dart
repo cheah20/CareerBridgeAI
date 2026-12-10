@@ -49,6 +49,15 @@ class RefuseAutomaticLogin implements AuthBackend {
 
   @override
   Future<void> resendSignupCode(String email) async {}
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  bool get googleLinked => false;
+
+  @override
+  Future<void> linkGoogle() async {}
 }
 
 void main() {

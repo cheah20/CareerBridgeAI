@@ -33,6 +33,13 @@ abstract class AuthBackend {
 
   Future<void> resendSignupCode(String email);
 
+  /// Leaves the page for Google; the login arrives when the browser comes back.
+  Future<void> signInWithGoogle();
+
+  bool get googleLinked;
+
+  Future<void> linkGoogle();
+
   /// Sets a new password for the login opened from a reset link.
   Future<void> updatePassword(String password);
 }
@@ -98,6 +105,15 @@ class UnconfiguredAuthBackend implements AuthBackend {
 
   @override
   Future<void> resendSignupCode(String email) => Future.error(_failure);
+
+  @override
+  Future<void> signInWithGoogle() => Future.error(_failure);
+
+  @override
+  bool get googleLinked => false;
+
+  @override
+  Future<void> linkGoogle() => Future.error(_failure);
 
   @override
   Future<void> updatePassword(String password) => Future.error(_failure);
@@ -176,6 +192,27 @@ class SupabaseAuthBackend implements AuthBackend {
   }
 
   @override
+  Future<void> signInWithGoogle() async {
+    try {
+      await _client.auth.signInWithOAuth(sb.OAuthProvider.google, redirectTo: Uri.base.origin);
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
+  bool get googleLinked => _client.auth.currentUser?.identities?.any((i) => i.provider == 'google') ?? false;
+
+  @override
+  Future<void> linkGoogle() async {
+    try {
+      await _client.auth.linkIdentity(sb.OAuthProvider.google, redirectTo: Uri.base.toString());
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
   Future<void> updatePassword(String password) async {
     if (_client.auth.currentSession == null) {
       throw const AuthFailure('This reset link has expired. Ask for a new one.');
@@ -191,6 +228,8 @@ class SupabaseAuthBackend implements AuthBackend {
     'invalid_credentials' => 'Email or password is incorrect.',
     'email_not_confirmed' => 'Please confirm your email first. Check your inbox for the link.',
     'user_already_exists' || 'email_exists' => 'An account with this email already exists. Try logging in.',
+    'identity_already_exists' => 'This Google account is already linked to another CareerBridge account.',
+    'manual_linking_disabled' => 'Linking Google is not turned on yet.',
     'otp_expired' => 'This code is wrong or has expired. Check it or send a new one.',
     'same_password' => 'Choose a password you have not used here before.',
     'weak_password' => 'Choose a stronger password (at least 8 characters).',

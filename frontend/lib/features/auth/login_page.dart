@@ -81,6 +81,15 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
     }
   }
 
+  Future<void> _google() async {
+    setState(() => _error = null);
+    try {
+      await ref.read(authBackendProvider).signInWithGoogle();
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
@@ -159,6 +168,12 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
                 key: const Key('login-submit'),
                 onPressed: _busy ? null : _submit,
                 child: BusyLabel(busy: _busy, label: 'Log in'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                key: const Key('login-google'),
+                onPressed: _busy ? null : _google,
+                child: const Text('Continue with Google'),
               ),
               const SizedBox(height: 8),
               TextButton(
