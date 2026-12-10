@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # seconds between brain heartbeats in testing mode; 0 turns it off
     agent_heartbeat_seconds: int = 0
 
+    # outside job listings from Jooble, fetched once a day; empty turns it off
+    jooble_api_key: str = ""
+
     # Browser origins allowed to call the API (Flutter web dev server by default).
     cors_origins: list[str] = ["http://localhost:8080"]
 

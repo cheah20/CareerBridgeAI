@@ -60,3 +60,7 @@ Request drafts in this round are entered by a recruiter. These functions do not 
 `review_fixes_check.sql` checks immutable structural error events, browser read and write isolation, and recent server-error alerts. Incident preparation requires a current enabled rule, the expected rule and source versions, and a source event within ten minutes. Refused requests are audited but do not count as server failures. Duplicate incident preparation is refused. All fixtures roll back.
 
 `remaining_names_check.sql` checks the company-scoped applicant-name projection, Admin user and deletion names, role refusals, direct RLS isolation and refused client impersonation. Replay it only on the disposable database.
+
+### Outside listings
+
+`external_jobs_check.sql` checks that a listing seen again keeps one row and its first sighting, listings not seen for 14 days are removed, the row cap drops the oldest first, active seekers can read but not write, recruiters see nothing and browsers cannot save listings. Its fixtures roll back.

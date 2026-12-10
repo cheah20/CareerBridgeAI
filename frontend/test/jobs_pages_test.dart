@@ -139,6 +139,8 @@ class ContractServer {
       value = empty || request.url.queryParameters['location'] == 'Penang'
           ? []
           : [path == '/jobs' ? job() : seekerJob()];
+    } else if (path == '/seeker/external-jobs') {
+      value = [];
     } else if (path == '/jobs/$jobId') {
       value = job();
     } else if (path == '/seeker/jobs/$jobId') {
@@ -904,6 +906,7 @@ void main() {
       expect(find.text('View Detail'), findsOneWidget);
       expect(find.textContaining('skills covered'), findsNothing);
       expect(server.seen.single.headers.containsKey('Authorization'), isFalse);
+      expect(find.text('Show Jobs From Other Sites'), findsNothing);
       await pumpPage(
         tester,
         const JobDetailPage(jobId: jobId, public: true),
@@ -941,6 +944,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.seen.last.url.queryParameters, isNot(contains('location')));
     expect(find.text('Showing 1 open job'), findsOneWidget);
+  });
+
+  testWidgets('outside jobs load only when the seeker asks', (tester) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      const JobBrowsePage(),
+      server,
+      role: UserRole.jobSeeker,
+    );
+    expect(server.seen.single.url.path, '/seeker/jobs/recommended');
+    await press(tester, 'Show Jobs From Other Sites');
+    expect(server.seen.last.url.path, '/seeker/external-jobs');
+    expect(find.text('More Jobs From Other Sites'), findsOneWidget);
+    expect(find.text('Show Jobs From Other Sites'), findsNothing);
   });
 
   for (final (coverage, label) in [

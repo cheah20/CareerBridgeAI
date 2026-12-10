@@ -300,6 +300,22 @@ def recommended(limit: Limit = 20, offset: Offset = 0, location: Location = None
                              min_salary=str(min_salary) if min_salary is not None else None)
 
 
+@seeker.get("/external-jobs", response_model=list[s.ExternalJob])
+def external_jobs(limit: Limit = 20, offset: Offset = 0):
+    from app.agents import jooble
+
+    latest = db.one("resume_analyses", owner_id=eq(store.uid()), state="eq.completed", order="created_at.desc",
+                    select="skills:result->profile->skills")
+    have = jooble.owned((latest or {}).get("skills"))
+    # newest few hundred is plenty, the table holds at most a couple of thousand
+    rows = db.select("external_jobs", select="id,source,url,title,company,location,snippet,skills",
+                     order="last_seen.desc,id", limit="300")
+    for row in rows:
+        row["estimated_match"] = jooble.estimate(row.pop("skills"), have)
+    rows.sort(key=lambda r: -1 if r["estimated_match"] is None else r["estimated_match"], reverse=True)
+    return rows[offset:offset + limit]
+
+
 @seeker.get("/jobs/{job_id}", response_model=s.SeekerJob)
 def seeker_job(job_id: UUID):
     rows = store.recommended(1, 0, job_id=str(job_id))
