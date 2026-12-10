@@ -144,7 +144,17 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
                 validator: (v) =>
                     (v == null || v.isEmpty) ? 'Enter your password.' : null,
               ),
-              const SizedBox(height: 20),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  key: const Key('login-forgot'),
+                  onPressed: _busy
+                      ? null
+                      : () => context.go('/forgot-password'),
+                  child: const Text('Forgot password?'),
+                ),
+              ),
+              const SizedBox(height: 8),
               FilledButton(
                 key: const Key('login-submit'),
                 onPressed: _busy ? null : _submit,

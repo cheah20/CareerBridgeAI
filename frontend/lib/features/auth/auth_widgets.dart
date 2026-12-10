@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
@@ -168,6 +170,14 @@ class BusyLabel extends StatelessWidget {
       child: CircularProgressIndicator(strokeWidth: 2),
     );
   }
+}
+
+String? validateNewPassword(String? value) {
+  final v = value ?? '';
+  if (v.length < 8) return 'Use at least 8 characters.';
+  // bcrypt ignores everything after 72 bytes.
+  if (utf8.encode(v).length > 72) return 'Use at most 72 bytes.';
+  return null;
 }
 
 String? validateEmail(String? value) {

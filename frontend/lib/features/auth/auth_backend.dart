@@ -25,6 +25,16 @@ abstract class AuthBackend {
   });
 
   Future<void> signOut();
+
+  Future<void> sendPasswordReset(String email);
+
+  /// Confirms a new account with the 6-digit code from its email.
+  Future<void> verifySignupCode(String email, String code);
+
+  Future<void> resendSignupCode(String email);
+
+  /// Sets a new password for the login opened from a reset link.
+  Future<void> updatePassword(String password);
 }
 
 /// Profile data from the backend (`GET /me`).
@@ -79,6 +89,18 @@ class UnconfiguredAuthBackend implements AuthBackend {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> sendPasswordReset(String email) => Future.error(_failure);
+
+  @override
+  Future<void> verifySignupCode(String email, String code) => Future.error(_failure);
+
+  @override
+  Future<void> resendSignupCode(String email) => Future.error(_failure);
+
+  @override
+  Future<void> updatePassword(String password) => Future.error(_failure);
 }
 final profileApiProvider = Provider<ProfileApi>((ref) => HttpProfileApi(AppConfig.apiBaseUrl));
 
@@ -126,10 +148,51 @@ class SupabaseAuthBackend implements AuthBackend {
   @override
   Future<void> signOut() => _client.auth.signOut();
 
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _client.auth.resetPasswordForEmail(email, redirectTo: '${Uri.base.origin}/#/reset-password');
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
+  Future<void> verifySignupCode(String email, String code) async {
+    try {
+      await _client.auth.verifyOTP(type: sb.OtpType.signup, email: email, token: code);
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
+  Future<void> resendSignupCode(String email) async {
+    try {
+      await _client.auth.resend(type: sb.OtpType.signup, email: email, emailRedirectTo: Uri.base.origin);
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
+  @override
+  Future<void> updatePassword(String password) async {
+    if (_client.auth.currentSession == null) {
+      throw const AuthFailure('This reset link has expired. Ask for a new one.');
+    }
+    try {
+      await _client.auth.updateUser(sb.UserAttributes(password: password));
+    } on sb.AuthException catch (e) {
+      throw AuthFailure(_friendly(e));
+    }
+  }
+
   static String _friendly(sb.AuthException e) => switch (e.code) {
     'invalid_credentials' => 'Email or password is incorrect.',
     'email_not_confirmed' => 'Please confirm your email first. Check your inbox for the link.',
     'user_already_exists' || 'email_exists' => 'An account with this email already exists. Try logging in.',
+    'otp_expired' => 'This code is wrong or has expired. Check it or send a new one.',
+    'same_password' => 'Choose a password you have not used here before.',
     'weak_password' => 'Choose a stronger password (at least 8 characters).',
     'over_email_send_rate_limit' || 'over_request_rate_limit' => 'Too many attempts. Please wait a few minutes and try again.',
     _ => e.message,
