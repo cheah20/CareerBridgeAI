@@ -283,6 +283,12 @@ def test_negation_exemption_is_only_the_exact_clause():
     assert drafts.unsupported("I have not yet shown Python at work.", ["SQL"], ["Python"])
 
 
+def test_owned_skill_does_not_claim_the_shorter_skill_inside_it():
+    owned = ["Data Visualization"]
+    assert drafts.unsupported("I have used Data Visualization.", owned, ["Visualization"]) == []
+    assert drafts.unsupported("I have used Visualization.", owned, ["Visualization"])
+
+
 @pytest.mark.parametrize("claim", ["I have five years of SQL experience.", "I led a team of ten people.",
                                   "I have used Kubernetes at work.", "I worked for Acme."])
 def test_real_preparation_falls_back_for_unsupported_model_claims(monkeypatch, claim):
