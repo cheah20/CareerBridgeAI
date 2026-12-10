@@ -19,6 +19,8 @@ class FakeAuthBackend implements AuthBackend {
   final Map<String, String> accounts;
   final bool needsConfirmation;
   final signUps = <Map<String, String>>[];
+  final resets = <String>[];
+  String? newPassword;
 
   final _changes = StreamController<String?>.broadcast();
   String? _token;
@@ -28,6 +30,12 @@ class FakeAuthBackend implements AuthBackend {
 
   @override
   Stream<String?> get tokenChanges => _changes.stream;
+
+  @override
+  Future<void> sendPasswordReset(String email) async => resets.add(email);
+
+  @override
+  Future<void> updatePassword(String password) async => newPassword = password;
 
   @override
   Future<void> signIn({required String email, required String password}) async {
