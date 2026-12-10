@@ -24,6 +24,7 @@ class FakeAuthBackend implements AuthBackend {
   int googleSignIns = 0;
   bool google = false;
   String? newPassword;
+  bool recovering = false;
 
   final _changes = StreamController<String?>.broadcast();
   String? _token;
@@ -38,7 +39,23 @@ class FakeAuthBackend implements AuthBackend {
   Future<void> sendPasswordReset(String email) async => resets.add(email);
 
   @override
-  Future<void> updatePassword(String password) async => newPassword = password;
+  Future<void> updatePassword(String password) async {
+    if (!recovering) {
+      throw const AuthFailure(
+        'This reset link has expired. Ask for a new one.',
+      );
+    }
+    newPassword = password;
+  }
+
+  @override
+  Future<void> resetWithCode(String email, String code, String password) async {
+    if (code != '123456') {
+      throw const AuthFailure('This code is wrong or has expired.');
+    }
+    recovering = true;
+    await updatePassword(password);
+  }
 
   @override
   Future<void> verifySignupCode(String email, String code) async {

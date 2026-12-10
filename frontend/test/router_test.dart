@@ -32,8 +32,9 @@ void main() {
       }
     });
 
-    test('a reset link keeps a logged-in user on the reset page', () {
+    test('a reset keeps a logged-in user on the reset pages', () {
       expect(go(admin, '/reset-password'), isNull);
+      expect(go(admin, '/forgot-password'), isNull);
     });
 
     test('are sent to login, remembering the requested page', () {

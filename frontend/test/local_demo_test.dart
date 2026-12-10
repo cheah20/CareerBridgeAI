@@ -45,6 +45,13 @@ class RefuseAutomaticLogin implements AuthBackend {
   Future<void> updatePassword(String password) async {}
 
   @override
+  Future<void> resetWithCode(
+    String email,
+    String code,
+    String password,
+  ) async {}
+
+  @override
   Future<void> verifySignupCode(String email, String code) async {}
 
   @override
