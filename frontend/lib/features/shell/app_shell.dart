@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../admin/account_controls.dart';
 import '../../app/theme/status_palette.dart';
 
@@ -11,6 +13,7 @@ import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
 import '../../mobile_ui/mobile_bottom_nav.dart';
 import '../auth/session.dart';
+import '../seeker/today_card.dart';
 import 'nav_items.dart';
 import 'notification_count.dart';
 
@@ -28,6 +31,23 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(const Duration(seconds: 45), (_) {
+      ref.invalidate(unreadNotificationCountProvider);
+      ref.invalidate(todayProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
   // The menu opens while the mouse is on it, or stays open when pinned.
 
   @override
@@ -329,6 +349,10 @@ class _TopBar extends ConsumerWidget {
                 ),
               ),
               NotificationsBell(
+                unread: ref
+                    .watch(unreadNotificationCountProvider)
+                    .asData
+                    ?.value,
                 onPressed: () => context.go(
                   role == UserRole.jobSeeker
                       ? '/seeker/notifications'

@@ -510,13 +510,18 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
 }
 
 class NotificationsBell extends StatelessWidget {
-  const NotificationsBell({super.key, required this.onPressed});
+  const NotificationsBell({super.key, required this.onPressed, this.unread});
   final VoidCallback onPressed;
+  final int? unread;
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Notifications',
     onPressed: onPressed,
-    icon: const Icon(Icons.notifications_outlined),
+    icon: Badge(
+      isLabelVisible: (unread ?? 0) > 0,
+      label: Text('$unread'),
+      child: const Icon(Icons.notifications_outlined),
+    ),
   );
 }

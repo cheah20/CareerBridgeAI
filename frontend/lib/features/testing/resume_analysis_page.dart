@@ -40,7 +40,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   String? _roleId;
   bool _initialRoleApplied = false;
   String _level = 'junior';
-  bool _useLlm = false;
+  bool _useLlm = true;
   bool _busy = false;
   bool _adviceLoading = false;
   String? _error;
