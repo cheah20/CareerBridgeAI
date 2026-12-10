@@ -53,6 +53,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
   List<_Requirement> requirements = [];
   Set<_Requirement> enabled = {};
   Map<_Requirement, Map> excluded = {};
+  Map<_Requirement, Map> unlocked = {};
   Map? pool;
   Map? matching;
   bool loading = true;
@@ -178,6 +179,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
     setState(() {
       enabled = next;
       matching = null;
+      unlocked = {};
       counting = skills.length <= 30;
       countError = counting
           ? null
@@ -218,6 +220,11 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
             ), row),
           ),
         );
+        unlocked = {
+          for (final row in (result['breakdown'] as List? ?? []).cast<Map>())
+            (kind: row['kind'] as String, value: row['value'] as String):
+                row['unlocked'] as Map,
+        };
       });
     } catch (_) {
       if (mounted && request == revision) {
@@ -558,6 +565,15 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
               if (index > 0) const SizedBox(height: 14),
               requirementBar(term, highlighted: term == top),
             ],
+            for (final term in ordered)
+              if (unlocked[term]?['count'] case final num count)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Text(
+                    '$count more people fit without ${term.kind == 'skill' ? term.value : _label(term)}',
+                    style: fiqzText(Fiqz.small, color: Fiqz.muted),
+                  ),
+                ),
           ],
         ),
       );

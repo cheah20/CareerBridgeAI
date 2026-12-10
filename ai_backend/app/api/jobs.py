@@ -88,7 +88,13 @@ def set_auto_reports(company_id: CompanyId, body: s.AutoReports):
 @recruiter.post("/talent-pool", response_model=s.TalentPool)
 def talent_pool(company_id: CompanyId, body: s.TalentRequirements):
     store.membership(company_id)
-    return db.rpc("talent_pool", actor=store.uid(), company=str(company_id), **body.model_dump())
+    args = body.model_dump() | {"skills": [skills.canonical(name) for name in body.skills]}
+    result = db.rpc("talent_pool", actor=store.uid(), company=str(company_id), **args)
+    # the page looks rows up by the spelling on the job, so hand that back
+    for key in ("per_requirement", "breakdown"):
+        for row, name in zip(result.get(key, []), body.skills):
+            row["value"] = name
+    return result
 
 
 @recruiter.post("/jobs/extract-skills", response_model=s.ExtractedSkills)

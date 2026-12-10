@@ -1122,7 +1122,10 @@ def test_talent_pool_rpc_is_company_scoped_and_returns_only_aggregates(journey, 
     database, call, actors, company, _, _, _, _, _ = journey
     real_rpc = database.rpc
     result = {"pool": {"count": 8, "hidden": False}, "matching": {"count": None, "hidden": True},
-              "per_requirement": [{"kind": "skill", "value": "SQL", "count": 5, "hidden": False}]}
+              "per_requirement": [{"kind": "skill", "value": "SQL", "count": 5, "hidden": False}],
+              "breakdown": [{"kind": "skill", "value": "SQL", "shut_out_alone": {"count": 5, "hidden": False},
+                             "fit_without": {"count": None, "hidden": True},
+                             "unlocked": {"count": None, "hidden": True}}]}
 
     def rpc(name, args):
         assert name == "talent_pool"
@@ -1142,3 +1145,26 @@ def test_talent_pool_rpc_is_company_scoped_and_returns_only_aggregates(journey, 
     assert call("POST", path, "job_seeker", params=params, json=body).status_code == 403
     assert call("POST", path, params=params, json={"skills": ["SQL"] * 31}).status_code == 422
     assert sum(path.endswith("/rpc/talent_pool") for _, path, _ in database.calls) == 1
+
+
+def test_talent_pool_matches_skill_spellings_and_keeps_requested_names(journey, monkeypatch):
+    database, call, _, company, _, _, _, _, _ = journey
+    sent = []
+
+    def rpc(name, args):
+        sent.append(args["skills"])
+        row = {"shut_out_alone": {"count": 5, "hidden": False}, "fit_without": {"count": 9, "hidden": False},
+               "unlocked": {"count": 6, "hidden": False}}
+        return {"pool": {"count": 20, "hidden": False}, "matching": {"count": 3, "hidden": True},
+                "per_requirement": [{"kind": "skill", "value": item, "count": 5, "hidden": False}
+                                    for item in args["skills"]],
+                "breakdown": [{"kind": "skill", "value": item, **row} for item in args["skills"]]}
+
+    monkeypatch.setattr(database, "rpc", rpc)
+    response = call("POST", "/recruiter/talent-pool", params={"company_id": company},
+                    json={"skills": ["PowerBI", "Power BI", "sql"]})
+    assert response.status_code == 200
+    assert sent == [["Power BI", "Power BI", "SQL"]]
+    data = response.json()
+    assert [row["value"] for row in data["per_requirement"]] == ["PowerBI", "Power BI", "sql"]
+    assert [row["value"] for row in data["breakdown"]] == ["PowerBI", "Power BI", "sql"]

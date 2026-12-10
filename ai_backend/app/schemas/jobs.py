@@ -108,10 +108,19 @@ class RequirementCount(PoolCount):
     value: str
 
 
+class RequirementBreakdown(BaseModel):
+    kind: Literal["skill", "experience", "location"]
+    value: str
+    shut_out_alone: PoolCount
+    fit_without: PoolCount
+    unlocked: PoolCount
+
+
 class TalentPool(BaseModel):
     pool: PoolCount
     matching: PoolCount
     per_requirement: list[RequirementCount]
+    breakdown: list[RequirementBreakdown] = []
 
 
 class AdminJob(Job):
