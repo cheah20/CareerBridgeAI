@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -86,30 +87,7 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
     final title = Theme.of(context).textTheme.titleLarge
         ?.copyWith(color: t.text, fontWeight: FontWeight.w600);
 
-    if (_sentTo != null) {
-      return GlassCard(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Icon(Icons.mark_email_read_outlined, size: 32, color: t.text),
-            const SizedBox(height: 12),
-            Text('Check your inbox', style: title),
-            const SizedBox(height: 8),
-            Text(
-              'We sent a confirmation link to $_sentTo. Open it to activate your account, then log in. '
-              'If you cannot find it, check your spam folder.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => context.go('/login'),
-              child: const Text('Go to log in'),
-            ),
-          ],
-        ),
-      );
-    }
+    if (_sentTo != null) return _CheckEmail(email: _sentTo!);
 
     return GlassCard(
       padding: const EdgeInsets.all(24),
@@ -223,6 +201,127 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Takes the 6-digit code from the sign-up email; the link in it works too.
+class _CheckEmail extends ConsumerStatefulWidget {
+  const _CheckEmail({required this.email});
+
+  final String email;
+
+  @override
+  ConsumerState<_CheckEmail> createState() => _CheckEmailState();
+}
+
+class _CheckEmailState extends ConsumerState<_CheckEmail> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  String? _note;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _note = null;
+    });
+    try {
+      await action();
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _verify() {
+    final code = _code.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = 'Enter the 6-digit code from the email.');
+      return;
+    }
+    // On success the login stream fires and the router moves on.
+    _run(
+      () => ref.read(authBackendProvider).verifySignupCode(widget.email, code),
+    );
+  }
+
+  void _resend() => _run(() async {
+    await ref.read(authBackendProvider).resendSignupCode(widget.email);
+    if (mounted) setState(() => _note = 'A new code is on its way.');
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    return GlassCard(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(Icons.mark_email_read_outlined, size: 32, color: t.text),
+          const SizedBox(height: 12),
+          Text(
+            'Check your inbox',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: t.text, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'We sent a 6-digit code to ${widget.email}. It works for 10 minutes. '
+            'You can also open the link in the same email. '
+            'If you cannot find it, check your spam folder.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          if (_error != null) ...[
+            FormMessage(text: _error!),
+            const SizedBox(height: 16),
+          ],
+          if (_note != null) ...[
+            FormMessage(text: _note!, isError: false),
+            const SizedBox(height: 16),
+          ],
+          TextField(
+            key: const Key('signup-code'),
+            controller: _code,
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onSubmitted: (_) => _verify(),
+            decoration: const InputDecoration(
+              labelText: '6-digit code',
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            key: const Key('signup-verify'),
+            onPressed: _busy ? null : _verify,
+            child: BusyLabel(busy: _busy, label: 'Verify email'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            key: const Key('signup-resend'),
+            onPressed: _busy ? null : _resend,
+            child: const Text('Send a new code'),
+          ),
+          TextButton(
+            onPressed: _busy ? null : () => context.go('/login'),
+            child: const Text('Go to log in'),
+          ),
+        ],
       ),
     );
   }

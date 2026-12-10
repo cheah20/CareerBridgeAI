@@ -20,6 +20,7 @@ class FakeAuthBackend implements AuthBackend {
   final bool needsConfirmation;
   final signUps = <Map<String, String>>[];
   final resets = <String>[];
+  final codes = <String>[];
   String? newPassword;
 
   final _changes = StreamController<String?>.broadcast();
@@ -36,6 +37,20 @@ class FakeAuthBackend implements AuthBackend {
 
   @override
   Future<void> updatePassword(String password) async => newPassword = password;
+
+  @override
+  Future<void> verifySignupCode(String email, String code) async {
+    if (code != '123456') {
+      throw const AuthFailure('This code is wrong or has expired.');
+    }
+    codes.add(email);
+    _token = 'token:$email';
+    _changes.add(_token);
+  }
+
+  @override
+  Future<void> resendSignupCode(String email) async =>
+      resets.add('code:$email');
 
   @override
   Future<void> signIn({required String email, required String password}) async {

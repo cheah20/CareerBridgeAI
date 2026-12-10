@@ -174,6 +174,20 @@ void main() {
       'role': 'recruiter',
     });
     expect(find.text('Check your inbox'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('signup-code')), '999999');
+    await tester.tap(find.byKey(const Key('signup-verify')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('wrong or has expired'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('signup-resend')));
+    await tester.pumpAndSettle();
+    expect(auth.resets, ['code:new@example.test']);
+
+    await tester.enterText(find.byKey(const Key('signup-code')), '123456');
+    await tester.tap(find.byKey(const Key('signup-verify')));
+    await tester.pumpAndSettle();
+    expect(auth.codes, ['new@example.test']);
   });
 
   testWidgets('sign-up checks the form before sending anything', (
