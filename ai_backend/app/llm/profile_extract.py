@@ -51,6 +51,8 @@ class Job:
         end = _today(today) if (self.end or "").lower() == "present" else _parse(self.end)
         if start is None or end is None or end < start:
             return None
+        if start[0] == end[0] and all(re.fullmatch(r"\d{4}", (v or "").strip()) for v in (self.start, self.end)):
+            return 6  # "2023 - 2023" hides the months, so count half a year instead of one month
         return (end[0] - start[0]) * 12 + (end[1] - start[1]) + 1
 
 

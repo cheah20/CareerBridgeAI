@@ -26,6 +26,31 @@ def test_job_months_from_dates():
     assert Job("x", None, None, "2018-01", "full-time").months() is None
 
 
+def test_same_year_without_months_counts_half_a_year():
+    assert Job("x", None, "2023", "2023", "internship").months() == 6
+    assert Job("x", None, "2023-03", "2023-03", "internship").months() == 1
+
+
+def test_vendor_name_alone_is_not_the_product():
+    assert "ibm" not in skill_aliases("IBM SPSS Statistics") and "spss" in skill_aliases("IBM SPSS Statistics")
+    assert "analytics" not in skill_aliases("Google Analytics")
+    assert "database" not in skill_aliases("Oracle Database")
+    assert "office" not in skill_aliases("Microsoft Office")
+    assert "excel" in skill_aliases("Microsoft Excel") and "sap" in skill_aliases("SAP ERP")
+
+
+def test_higher_levels_ask_more_of_the_same_fresh_graduate():
+    intern = [{"title": "Data Analysis Intern", "organisation": "IBM", "start": "2023", "end": "2023",
+               "type": "internship", "highlights": ["Analysed data with SQL, Python and Excel"]}]
+    degree = [{"level": "Bachelor", "field": "Information Technology", "institution": "NYU", "end_year": 2023}]
+    text = "## Experience\nData Analysis Intern at IBM\nSQL Python Excel data analysis dashboards\n"
+    p, role = profile(intern, degree, ["SQL", "Python", "Excel"]), find_role("Data Analyst")
+    scores = {lv: assess(p, text, role, lv).score for lv in ("junior", "mid", "senior", "lead")}
+
+    assert scores["junior"] > scores["mid"] > scores["senior"] > scores["lead"]
+    assert assess(p, text, role, "senior").parts["experience"].score < 0.15
+
+
 def test_experienced_profile_gets_a_higher_level_suggestion():
     a = assess(profile(ML_JOBS, CS_DEGREE), ML_TEXT, find_role("AI Engineer"), "mid")
 
