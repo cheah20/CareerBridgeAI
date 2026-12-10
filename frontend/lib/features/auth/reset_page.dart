@@ -192,9 +192,7 @@ class _ResetPasswordPageState extends ConsumerState<ResetPasswordPage> {
                       setState(() => _hidePassword = !_hidePassword),
                 ),
               ),
-              validator: (v) => (v == null || v.length < 8)
-                  ? 'Use at least 8 characters.'
-                  : null,
+              validator: validateNewPassword,
             ),
             const SizedBox(height: 14),
             TextFormField(

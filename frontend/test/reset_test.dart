@@ -1,4 +1,5 @@
 import 'package:careerbridge_ai/app/router.dart';
+import 'package:careerbridge_ai/features/auth/auth_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,5 +59,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(auth.newPassword, 'new-password');
     expect(find.text('Password changed'), findsOneWidget);
+  });
+
+  test('new passwords stay between 8 characters and 72 bytes', () {
+    expect(validateNewPassword('short'), 'Use at least 8 characters.');
+    expect(validateNewPassword('a' * 72), isNull);
+    expect(validateNewPassword('a' * 73), 'Use at most 72 bytes.');
+    // each of these takes 3 bytes
+    expect(validateNewPassword('密' * 25), 'Use at most 72 bytes.');
   });
 }
