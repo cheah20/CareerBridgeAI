@@ -12,6 +12,7 @@ from app.core.security import require_role
 from app.db import recruiter_store as store, supabase as db
 from app.db.supabase import eq
 from app.schemas import jobs as s
+from app.services import skills
 from app.schemas.user import CurrentUser, UserRole
 
 
@@ -88,6 +89,12 @@ def set_auto_reports(company_id: CompanyId, body: s.AutoReports):
 def talent_pool(company_id: CompanyId, body: s.TalentRequirements):
     store.membership(company_id)
     return db.rpc("talent_pool", actor=store.uid(), company=str(company_id), **body.model_dump())
+
+
+@recruiter.post("/jobs/extract-skills", response_model=s.ExtractedSkills)
+def extract_skills(company_id: CompanyId, body: s.ExtractSkills):
+    store.membership(company_id)
+    return skills.extract(body.text)
 
 
 @recruiter.get("/jobs", response_model=list[s.Job])

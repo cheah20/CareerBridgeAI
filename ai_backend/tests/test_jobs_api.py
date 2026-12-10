@@ -416,6 +416,8 @@ def body_for(path, j):
         return {"status": "shortlisted"}
     if path.endswith("/talent-pool"):
         return {"skills": ["SQL"]}
+    if path.endswith("/extract-skills"):
+        return {"text": "SQL"}
     if path.endswith("/auto-reports"):
         return {"enabled": True}
     if path.endswith("/email"):
@@ -1099,6 +1101,21 @@ def test_salary_order_validates_before_saving(journey):
     cleared = call("PUT", job_path, params=params, json={**JOB, "salary_min": None})
     assert cleared.status_code == 200
     assert cleared.json()["salary_min"] is None
+
+
+def test_extract_skills_returns_required_and_nice_to_have(journey):
+    _, call, _, company, _, _, _, _, _ = journey
+    path = "/recruiter/jobs/extract-skills"
+    params = {"company_id": company}
+    body = {"text": "We use SQL and Excel. Python is a plus."}
+    ok = call("POST", path, params=params, json=body)
+    assert ok.status_code == 200
+    assert ok.json() == {"required": ["Excel", "SQL"], "nice_to_have": ["Python"]}
+    assert call("POST", path, "job_seeker", params=params, json=body).status_code == 403
+    assert call("POST", path, "foreign", params=params, json=body).status_code == 404
+    assert call("POST", path, params=params, json={"text": "x" * 20_000}).status_code == 200
+    assert call("POST", path, params=params, json={"text": "x" * 20_001}).status_code == 422
+    assert call("POST", path, params=params, json={"text": "  "}).status_code == 422
 
 
 def test_talent_pool_rpc_is_company_scoped_and_returns_only_aggregates(journey, monkeypatch):

@@ -89,6 +89,15 @@ class TalentRequirements(Input):
     location: str | None = Field(default=None, min_length=1, max_length=500)
 
 
+class ExtractSkills(Input):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class ExtractedSkills(BaseModel):
+    required: list[str]
+    nice_to_have: list[str]
+
+
 class PoolCount(BaseModel):
     count: int | None
     hidden: bool
