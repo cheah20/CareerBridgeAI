@@ -52,7 +52,8 @@ begin
       {"count":null,"hidden":true,"kind":"location","value":"Kuala Lumpur"}
     ]');
   perform pg_temp.record('aggregates contain only expected keys', counts = jsonb_build_object(
-    'pool', counts->'pool', 'matching', counts->'matching', 'per_requirement', counts->'per_requirement'));
+    'pool', counts->'pool', 'matching', counts->'matching', 'per_requirement', counts->'per_requirement',
+    'breakdown', counts->'breakdown'));
   set local role service_role;
   counts := public.talent_pool(employer, company, array['No such skill']);
   reset role;

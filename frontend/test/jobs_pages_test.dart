@@ -171,6 +171,22 @@ class ContractServer {
             'hidden': false,
           },
         ],
+        'breakdown': [
+          for (final (kind, name) in [
+            if (skills.isNotEmpty) ('skill', 'Dart'),
+            ('experience', 'junior'),
+            ('location', 'Singapore'),
+          ])
+            {
+              'kind': kind,
+              'value': name,
+              'shut_out_alone': {'count': null, 'hidden': true},
+              'fit_without': {'count': null, 'hidden': true},
+              'unlocked': kind == 'skill'
+                  ? {'count': 7, 'hidden': false}
+                  : {'count': null, 'hidden': true},
+            },
+        ],
       };
     } else if (path == '/seeker/resumes') {
       value = [
@@ -1010,6 +1026,9 @@ void main() {
       expect(find.text('20'), findsOneWidget);
       expect(find.text('Fewer than 5'), findsWidgets);
       expect(find.text('0 profiles'), findsOneWidget);
+      expect(find.text('7 more people fit without Dart'), findsOneWidget);
+      expect(find.textContaining('fit without Experience'), findsNothing);
+      expect(find.textContaining('fit without Location'), findsNothing);
       expect(find.text('Sample data'), findsNothing);
       expect(server.writes, hasLength(1));
       expect(jsonDecode(server.writes.single.body)['skills'], ['Dart']);
@@ -1023,6 +1042,7 @@ void main() {
       expect(server.writes, hasLength(2));
       expect(jsonDecode(server.writes.last.body)['skills'], isEmpty);
       expect(find.text('6'), findsOneWidget);
+      expect(find.textContaining('more people fit without'), findsNothing);
       final item = navItemsFor(UserRole.recruiter)
           .singleWhere((item) => item.path == '/recruiter/talent-pool');
       expect((item.label, item.group), ('Talent pool', 'Hiring'));
