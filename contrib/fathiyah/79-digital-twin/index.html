@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,10 +7,7 @@
 
     <title>Career Digital Twin - CareerBridge</title>
 
-    <!-- Google Font -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-
-    <!-- Main CSS -->
     <link rel="stylesheet" href="style.css">
 </head>
 
@@ -33,7 +31,6 @@
     <!-- Main Content -->
     <main>
 
-        <!-- Page Header -->
         <h1 class="page-title">Career Digital Twin</h1>
 
         <p class="page-sub">
@@ -42,16 +39,18 @@
 
         <div class="stack">
 
-            <!-- Target Job Selection -->
+            <!-- Target Job -->
             <section class="card">
 
-                <h2>Select Your Target Job</h2>
+                <div class="section-header">
+                    <h2>Target Job</h2>
+                </div>
 
                 <p class="muted">
                     Choose a career to see how your current skills match its requirements.
                 </p>
 
-                <label for="targetJob">Target Job</label>
+                <label for="targetJob">Select Your Target Job</label>
 
                 <select id="targetJob">
                     <option value="ai">Junior AI Engineer</option>
@@ -65,7 +64,9 @@
             <!-- Skill Coverage -->
             <section class="card">
 
-                <h2>Your Skill Coverage</h2>
+                <div class="section-header">
+                    <h2>Your Skill Coverage</h2>
+                </div>
 
                 <div class="coverage-box">
 
@@ -92,57 +93,54 @@
 
             </section>
 
-            <!-- Skills Comparison -->
-            <div class="digital-twin-grid">
-
-                <!-- Matched Skills -->
-                <section class="card">
-
-                    <h2>Skills You Have</h2>
-
-                    <p class="muted">
-                        These skills currently match your target career.
-                    </p>
-
-                    <div class="skill-list" id="matchedSkills">
-
-                        <span class="skill-tag matched">Python</span>
-                        <span class="skill-tag matched">SQL</span>
-                        <span class="skill-tag matched">Machine Learning</span>
-                        <span class="skill-tag matched">Data Analysis</span>
-                        <span class="skill-tag matched">Problem Solving</span>
-                        <span class="skill-tag matched">Communication</span>
-
-                    </div>
-
-                </section>
-
-                <!-- Missing Skills -->
-                <section class="card">
-
-                    <h2>Skills to Improve</h2>
-
-                    <p class="muted">
-                        Focus on developing these skills to improve your career readiness.
-                    </p>
-
-                    <div class="skill-list" id="missingSkills">
-
-                        <span class="skill-tag missing">Deep Learning</span>
-                        <span class="skill-tag missing">TensorFlow</span>
-                        <span class="skill-tag missing">Model Deployment</span>
-                        <span class="skill-tag missing">Computer Vision</span>
-
-                    </div>
-
-                </section>
-
-            </div>
-
-            <!-- Career Development Roadmap -->
+            <!-- Skills You Have -->
             <section class="card">
 
-                <h2>Recommended Learning Roadmap</h2>
+                <div class="section-header">
+                    <h2>Skills You Have</h2>
+                </div>
+
+                <p class="muted">
+                    These skills currently match your target career.
+                </p>
+
+                <div class="skill-list" id="matchedSkills">
+                    <span class="skill-tag matched">Python</span>
+                    <span class="skill-tag matched">SQL</span>
+                    <span class="skill-tag matched">Machine Learning</span>
+                    <span class="skill-tag matched">Data Analysis</span>
+                    <span class="skill-tag matched">Problem Solving</span>
+                    <span class="skill-tag matched">Communication</span>
+                </div>
+
+            </section>
+
+            <!-- Skills to Improve -->
+            <section class="card">
+
+                <div class="section-header">
+                    <h2>Skills to Improve</h2>
+                </div>
+
+                <p class="muted">
+                    Focus on developing these skills to improve your career readiness.
+                </p>
+
+                <div class="skill-list" id="missingSkills">
+                    <span class="skill-tag missing">Deep Learning</span>
+                    <span class="skill-tag missing">TensorFlow</span>
+                    <span class="skill-tag missing">Model Deployment</span>
+                    <span class="skill-tag missing">Computer Vision</span>
+                </div>
+
+            </section>
+
+            <!-- Learning Roadmap -->
+            <section class="card">
+
+                <div class="section-header">
+                    <h2>Recommended Learning Roadmap</h2>
+                </div>
 
                 <p class="muted">
                     Follow these suggested learning steps to improve your skills
@@ -190,7 +188,9 @@
             <!-- Career Recommendation -->
             <section class="card">
 
-                <h2>Career Recommendation</h2>
+                <div class="section-header">
+                    <h2>Career Recommendation</h2>
+                </div>
 
                 <div class="recommendation-box">
 
