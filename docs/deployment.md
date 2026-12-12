@@ -16,7 +16,7 @@ The existing `.github/workflows/agent-tick.yml` runs at minutes 13 and 43. Set r
 
 ## Outside job listings
 
-Set `JOOBLE_API_KEY` in the backend's private environment store to show Jooble listings on the seeker Job matches page; leave it empty to turn the feed off. Request a key at https://jooble.org/api/about. Apply the `external_jobs` migration first. The tick fetches once a day, about 20 calls for popular catalogue titles in Malaysia, well under the 100 calls a day a key allows. A refused or failed call stops the fetch until the next day. Listings not seen for 14 days are deleted and at most 2000 are kept. They are recommend-only: seekers open them on Jooble and cannot apply in the app.
+Set `JOOBLE_API_KEY` in the backend's private environment store to show Jooble listings on the seeker Job matches page; leave it empty to turn the feed off. Request a key at https://jooble.org/api/about. Apply the `external_jobs` migration first. The tick fetches once a day, about 20 calls for popular catalogue titles in Malaysia, well under the 100 calls a day a key allows. A refused or failed call stops the fetch until the next day. Listings not seen for 14 days are deleted and at most 2000 are kept. They appear after CareerBridge jobs in the seeker job list, marked "From Jooble" and never scored. Apply opens the Jooble page in a new tab; nothing is recorded in the app.
 
 ## Health and release checks
 

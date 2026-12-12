@@ -79,6 +79,8 @@ class AdminUsersPage extends StatefulWidget {
     this.onRoleFilter,
     this.onChange,
     this.busy = false,
+    this.canChangeRoles = true,
+    this.showAdmins = true,
   });
 
   final List<Map>? rows;
@@ -87,6 +89,10 @@ class AdminUsersPage extends StatefulWidget {
   final ValueChanged<String?>? onRoleFilter;
   final void Function(Map row, String action, String? role)? onChange;
   final bool busy;
+
+  /// Only a super admin may change a role or see admin accounts.
+  final bool canChangeRoles;
+  final bool showAdmins;
 
   @override
   State<AdminUsersPage> createState() => _AdminUsersPageState();
@@ -241,11 +247,12 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
               count('recruiters', (u) => u.role == _Role.recruiter),
               'Employer accounts',
             ),
-            StatItem(
-              'Admins',
-              count('admins', (u) => u.role == _Role.admin),
-              'Granted by the developer',
-            ),
+            if (widget.showAdmins)
+              StatItem(
+                'Admins',
+                count('admins', (u) => u.role == _Role.admin),
+                'Super admin only',
+              ),
           ],
         ),
         const SizedBox(height: Gaps.card),
@@ -288,7 +295,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                           child: Text('All roles'),
                         ),
                         for (final r in _Role.values)
-                          DropdownMenuItem(value: r, child: Text(r.label)),
+                          if (widget.showAdmins || r != _Role.admin)
+                            DropdownMenuItem(value: r, child: Text(r.label)),
                       ],
                       onChanged: (v) {
                         setState(() {
@@ -316,7 +324,9 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                 _UserRow(
                   user: u,
                   onToggle: widget.busy ? null : () => _toggle(u),
-                  onRole: widget.busy ? null : (r) => _changeRole(u, r),
+                  onRole: widget.busy || !widget.canChangeRoles
+                      ? null
+                      : (r) => _changeRole(u, r),
                 ),
               if (sample)
                 AdminTableFooter(
@@ -475,33 +485,33 @@ class _UserRow extends StatelessWidget {
                                     : 'Enable account'),
                         ),
                       ),
-                      PopupMenuButton<_Role>(
-                        tooltip: 'Change role',
-                        enabled: onRole != null,
-                        onSelected: onRole,
-                        itemBuilder: (context) => [
-                          for (final r in [_Role.seeker, _Role.recruiter])
-                            if (r != user.role)
-                              PopupMenuItem(
-                                value: r,
-                                child: Text('Make ${r.label.toLowerCase()}'),
+                      if (onRole != null)
+                        PopupMenuButton<_Role>(
+                          tooltip: 'Change role',
+                          onSelected: onRole,
+                          itemBuilder: (context) => [
+                            for (final r in [_Role.seeker, _Role.recruiter])
+                              if (r != user.role)
+                                PopupMenuItem(
+                                  value: r,
+                                  child: Text('Make ${r.label.toLowerCase()}'),
+                                ),
+                          ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Text(
+                              'Change role',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: t.accent,
                               ),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          child: Text(
-                            'Change role',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: t.accent,
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
           ),

@@ -7,10 +7,10 @@ import httpx
 
 from app.agents.recruit_tools import extract_job_skills
 from app.agents.tools import NoArgs, ToolError
-from app.catalog.skillnames import skill_aliases
 from app.core.config import get_settings
 from app.db import supabase as db
 from app.matching.roles import load_roles
+from app.schemas.jobs import jooble_url
 
 logger = logging.getLogger(__name__)
 URL = "https://jooble.org/api/"
@@ -41,7 +41,7 @@ def _posted(value) -> str | None:
 
 def to_row(job: dict) -> dict | None:
     url, title = str(job.get("link") or ""), clean(job.get("title"))[:200]
-    if not url.startswith(("https://", "http://")) or not title:
+    if not jooble_url(url) or not title:
         return None
     snippet = clean(job.get("snippet"))[:500]
     return {"source": "jooble", "source_id": str(job.get("id") or "") or None, "url": url, "title": title,
@@ -92,12 +92,3 @@ def run() -> dict:
         logger.warning("jooble_failed count=1")
         return {"saved": 0}
 
-
-def owned(skills) -> set[str]:
-    return set().union(*(skill_aliases(s) for s in skills or [] if isinstance(s, str) and s.strip()))
-
-
-def estimate(skills: list[str], have: set[str]) -> int | None:
-    if not skills or not have:
-        return None
-    return round(100 * sum(bool(skill_aliases(s) & have) for s in skills) / len(skills))

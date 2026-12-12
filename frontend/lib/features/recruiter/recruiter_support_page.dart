@@ -161,9 +161,9 @@ class _RecruiterSupportPageState extends State<RecruiterSupportPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const CardHeader(title: 'When to expect a reply'),
+                    const CardHeader(title: 'Support hours'),
                     Text(
-                      'High and critical reports: within 4 working hours.\nOther reports and verification: within 1 to 2 working days, Monday to Friday, 9 am to 6 pm.',
+                      'Monday to Friday, 9 am to 6 pm.\nWe reply within 1 working day.',
                       style: TextStyle(fontSize: 15, height: 1.5, color: t.textSub),
                     ),
                   ],

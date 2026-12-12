@@ -255,3 +255,28 @@ String jobSalary(Map job) {
   if (to == null) return 'From ${amount(from)}';
   return '${amount(from)} – ${amount(to)}';
 }
+
+// a line icon reads the same on every system, unlike an emoji
+class JobFact extends StatelessWidget {
+  const JobFact(this.icon, this.text, {super.key, this.bold = false});
+  final IconData icon;
+  final String text;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 15, color: Fiqz.muted),
+      const SizedBox(width: 5),
+      Text(
+        text,
+        style: fiqzText(
+          13,
+          color: Fiqz.muted,
+          weight: bold ? FontWeight.w700 : FontWeight.w400,
+        ),
+      ),
+    ],
+  );
+}

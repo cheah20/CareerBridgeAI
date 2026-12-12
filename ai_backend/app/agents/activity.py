@@ -13,7 +13,7 @@ _LOCK = threading.Lock()
 
 def record(interface_id, function, status, summary, request_id=None, ms=None, flow_id=None):
     # the page's own polling is not activity
-    if function in {"/testing/agents/trail", "/testing/agents/patrol/inbox"}:
+    if function in {"/testing/agents/trail", "/testing/agents/patrol/inbox", "/admin/brain", "/brain"}:
         return
     try:
         row = {"id": uuid.uuid4().hex[:16], "created_at": datetime.now(UTC).isoformat(),

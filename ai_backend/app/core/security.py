@@ -1,5 +1,6 @@
 """Authentication and role checks for API routes."""
 
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
 from uuid import UUID
@@ -10,6 +11,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import Settings, get_settings
+from app.db import supabase as db
 from app.schemas.user import CurrentUser, UserRole
 
 _bearer = HTTPBearer(auto_error=False)
@@ -50,7 +52,8 @@ def fetch_profile(user_id: UUID, token: str, settings: Settings) -> dict | None:
     try:
         response = httpx.get(
             f"{settings.supabase_url.rstrip('/')}/rest/v1/profiles",
-            params={"id": f"eq.{user_id}", "select": "role,account_status"},
+            params={"id": f"eq.{user_id}",
+                    "select": "role,account_status,is_super_admin,admin_state,temp_password_expires_at,full_name,notification_email"},
             headers={"apikey": settings.supabase_publishable_key, "Authorization": f"Bearer {token}"},
             timeout=10,
         )
@@ -59,6 +62,18 @@ def fetch_profile(user_id: UUID, token: str, settings: Settings) -> dict | None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "User service is unavailable. Please try again.")
     rows = response.json()
     return rows[0] if rows else None
+
+
+def _expired(value: str | None) -> bool:
+    if not value:
+        return False
+    try:
+        when = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when <= datetime.now(UTC)
 
 
 def get_current_user(
@@ -78,6 +93,14 @@ def get_current_user(
         raise _unauthorized("User profile not found.")
     if profile["account_status"] != "active":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is not active.")
+    admin_state = profile.get("admin_state") or "active"
+    if admin_state == "pending" and _expired(profile.get("temp_password_expires_at")):
+        # The invitation is closed lazily: first login after seven days locks it.
+        try:
+            db.rpc("expire_admin_account", actor=str(user_id))
+        except (db.Refused, db.StoreUnavailable):
+            pass
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This admin invitation expired. Ask a super admin to reset it.")
 
     return CurrentUser(
         id=user_id,
@@ -85,6 +108,10 @@ def get_current_user(
         role=UserRole(profile["role"]),
         account_status=profile["account_status"],
         access_token=token,
+        is_super_admin=bool(profile.get("is_super_admin")),
+        admin_state=admin_state,
+        full_name=profile.get("full_name"),
+        notification_email=profile.get("notification_email"),
     )
 
 
@@ -94,6 +121,22 @@ def require_role(*allowed: UserRole):
     def checker(user: Annotated[CurrentUser, Depends(get_current_user)]) -> CurrentUser:
         if user.role not in allowed:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "You do not have permission to do this.")
+        if user.role == UserRole.ADMIN and user.admin_state != "active":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Finish setting up this admin account first.")
         return user
 
     return checker
+
+
+def require_super_admin(user: Annotated[CurrentUser, Depends(get_current_user)]) -> CurrentUser:
+    """Dependency: admin accounts, roles, models, rules, alerts, traces and audit."""
+    if user.role != UserRole.ADMIN or user.admin_state != "active" or not user.is_super_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a super admin can do this.")
+    return user
+
+
+def require_pending_admin(user: Annotated[CurrentUser, Depends(get_current_user)]) -> CurrentUser:
+    """Dependency: the first-login page for an invited admin."""
+    if user.role != UserRole.ADMIN or user.admin_state != "pending":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This page is for a new admin account.")
+    return user

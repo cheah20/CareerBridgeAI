@@ -49,17 +49,36 @@ abstract class AuthBackend {
 
 /// Profile data from the backend (`GET /me`).
 class Me {
-  const Me({required this.id, required this.email, required this.role});
+  const Me({
+    required this.id,
+    required this.email,
+    required this.role,
+    this.isSuperAdmin = false,
+    this.adminState = 'active',
+    this.fullName,
+    this.notificationEmail,
+  });
 
   final String id;
   final String? email;
 
   /// `job_seeker`, `recruiter` or `admin`.
   final String role;
+  final bool isSuperAdmin;
+  final String adminState;
+  final String? fullName;
+  final String? notificationEmail;
 }
 
 abstract class ProfileApi {
   Future<Me> fetchMe(String accessToken);
+
+  Future<void> completeAdminOnboarding(
+    String accessToken, {
+    required String fullName,
+    required String notificationEmail,
+    required String newPassword,
+  });
 }
 
 /// A failure the user should see, with a plain-language message.
@@ -286,6 +305,46 @@ class HttpProfileApi implements ProfileApi {
       final error = body['error'] as Map<String, dynamic>?;
       throw AuthFailure(error?['message'] as String? ?? 'Could not load your account.');
     }
-    return Me(id: body['id'] as String, email: body['email'] as String?, role: body['role'] as String);
+    return Me(
+      id: body['id'] as String,
+      email: body['email'] as String?,
+      role: body['role'] as String,
+      isSuperAdmin: body['is_super_admin'] == true || body['role'] == 'super_admin',
+      adminState: body['admin_state'] as String? ?? 'active',
+      fullName: body['full_name'] as String?,
+      notificationEmail: body['notification_email'] as String?,
+    );
+  }
+
+  @override
+  Future<void> completeAdminOnboarding(
+    String accessToken, {
+    required String fullName,
+    required String notificationEmail,
+    required String newPassword,
+  }) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('$_baseUrl/admin/onboarding'),
+            headers: {
+              'Authorization': 'Bearer $accessToken',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'full_name': fullName,
+              'notification_email': notificationEmail,
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+    } catch (_) {
+      throw const AuthFailure('Cannot reach the CareerBridge server. Please try again in a moment.');
+    }
+    if (response.statusCode == 200) return;
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final error = body['error'] as Map<String, dynamic>?;
+    throw AuthFailure(error?['message'] as String? ?? 'Could not finish setting up the account.');
   }
 }

@@ -95,6 +95,16 @@ class ContractServer {
   bool autoReports = false;
   bool emailConfigured = true;
   bool emailed = false;
+  String resumeMime = 'text/plain';
+  List<int> resumeBytes = utf8.encode('Sample resume text');
+  bool resumeFails = false;
+  bool unscored = false;
+  String description = 'Build accessible tools.';
+  Map<String, dynamic> resumeText = {
+    'text': 'Sample resume text',
+    'mime_type': 'text/plain',
+    'file_removed': false,
+  };
   Map<String, dynamic> get emailDraft => {
     'available': emailConfigured,
     'history_id': status == 'applied' ? null : 7,
@@ -268,28 +278,40 @@ class ContractServer {
     } else if (path == '/recruiter/jobs/$jobId/submit') {
       jobStatus = 'pending_review';
       value = job(status: jobStatus);
-    } else if (path == '/recruiter/jobs/$jobId/applicants') {
+    } else if (path == '/recruiter/jobs/$jobId/applicant-match') {
       value = empty
           ? []
           : [
-              application(status: status),
+              {
+                ...application(status: status),
+                'match': 0,
+                'education': 'bachelor',
+                'years_experience': 0.5,
+                'profile_skills': ['Flutter'],
+                'skills': [
+                  {'skill': 'Dart', 'evidence_level': 'missing', 'proof': null},
+                ],
+                if (status == 'interview') 'interview_at': '2026-12-01T09:00:00Z',
+              },
               {
                 ...application(status: status),
                 'id': secondApplicationId,
                 'applicant_name': 'Synthetic Willow',
-                'applied_at': '2026-11-10T09:00:00Z',
+                'applied_at': '2026-11-09T09:00:00Z',
+                'match': unscored ? null : 100,
+                'education': 'diploma',
+                'years_experience': 3.5,
+                'profile_skills': ['Dart', 'SQL'],
+                'skills': [
+                  {
+                    'skill': 'Dart',
+                    'evidence_level': 'documented',
+                    'proof': 'Built a Dart app',
+                    'source': 'Example Studio',
+                  },
+                ],
               },
             ];
-    } else if (path == '/recruiter/applications/$secondApplicationId') {
-      value = {
-        'application': {
-          ...application(status: status),
-          'id': secondApplicationId,
-        },
-        'skills': [
-          {'skill': 'Dart', 'evidence_level': 'documented'},
-        ],
-      };
     } else if (path == '/recruiter/applications/$applicationId') {
       value = {
         'application': {
@@ -341,11 +363,14 @@ class ContractServer {
       } else {
         value = emailDraft;
       }
+    } else if (path == '/recruiter/applications/$applicationId/resume/text') {
+      value = resumeText;
     } else if (path == '/recruiter/applications/$applicationId/resume') {
-      return http.Response(
-        'Sample resume text',
+      if (resumeFails) return http.Response('gone', 404);
+      return http.Response.bytes(
+        resumeBytes,
         200,
-        headers: {'content-type': 'text/plain'},
+        headers: {'content-type': resumeMime},
       );
     } else if (path == '/recruiter/applications/$applicationId/report' ||
         path == '/recruiter/applications/$applicationId/report/$runId') {
@@ -390,6 +415,7 @@ class ContractServer {
 
   Map<String, dynamic> seekerJob() => {
     ...job(),
+    'description': description,
     'coverage': coverage,
     'required_skills': ['Dart', 'SQL'],
     'matched_skills': ['Dart'],
@@ -452,6 +478,23 @@ Future<ProviderContainer> pumpPage(
   );
   await tester.pumpAndSettle();
   return container;
+}
+
+final tinyPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
+Future<void> pickFilter(
+  WidgetTester tester,
+  String label,
+  String option,
+) async {
+  await tester.tap(
+    find.widgetWithText(DropdownButtonFormField<String>, label),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> press(WidgetTester tester, String text) async {
@@ -566,8 +609,8 @@ void main() {
       role: UserRole.jobSeeker,
       desktopLayout: true,
     );
-    expect(find.text('✓ Matching Skills (1)'), findsOneWidget);
-    expect(find.text('✕ Missing Skills (1)'), findsOneWidget);
+    expect(find.text('Matching Skills (1)'), findsOneWidget);
+    expect(find.text('Missing Skills (1)'), findsOneWidget);
     expect(find.text('Dart'), findsOneWidget);
     expect(find.text('SQL'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -776,7 +819,10 @@ void main() {
           'Applicant',
           'Applied',
           'Stage',
-          if (page == 'applicants') 'Skill evidence' else 'Interview date',
+          if (page == 'applicants')
+            ...['AI match', 'Skill evidence']
+          else
+            'Interview date',
         ];
         expect(
           columns.map((column) => (column.label as Text).data),
@@ -799,7 +845,11 @@ void main() {
           expect(rect.right, lessThanOrEqualTo(bounds.right));
           expect(rect.bottom, lessThanOrEqualTo(900));
         }
-        expect(tester.getRect(table).right, lessThanOrEqualTo(bounds.right));
+        // DataTable spreads spare width over its columns and can overshoot by a fraction of a pixel
+        expect(
+          tester.getRect(table).right,
+          lessThanOrEqualTo(bounds.right + 1),
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -815,7 +865,7 @@ void main() {
     expect(find.text(displayDate('2026-12-01T09:00:00Z')), findsWidgets);
     expect(find.text('Synthetic Rowan'), findsWidgets);
     final reads = server.seen.where(
-      (r) => r.url.path == '/recruiter/jobs/$jobId/applicants',
+      (r) => r.url.path == '/recruiter/jobs/$jobId/applicant-match',
     );
     expect(reads, hasLength(1));
     expect(reads.single.url.queryParameters['status'], isNull);
@@ -843,7 +893,7 @@ void main() {
       final server = ContractServer()..status = 'interview';
       await pumpPage(tester, recruiter('interviews'), server);
       expect(find.text('Synthetic Rowan'), findsWidgets);
-      server.failPath = '/recruiter/jobs/$jobId/applicants';
+      server.failPath = '/recruiter/jobs/$jobId/applicant-match';
       server.failCode = code;
       // a fresh page reloads through the refused path
       await tester.pumpWidget(const SizedBox());
@@ -862,6 +912,10 @@ void main() {
     await pumpPage(tester, recruiter('manage'), server);
     await press(tester, 'Reject…');
     expect(server.writes, isEmpty);
+    expect(
+      find.widgetWithText(SimpleDialogOption, 'Missing certificate'),
+      findsOneWidget,
+    );
     await tester.tap(find.widgetWithText(SimpleDialogOption, 'Skills'));
     await tester.pumpAndSettle();
     expect(server.writes, isEmpty);
@@ -930,23 +984,32 @@ void main() {
       server,
       role: UserRole.jobSeeker,
     );
-    expect(server.seen.single.url.path, '/seeker/jobs/recommended');
+    Uri ours() => server.seen
+        .lastWhere((r) => r.url.path == '/seeker/jobs/recommended')
+        .url;
+    expect(server.seen.map((r) => r.url.path), [
+      '/seeker/jobs/recommended',
+      '/seeker/external-jobs',
+    ]);
     await choose(
       tester,
       find.byType(DropdownButtonFormField<String>).first,
       'Penang',
     );
-    expect(server.seen, hasLength(1));
+    expect(server.seen, hasLength(2));
     await press(tester, 'Apply Filters');
-    expect(server.seen.last.url.queryParameters['location'], 'Penang');
+    expect(ours().queryParameters['location'], 'Penang');
     expect(find.text('No open jobs match these filters'), findsOneWidget);
     await tester.tap(find.text('Reset All').last);
     await tester.pumpAndSettle();
-    expect(server.seen.last.url.queryParameters, isNot(contains('location')));
+    expect(ours().queryParameters, isNot(contains('location')));
     expect(find.text('Showing 1 open job'), findsOneWidget);
+    expect(find.text('CareerBridge company'), findsOneWidget);
   });
 
-  testWidgets('outside jobs load only when the seeker asks', (tester) async {
+  testWidgets('industry filter sends the chosen industry and clears on reset', (
+    tester,
+  ) async {
     final server = ContractServer();
     await pumpPage(
       tester,
@@ -954,11 +1017,18 @@ void main() {
       server,
       role: UserRole.jobSeeker,
     );
-    expect(server.seen.single.url.path, '/seeker/jobs/recommended');
-    await press(tester, 'Show Jobs From Other Sites');
-    expect(server.seen.last.url.path, '/seeker/external-jobs');
-    expect(find.text('More Jobs From Other Sites'), findsOneWidget);
-    expect(find.text('Show Jobs From Other Sites'), findsNothing);
+    Uri ours() => server.seen
+        .lastWhere((r) => r.url.path == '/seeker/jobs/recommended')
+        .url;
+    // location, salary, work type, experience, then industry
+    final industry = find.byType(DropdownButtonFormField<String>).at(4);
+    expect(find.text('Industry'), findsOneWidget);
+    await choose(tester, industry, 'FinTech & Banking');
+    await press(tester, 'Apply Filters');
+    expect(ours().queryParameters['industry'], 'FinTech');
+    await tester.tap(find.text('Reset All').last);
+    await tester.pumpAndSettle();
+    expect(ours().queryParameters, isNot(contains('industry')));
   });
 
   for (final (coverage, label) in [
@@ -1017,6 +1087,43 @@ void main() {
     expect(find.text('Applied'), findsNWidgets(2));
   });
 
+  testWidgets('job detail lists the role, responsibilities and requirements as bullets', (
+    tester,
+  ) async {
+    final server = ContractServer()
+      ..description =
+          'Build accessible tools for analysts.\n'
+          'Key Responsibilities:\n'
+          '- Write SQL reports\n'
+          '- Present results\n'
+          'Requirements:\n'
+          '• Two years of analysis';
+    await pumpPage(tester, const JobDetailPage(jobId: jobId), server);
+    for (final heading in [
+      'Role Description',
+      'Key Responsibilities',
+      'Minimum Qualifications',
+    ]) {
+      expect(find.text(heading), findsOneWidget, reason: heading);
+    }
+    expect(find.text('Build accessible tools for analysts.'), findsOneWidget);
+    expect(find.text('Write SQL reports'), findsOneWidget);
+    expect(find.text('Present results'), findsOneWidget);
+    expect(find.text('Two years of analysis'), findsOneWidget);
+    // one bullet per item, and the heading lines are not repeated as items
+    expect(find.text('•'), findsNWidgets(4));
+    expect(find.textContaining('Key Responsibilities:'), findsNothing);
+  });
+
+  testWidgets('a plain description shows only the role section', (tester) async {
+    final server = ContractServer();
+    await pumpPage(tester, const JobDetailPage(jobId: jobId), server);
+    expect(find.text('Role Description'), findsOneWidget);
+    expect(find.text('Build accessible tools.'), findsOneWidget);
+    expect(find.text('Key Responsibilities'), findsNothing);
+    expect(find.text('Minimum Qualifications'), findsNothing);
+  });
+
   testWidgets('missing completed resumes disable applying', (tester) async {
     final server = ContractServer()..resumes = 0;
     await pumpPage(tester, const JobDetailPage(jobId: jobId), server);
@@ -1034,6 +1141,31 @@ void main() {
       isNull,
     );
     expect(server.writes, isEmpty);
+  });
+
+  testWidgets('shut-out bars: one per requirement, sized by count, small counts hidden', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(tester, const TalentPoolPage(initialJob: jobId), server);
+    expect(find.text('Seekers Shut Out per Requirement'), findsOneWidget);
+    // Dart shuts out 8 of 20; the experience count is hidden; Singapore shuts out nobody
+    expect(
+      find.textContaining('/ 20 shut out (40%)', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('shut out', findRichText: true),
+      findsNWidgets(2),
+    );
+    expect(find.text('Fewer than 5'), findsWidgets);
+    final bars = tester
+        .widgetList<FractionallySizedBox>(find.byType(FractionallySizedBox))
+        .map((bar) => bar.widthFactor)
+        .toList();
+    // ordered by count; a hidden count draws no bar so it cannot be read from the length
+    expect(bars, [0.4, 0.0, 0.0]);
+    expect(server.writes, hasLength(1));
   });
 
   testWidgets(
@@ -1183,61 +1315,183 @@ void main() {
       );
     },
   );
-  testWidgets(
-    'applicants retain arrival order, expose evidence and only status filtering',
-    (tester) async {
-      final server = ContractServer();
-      await pumpPage(tester, recruiter('applicants'), server);
-      expect(find.text('0 of 1 skills shown'), findsOneWidget);
-      expect(find.text('1 of 1 skills shown'), findsOneWidget);
-      expect(find.text('Synthetic Rowan'), findsWidgets);
-      expect(
-        tester.getTopLeft(find.text('Synthetic Rowan').first).dy,
-        lessThan(tester.getTopLeft(find.text('Synthetic Willow')).dy),
-      );
-      expect(find.text('Skill'), findsNothing);
-      expect(find.textContaining('coverage'), findsNothing);
-      expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-      await tester.tap(find.text('Shortlisted 0'));
-      await tester.pumpAndSettle();
-      expect(find.text('Synthetic Rowan'), findsNothing);
-      expect(find.text('Synthetic Willow'), findsNothing);
-      expect(find.text('No applicants for this selection.'), findsOneWidget);
-      expect(
-        server.seen
-            .where((r) => r.url.path.endsWith('/applicants'))
-            .every((r) => r.url.queryParameters['status'] == null),
-        isTrue,
-      );
-      expect(server.writes, isEmpty);
-    },
-  );
-  testWidgets('resume loading ends before the viewer is closed', (
+  testWidgets('applicants keep arrival order unless sorted by AI match, and can be filtered', (
     tester,
   ) async {
     final server = ContractServer();
-    await pumpPage(tester, recruiter('detail'), server);
-    final pending = Completer<http.Response>();
-    server.pending = pending;
-    await tester.tap(find.widgetWithText(OutlinedButton, 'View resume'));
-    await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text('Submitted resume'), findsNothing);
-    expect(find.text('View resume'), findsNothing);
-    pending.complete(
-      http.Response(
-        'Sample resume text',
-        200,
-        headers: {'content-type': 'text/plain'},
-      ),
+    await pumpPage(tester, recruiter('applicants'), server);
+    expect(find.text('0 of 1 skills shown'), findsOneWidget);
+    expect(find.text('1 of 1 skills shown'), findsOneWidget);
+    expect(find.text('AI Match 100%'), findsWidgets);
+    expect(find.text('AI Match 0%'), findsWidgets);
+    // arrival order by default, although Willow scores higher
+    expect(
+      tester.getTopLeft(find.text('Synthetic Rowan').first).dy,
+      lessThan(tester.getTopLeft(find.text('Synthetic Willow').first).dy),
     );
-    await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Skill'), findsNothing);
+    expect(find.textContaining('coverage'), findsNothing);
+    await tester.tap(find.text('Sort by AI match'));
     await tester.pumpAndSettle();
-    expect(find.text('Submitted resume'), findsOneWidget);
-    await press(tester, 'Close');
-    expect(find.text('Submitted resume'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Synthetic Willow').first).dy,
+      lessThan(tester.getTopLeft(find.text('Synthetic Rowan').first).dy),
+    );
+    await tester.tap(find.text('Arrival order'));
+    await tester.pumpAndSettle();
+
+    // score band
+    await pickFilter(tester, 'AI match', '80% and above');
+    expect(find.text('Synthetic Willow'), findsWidgets);
+    expect(find.text('Synthetic Rowan'), findsNothing);
+    await pickFilter(tester, 'AI match', 'Below 60%');
+    expect(find.text('Synthetic Willow'), findsNothing);
+    expect(find.text('Synthetic Rowan'), findsWidgets);
+    await pickFilter(tester, 'AI match', 'All scores');
+
+    // education and experience come from the resume
+    await pickFilter(tester, 'Education', 'Diploma or below');
+    expect(find.text('Synthetic Rowan'), findsNothing);
+    await pickFilter(tester, 'Education', 'All levels');
+    await pickFilter(tester, 'Experience', 'Fresh graduate');
+    expect(find.text('Synthetic Willow'), findsNothing);
+    expect(find.text('Synthetic Rowan'), findsWidgets);
+    await pickFilter(tester, 'Experience', '3+ years');
+    expect(find.text('Synthetic Willow'), findsWidgets);
+    expect(find.text('Synthetic Rowan'), findsNothing);
+    await pickFilter(tester, 'Experience', 'All experience');
+
+    // skill keyword looks at the profile skills and skills with evidence
+    await tester.enterText(find.widgetWithText(TextField, 'Key skill keyword'), 'flutter');
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic Rowan'), findsWidgets);
+    expect(find.text('Synthetic Willow'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Key skill keyword'), 'dart, sql');
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic Willow'), findsWidgets);
+    expect(find.text('Synthetic Rowan'), findsNothing);
+    await press(tester, 'Reset filters');
+    expect(find.text('Synthetic Rowan'), findsWidgets);
+    expect(find.text('Synthetic Willow'), findsWidgets);
+
+    await tester.tap(find.text('Shortlisted 0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic Rowan'), findsNothing);
+    expect(find.text('Synthetic Willow'), findsNothing);
+    expect(find.text('No applicants for this selection.'), findsOneWidget);
+    // sorting and filtering never ask the server again
+    expect(
+      server.seen.where((r) => r.url.path.endsWith('/applicant-match')),
+      hasLength(1),
+    );
     expect(server.writes, isEmpty);
+  });
+  testWidgets('applicant without a score says so and sorts last', (
+    tester,
+  ) async {
+    final server = ContractServer()..unscored = true;
+    await pumpPage(tester, recruiter('applicants'), server);
+    expect(find.text('AI Match not available'), findsWidgets);
+    // Willow applied first but has no score, so Rowan (0%) ranks above
+    expect(
+      tester.getTopLeft(find.text('Synthetic Rowan').first).dy,
+      lessThan(tester.getTopLeft(find.text('Synthetic Willow').first).dy),
+    );
+  });
+  testWidgets('resume shows beside the evidence and stacks on a narrow screen', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      recruiter('detail'),
+      server,
+      desktopLayout: true,
+      viewport: const Size(1366, 1400),
+    );
+    expect(find.text('Submitted resume'), findsOneWidget);
+    expect(find.text('Skill evidence'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'View resume'), findsNothing);
+    final resume = tester.getRect(find.text('Submitted resume'));
+    final evidence = tester.getRect(find.text('Skill evidence'));
+    expect(resume.left, lessThan(evidence.left));
+    expect((resume.top - evidence.top).abs(), lessThan(8));
+    expect(find.text('Download original file'), findsOneWidget);
+    expect(
+      server.seen.map((r) => r.url.path),
+      containsAll([
+        '/recruiter/applications/$applicationId/resume/text',
+        '/recruiter/applications/$applicationId/resume',
+      ]),
+    );
+    expect(server.writes, isEmpty);
+  });
+  testWidgets('resume stacks above the evidence on a narrow screen', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      recruiter('detail'),
+      server,
+      desktopLayout: true,
+      viewport: const Size(900, 1800),
+    );
+    final resume = tester.getRect(find.text('Submitted resume'));
+    final evidence = tester.getRect(find.text('Skill evidence'));
+    expect(resume.top, lessThan(evidence.top));
+  });
+  testWidgets('image resumes show as an image', (tester) async {
+    final server = ContractServer()
+      ..resumeMime = 'image/png'
+      ..resumeBytes = tinyPng
+      ..resumeText = {'text': '', 'mime_type': 'image/png', 'file_removed': false};
+    await pumpPage(tester, recruiter('detail'), server);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.textContaining('extracted'), findsNothing);
+  });
+  testWidgets('word resumes show the extracted text', (tester) async {
+    final server = ContractServer()
+      ..resumeMime =
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ..resumeText = {
+        'text': '## Skills\nSQL and Dart',
+        'mime_type':
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'file_removed': false,
+      };
+    await pumpPage(tester, recruiter('detail'), server);
+    expect(find.textContaining('This file type cannot be shown here'), findsOneWidget);
+    expect(find.textContaining('SQL and Dart'), findsOneWidget);
+    expect(find.text('Download original file'), findsOneWidget);
+  });
+  testWidgets('a removed file shows the extracted text and says so', (
+    tester,
+  ) async {
+    final server = ContractServer()
+      ..resumeText = {
+        'text': 'Kept text of the resume',
+        'mime_type': 'application/pdf',
+        'file_removed': true,
+      };
+    await pumpPage(tester, recruiter('detail'), server);
+    expect(find.textContaining('original file was removed after analysis'), findsOneWidget);
+    expect(find.text('Kept text of the resume'), findsOneWidget);
+    expect(find.text('Download original file'), findsNothing);
+    expect(
+      server.seen.map((r) => r.url.path),
+      isNot(contains('/recruiter/applications/$applicationId/resume')),
+    );
+  });
+  testWidgets('an unreadable file keeps the page and the extracted text', (
+    tester,
+  ) async {
+    final server = ContractServer()..resumeFails = true;
+    await pumpPage(tester, recruiter('detail'), server);
+    expect(find.text('Skill evidence'), findsOneWidget);
+    expect(find.text('Dart'), findsOneWidget);
+    expect(find.text('Sample resume text'), findsOneWidget);
+    expect(find.text('Download original file'), findsNothing);
   });
   testWidgets(
     'detail loads resume, prepares report and requires exact approval before sharing',
@@ -1246,16 +1500,14 @@ void main() {
       await pumpPage(tester, recruiter('detail'), server);
       expect(find.text('Dart'), findsOneWidget);
       expect(find.text('Missing'), findsOneWidget);
-      await press(tester, 'View resume');
       expect(find.text('Submitted resume'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(
-        server.seen.last.url.path,
-        '/recruiter/applications/$applicationId/resume',
+      final file = server.seen.lastWhere(
+        (r) => r.url.path == '/recruiter/applications/$applicationId/resume',
       );
-      expect(server.seen.last.url.queryParameters.keys, ['company_id']);
-      await press(tester, 'Close');
+      expect(file.url.queryParameters.keys, ['company_id']);
       await press(tester, 'Prepare evidence report');
+      expect(find.text('Evidence report'), findsOneWidget);
       expect(find.text('Prepared automatically'), findsOneWidget);
       expect(find.text('AI-assisted preparation'), findsNothing);
       await press(tester, 'Approve and share');
@@ -1390,10 +1642,20 @@ void main() {
       find.widgetWithText(TextFormField, 'interview at'),
       '2026-12-01T09:00:00Z',
     );
+    final notes = find.widgetWithText(
+      TextFormField,
+      'Notes for candidate (optional, included in the email)',
+    );
+    expect(notes, findsOneWidget);
+    await tester.enterText(notes, 'Bring a laptop');
     await press(tester, 'Save changes');
     expect(server.writes, isEmpty);
     await press(tester, 'Confirm');
     expect(server.status, 'interview');
+    final saved = server.writes.singleWhere(
+      (r) => r.url.path.endsWith('/interview'),
+    );
+    expect(jsonDecode(saved.body)['interview_note'], 'Bring a laptop');
     expect(find.text('Send this email?'), findsOneWidget);
     await press(tester, 'Send this email');
     expect(server.emailed, isTrue);
@@ -1602,8 +1864,8 @@ void main() {
       expect(find.text('Prepared automatically'), findsOneWidget);
       expect(server.writes, isEmpty);
       expect(
-        server.seen.last.url.path,
-        '/recruiter/applications/$applicationId/report/$runId',
+        server.seen.map((r) => r.url.path),
+        contains('/recruiter/applications/$applicationId/report/$runId'),
       );
     },
   );

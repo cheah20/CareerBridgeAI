@@ -57,11 +57,23 @@ const _filters = {
       '': 'All Industries',
       'Information Technology': 'Information Technology',
       'FinTech': 'FinTech & Banking',
+      'Engineering': 'Engineering & Technical',
+      'Hospitality & Food': 'Hospitality & Food',
+      'Logistics': 'Logistics & Aviation',
+      'Healthcare': 'Healthcare',
+      'Marketing & Advertising': 'Marketing & Creative',
       'E-Commerce': 'E-Commerce & Retail',
       'Telecommunications': 'Telecommunications',
     },
   ),
+  'source': (
+    'Source',
+    {'': 'All Sources', 'careerbridge': 'CareerBridge', 'jooble': 'Jooble'},
+  ),
 };
+// Jooble rows carry no type, level, industry or salary, so these filters hide them
+const _ourOnly = {'work_type', 'experience_level', 'industry', 'min_salary'};
+const _outsidePage = 50;
 
 class JobBrowsePage extends ConsumerStatefulWidget {
   const JobBrowsePage({super.key, this.public = false});
@@ -75,10 +87,19 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
   final filters = <String, String>{};
   final locations = <String>{};
   final industries = <String>{};
+  final keyword = TextEditingController();
   List<dynamic> jobs = [];
+  List<dynamic> outside = [];
+  bool more = false;
   bool busy = true;
-  bool outside = false;
   String? error;
+  String? outsideNote;
+
+  @override
+  void dispose() {
+    keyword.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -86,23 +107,90 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
     load();
   }
 
+  // our list is loaded whole, so the keyword is checked here
+  bool matches(Map job, String term) =>
+      term.isEmpty ||
+      [
+        job['title'],
+        job['company_name'],
+        ...job['required_skills'] as List? ?? [],
+      ].any((value) => '$value'.toLowerCase().contains(term));
+
+  Future<void> loadOutside({bool next = false}) async {
+    final source = filters['source'];
+    final hidden = _ourOnly.any(filters.containsKey);
+    if (widget.public || source == 'careerbridge' || hidden) {
+      outside = [];
+      more = false;
+      if (!widget.public && source != 'careerbridge') {
+        outsideNote = 'Jooble listings are hidden for these filters because they do not state work type, level, industry or salary.';
+      }
+      return;
+    }
+    final term = keyword.text.replaceAll(RegExp(r'[^\w\s-]'), ' ').trim();
+    try {
+      final page =
+          await ref
+                  .read(jobsApiProvider)
+                  .call(
+                    Uri(
+                      path: '/seeker/external-jobs',
+                      queryParameters: {
+                        'limit': '$_outsidePage',
+                        'offset': '${next ? outside.length : 0}',
+                        if (term.isNotEmpty)
+                          'search': term.substring(
+                            0,
+                            term.length.clamp(0, 100),
+                          ),
+                        'location': ?filters['location'],
+                      },
+                    ).toString(),
+                  )
+              as List;
+      outside = [if (next) ...outside, ...page];
+      more = page.length == _outsidePage;
+    } catch (_) {
+      if (!next) outside = [];
+      more = false;
+      outsideNote = 'Jooble listings are unavailable right now.';
+    }
+  }
+
+  Future<void> loadMore() async {
+    setState(() => busy = true);
+    await loadOutside(next: true);
+    if (mounted) setState(() => busy = false);
+  }
+
   Future<void> load() async {
     setState(() {
       busy = true;
       error = null;
+      outsideNote = null;
     });
     try {
-      final rows = await ref
-          .read(jobsApiProvider)
-          .all(
-            Uri(
-              path: widget.public ? '/jobs' : '/seeker/jobs/recommended',
-              queryParameters: filters,
-            ).toString(),
-          );
+      final term = keyword.text.trim().toLowerCase();
+      final rows = filters['source'] == 'jooble'
+          ? <dynamic>[]
+          : await ref
+                .read(jobsApiProvider)
+                .all(
+                  Uri(
+                    path: widget.public ? '/jobs' : '/seeker/jobs/recommended',
+                    queryParameters: {
+                      for (final entry in filters.entries)
+                        if (entry.key != 'source') entry.key: entry.value,
+                    },
+                  ).toString(),
+                );
+      await loadOutside();
       if (!mounted) return;
       setState(() {
-        jobs = rows;
+        jobs = [
+          for (final row in rows)
+            if (matches(row as Map, term)) row,
+        ];
         for (final row in rows) {
           if (row['location'] case final String value when value.isNotEmpty) {
             locations.add(value);
@@ -122,6 +210,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
 
   void reset() {
     filters.clear();
+    keyword.clear();
     load();
   }
 
@@ -149,6 +238,8 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
     );
   }
 
+  int get total => jobs.length + outside.length;
+
   @override
   Widget build(BuildContext context) => JobDataView(
     loading: busy,
@@ -169,7 +260,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  widget.public ? 'Showing open vacancies.' : 'Showing open vacancies matched to your profile, sorted by skill coverage (highest first).',
+                  widget.public ? 'Showing open vacancies.' : 'Showing CareerBridge vacancies matched to your profile, sorted by skill coverage (highest first). Jooble listings follow, newest first, and are not scored.',
                   style: fiqzText(Fiqz.body, color: Fiqz.muted),
                 ),
               ],
@@ -212,8 +303,30 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                     spacing: Fiqz.inputGap,
                     runSpacing: Fiqz.inputGap,
                     children: [
+                      SizedBox(
+                        width: width,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Keyword',
+                              style: fiqzText(14, weight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: keyword,
+                              style: Fiqz.textStyle,
+                              decoration: fiqzInput(
+                                hint: 'Title, company or skill',
+                              ),
+                              onSubmitted: (_) => load(),
+                            ),
+                          ],
+                        ),
+                      ),
                       for (final key in _filters.keys)
-                        SizedBox(width: width, child: filter(key)),
+                        if (!widget.public || key != 'source')
+                          SizedBox(width: width, child: filter(key)),
                     ],
                   );
                 },
@@ -224,18 +337,10 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                   FiqzButton('Apply Filters', onPressed: load, primary: true),
                   const SizedBox(width: 10),
                   FiqzButton('Reset All', onPressed: reset),
-                  if (!widget.public && !outside) ...[
-                    const SizedBox(width: 10),
-                    // loaded on request so the verified list stays the default view
-                    FiqzButton(
-                      'Show Jobs From Other Sites',
-                      onPressed: () => setState(() => outside = true),
-                    ),
-                  ],
                   const Spacer(),
                   if (!busy && error == null)
                     Text(
-                      'Showing ${jobs.length} open job${jobs.length == 1 ? '' : 's'}',
+                      'Showing $total open job${total == 1 ? '' : 's'}',
                       style: fiqzText(
                         13,
                         color: Fiqz.muted,
@@ -275,7 +380,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                 ],
               ),
               const SizedBox(height: 14),
-              if (!busy && error == null && jobs.isEmpty)
+              if (!busy && error == null && total == 0)
                 Container(
                   padding: const EdgeInsets.all(28),
                   decoration: fiqzBox(),
@@ -294,13 +399,28 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                 if (index > 0) const SizedBox(height: Gaps.card),
                 _JobCard(job: job as Map, public: widget.public),
               ],
+              // ours always come first so outside listings never push them down
+              for (final (index, job) in outside.indexed) ...[
+                if (jobs.isNotEmpty || index > 0)
+                  const SizedBox(height: Gaps.card),
+                OutsideJobCard(job: job as Map),
+              ],
+              if (more) ...[
+                const SizedBox(height: 14),
+                Center(
+                  child: FiqzButton(
+                    'Show More From Jooble',
+                    onPressed: busy ? null : loadMore,
+                  ),
+                ),
+              ],
+              if (outsideNote != null) ...[
+                const SizedBox(height: 14),
+                Text(outsideNote!, style: fiqzText(13, color: Fiqz.muted)),
+              ],
             ],
           ),
         ),
-        if (outside) ...[
-          const SizedBox(height: Fiqz.gutter),
-          const OutsideJobs(),
-        ],
       ],
     ),
   );
@@ -352,6 +472,7 @@ class _JobCard extends StatelessWidget {
                         style: fiqzText(17, weight: FontWeight.w700),
                       ),
                     ),
+                    SourceBadge(job),
                     if (age != null)
                       Text('• $age', style: fiqzText(12, color: Fiqz.muted)),
                   ],
@@ -370,27 +491,18 @@ class _JobCard extends StatelessWidget {
                 Wrap(
                   spacing: 14,
                   children: [
-                    Text(
-                      '💰 ${jobSalary(job)}',
-                      style: fiqzText(
-                        13,
-                        color: Fiqz.muted,
-                        weight: FontWeight.w700,
-                      ),
+                    JobFact(
+                      Icons.payments_outlined,
+                      jobSalary(job),
+                      bold: true,
                     ),
-                    Text(
-                      '💼 ${jobValue(job['work_type'])}',
-                      style: fiqzText(13, color: Fiqz.muted),
-                    ),
-                    Text(
-                      '🎓 ${jobValue(job['experience_level'])}',
-                      style: fiqzText(13, color: Fiqz.muted),
+                    JobFact(Icons.work_outline, jobValue(job['work_type'])),
+                    JobFact(
+                      Icons.school_outlined,
+                      jobValue(job['experience_level']),
                     ),
                     if (job['industry'] != null)
-                      Text(
-                        '🏢 ${job['industry']}',
-                        style: fiqzText(13, color: Fiqz.muted),
-                      ),
+                      JobFact(Icons.apartment_outlined, '${job['industry']}'),
                   ],
                 ),
                 const SizedBox(height: 12),

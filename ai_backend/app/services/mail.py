@@ -36,12 +36,14 @@ def render(kind: str, *, name: str, job: str, company: str, status: str | None =
     if kind == "interview_arranged":
         details = interview or {}
         where = details.get("interview_link") if details.get("interview_mode") == "video" else details.get("interview_place")
+        note = (details.get("interview_note") or "").strip()
         return (f"Interview for {job} at {company}",
                 f"{hello}\n\n{company} would like to interview you for {job}.\n\n"
                 f"When: {details.get('interview_at') or 'to be confirmed'}\n"
                 f"How: {MODES.get(details.get('interview_mode'), 'to be confirmed')}\n"
                 f"Where: {where or 'see the details in the app'}\n\n"
-                f"The details are also in CareerBridge: {link}{close}")
+                + (f"A note from {company}:\n{note}\n\n" if note else "")
+                + f"The details are also in CareerBridge: {link}{close}")
     # no reason goes in the email, the app has the kind advice
     if status == "rejected":
         return (f"An update on your application for {job}",

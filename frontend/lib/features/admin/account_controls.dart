@@ -481,6 +481,20 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                 ],
               ),
             ),
+            if (recruiter) ...[
+              const SizedBox(height: Gaps.card),
+              const GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CardHeader(title: 'Support hours'),
+                    Text(
+                      'Monday to Friday, 9 am to 6 pm.\nWe reply within 1 working day.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             CardHeader(title: recruiter ? 'Previous reports' : 'Your reports'),
           ],

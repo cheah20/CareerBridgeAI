@@ -7,7 +7,7 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-from app.api import admin, agents, agents_demo, health, home, internal, jobs, seeker, testing, users
+from app.api import admin, agents, agents_demo, brain, health, home, internal, jobs, seeker, testing, users
 from app.core.trace import TraceMiddleware
 from app.core.errors import register_error_handlers
 
@@ -34,6 +34,7 @@ register_error_handlers(app)
 app.include_router(health.router)
 app.include_router(internal.router)
 app.include_router(admin.router)
+app.include_router(brain.router)
 app.include_router(users.router)
 app.include_router(home.router)
 app.include_router(jobs.public)

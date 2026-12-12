@@ -10,6 +10,7 @@ from app.db import supabase as db
 logger = logging.getLogger(__name__)
 _one_at_a_time = threading.Lock()
 BATCH = 3
+last_tick: dict | None = None  # counts of the latest tick, for the admin brain; resets on restart
 
 
 def _practice(task: dict, chat=None):
@@ -72,6 +73,8 @@ def kick() -> None:
 def run_tick() -> dict:
     from app.agents import admin_patrol, auto_reports, emails, helper_digest, jooble
 
+    global last_tick
+    started = datetime.now(UTC)
     maintenance = db.rpc("admin_maintenance")
     enqueued = scout.enqueue()
     drafts_queued = db.rpc("enqueue_helper_drafts", batch_size=100)
@@ -79,7 +82,10 @@ def run_tick() -> dict:
     digest_counts = helper_digest.prepare()
     helper_notices = scout.deliver()
     notifications = db.rpc("deliver_recruiter_notifications")
-    return {"tasks": tasks, "scout": {"enqueued": enqueued, "notices": helper_notices, "drafts": drafts_queued},
-            "reports": auto_reports.run(), "maintenance": maintenance, "notifications": notifications,
-            "emails": emails.deliver(), "helper_digest": {**digest_counts, **helper_digest.deliver()},
-            "patrol": admin_patrol.run(), "outside_jobs": jooble.run()}
+    result = {"tasks": tasks, "scout": {"enqueued": enqueued, "notices": helper_notices, "drafts": drafts_queued},
+              "reports": auto_reports.run(), "maintenance": maintenance, "notifications": notifications,
+              "emails": emails.deliver(), "helper_digest": {**digest_counts, **helper_digest.deliver()},
+              "patrol": admin_patrol.run(), "outside_jobs": jooble.run()}
+    last_tick = {"at": started.isoformat(), "ms": round((datetime.now(UTC) - started).total_seconds() * 1000),
+                 "result": {key: value for key, value in result.items() if key != "patrol"}}
+    return result

@@ -34,6 +34,9 @@ class StatusChip extends StatelessWidget {
     'Done': StatusPalette.success,
     'Active': StatusPalette.success,
     'Enabled': StatusPalette.success,
+    'Pending': StatusPalette.warning,
+    'Locked': StatusPalette.danger,
+    'Super admin': StatusPalette.info,
     'Expired': StatusPalette.warning,
     'Running': StatusPalette.info,
     'Waiting for approval': StatusPalette.warning,
@@ -43,6 +46,10 @@ class StatusChip extends StatelessWidget {
     'Unverified': StatusPalette.warning,
     'Awaiting another review': StatusPalette.warning,
     'Failed': StatusPalette.danger,
+    'Passed': StatusPalette.success,
+    'Documented': StatusPalette.success,
+    'Missing': StatusPalette.danger,
+    'Hypothetical': StatusPalette.info,
     'Disabled': StatusPalette.danger,
   };
 

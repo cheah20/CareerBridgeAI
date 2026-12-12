@@ -30,13 +30,14 @@ Offset = Annotated[int, Query(ge=0, le=10000)]
 CompanyId = Annotated[UUID, Query()]
 Location = Annotated[str | None, Query(max_length=500)]
 Industry = Annotated[str | None, Query(max_length=200)]
+Search = Annotated[str | None, Query(max_length=100, pattern=r"^[\w\s-]*$")]
 PROOF_MAX_BYTES = 5 * 1024 * 1024
 PROOF_TYPES = {"pdf": "application/pdf", "png": "image/png", "jpeg": "image/jpeg"}
 
 
 @public.get("", response_model=list[s.Job])
 def published(limit: Limit = 20, offset: Offset = 0,
-              search: Annotated[str | None, Query(max_length=100, pattern=r"^[\w\s-]*$")] = None,
+              search: Search = None,
               location: Location = None,
               work_type: s.WorkType | None = None, work_mode: s.WorkMode | None = None,
               experience_level: s.Experience | None = None, industry: Industry = None,
@@ -177,18 +178,16 @@ def applicants(job_id: UUID, company_id: CompanyId, status: s.ApplicationStatus 
     return store.applicants(job_id, company_id, status, limit, offset)
 
 
+@recruiter.get("/jobs/{job_id}/applicant-match", response_model=list[s.RankedApplication])
+def applicant_match(job_id: UUID, company_id: CompanyId, status: s.ApplicationStatus | None = None, limit: Limit = 20, offset: Offset = 0):
+    return store.scored_applicants(job_id, company_id, status, limit, offset)
+
+
 @recruiter.get("/applications/{application_id}", response_model=s.ApplicantDetail)
 def applicant(application_id: UUID, company_id: CompanyId):
-    from app.agents.recruit_tools import check_evidence, SkillList
-
     a = store.application(application_id, company_id)
     j = store.job(a["job_id"], company_id)
-    skills = []
-    for start in range(0, len(j["required_skills"]), 15):
-        evidence, _ = check_evidence({"application_id": str(application_id), "company_id": str(company_id)},
-                                     SkillList(skills=j["required_skills"][start:start + 15], why="Review submitted skill evidence."))
-        skills.extend(evidence["skills"])
-    return {"application": a, "skills": skills}
+    return {"application": a, "skills": store.skill_evidence(application_id, company_id, j["required_skills"])}
 
 
 @recruiter.get("/applications/{application_id}/history", response_model=list[s.History])
@@ -240,6 +239,11 @@ def send_email(application_id: UUID, company_id: CompanyId, body: s.EmailSend):
 def resume(application_id: UUID, company_id: CompanyId):
     content, mime = store.download(application_id, company_id)
     return Response(content, media_type=mime, headers={"Content-Disposition": "attachment", "Cache-Control": "no-store"})
+
+
+@recruiter.get("/applications/{application_id}/resume/text", response_model=s.ResumeText)
+def resume_text(application_id: UUID, company_id: CompanyId):
+    return store.resume_text(application_id, company_id)
 
 
 @recruiter.post("/applications/{application_id}/report", response_model=s.Report)
@@ -300,20 +304,24 @@ def recommended(limit: Limit = 20, offset: Offset = 0, location: Location = None
                              min_salary=str(min_salary) if min_salary is not None else None)
 
 
-@seeker.get("/external-jobs", response_model=list[s.ExternalJob])
-def external_jobs(limit: Limit = 20, offset: Offset = 0):
-    from app.agents import jooble
+EXTERNAL_COLUMNS = "id,source,url,title,company,location,snippet,salary,posted_at"
 
-    latest = db.one("resume_analyses", owner_id=eq(store.uid()), state="eq.completed", order="created_at.desc",
-                    select="skills:result->profile->skills")
-    have = jooble.owned((latest or {}).get("skills"))
-    # newest few hundred is plenty, the table holds at most a couple of thousand
-    rows = db.select("external_jobs", select="id,source,url,title,company,location,snippet,skills",
-                     order="last_seen.desc,id", limit="300")
-    for row in rows:
-        row["estimated_match"] = jooble.estimate(row.pop("skills"), have)
-    rows.sort(key=lambda r: -1 if r["estimated_match"] is None else r["estimated_match"], reverse=True)
-    return rows[offset:offset + limit]
+
+@seeker.get("/external-jobs", response_model=list[s.ExternalJob])
+def external_jobs(limit: Limit = 20, offset: Offset = 0, search: Search = None, location: Location = None):
+    # outside listings are never scored, so newest first is the only order
+    filters = {"select": EXTERNAL_COLUMNS, "order": "posted_at.desc.nullslast,last_seen.desc,id",
+               "limit": str(limit), "offset": str(offset)}
+    if search:
+        filters["or"] = f"(title.ilike.*{search}*,company.ilike.*{search}*,snippet.ilike.*{search}*)"
+    if location and (place := re.sub(r"[*%\\]", "", location).strip()):
+        filters["location"] = f"ilike.*{place}*"
+    return db.select("external_jobs", **filters)
+
+
+@seeker.get("/external-jobs/{job_id}", response_model=s.ExternalJob)
+def external_job(job_id: UUID):
+    return store.required(db.one("external_jobs", id=eq(job_id), select=EXTERNAL_COLUMNS))
 
 
 @seeker.get("/jobs/{job_id}", response_model=s.SeekerJob)

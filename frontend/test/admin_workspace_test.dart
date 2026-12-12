@@ -22,11 +22,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 class SignedIn extends SessionNotifier {
-  SignedIn(this.role);
+  SignedIn(this.role, {this.superAdmin = false});
   final UserRole role;
+  final bool superAdmin;
 
   @override
-  Session build() => Session(status: SessionStatus.signedIn, role: role);
+  Session build() =>
+      Session(status: SessionStatus.signedIn, role: role, superAdmin: superAdmin);
 }
 
 Future<void> showPage(
@@ -34,6 +36,7 @@ Future<void> showPage(
   Widget page,
   MockClient client, {
   UserRole role = UserRole.admin,
+  bool superAdmin = true,
   double textScale = 1,
   bool desktopLayout = false,
   double? width,
@@ -52,7 +55,7 @@ Future<void> showPage(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(() => SignedIn(role)),
+        sessionProvider.overrideWith(() => SignedIn(role, superAdmin: superAdmin)),
         seekerApiProvider.overrideWithValue(
           SeekerApi(
             client,
@@ -731,6 +734,28 @@ void main() {
     },
   );
 
+  testWidgets('recruiters see the support hours, admins do not', (tester) async {
+    final empty = MockClient((request) async => http.Response('[]', 200));
+    await showPage(
+      tester,
+      const AccountControls(page: 'support'),
+      empty,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Support hours'), findsOneWidget);
+    expect(
+      find.text(
+        'Monday to Friday, 9 am to 6 pm.\nWe reply within 1 working day.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Submit support ticket'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await showPage(tester, const AccountControls(page: 'support'), empty);
+    expect(find.text('Support hours'), findsNothing);
+    expect(find.text('Report a problem'), findsOneWidget);
+  });
+
   testWidgets('review navigation selects only the requested current record', (
     tester,
   ) async {
@@ -1230,6 +1255,106 @@ void main() {
     }
     expect(writes, 1);
     expect(find.widgetWithText(StatusChip, 'Recruiter'), findsOneWidget);
+  });
+
+  testWidgets('admin account actions call the account routes', (tester) async {
+    final calls = <String>[];
+    final client = MockClient((request) async {
+      calls.add('${request.method} ${request.url.path}');
+      final path = request.url.path;
+      if (request.method == 'GET' && path == '/admin/admin-accounts') {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'pending-admin',
+              'full_name': 'Pending Person',
+              'email': 'pending@example.test',
+              'admin_state': 'pending',
+              'temp_password_expires_at': '2026-12-19T09:00:00Z',
+              'created_by_name': 'Owner',
+            },
+            {
+              'id': 'locked-admin',
+              'full_name': 'Locked Person',
+              'email': 'locked@example.test',
+              'admin_state': 'locked',
+              'created_by_name': 'Owner',
+            },
+            {
+              'id': 'super-admin',
+              'full_name': 'Owner Person',
+              'email': 'owner@example.test',
+              'admin_state': 'active',
+              'is_super_admin': true,
+              'created_by_name': 'Bootstrap',
+            },
+          ]),
+          200,
+        );
+      }
+      if (request.method == 'POST' && path == '/admin/admin-accounts') {
+        return http.Response(
+          jsonEncode({'id': 'new-admin', 'temporary_password': 'CreatePass123'}),
+          200,
+        );
+      }
+      if (request.method == 'POST' &&
+          path == '/admin/admin-accounts/pending-admin/reset') {
+        return http.Response(
+          jsonEncode({'temporary_password': 'ResetPass123'}),
+          200,
+        );
+      }
+      if (request.method == 'POST' &&
+          path == '/admin/admin-accounts/locked-admin/unlock') {
+        return http.Response(
+          jsonEncode({'temporary_password': 'UnlockPass123'}),
+          200,
+        );
+      }
+      throw StateError('Unexpected request: ${request.method} $path');
+    });
+    addTearDown(client.close);
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'admin-accounts'),
+      client,
+    );
+
+    expect(find.text('Pending Person'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Pending'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Locked'), findsOneWidget);
+    expect(find.text('Protected'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('add-admin')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('admin-email')),
+      'new.admin@example.test',
+    );
+    await tester.enterText(find.byKey(const Key('admin-name')), 'New Admin');
+    await tester.tap(find.byKey(const Key('admin-create')));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /admin/admin-accounts'));
+    expect(find.text('CreatePass123'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('admin-reset-pending-admin')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Reset password'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /admin/admin-accounts/pending-admin/reset'));
+    expect(find.text('ResetPass123'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('admin-unlock-locked-admin')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /admin/admin-accounts/locked-admin/unlock'));
+    expect(find.text('UnlockPass123'), findsOneWidget);
   });
 
   testWidgets('rule conflict reloads current version', (tester) async {

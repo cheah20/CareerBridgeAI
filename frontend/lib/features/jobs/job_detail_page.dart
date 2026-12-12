@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'job_sections.dart';
+import 'outside_jobs.dart';
 
 class JobDetailPage extends ConsumerStatefulWidget {
   const JobDetailPage({super.key, required this.jobId, this.public = false});
@@ -193,6 +195,7 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
                                 '• ${row['location'] ?? 'Location not stated'} (${jobValue(row['work_mode'])}) •',
                                 style: fiqzText(16, color: Fiqz.muted),
                               ),
+                              SourceBadge(row),
                               FiqzPill(
                                 open ? 'Open' : 'Closed',
                                 color: open ? Fiqz.green : Fiqz.amber,
@@ -264,6 +267,10 @@ class _Overview extends StatelessWidget {
       'Closing Date':
           '$closes ($vacancies ${vacancies == 1 ? 'Vacancy' : 'Vacancies'})',
     };
+    final sections = jobSections(
+      job['description'] as String?,
+      job['education_requirement'] as String?,
+    );
     return FiqzCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -306,18 +313,32 @@ class _Overview extends StatelessWidget {
               ),
             ),
           ),
-          for (final (label, value) in [
-            ('Role Description', job['description']),
-            ('Minimum Qualifications', job['education_requirement']),
+          for (final (key, label) in const [
+            ('about', 'Role Description'),
+            ('duties', 'Key Responsibilities'),
+            ('needs', 'Minimum Qualifications'),
           ])
-            if (value is String && value.trim().isNotEmpty) ...[
+            if (sections[key] case final items?) ...[
               const SizedBox(height: 16),
               Text(label, style: fiqzText(16, weight: FontWeight.w700)),
               const SizedBox(height: 8),
-              SelectableText(
-                value,
-                style: fiqzText(14, color: Fiqz.muted, height: 1.65),
-              ),
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('•', style: fiqzText(14, color: Fiqz.muted)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SelectableText(
+                          item,
+                          style: fiqzText(14, color: Fiqz.muted, height: 1.65),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
         ],
       ),
@@ -392,20 +413,18 @@ class _Skills extends StatelessWidget {
                 color: Fiqz.soft,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    const TextSpan(
-                      text: '💡 Tip: ',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline, size: 16, color: Fiqz.amber),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Add proof of ${fit.missing.first} to your profile, such as a project or certificate.',
+                      style: fiqzText(13, color: Fiqz.muted),
                     ),
-                    TextSpan(
-                      text:
-                          'Add proof of ${fit.missing.first} to your profile, such as a project or certificate.',
-                    ),
-                  ],
-                ),
-                style: fiqzText(13, color: Fiqz.muted),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 18),
@@ -427,9 +446,19 @@ class _SkillTags extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${matching ? '✓ Matching Skills' : '✕ Missing Skills'} (${skills.length})',
-          style: fiqzText(15, color: color, weight: FontWeight.w700),
+        Row(
+          children: [
+            Icon(
+              matching ? Icons.check_circle_outline : Icons.cancel_outlined,
+              size: 18,
+              color: color,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '${matching ? 'Matching Skills' : 'Missing Skills'} (${skills.length})',
+              style: fiqzText(15, color: color, weight: FontWeight.w700),
+            ),
+          ],
         ),
         const SizedBox(height: 6),
         Text(

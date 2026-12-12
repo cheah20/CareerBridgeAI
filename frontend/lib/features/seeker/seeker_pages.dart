@@ -472,7 +472,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                                   builder: (context) => AlertDialog(
                                     title: const Text('Delete this resume?'),
                                     content: const Text(
-                                      'Its saved analyses will be removed. Resumes used by coach sessions or saved plans cannot be deleted.',
+                                      'Its saved analyses will be removed. Coach sessions and saved plans stay.',
                                     ),
                                     actions: [
                                       TextButton(
@@ -500,7 +500,16 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                                   selected.clear();
                                   ref.invalidate(resumesProvider);
                                   ref.invalidate(missionsProvider);
+                                  ref.invalidate(latestAnalysesProvider);
                                 });
+                                // the page message sits above the fold, so say it here too
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(message ?? 'Resume deleted.'),
+                                    ),
+                                  );
+                                }
                               },
                       ),
                     ),

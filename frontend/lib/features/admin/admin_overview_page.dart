@@ -15,11 +15,15 @@ class AdminOverviewPage extends StatefulWidget {
     this.dashboard,
     this.models,
     this.live = false,
+    this.showAi = true,
   });
 
   final Map? dashboard;
   final Map? models;
   final bool live;
+
+  /// A regular admin sees account and review numbers, not model or agent data.
+  final bool showAi;
 
   @override
   State<AdminOverviewPage> createState() => _AdminOverviewPageState();
@@ -76,6 +80,24 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         .firstOrNull;
     String value(String key, String sample) =>
         widget.live ? '${dashboard[key] ?? 'Unavailable'}' : sample;
+    final applications = GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CardHeader(title: 'Applications by status'),
+          if (widget.live && breakdown == null)
+            const Text('No status counts to display.')
+          else
+            for (final (label, count) in statuses)
+              _StatusRow(
+                label: label,
+                count: count,
+                share: most == 0 ? 0 : count / most,
+                color: _statusColor(t, label),
+              ),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -141,13 +163,13 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
               value('applications', _format(total)),
               'Across all jobs',
             ),
-            if (widget.live)
+            if (widget.live && widget.showAi)
               StatItem(
                 'Preparation runs',
                 value('agent_runs', '0'),
                 'Recorded runs',
               )
-            else
+            else if (!widget.live)
               const StatItem(
                 'API requests today',
                 '842k',
@@ -156,87 +178,73 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
           ],
         ),
         const SizedBox(height: Gaps.card),
-        TwoPane(
-          main: GlassCard(
-            child: Column(
+        if (widget.showAi)
+          TwoPane(
+            main: applications,
+            side: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardHeader(title: 'Applications by status'),
-                if (widget.live && breakdown == null)
-                  const Text('No status counts to display.')
-                else
-                  for (final (label, count) in statuses)
-                    _StatusRow(
-                      label: label,
-                      count: count,
-                      share: most == 0 ? 0 : count / most,
-                      color: _statusColor(t, label),
-                    ),
-              ],
-            ),
-          ),
-          side: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const CardHeader(title: 'Current AI model'),
-                    _Fact(
-                      label: 'Version',
-                      value: widget.live
-                          ? '${deployed ?? 'Unavailable'}'
-                          : 'v2, linear SVM with TF-IDF',
-                    ),
-                    _Fact(
-                      label: 'Deployed',
-                      value: widget.live
-                          ? displayDate(model?['deployed_at'])
-                          : '18 Oct 2026',
-                    ),
-                    _Fact(
-                      label: 'Status',
-                      badge: StatusChip(
-                        label: widget.live
-                            ? (deployed == null ? 'Unavailable' : 'Active')
-                            : 'Online',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: Gaps.card),
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CardHeader(
-                      title: widget.live ? 'Recorded errors' : 'Recent errors',
-                      trailing: widget.live ? null : 'Last 24 hours',
-                    ),
-                    if (widget.live)
-                      _Fact(label: 'Failed runs', value: value('errors', '0'))
-                    else ...[
+                GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const CardHeader(title: 'Current AI model'),
                       _Fact(
-                        label: 'Critical errors',
-                        badge: StatusChip(label: '0'),
+                        label: 'Version',
+                        value: widget.live
+                            ? '${deployed ?? 'Unavailable'}'
+                            : 'v2, linear SVM with TF-IDF',
                       ),
                       _Fact(
-                        label: 'Warnings',
-                        badge: StatusChip(label: '3'),
+                        label: 'Deployed',
+                        value: widget.live
+                            ? displayDate(model?['deployed_at'])
+                            : '18 Oct 2026',
                       ),
                       _Fact(
-                        label: 'System health',
-                        badge: StatusChip(label: 'Good'),
+                        label: 'Status',
+                        badge: StatusChip(
+                          label: widget.live
+                              ? (deployed == null ? 'Unavailable' : 'Active')
+                              : 'Online',
+                        ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
+                const SizedBox(height: Gaps.card),
+                GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CardHeader(
+                        title: widget.live ? 'Recorded errors' : 'Recent errors',
+                        trailing: widget.live ? null : 'Last 24 hours',
+                      ),
+                      if (widget.live)
+                        _Fact(label: 'Failed runs', value: value('errors', '0'))
+                      else ...[
+                        _Fact(
+                          label: 'Critical errors',
+                          badge: StatusChip(label: '0'),
+                        ),
+                        _Fact(
+                          label: 'Warnings',
+                          badge: StatusChip(label: '3'),
+                        ),
+                        _Fact(
+                          label: 'System health',
+                          badge: StatusChip(label: 'Good'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          applications,
       ],
     );
   }

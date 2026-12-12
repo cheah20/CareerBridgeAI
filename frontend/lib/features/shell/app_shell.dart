@@ -52,11 +52,12 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final role = ref.watch(sessionProvider).role;
+    final session = ref.watch(sessionProvider);
+    final role = session.role;
     if (role == null) {
       return const SizedBox.shrink(); // the router redirects guests away
     }
-    final items = navItemsFor(role);
+    final items = navItemsFor(role, superAdmin: session.isSuperAdmin);
     final location = GoRouterState.of(context).uri.path;
     final current = _currentItem(
       items,

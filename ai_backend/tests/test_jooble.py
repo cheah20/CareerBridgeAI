@@ -13,6 +13,7 @@ from app.api import jobs
 from app.core.errors import register_error_handlers
 from app.core.security import get_current_user
 from app.db import supabase as db
+from app.schemas import jobs as jobs_schema
 from app.schemas.user import CurrentUser
 
 ROLES = [{"title": f"Role {n}", "postings": {"total": n}} for n in range(25)]
@@ -55,6 +56,7 @@ def test_row_is_cleaned_and_tagged_without_a_model(monkeypatch):
     assert sorted(row["skills"]) == ["Python", "SQL"]
     assert row["url"] == "https://jooble.org/desc/7"
     assert jooble.to_row(job(8, link="javascript:alert(1)")) is None
+    assert jooble.to_row(job(10, link="https://example.test/desc/10")) is None
     assert jooble.to_row(job(9, updated=""))["posted_at"] is None
 
 
@@ -103,11 +105,11 @@ def test_store_failure_never_breaks_the_tick(feed, monkeypatch):
     assert jooble.run() == {"saved": 0}
 
 
-def test_estimated_match_uses_skill_aliases():
-    have = jooble.owned(["Microsoft Excel", "sql", None, " "])
-    assert jooble.estimate(["SQL", "Excel", "Python", "Power BI"], have) == 50
-    assert jooble.estimate([], have) is None
-    assert jooble.estimate(["SQL"], set()) is None
+def test_only_jooble_links_are_kept():
+    assert all(jobs_schema.jooble_url(u) for u in ["https://jooble.org/desc/1", "http://my.jooble.org/x"])
+    for bad in ["javascript:alert(1)", "https://jooble.org.evil.test/x", "ftp://jooble.org/x",
+                "https://evil.test/?jooble.org", "", None, "https://[bad"]:
+        assert not jobs_schema.jooble_url(bad)
 
 
 @pytest.fixture
@@ -115,23 +117,19 @@ def api(monkeypatch):
     me = str(uuid4())
     seen = []
     rows = [
-        {"id": str(uuid4()), "source": "jooble", "url": "https://jooble.org/desc/1", "title": "Chef",
-         "company": None, "location": "Penang", "snippet": None, "skills": []},
-        {"id": str(uuid4()), "source": "jooble", "url": "https://jooble.org/desc/2", "title": "Data Analyst",
-         "company": "Fictional", "location": "Kuala Lumpur", "snippet": "SQL work", "skills": ["SQL", "Python"]},
-        {"id": str(uuid4()), "source": "jooble", "url": "https://jooble.org/desc/3", "title": "Nurse",
-         "company": None, "location": None, "snippet": None, "skills": ["Patient Care"]},
+        {"id": str(uuid4()), "source": "jooble", "url": "https://jooble.org/desc/1", "title": "Data Analyst",
+         "company": "Fictional", "location": "Kuala Lumpur", "snippet": "SQL work", "salary": "RM 4,000",
+         "posted_at": "2026-12-01T08:30:00+00:00"},
+        {"id": str(uuid4()), "source": "jooble", "url": "https://evil.test/jooble", "title": "Chef",
+         "company": None, "location": "Penang", "snippet": None, "salary": None, "posted_at": None},
     ]
 
     async def user():
         return CurrentUser(id=me, email=None, role="job_seeker", account_status="active", access_token="")
 
     def send(method, path, **kw):
-        assert method == "GET"
-        seen.append((path, kw["params"]))
-        if path == "/rest/v1/resume_analyses":
-            return httpx.Response(200, json=[{"skills": ["SQL"]}])
-        assert path == "/rest/v1/external_jobs"
+        assert method == "GET" and path == "/rest/v1/external_jobs"
+        seen.append(kw["params"])
         return httpx.Response(200, json=json.loads(json.dumps(rows)))
 
     monkeypatch.setattr(db, "_send", send)
@@ -140,14 +138,36 @@ def api(monkeypatch):
     register_error_handlers(app)
     app.dependency_overrides[get_current_user] = user
     with TestClient(app) as client:
-        yield SimpleNamespace(client=client, me=me, seen=seen)
+        yield SimpleNamespace(client=client, me=me, seen=seen, rows=rows)
 
 
-def test_seekers_see_outside_jobs_ranked_by_estimated_match(api):
+def test_outside_jobs_are_labelled_and_never_scored(api):
     out = api.client.get("/seeker/external-jobs").json()
-    assert [r["title"] for r in out] == ["Data Analyst", "Nurse", "Chef"]
-    assert [r["estimated_match"] for r in out] == [50, 0, None]
-    assert set(out[0]) == {"id", "source", "url", "title", "company", "location", "snippet", "estimated_match"}
-    analysis = api.seen[0][1]
-    assert analysis["owner_id"] == db.eq(api.me) and analysis["state"] == "eq.completed"
-    assert api.client.get("/seeker/external-jobs", params={"limit": 1, "offset": 1}).json()[0]["title"] == "Nurse"
+    assert [r["source"] for r in out] == ["jooble", "jooble"]
+    assert set(out[0]) == {"id", "source", "url", "title", "company", "location", "snippet", "salary", "posted_at"}
+    assert out[0]["url"] == "https://jooble.org/desc/1"
+    # a link to anywhere else never reaches the seeker
+    assert out[1]["url"] is None
+    params = api.seen[0]
+    assert params["order"].startswith("posted_at.desc") and "skills" not in params["select"]
+    assert (params["limit"], params["offset"]) == ("20", "0")
+
+
+def test_outside_jobs_page_and_filter_on_the_server(api):
+    api.client.get("/seeker/external-jobs", params={"limit": 5, "offset": 10, "search": "data analyst",
+                                                    "location": "Kuala*Lumpur%"})
+    params = api.seen[0]
+    assert (params["limit"], params["offset"]) == ("5", "10")
+    assert params["or"] == "(title.ilike.*data analyst*,company.ilike.*data analyst*,snippet.ilike.*data analyst*)"
+    assert params["location"] == "ilike.*KualaLumpur*"
+    assert api.client.get("/seeker/external-jobs", params={"search": "a,b)"}).status_code == 422
+    assert len(api.seen) == 1
+
+
+def test_one_outside_job_opens_by_id(api):
+    api.rows[1:] = []
+    row = api.client.get(f"/seeker/external-jobs/{api.rows[0]['id']}").json()
+    assert row["title"] == "Data Analyst" and "estimated_match" not in row
+    assert api.seen[0]["id"] == db.eq(api.rows[0]["id"])
+    api.rows.clear()
+    assert api.client.get(f"/seeker/external-jobs/{uuid4()}").status_code == 404

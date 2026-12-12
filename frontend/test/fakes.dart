@@ -109,10 +109,20 @@ class FakeAuthBackend implements AuthBackend {
 
 /// Stand-in for `GET /me`: token `token:<email>` -> role.
 class FakeProfileApi implements ProfileApi {
-  FakeProfileApi(this.rolesByEmail, {this.failWith});
+  FakeProfileApi(
+    this.rolesByEmail, {
+    this.failWith,
+    this.superAdmins = const {},
+    this.adminStates = const {},
+    this.fullNames = const {},
+  });
 
   final Map<String, String> rolesByEmail;
   final String? failWith;
+  final Set<String> superAdmins;
+  final Map<String, String> adminStates;
+  final Map<String, String> fullNames;
+  final onboarding = <Map<String, String>>[];
 
   @override
   Future<Me> fetchMe(String accessToken) async {
@@ -120,7 +130,29 @@ class FakeProfileApi implements ProfileApi {
     final email = accessToken.replaceFirst('token:', '');
     final role = rolesByEmail[email];
     if (role == null) throw const AuthFailure('User profile not found.');
-    return Me(id: 'id-$email', email: email, role: role);
+    return Me(
+      id: 'id-$email',
+      email: email,
+      role: role,
+      isSuperAdmin: superAdmins.contains(email) || role == 'super_admin',
+      adminState: adminStates[email] ?? 'active',
+      fullName: fullNames[email],
+    );
+  }
+
+  @override
+  Future<void> completeAdminOnboarding(
+    String accessToken, {
+    required String fullName,
+    required String notificationEmail,
+    required String newPassword,
+  }) async {
+    onboarding.add({
+      'token': accessToken,
+      'full_name': fullName,
+      'notification_email': notificationEmail,
+      'new_password': newPassword,
+    });
   }
 }
 

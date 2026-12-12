@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CareerBridge system brain</title>
+<style nonce="__NONCE__">
+:root { color-scheme:dark; font:15px/1.5 'Segoe UI',sans-serif; color:#e9edf6; background:#0b1224; }
+* { box-sizing:border-box; }
+body { margin:0; }
+header { min-height:64px; display:flex; align-items:center; justify-content:space-between; padding:10px 24px; border-bottom:1px solid #24324f; gap:16px; flex-wrap:wrap; }
+.brand { display:flex; align-items:center; gap:12px; }
+.logo { width:30px; height:30px; border-radius:9px; background:conic-gradient(#c9a3ff,#46c79a,#8aa8ff,#c9a3ff); }
+nav,.tools { display:flex; gap:6px; flex-wrap:wrap; }
+nav { padding:4px; background:#121c33; border:1px solid #24324f; border-radius:12px; }
+button,input { font:inherit; color:inherit; background:#18243b; border:1px solid #293955; border-radius:8px; padding:8px 12px; }
+button { cursor:pointer; }
+button:hover,button[aria-selected=true] { background:#2c3d63; }
+button:focus-visible,input:focus-visible,svg [tabindex]:focus-visible { outline:2px solid #c9a3ff; outline-offset:3px; }
+nav button { border:0; }
+.muted,small { color:#94a5c3; }
+main { display:grid; grid-template-columns:minmax(0,1fr) 360px; min-height:calc(100vh - 64px); }
+.stage { overflow:auto; background:radial-gradient(ellipse at 20% 50%,#172752,transparent 68%); }
+.legend { padding:10px 24px 0; display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:#a9b4cc; }
+.done { color:#46c79a; } .running { color:#8aa8ff; } .waiting { color:#c9a3ff; } .blocked { color:#e6ae4f; } .failed { color:#ef7d7d; }
+svg { display:block; }
+svg text { fill:#e9edf6; font-family:inherit; font-size:13px; }
+svg .sub { fill:#94a5c3; font-size:11px; }
+svg [tabindex] { cursor:pointer; }
+.edge { fill:none; stroke:#8aa8ff; stroke-opacity:.45; stroke-width:1.5; }
+.chain { stroke-width:2; stroke-opacity:.5; }
+.fresh { animation:glow 1.6s ease-out 3; }
+@keyframes glow { 50% { filter:drop-shadow(0 0 9px #f0d58a); } }
+@media(prefers-reduced-motion:reduce) { .fresh { animation:none; } }
+aside { border-left:1px solid #24324f; padding:16px; background:#0e1629; overflow-wrap:anywhere; }
+.panel,.tile { background:#121c33; border:1px solid #24324f; border-radius:13px; padding:14px; margin-bottom:12px; }
+.stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+.tile { margin:0; }
+.tile b { display:block; font-size:24px; }
+.online { color:#46c79a; border:1px solid #46c79a; border-radius:6px; padding:3px 10px; display:inline-block; margin-bottom:12px; }
+.offline { color:#ef7d7d; border-color:#ef7d7d; }
+.review button { display:block; width:100%; text-align:left; margin:6px 0; font-size:13px; }
+dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; }
+dt { color:#94a5c3; }
+dd { margin:0; }
+h2,h3 { margin:0 0 10px; font-size:16px; }
+#login { max-width:380px; margin:12vh auto; }
+#login label { display:block; margin:12px 0; }
+#login input { display:block; width:100%; margin-top:4px; }
+.error { color:#ffb9b9; }
+[hidden] { display:none !important; }
+@media(max-width:1000px) { main { grid-template-columns:1fr; } aside { border-left:0; border-top:1px solid #24324f; } }
+</style>
+<script id="config" type="application/json">__CONFIG__</script>
+<header><div class="brand"><span class="logo"></span><span class="muted">Admin /</span><b>System brain</b></div>
+<nav id="tabs" aria-label="Filter" hidden></nav>
+<div class="tools" id="tools" hidden><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="sign-out">Sign out</button></div></header>
+<form id="login" class="panel" hidden>
+<h2>Sign in</h2>
+<p class="muted">Super admins only. Your session stays in this tab.</p>
+<label>Email<input id="email" type="email" autocomplete="username" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+<button>Sign in</button>
+<button type="button" id="google">Continue with Google</button>
+<p id="login-error" class="error" role="alert"></p>
+</form>
+<main id="app" hidden>
+<div class="stage" id="stage"><div class="legend"><span class="done">● done</span><span class="running">● running</span><span class="waiting">● waiting</span><span class="blocked">● blocked</span><span class="failed">● failed</span><span class="muted">click a run to unfold, click any dot for details</span></div><svg id="graph" role="group" aria-label="System brain graph"></svg></div>
+<aside><span id="online" class="online">● Online</span><div class="stats" id="stats"></div><section class="panel" id="detail"><h3>Details</h3><p class="muted">Select a node or dot.</p></section><section class="panel review" id="review"></section><p class="muted" id="error" role="alert"></p></aside>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const config = JSON.parse(document.getElementById('config').textContent);
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const COLORS = {ok:'#46c79a', done:'#46c79a', completed:'#46c79a', running:'#8aa8ff', preparing:'#8aa8ff', waiting:'#c9a3ff',
+  pending:'#c9a3ff', paused_for_user:'#c9a3ff', paused_for_approval:'#c9a3ff', scheduled:'#c9a3ff', retry:'#e6ae4f',
+  blocked:'#e6ae4f', recovered:'#e6ae4f', failed:'#ef7d7d'};
+const color = s => COLORS[s] || '#75819c';
+const TABS = {All: () => true, Coach: r => r.lane === 'coach', Recruitment: r => r.lane === 'recruitment', Events: () => false};
+let token = null, refresh = null, expires = 0, since = null, timer = null, tab = 'All', zoom = 1;
+let data = {roles: [], runs: new Map(), events: new Map(), stats: {}, needs_review: []};
+const open = new Set(), fresh = new Map();
+
+function node(tag, attrs, parent, text) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+function clickable(el, label, action) {
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', label);
+  el.addEventListener('click', event => { event.stopPropagation(); action(); });
+  el.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); action(); } });
+}
+const words = value => String(value ?? '').replaceAll('_', ' ');
+const when = value => value ? new Date(value).toLocaleString() : '—';
+const ms = value => value == null ? '—' : value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`;
+
+async function signIn(body, grant) {
+  const response = await fetch(`${config.supabase}/auth/v1/token?grant_type=${grant}`, {method: 'POST',
+    headers: {apikey: config.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error('Email or password is not correct.');
+  token = result.access_token; refresh = result.refresh_token;
+  expires = Date.now() + (result.expires_in || 3600) * 1000 - 60000;
+}
+async function api(path) {
+  if (refresh && Date.now() > expires) await signIn({refresh_token: refresh}, 'refresh_token').catch(signOut);
+  if (!token) throw Error('Signed out.');
+  const response = await fetch(path, {headers: {Authorization: `Bearer ${token}`}, cache: 'no-store'});
+  if (response.status === 401) { signOut(); throw Error('Your session ended. Sign in again.'); }
+  if (response.status === 403) { signOut('Super admins only. This account cannot open the system brain.'); throw Error('Super admins only.'); }
+  if (!response.ok) throw Error(`Request failed (${response.status}).`);
+  return response.json();
+}
+function signOut(message) {
+  token = refresh = since = null;
+  clearTimeout(timer);
+  data = {roles: [], runs: new Map(), events: new Map(), stats: {}, needs_review: []};
+  $('app').hidden = $('tabs').hidden = $('tools').hidden = true;
+  $('login').hidden = false;
+  $('login-error').textContent = typeof message === 'string' ? message : '';
+}
+async function start() {
+  await poll();
+  if (!token) return;
+  $('login').hidden = true;
+  $('app').hidden = $('tabs').hidden = $('tools').hidden = false;
+}
+$('login').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('login-error').textContent = '';
+  try {
+    await signIn({email: $('email').value.trim(), password: $('password').value}, 'password');
+    $('password').value = '';
+    await start();
+  } catch (error) { if (!$('login-error').textContent) $('login-error').textContent = error.message; }
+});
+$('google').addEventListener('click', () => {
+  const back = encodeURIComponent(location.origin + location.pathname);
+  location.assign(`${config.supabase}/auth/v1/authorize?provider=google&redirect_to=${back}`);
+});
+// Google sends the session back in the address fragment; read it once, then drop it from the address bar
+function fromGoogle() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname);
+  if (hash.get('error_description')) return signOut(hash.get('error_description'));
+  if (!hash.get('access_token')) return false;
+  token = hash.get('access_token'); refresh = hash.get('refresh_token');
+  expires = Date.now() + (Number(hash.get('expires_in')) || 3600) * 1000 - 60000;
+  start().catch(error => signOut(error.message));
+  return true;
+}
+$('sign-out').addEventListener('click', () => signOut());
+$('zoom-in').addEventListener('click', () => { zoom = Math.min(2, zoom + 0.2); draw(); });
+$('zoom-out').addEventListener('click', () => { zoom = Math.max(0.4, zoom - 0.2); draw(); });
+for (const name of Object.keys(TABS)) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.setAttribute('aria-selected', String(name === tab));
+  button.addEventListener('click', () => {
+    tab = name;
+    for (const item of $('tabs').children) item.setAttribute('aria-selected', String(item.textContent === tab));
+    draw();
+  });
+  $('tabs').append(button);
+}
+
+async function poll() {
+  clearTimeout(timer);
+  try {
+    const next = await api('/admin/brain' + (since ? `?since=${encodeURIComponent(since)}` : ''));
+    const first = since === null;
+    since = next.now;
+    data.roles = next.roles; data.stats = next.stats; data.needs_review = next.needs_review;
+    for (const run of next.runs) { if (!first) fresh.set(run.id, Date.now()); data.runs.set(run.id, run); }
+    for (const event of next.events) { if (!first) fresh.set(event.id, Date.now()); data.events.set(event.id, event); }
+    trim(data.runs, 'updated_at', 300); trim(data.events, 'at', 200);
+    $('error').textContent = '';
+    $('online').textContent = '● Online'; $('online').classList.remove('offline');
+    draw();
+  } catch (error) {
+    $('error').textContent = error.message;
+    $('online').textContent = '● Offline'; $('online').classList.add('offline');
+  }
+  if (token && !document.hidden) timer = setTimeout(poll, 5000);
+}
+function trim(map, key, limit) {
+  if (map.size <= limit) return;
+  const keep = [...map.values()].sort((a, b) => String(b[key]).localeCompare(String(a[key]))).slice(0, limit);
+  map.clear();
+  for (const item of keep) map.set(item.id, item);
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(timer);
+  if (!document.hidden && token) poll();
+});
+
+function rows() {
+  // each role owns a block of rows; an unfolded run adds a row per step
+  const blocks = [];
+  for (const role of data.roles) {
+    const items = tab === 'Events'
+      ? [...data.events.values()].filter(e => e.role === role.id).map(e => ({...e, steps: [], event: true}))
+      : [...data.runs.values()].filter(r => r.role === role.id && TABS[tab](r));
+    items.sort((a, b) => String(b.updated_at || b.at).localeCompare(String(a.updated_at || a.at)));
+    if (items.length) blocks.push({role, items: items.slice(0, 120)});
+  }
+  return blocks;
+}
+function draw() {
+  const svg = $('graph');
+  svg.replaceChildren();
+  const blocks = rows(), rowH = 30, stepH = 22, top = 30;
+  let y = top;
+  const placed = [];
+  for (const block of blocks) {
+    const start = y;
+    const items = block.items.map(item => {
+      const at = y;
+      y += rowH + (open.has(item.id) ? item.steps.length * stepH : 0);
+      return {item, y: at};
+    });
+    placed.push({...block, items, y: (start + y - rowH) / 2});
+    y += 24;
+  }
+  const height = Math.max(420, y + 20), width = 1000, mid = height / 2;
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', width * zoom);
+  svg.setAttribute('height', height * zoom);
+  const now = Date.now();
+  const brain = node('g', {}, svg);
+  node('circle', {cx: 90, cy: mid, r: 22, fill: '#c9a3ff'}, brain);
+  node('text', {x: 90, y: mid + 44, 'text-anchor': 'middle', 'font-weight': 700}, brain, 'CareerBridge brain');
+  node('text', {x: 90, y: mid + 62, 'text-anchor': 'middle', class: 'sub'}, brain, `${data.stats.runs_today ?? 0} runs today`);
+  clickable(brain, 'System summary', () => showSummary());
+  if (!placed.length) node('text', {x: 330, y: mid, class: 'sub'}, svg, tab === 'Events' ? 'No recent events.' : 'No runs yet.');
+  for (const block of placed) {
+    node('path', {class: 'edge', d: `M112 ${mid} C200 ${mid},200 ${block.y},280 ${block.y}`}, svg);
+    const role = node('g', {}, svg);
+    node('circle', {cx: 290, cy: block.y, r: 11, fill: '#0b1224', stroke: '#8aa8ff', 'stroke-width': 2}, role);
+    node('text', {x: 290, y: block.y - 18, 'text-anchor': 'middle', 'font-weight': 700}, role, block.role.title);
+    clickable(role, block.role.title, () => showRole(block));
+    for (const {item, y: rowY} of block.items) {
+      const cy = rowY + 10;
+      node('path', {class: 'edge', d: `M301 ${block.y} C360 ${block.y},360 ${cy},420 ${cy}`}, svg);
+      const label = node('g', {}, svg);
+      const isFresh = now - (fresh.get(item.id) || 0) < 6000;
+      if (isFresh) label.setAttribute('class', 'fresh');
+      node('circle', {cx: 426, cy, r: 6, fill: color(item.status)}, label);
+      node('text', {x: 440, y: cy + 4}, label, item.event ? `${words(item.type || item.kind)} ${item.short}` : `${words(item.agent)} ${item.short}`);
+      clickable(label, `${words(item.agent || item.kind)} ${item.short}`, () => item.event ? showEvent(item) : toggle(item));
+      const steps = item.steps.slice(0, 24);
+      if (steps.length > 1) node('line', {class: 'chain', x1: 640, y1: cy, x2: 640 + (steps.length - 1) * 18, y2: cy, stroke: color(item.status)}, svg);
+      steps.forEach((s, i) => {
+        const dot = node('circle', {cx: 640 + i * 18, cy, r: 6, fill: color(s.status), stroke: '#0b1224', 'stroke-width': 2}, svg);
+        if (isFresh) dot.setAttribute('class', 'fresh');
+        clickable(dot, `${words(s.tool)} ${s.status}`, () => showStep(item, s));
+      });
+      if (item.steps.length > 24) node('text', {x: 640 + 24 * 18, y: cy + 4, class: 'sub'}, svg, `+${item.steps.length - 24}`);
+      if (open.has(item.id)) item.steps.forEach((s, i) => {
+        const sy = cy + rowH - 6 + i * stepH;
+        const g = node('g', {}, svg);
+        node('circle', {cx: 456, cy: sy, r: 4, fill: color(s.status)}, g);
+        node('text', {x: 468, y: sy + 4, class: 'sub'}, g, `${s.n}. ${words(s.tool)} · ${s.status} · ${ms(s.ms)}`);
+        clickable(g, `${words(s.tool)} ${s.status}`, () => showStep(item, s));
+      });
+    }
+  }
+  drawSide();
+}
+function toggle(run) {
+  open.has(run.id) ? open.delete(run.id) : open.add(run.id);
+  showRun(run);
+  draw();
+  if (run.kind === 'run') api(`/admin/brain/runs/${run.id}`).then(full => {
+    data.runs.set(full.id, {...run, ...full});
+    showRun(data.runs.get(full.id));
+  }).catch(error => { $('error').textContent = error.message; });
+}
+function facts(title, pairs) {
+  const box = $('detail');
+  box.replaceChildren();
+  const h = document.createElement('h3'); h.textContent = title; box.append(h);
+  const dl = document.createElement('dl');
+  for (const [k, v] of pairs) {
+    if (v === undefined) continue;
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v ?? '—';
+    dl.append(dt, dd);
+  }
+  box.append(dl);
+  return box;
+}
+function showRun(run) {
+  const box = facts(`${words(run.agent)} · ${run.short}`, [['Kind', run.kind], ['Status', words(run.status)],
+    ['Waiting for', run.waiting_for || 'nothing'], ['Started', when(run.started_at)], ['Updated', when(run.updated_at)],
+    ['Duration', ms(run.ms)], ['Steps', String(run.steps.length)], ['Model calls', String(run.model_calls)],
+    ['Tokens', String(run.tokens)], ['Error', run.error || 'none']]);
+  if (run.approvals?.length) {
+    const p = document.createElement('p'); p.className = 'muted';
+    p.textContent = 'Approvals: ' + run.approvals.map(a => `${words(a.action)} ${a.status}`).join(', ');
+    box.append(p);
+  }
+}
+function showStep(run, s) {
+  facts(`${words(s.tool)}`, [['Run', `${words(run.agent)} ${run.short}`], ['Step', String(s.n)], ['Status', s.status],
+    ['Tool', s.tool], ['Started', when(s.at)], ['Duration', ms(s.ms)], ['Tries', String(s.tries)], ['Summary', s.summary],
+    ['Error', s.status === 'failed' ? (run.error || 'step_failed') : 'none']]);
+}
+function showEvent(e) {
+  facts(`${words(e.type || e.kind)}`, [['Reference', e.short], ['Kind', e.kind], ['Status', words(e.status)], ['At', when(e.at)]]);
+}
+function showRole(block) {
+  const items = block.items.map(x => x.item);
+  facts(block.role.title, [['Shown', String(items.length)], ['Waiting', String(items.filter(i => /wait|paused|pending/.test(i.status)).length)],
+    ['Failed', String(items.filter(i => i.status === 'failed').length)]]);
+}
+function showSummary() {
+  const s = data.stats;
+  facts('CareerBridge brain', [['Runs today', String(s.runs_today ?? 0)], ['Model calls today', String(s.model_calls_today ?? 0)],
+    ['Analyses today', String(s.analyses_today ?? 0)], ['Applications today', String(s.applications_today ?? 0)],
+    ['Last tick', when(s.last_tick)], ['Last patrol', when(s.last_patrol)]]);
+}
+function drawSide() {
+  const s = data.stats;
+  $('stats').replaceChildren(...[['Runs today', s.runs_today], ['Waiting', s.waiting], ['Failed today', s.failed_today],
+    ['Needs review', data.needs_review.length]].map(([label, value]) => {
+    const tile = document.createElement('div'); tile.className = 'tile';
+    const b = document.createElement('b'); b.textContent = value ?? 0;
+    tile.append(b, label);
+    return tile;
+  }));
+  const review = $('review');
+  review.replaceChildren();
+  const h = document.createElement('h3'); h.textContent = 'Needs your review'; review.append(h);
+  if (!data.needs_review.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nothing waiting.'; review.append(p); }
+  for (const item of data.needs_review.slice(0, 30)) {
+    const button = document.createElement('button');
+    button.textContent = `${words(item.agent)} ${item.short} · ${words(item.reason)}`;
+    button.addEventListener('click', () => {
+      const run = data.runs.get(item.id);
+      run ? toggle(run) : facts(words(item.agent), [['Reference', item.short], ['Reason', words(item.reason)], ['At', when(item.at)]]);
+    });
+    review.append(button);
+  }
+}
+signOut();
+if (location.hash) fromGoogle();
+</script>
+</html>

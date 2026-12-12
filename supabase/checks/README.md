@@ -64,3 +64,11 @@ Request drafts in this round are entered by a recruiter. These functions do not 
 ### Outside listings
 
 `external_jobs_check.sql` checks that a listing seen again keeps one row and its first sighting, listings not seen for 14 days are removed, the row cap drops the oldest first, active seekers can read but not write, recruiters see nothing and browsers cannot save listings. Its fixtures roll back.
+
+### Rejection reasons
+
+`missing_certificate_check.sql` checks that "missing certificate" is a fixed rejection reason next to the five earlier ones, that only the owning recruiter can use it, that the history keeps one rejection, that the admin trends hide a count of one and that browsers cannot call the function. Its fixtures roll back. Run it after applying `20261212100000_missing_certificate_reason.sql`.
+
+### Super admin and admin accounts
+
+`super_admin_check.sql` checks the admin-account lifecycle: the first active admin is promoted by the migration, a super admin creates an invited admin, the temporary password state expires and locks, reset and unlock issue a fresh first login, plain admins cannot change roles or touch admin accounts, the last super admin cannot request deletion, and sensitive list/read functions stay backend-only. Its fixtures roll back.

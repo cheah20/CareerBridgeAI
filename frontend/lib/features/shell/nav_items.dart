@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../admin/brain_access.dart';
 import '../auth/session.dart';
 
 /// One destination in a role's navigation.
@@ -12,6 +13,7 @@ class NavItem {
     required this.group,
     this.description = '',
     this.phase = '',
+    this.superOnly = false,
   });
 
   final String path;
@@ -24,13 +26,17 @@ class NavItem {
   /// Shown on the placeholder page until the feature is built.
   final String description;
   final String phase;
+
+  /// Hidden from a regular admin.
+  final bool superOnly;
 }
 
 /// Items shown in the sidebar: the Testing and Developer groups exist in debug builds only.
-List<NavItem> navItemsFor(UserRole role) {
+List<NavItem> navItemsFor(UserRole role, {bool superAdmin = false}) {
   final items = <NavItem>[
     for (final item in navItemsByRole[role]!)
-      if (kDebugMode || (item.group != 'Testing' && item.group != 'Developer'))
+      if ((kDebugMode || (item.group != 'Testing' && item.group != 'Developer')) &&
+          (!item.superOnly || superAdmin))
         item,
   ];
   final groups = switch (role) {
@@ -215,6 +221,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       label: 'Standing rules',
       icon: Icons.fact_check_outlined,
       group: 'AI',
+      superOnly: true,
     ),
     NavItem(
       path: '/admin/reviews',
@@ -226,6 +233,14 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       path: '/admin/trace',
       label: 'Agent trace',
       icon: Icons.fact_check_outlined,
+      group: 'AI',
+      superOnly: true,
+    ),
+    NavItem(
+      path: brainPath,
+      label: 'System brain',
+      superOnly: true,
+      icon: Icons.hub_outlined,
       group: 'AI',
     ),
     NavItem(
@@ -241,6 +256,13 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       group: 'Admin',
       description: 'Manage user accounts, roles and permissions.',
       phase: 'Phase 5',
+    ),
+    NavItem(
+      path: '/admin/admin-accounts',
+      label: 'Admin accounts',
+      icon: Icons.admin_panel_settings_outlined,
+      group: 'Admin',
+      superOnly: true,
     ),
     NavItem(
       path: '/admin/companies',
@@ -273,6 +295,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       group: 'AI',
       description: 'Datasets, training, evaluation metrics, model versions, deployment and rollback.',
       phase: 'Phase 5',
+      superOnly: true,
     ),
     NavItem(
       path: '/admin/monitoring',
@@ -280,6 +303,16 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       icon: Icons.monitor_heart_outlined,
       group: 'System',
       description: 'System alerts and request counts.',
+      phase: 'Phase 6',
+      superOnly: true,
+    ),
+    NavItem(
+      path: '/admin/system-check',
+      superOnly: true,
+      label: 'API & AI check',
+      icon: Icons.health_and_safety_outlined,
+      group: 'System',
+      description: 'Run read-only checks of the backend, database, model and AI services.',
       phase: 'Phase 6',
     ),
     NavItem(

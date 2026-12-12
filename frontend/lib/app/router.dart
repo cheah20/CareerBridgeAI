@@ -8,14 +8,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/page_parts.dart';
+import '../features/admin/admin_accounts_page.dart';
 import '../features/admin/admin_overview_page.dart';
+import '../features/admin/system_check_page.dart';
+import '../features/admin/brain_page.dart';
 import '../features/jobs/recruiter_workspace.dart';
 import '../features/jobs/job_browse_page.dart';
 import '../features/jobs/job_detail_page.dart';
+import '../features/jobs/outside_jobs.dart';
 import '../features/jobs/fiqz_parts.dart';
 import '../features/jobs/talent_pool_page.dart';
 import '../features/jobs/applications_page.dart';
 import '../features/admin/admin_users_page.dart';
+import '../features/auth/first_login_page.dart';
 import '../features/auth/loading_page.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/reset_page.dart';
@@ -41,10 +46,30 @@ import '../features/shell/nav_items.dart';
 
 const _publicPaths = {'/', '/jobs', '/login', '/signup', '/forgot-password'};
 const _authPaths = {'/login', '/signup', '/loading'};
+const _superOnlyPaths = {
+  '/admin/models',
+  '/admin/trace',
+  '/admin/agent-traces',
+  '/admin/standing-rules',
+  '/admin/monitoring',
+  '/admin/audit',
+  '/admin/admin-accounts',
+  '/admin/deletion-requests',
+  '/admin/settings',
+  '/admin/brain',
+  '/admin/system-check',
+};
 
 /// Decides where a request may go.
 String? redirectFor(Session session, Uri uri) {
   final path = uri.path;
+  // An invited admin cannot open anything else until the first login is done.
+  if (session.needsAdminSetup) {
+    return path == '/admin/first-login' ? null : '/admin/first-login';
+  }
+  if (session.isLoggedIn && path == '/admin/first-login') {
+    return session.role!.homePath;
+  }
   // A reset logs the user in; they must stay to set the password.
   if (path == '/reset-password' || path == '/forgot-password') return null;
   final public =
@@ -80,6 +105,10 @@ String? redirectFor(Session session, Uri uri) {
 
   bool inArea(String p) =>
       p == role.homePath || p.startsWith('${role.homePath}/');
+  if (!session.isSuperAdmin &&
+      _superOnlyPaths.any((p) => path == p || path.startsWith('$p/'))) {
+    return role.homePath;
+  }
   if (_authPaths.contains(path)) {
     final target = from == null ? null : Uri.parse(from).path;
     return target != null && inArea(target) ? from : role.homePath;
@@ -140,6 +169,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/loading',
         pageBuilder: (context, state) => _fade(state, const LoadingPage()),
       ),
+      GoRoute(
+        path: '/admin/first-login',
+        pageBuilder: (context, state) =>
+            _fade(state, const FirstLoginPage()),
+      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),
         routes: [
@@ -155,6 +189,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (context, state) =>
                     _fade(state, _pageFor(entry.key, item, state)),
               ),
+          GoRoute(
+            path: '/seeker/jobs/jooble/:id',
+            pageBuilder: (context, state) => _fade(
+              state,
+              FiqzFrame(
+                child: OutsideJobPage(
+                  key: ValueKey(state.pathParameters['id']),
+                  jobId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+          ),
           GoRoute(
             path: '/seeker/jobs/:id',
             pageBuilder: (context, state) => _fade(
@@ -264,6 +310,10 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
       page: 'users',
       preview: AdminUsersPage(),
     ),
+    '/admin/admin-accounts' => const AdminWorkspace(
+      page: 'admin-accounts',
+      preview: AdminAccountsPage(),
+    ),
     '/admin/companies' => AdminWorkspace(
       page: 'companies',
       recordId: state.uri.queryParameters['record'],
@@ -280,6 +330,8 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/admin/reviews' => const AdminWorkspace(page: 'reviews'),
     '/admin/trace' => const AdminWorkspace(page: 'trace'),
     '/admin/models' => const AdminWorkspace(page: 'models'),
+    '/admin/system-check' => const SystemCheckPage(),
+    '/admin/brain' => const BrainPage(),
     '/seeker/support' => const SeekerSupportPage(),
     '/recruiter/support' ||
     '/admin/support' => const AccountControls(page: 'support'),

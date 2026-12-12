@@ -10,7 +10,7 @@ $$;
 do $$
 declare
   a uuid := gen_random_uuid(); b uuid := gen_random_uuid();
-  r public.resumes; analysis uuid; coach uuid; mission uuid; blocked boolean;
+  r public.resumes; analysis uuid; coach uuid; mission uuid; blocked boolean; stale uuid;
 begin
   insert into auth.users(id, email, raw_user_meta_data) values
     (a, 'delete-a@example.test', '{}'), (b, 'delete-b@example.test', '{}');
@@ -22,46 +22,34 @@ begin
     values (a, r.id, 'analyst', 'entry', 'completed') returning id into analysis;
   insert into public.agent_runs(agent, owner_id, source_analysis_id, source_version)
     values ('career_coach', a, analysis, 1) returning id into coach;
-  begin
-    delete from public.resumes where id = r.id;
-    blocked := false;
-  exception when foreign_key_violation then blocked := true; end;
-  perform pg_temp.record('existing foreign keys block deletion for a coach run', blocked);
-  begin
-    set local role service_role;
-    perform public.delete_seeker_resume(a, r.id);
-    blocked := false;
-  exception when foreign_key_violation then blocked := sqlerrm = 'resume_in_use'; end;
-  reset role;
-  perform pg_temp.record('coach dependency returns a stable reason', blocked);
   insert into public.missions(owner_id, goal, target_role, source_analysis_id, source_version)
     values (a, 'Learn SQL', 'analyst', analysis, 1) returning id into mission;
-  delete from public.agent_runs where id = coach;
-  begin
-    set local role service_role;
-    perform public.delete_seeker_resume(a, r.id);
-    blocked := false;
-  exception when foreign_key_violation then blocked := sqlerrm = 'resume_in_use'; end;
-  reset role;
-  perform pg_temp.record('mission alone protects its source', blocked and
-    exists (select 1 from public.resumes where id = r.id) and
-    exists (select 1 from public.resume_analyses where id = analysis) and
-    exists (select 1 from public.missions where id = mission));
   set local role service_role;
   blocked := not public.delete_seeker_resume(b, r.id);
   reset role;
   perform pg_temp.record('foreign owner cannot delete', blocked);
-  delete from public.missions where id = mission;
   set local role service_role;
   blocked := public.delete_seeker_resume(a, r.id);
   reset role;
-  perform pg_temp.record('unused resume can be deleted', blocked);
+  perform pg_temp.record('a resume used by a coach run and a plan can be deleted', blocked);
+  perform pg_temp.record('the coach run stays and loses only its link', exists (
+    select 1 from public.agent_runs where id = coach and source_analysis_id is null and owner_id = a));
+  perform pg_temp.record('the saved plan stays and loses only its link', exists (
+    select 1 from public.missions where id = mission and source_analysis_id is null and owner_id = a));
   set local role service_role;
   blocked := not public.delete_seeker_resume(a, r.id);
   reset role;
   perform pg_temp.record('repeat delete reports missing', blocked);
   perform pg_temp.record('unused analyses cascade', not exists (
     select 1 from public.resume_analyses where id = analysis));
+  insert into public.resumes(owner_id, file_name, mime_type, file_size_bytes)
+    values (a, 'stale.pdf', 'application/pdf', 100) returning id into stale;
+  update public.resumes set created_at = now() - interval '2 hours' where id = stale;
+  insert into public.resumes(owner_id, file_name, mime_type, file_size_bytes)
+    select a, 'r' || i || '.pdf', 'application/pdf', 100 from generate_series(1, 5) i;
+  perform pg_temp.record('an unfinished upload older than an hour frees its slot',
+    not exists (select 1 from public.resumes where id = stale)
+    and (select count(*) from public.resumes where owner_id = a) = 5);
   perform pg_temp.record('mutation is backend only',
     not has_function_privilege('authenticated', 'public.delete_seeker_resume(uuid,uuid)', 'execute') and
     not has_function_privilege('anon', 'public.delete_seeker_resume(uuid,uuid)', 'execute'));

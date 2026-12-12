@@ -66,7 +66,58 @@ def test_me_returns_role_from_profile(client, profiles):
     response = client.get("/me", headers=auth_header(make_token(user_id)))
 
     assert response.status_code == 200
-    assert response.json() == {"id": str(user_id), "email": "user@example.test", "role": "recruiter"}
+    assert response.json() == {
+        "id": str(user_id), "email": "user@example.test", "role": "recruiter",
+        "is_super_admin": False, "admin_state": "active",
+        "full_name": None, "notification_email": None,
+    }
+
+
+def test_me_reports_the_super_admin_flag_and_pending_state(client, profiles):
+    user_id = uuid.uuid4()
+    profiles[user_id] = {"role": "admin", "account_status": "active", "is_super_admin": True,
+                         "admin_state": "pending", "full_name": "New Admin",
+                         "notification_email": "notice@example.test",
+                         "temp_password_expires_at": "2099-01-01T00:00:00+00:00"}
+
+    response = client.get("/me", headers=auth_header(make_token(user_id)))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["role"] == "admin" and body["is_super_admin"] is True
+    assert body["admin_state"] == "pending" and body["full_name"] == "New Admin"
+    assert body["notification_email"] == "notice@example.test"
+
+
+def test_expired_admin_invitation_is_locked_before_the_request(client, profiles, monkeypatch):
+    user_id = uuid.uuid4()
+    profiles[user_id] = {"role": "admin", "account_status": "active", "is_super_admin": False,
+                         "admin_state": "pending", "temp_password_expires_at": "2020-01-01T00:00:00+00:00"}
+    calls = []
+    monkeypatch.setattr(db, "rpc", lambda name, **args: calls.append((name, args)) or {"locked": True})
+
+    response = client.get("/me", headers=auth_header(make_token(user_id)))
+
+    assert response.status_code == 403
+    assert calls == [("expire_admin_account", {"actor": str(user_id)})]
+
+
+def test_pending_admin_cannot_use_an_admin_route(admin_only_client, profiles):
+    user_id = uuid.uuid4()
+    profiles[user_id] = {"role": "admin", "account_status": "active", "admin_state": "pending"}
+
+    response = admin_only_client.get("/admin-only", headers=auth_header(make_token(user_id)))
+
+    assert response.status_code == 403
+
+
+def test_locked_admin_is_refused_like_any_inactive_account(client, profiles):
+    user_id = uuid.uuid4()
+    profiles[user_id] = {"role": "admin", "account_status": "locked"}
+
+    response = client.get("/me", headers=auth_header(make_token(user_id)))
+
+    assert response.status_code == 403
 
 
 def test_me_without_profile_is_401(client, profiles):

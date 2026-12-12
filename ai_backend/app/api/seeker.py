@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.agents import worker
 from app.api import agents, testing
 from app.core import scope
-from app.core.security import require_role
+from app.core.security import require_role, require_super_admin
 from app.db import seeker_store
 from app.matching.fit import requirements_for
 from app.matching.roles import load_roles
@@ -20,6 +20,11 @@ async def signed_in_seeker(user: Annotated[CurrentUser, Depends(require_role(Use
 
 
 async def signed_in_admin(user: Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]):
+    with scope.use(scope.Scope(str(user.id), user.role)):
+        yield
+
+
+async def signed_in_super_admin(user: Annotated[CurrentUser, Depends(require_super_admin)]):
     with scope.use(scope.Scope(str(user.id), user.role)):
         yield
 
@@ -72,7 +77,7 @@ def delete_resume(resume_id: str) -> dict:
     return {"deleted": True}
 
 
-admin_router = APIRouter(prefix="/admin/agents", tags=["admin"], dependencies=[Depends(signed_in_admin)])
+admin_router = APIRouter(prefix="/admin/agents", tags=["admin"], dependencies=[Depends(signed_in_super_admin)])
 
 
 @admin_router.post("/tick")

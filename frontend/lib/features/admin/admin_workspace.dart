@@ -19,6 +19,7 @@ import '../jobs/job_widgets.dart';
 import '../jobs/resume_viewer.dart';
 import 'helper_oversight_card.dart';
 import 'admin_table_footer.dart';
+import 'admin_accounts_page.dart';
 import 'admin_users_page.dart';
 import 'admin_overview_page.dart';
 import 'ong_palette.dart';
@@ -26,6 +27,7 @@ import 'trends_export.dart'
     if (dart.library.js_interop) 'trends_export_web.dart';
 
 part 'admin_trace.dart';
+part 'admin_accounts.dart';
 part 'admin_users.dart';
 part 'admin_bug_reports.dart';
 part 'admin_standing_rules.dart';
@@ -57,6 +59,13 @@ class AdminWorkspace extends ConsumerStatefulWidget {
 
 class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   static const _recordPageSize = 50;
+  static const _superPages = {
+    'trace',
+    'models',
+    'standing-rules',
+    'monitoring',
+    'admin-accounts',
+  };
 
   final _queueScroll = ScrollController();
   Timer? _userSearchTimer;
@@ -140,6 +149,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   String get _path => switch (widget.page) {
     'overview' || 'monitoring' => '/admin/dashboard',
     'trace' => '/admin/agent-traces',
+    'admin-accounts' => '/admin/admin-accounts',
     _ => '/admin/${widget.page}',
   };
 
@@ -190,8 +200,11 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         mounted &&
         generation == _generation &&
         ref.read(sessionProvider) == session;
-    if (ref.read(sessionProvider).role != UserRole.admin) return;
-    if (ref.read(sessionProvider).isPreview) {
+    final read = ref.read(sessionProvider);
+    if (read.role != UserRole.admin || read.adminState != 'active') return;
+    final superAdmin = read.isSuperAdmin;
+    if (!superAdmin && _superPages.contains(widget.page)) return;
+    if (read.isPreview) {
       setState(
         () => _data = switch (widget.page) {
           'overview' || 'monitoring' => {
@@ -254,12 +267,12 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       for (final entry
           in {
             'reviews': '/admin/dashboard',
-            'patrol': '/admin/patrol',
-            'trace': '/admin/agent-traces?limit=5&offset=0',
-            'rules': '/admin/standing-rules?limit=50&offset=0',
-            'models': '/admin/models',
+            if (superAdmin) 'patrol': '/admin/patrol',
+            if (superAdmin) 'trace': '/admin/agent-traces?limit=5&offset=0',
+            if (superAdmin) 'rules': '/admin/standing-rules?limit=50&offset=0',
+            if (superAdmin) 'models': '/admin/models',
             'usage': '/admin/dashboard',
-            'alerts': '/admin/alerts',
+            if (superAdmin) 'alerts': '/admin/alerts',
           }.entries.where(
             (entry) => widget.page == 'overview'
                 ? !['usage', 'alerts'].contains(entry.key)
@@ -625,6 +638,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   bool get _pagedRecords => const [
     'users',
+    'admin-accounts',
     'trace',
     'standing-rules',
     'deletion-requests',
@@ -702,6 +716,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   Widget _value(dynamic value) {
     if (value is List) {
       if (widget.page == 'users') return _users(value);
+      if (widget.page == 'admin-accounts') return _adminAccounts(value);
       if (widget.page == 'bug-reports') {
         if (value.isEmpty) {
           return const JobEmptyState(
@@ -791,9 +806,13 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
-    if (session.role != UserRole.admin) {
+    if (session.role != UserRole.admin || session.adminState != 'active') {
       return const Text('You do not have access to this page.');
     }
+    if (!session.isSuperAdmin && _superPages.contains(widget.page)) {
+      return const Text('You do not have access to this page.');
+    }
+    final superAdmin = session.isSuperAdmin;
     if (session.isPreview && widget.preview != null) return widget.preview!;
     final refreshed = _sourceTimes.values.fold<DateTime?>(
       _refreshed,
@@ -828,7 +847,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               : Wrap(
                   spacing: 8,
                   children: [
-                    if (widget.page == 'reviews')
+                    if (widget.page == 'reviews' && superAdmin)
                       OutlinedButton(
                         onPressed: () => context.go('/admin/trace'),
                         child: const Text('View agent traces'),
@@ -846,6 +865,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'models' => 'AI models & datasets',
             'overview' => 'Admin dashboard',
             'users' => 'Users and roles',
+            'admin-accounts' => 'Admin accounts',
             'monitoring' => 'Alerts & API usage',
             'standing-rules' => 'Standing rules',
             'bug-reports' => 'Bug reports',
@@ -876,6 +896,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'rejection-trends' =>
               'Counts are aggregated and small groups are hidden.',
             'users' => 'Find an account and review its role and access.',
+            'admin-accounts' =>
+              'Create admin accounts, reset a temporary password or unlock an expired one.',
             _ => 'Review the records for this admin area.',
           },
         ),
@@ -910,8 +932,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             const Text('Not refreshed. Dashboard source unavailable.'),
           AdminOverviewPage(
             dashboard: (_sources['reviews'] ?? _data) as Map?,
-            models: _sources['models'] as Map?,
+            models: superAdmin ? _sources['models'] as Map? : null,
             live: true,
+            showAi: superAdmin,
           ),
           const SizedBox(height: Gaps.card),
           Align(
@@ -923,10 +946,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
           const SizedBox(height: Gaps.card),
         ],
-        if (widget.page == 'overview') _connected(),
+        if (widget.page == 'overview' && superAdmin) _connected(),
         if (widget.page == 'monitoring') _monitoring(),
-        if (widget.page == 'overview' &&
-            !ref.watch(sessionProvider).isPreview) ...[
+        if (widget.page == 'overview' && superAdmin && !session.isPreview) ...[
           const SizedBox(height: Gaps.card),
           const HelperOversightCard(),
         ],
@@ -952,6 +974,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             total: (_data as List).length,
             noun: switch (widget.page) {
               'users' => 'account',
+              'admin-accounts' => 'admin account',
               'trace' => 'preparation run',
               'standing-rules' => 'standing rule',
               _ => 'deletion request',

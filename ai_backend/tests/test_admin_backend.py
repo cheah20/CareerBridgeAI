@@ -169,7 +169,8 @@ def api(monkeypatch, tmp_path):
     gateway = Gateway()
     ids = {role: uid() for role in ("admin", "job_seeker", "recruiter", "other")}
     for role, user_id in ids.items():
-        gateway.users[user_id] = {"role": "job_seeker" if role == "other" else role, "status": "active"}
+        gateway.users[user_id] = {"role": "job_seeker" if role == "other" else role, "status": "active",
+                                  "is_super_admin": role == "admin", "admin_state": "active"}
     current = [None]
 
     async def user():
@@ -178,7 +179,10 @@ def api(monkeypatch, tmp_path):
         row = gateway.users[current[0]]
         if row["status"] != "active":
             raise HTTPException(403, "This account is not active.")
-        return CurrentUser(id=current[0], email=None, role=UserRole(row["role"]), account_status="active", access_token="")
+        return CurrentUser(id=current[0], email=None, role=UserRole(row["role"]),
+                           account_status=row["status"], access_token="",
+                           is_super_admin=row.get("is_super_admin", False),
+                           admin_state=row.get("admin_state", "active"))
 
     def no_network(*args, **kwargs):
         raise AssertionError("external connection")

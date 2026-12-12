@@ -1,45 +1,48 @@
 part of 'admin_workspace.dart';
 
 extension _AdminReviewList on _AdminWorkspaceState {
-  Widget _reviews(Map data) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: Gaps.card,
-    children: [
-      for (final (section, title) in [
-        ('companies', 'Company checks'),
-        ('jobs', 'Job reviews'),
-        ('incidents', 'Patrol notices'),
-      ]) ...[
-        Text(title, style: Theme.of(context).textTheme.sectionHeading),
-        if ((data[section] as List? ?? []).isEmpty)
-          JobEmptyState(
-            title: 'No records awaiting review.',
-            message: section == 'incidents'
-                ? 'Check Alerts & API usage for the latest patrol result.'
-                : 'Refresh to check whether new records are ready for review.',
-          )
-        else if (section == 'incidents')
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 12,
-              children: [
-                for (final row in data[section])
-                  KeyFactsGrid(
-                    facts: {
-                      'Notice': 'Standing rule used',
-                      'Rule version': row['rule_version'] ?? 'Unavailable',
-                      'Recorded': displayDate(row['created_at']),
-                    },
-                  ),
-              ],
-            ),
-          )
-        else
-          _reviewTable(section, (data[section] as List).cast<Map>()),
+  Widget _reviews(Map data) {
+    final superAdmin = ref.read(sessionProvider).isSuperAdmin;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Gaps.card,
+      children: [
+        for (final (section, title) in [
+          ('companies', 'Company checks'),
+          ('jobs', 'Job reviews'),
+          if (superAdmin) ('incidents', 'Patrol notices'),
+        ]) ...[
+          Text(title, style: Theme.of(context).textTheme.sectionHeading),
+          if ((data[section] as List? ?? []).isEmpty)
+            JobEmptyState(
+              title: 'No records awaiting review.',
+              message: section == 'incidents'
+                  ? 'Check Alerts & API usage for the latest patrol result.'
+                  : 'Refresh to check whether new records are ready for review.',
+            )
+          else if (section == 'incidents')
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  for (final row in data[section])
+                    KeyFactsGrid(
+                      facts: {
+                        'Notice': 'Standing rule used',
+                        'Rule version': row['rule_version'] ?? 'Unavailable',
+                        'Recorded': displayDate(row['created_at']),
+                      },
+                    ),
+                ],
+              ),
+            )
+          else
+            _reviewTable(section, (data[section] as List).cast<Map>()),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   Widget _reviewTable(String section, List<Map> records) {
     final companies = section == 'companies';

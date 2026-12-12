@@ -1,4 +1,6 @@
-from datetime import UTC, datetime
+import secrets
+import string
+from datetime import UTC, datetime, timedelta
 from threading import Lock
 from typing import Annotated, Literal
 from uuid import UUID
@@ -8,19 +10,45 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
 from app.agents import admin_patrol, recruit_tools
 from app.api.seeker import signed_in_admin, signed_in_seeker
-from app.core.security import get_current_user, require_role
+from app.core.security import get_current_user, require_pending_admin, require_role, require_super_admin
 from app.db import admin_alerts, admin_store
 from app.db import supabase as db
 from app.ml import registry
+from app.services import system_check as system_checks
 from app.services.rejection import ADVICE
 from app.schemas.jobs import ReviewList
 from app.schemas.user import CurrentUser, UserRole
 
 Admin = Annotated[CurrentUser, Depends(require_role(UserRole.ADMIN))]
+SuperAdmin = Annotated[CurrentUser, Depends(require_super_admin)]
+PendingAdmin = Annotated[CurrentUser, Depends(require_pending_admin)]
 User = Annotated[CurrentUser, Depends(get_current_user)]
 Seeker = Annotated[CurrentUser, Depends(require_role(UserRole.JOB_SEEKER))]
 Recruiter = Annotated[CurrentUser, Depends(require_role(UserRole.RECRUITER))]
 router = APIRouter(tags=["account controls"])
+
+_ADMIN_INVITE_DAYS = 7
+_EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+_REFUSALS = {
+    "admin_required": (403, "Only a super admin can do this."),
+    "self_change_refused": (403, "You cannot change your own account here."),
+    "self_reset_refused": (403, "Change your own password from Settings."),
+    "onboarding_expired": (403, "This invitation expired. Ask a super admin to reset it."),
+    "actor_refused": (403, "This account cannot do that."),
+    "last_super_admin": (409, "The last super admin cannot be removed or demoted."),
+    "admin_reset_required": (409, "Reset this admin's temporary password before enabling the account."),
+    "already_admin": (409, "This account is already an admin."),
+    "not_locked": (409, "This admin account is not locked."),
+    "already_onboarded": (409, "This admin account is already set up."),
+    "invalid_admin": (422, "Check the name and notification email."),
+    "invalid_user_change": (422, "Choose a valid account change."),
+    "user_missing": (404, "Account not found."),
+}
+
+
+def _refused(exc: db.Refused):
+    code, message = _REFUSALS.get(exc.code, (400, "This could not be saved. Please check and try again."))
+    raise HTTPException(code, message)
 
 
 class Input(BaseModel):
@@ -76,8 +104,28 @@ class ModelChange(Input):
     reason: str = Field(default="", max_length=3000)
 
 
+class NewAdmin(Input):
+    email: str = Field(min_length=3, max_length=254, pattern=_EMAIL_PATTERN)
+    full_name: str = Field(min_length=1, max_length=160)
+
+
+class AdminOnboarding(Input):
+    full_name: str = Field(min_length=1, max_length=160)
+    notification_email: str = Field(min_length=3, max_length=254, pattern=_EMAIL_PATTERN)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
 _model_change_lock = Lock()
 Version = Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
+
+
+class SystemCheck(BaseModel):
+    key: str
+    label: str
+    tag: Literal["API", "AI"]
+    status: Literal["pass", "fail"]
+    detail: str | None = None
+    error: str | None = None
 
 
 class AdminUser(BaseModel):
@@ -87,6 +135,24 @@ class AdminUser(BaseModel):
     account_status: str
     deletion_requested_at: datetime | None = None
     created_at: datetime | None = None
+    is_super_admin: bool = False
+    admin_state: str = "active"
+
+
+def _temp_password() -> str:
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(14)) + "aA1"
+
+
+def _temp_expiry() -> datetime:
+    return datetime.now(UTC) + timedelta(days=_ADMIN_INVITE_DAYS)
+
+
+def _discard_auth_user(target: str) -> None:
+    try:
+        db.delete_auth_user(target)
+    except (db.Refused, db.StoreUnavailable):
+        pass
 
 
 class DeletionRequest(BaseModel):
@@ -104,12 +170,12 @@ def dashboard(user: Admin):
 
 
 @router.get("/admin/alerts")
-def alerts(user: Admin):
+def alerts(user: SuperAdmin):
     return admin_alerts.list_alerts()
 
 
 @router.post("/admin/alerts/{alert}")
-def change_alert(alert: UUID, body: AlertChange, user: Admin):
+def change_alert(alert: UUID, body: AlertChange, user: SuperAdmin):
     if body.status == "resolved" and (body.category is None or len(body.note.strip()) < 10 or not body.confirmed):
         raise HTTPException(422, "Choose a resolution category, enter at least 10 characters and confirm.")
     row = next((row for row in admin_alerts.list_alerts() if row["id"] == str(alert)), None)
@@ -141,7 +207,93 @@ def users(
 
 @router.post("/admin/users/{target}/change")
 def change_user(target: UUID, body: UserChange, user: Admin):
-    return db.rpc("admin_change_user", actor=str(user.id), target=str(target), action=body.action, new_role=body.role)
+    if target == user.id:
+        raise HTTPException(403, "You cannot change your own account here.")
+    # admins suspend seekers and recruiters; only a super admin changes roles
+    if body.action == "role" and not user.is_super_admin:
+        raise HTTPException(403, "Only a super admin can change roles.")
+    try:
+        return db.rpc("admin_change_user", actor=str(user.id), target=str(target),
+                      action=body.action, new_role=body.role)
+    except db.Refused as exc:
+        _refused(exc)
+
+
+@router.get("/admin/admin-accounts")
+def admin_accounts(user: SuperAdmin, limit: int = Query(50, ge=1, le=100),
+                   offset: int = Query(0, ge=0, le=10000)):
+    return db.rpc("list_admin_accounts", actor=str(user.id), page_size=limit, page_offset=offset)
+
+
+@router.post("/admin/admin-accounts")
+def create_admin(body: NewAdmin, user: SuperAdmin):
+    email = body.email.strip().lower()
+    full_name = body.full_name.strip()
+    password = _temp_password()
+    expires = _temp_expiry()
+    try:
+        created = db.create_admin_user(email=email, password=password, full_name=full_name)
+    except db.Refused:
+        raise HTTPException(409, "An account with this email already exists.") from None
+    target = str(created.get("id") or "")
+    if not target:
+        raise HTTPException(503, "The account service did not return a user.")
+    try:
+        row = db.rpc("provision_admin", actor=str(user.id), target=target, full_name=full_name,
+                     notification_email=email, expires_at=expires.isoformat())
+    except db.Refused as exc:
+        _discard_auth_user(target)
+        _refused(exc)
+    except db.StoreUnavailable:
+        _discard_auth_user(target)
+        raise
+    return {**row, "email": email, "temporary_password": password, "expires_at": expires.isoformat()}
+
+
+def _reset_admin(target: UUID, action: str, user: CurrentUser):
+    if target == user.id:
+        raise HTTPException(400, "Change your own password from Settings.")
+    row = db.one("profiles", id=db.eq(str(target)), select="role,admin_state,account_status")
+    if row is None or row.get("role") != "admin":
+        raise HTTPException(404, "Admin account not found.")
+    if action == "unlock" and row.get("admin_state") != "locked":
+        raise HTTPException(409, "This admin account is not locked.")
+    password = _temp_password()
+    expires = _temp_expiry()
+    try:
+        result = db.rpc("reset_admin_account", actor=str(user.id), target=str(target),
+                        action=action, expires_at=expires.isoformat())
+    except db.Refused as exc:
+        _refused(exc)
+    db.set_auth_password(str(target), password)
+    return {**result, "temporary_password": password, "expires_at": expires.isoformat()}
+
+
+@router.post("/admin/admin-accounts/{target}/reset")
+def reset_admin(target: UUID, user: SuperAdmin):
+    return _reset_admin(target, "reset", user)
+
+
+@router.post("/admin/admin-accounts/{target}/unlock")
+def unlock_admin(target: UUID, user: SuperAdmin):
+    return _reset_admin(target, "unlock", user)
+
+
+@router.post("/admin/onboarding")
+def admin_onboarding(body: AdminOnboarding, user: PendingAdmin):
+    if len(body.new_password.encode("utf-8")) > 72:
+        raise HTTPException(422, "Use at most 72 bytes for the password.")
+    # Password first: a lost response must not leave the shared temporary password active.
+    db.set_auth_password(str(user.id), body.new_password)
+    try:
+        result = db.rpc("complete_admin_onboarding", actor=str(user.id),
+                        full_name=body.full_name.strip(),
+                        notification_email=body.notification_email.strip().lower())
+    except db.Refused as exc:
+        _refused(exc)
+    if result.get("locked"):
+        raise HTTPException(403, "This invitation expired. Ask a super admin to reset it.")
+    return result
 
 
 @router.post("/bug-reports")
@@ -173,12 +325,12 @@ def triage(report: UUID, body: Triage, user: Admin):
 
 
 @router.get("/admin/standing-rules")
-def rules(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+def rules(user: SuperAdmin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "rules", limit, offset)
 
 
 @router.put("/admin/standing-rules/{rule}")
-def edit_rule(rule: UUID, body: RuleEdit, user: Admin):
+def edit_rule(rule: UUID, body: RuleEdit, user: SuperAdmin):
     return db.rpc("edit_admin_rule", actor=str(user.id), rule=str(rule), expected_version=body.expected_version,
                   duty=body.duty, enabled=body.enabled, actions=body.actions,
                   expiry=body.expires_at.isoformat() if body.expires_at else None)
@@ -190,12 +342,12 @@ def reviews(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Que
 
 
 @router.get("/admin/audit")
-def audit(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+def audit(user: SuperAdmin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "audit", limit, offset)
 
 
 @router.get("/admin/deletion-requests", response_model=list[DeletionRequest])
-def deletions(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+def deletions(user: SuperAdmin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return admin_store.read(user.id, "deletions", limit, offset)
 
 
@@ -209,7 +361,10 @@ def deletion_status(user: User):
 
 @router.post("/account/deletion-request")
 def request_deletion(user: User):
-    return db.rpc("request_account_deletion", actor=str(user.id), cancel=False)
+    try:
+        return db.rpc("request_account_deletion", actor=str(user.id), cancel=False)
+    except db.Refused as exc:
+        _refused(exc)
 
 
 @router.delete("/account/deletion-request")
@@ -266,18 +421,23 @@ def set_emails(body: EmailSettings, user: Seeker):
 
 
 @router.get("/admin/models")
-def models(user: Admin):
+def models(user: SuperAdmin):
     admin_store.read(user.id, "rules", 1)
     return registry.summary()
 
 
+@router.get("/admin/system-check", response_model=list[SystemCheck])
+def system_check(user: SuperAdmin):
+    return system_checks.run()
+
+
 @router.post("/admin/models/{version}/deploy")
-def deploy_model(version: Version, user: Admin, body: ModelChange | None = None):
+def deploy_model(version: Version, user: SuperAdmin, body: ModelChange | None = None):
     return _change_model("deploy", version, user, body)
 
 
 @router.post("/admin/models/rollback")
-def rollback_model(user: Admin, body: ModelChange | None = None):
+def rollback_model(user: SuperAdmin, body: ModelChange | None = None):
     return _change_model("rollback", None, user, body)
 
 
@@ -307,13 +467,13 @@ def _apply_model_change(action, version, user, body):
 
 
 @router.get("/admin/patrol")
-def patrol_status(user: Admin):
+def patrol_status(user: SuperAdmin):
     admin_store.read(user.id, "rules", 1)
     return admin_patrol.status()
 
 
 @router.post("/admin/patrol/run")
-def patrol_run(user: Admin):
+def patrol_run(user: SuperAdmin):
     admin_store.read(user.id, "rules", 1)
     return admin_patrol.run()
 
@@ -334,12 +494,12 @@ def recruiter_mark_read(notification: UUID, user: Recruiter):
 
 
 @router.get("/admin/agent-traces")
-def agent_traces(user: Admin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+def agent_traces(user: SuperAdmin, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
     return db.rpc("read_admin_agent_traces", actor=str(user.id), selected=None, page_size=limit, page_offset=offset)
 
 
 @router.get("/admin/agent-traces/{run}")
-def agent_trace(run: UUID, user: Admin):
+def agent_trace(run: UUID, user: SuperAdmin):
     return db.rpc("read_admin_agent_traces", actor=str(user.id), selected=str(run), page_size=50, page_offset=0)
 
 
@@ -451,6 +611,6 @@ def undo_helper_preference(edit: UUID, user: Seeker):
 
 
 @router.get("/admin/helper-oversight")
-def helper_oversight(user: Admin):
+def helper_oversight(user: SuperAdmin):
     result = db.rpc("helper_oversight", actor=str(user.id))
     return {**result, "usage": admin_store.usage_this_month()}

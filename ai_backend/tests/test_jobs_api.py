@@ -580,7 +580,8 @@ def test_job_company_review_and_public_contracts(journey):
     assert call("GET", f"/jobs/{job}", "other").status_code == 404
     draft = call("POST", "/recruiter/jobs", params=params, json=JOB).json()["id"]
     assert call("DELETE", f"/recruiter/jobs/{draft}", params=params).json() == {"deleted": True}
-    assert call("GET", "/seeker/jobs/recommended", "job_seeker").json()[0]["coverage"] == 1
+    mine = call("GET", "/seeker/jobs/recommended", "job_seeker").json()[0]
+    assert mine["coverage"] == 1 and mine["source"] == "careerbridge"
     for path in ("/jobs?limit=101", "/jobs?offset=-1", "/jobs?work_mode=anything", "/jobs?search=x,or(status.eq.draft)"):
         assert call("GET", path, "other").status_code == 422
 
@@ -724,7 +725,7 @@ def test_completed_resume_without_analysis_has_honest_skill_evidence(journey):
     database.tables["resume_analyses"].clear()
     response = call("GET", f"/recruiter/applications/{a}", params={"company_id": c})
     assert response.status_code == 200, response.text
-    assert response.json()["skills"] == [{"skill": "SQL", "evidence_level": "missing", "proof": None}]
+    assert response.json()["skills"] == [{"skill": "SQL", "evidence_level": "missing", "proof": None, "source": None}]
     database.tables["resumes"][0]["parsed_markdown"] = "## Skills\nSQL"
     response = call("GET", f"/recruiter/applications/{a}", params={"company_id": c})
     assert response.json()["skills"][0]["evidence_level"] == "self_reported"
@@ -753,6 +754,9 @@ def test_unavailable_model_never_claims_assisted_preparation(journey, monkeypatc
     assert result["status"] == "done"
     assert result["marker"] == "Prepared automatically"
     assert result["report"]["skills"][0]["evidence_level"] == "self_reported"
+    # one listed-only skill counts half; the source is the resume section it came from
+    assert result["report"]["match"] == 50
+    assert result["report"]["skills"][0]["source"] == "Resume"
     run = database.require("agent_runs", id=result["id"])
     assert run["receipt"]["model_used"] is False
     assert run["reply"] == "The evidence report is ready for recruiter review."
@@ -1201,3 +1205,69 @@ def test_talent_pool_matches_skill_spellings_and_keeps_requested_names(journey, 
     data = response.json()
     assert [row["value"] for row in data["per_requirement"]] == ["PowerBI", "Power BI", "sql"]
     assert [row["value"] for row in data["breakdown"]] == ["PowerBI", "Power BI", "sql"]
+
+
+def test_applicant_match_scores_without_touching_arrival_order(journey):
+    database, call, actors, c, job, a, _, _, _ = journey
+    path = f"/recruiter/jobs/{job}/applicant-match"
+    second = database.add("applications", job_id=job, seeker_id=str(actors["other"]), resume_id=None, status="shortlisted",
+                          applied_at="2026-11-02T00:00:00Z")
+    rows = call("GET", path, params={"company_id": c}).json()
+    assert [r["id"] for r in rows] == [a, second["id"]]
+    # a skill that is only listed counts half
+    assert (rows[0]["match"], rows[0]["education"], rows[0]["years_experience"]) == (50, None, None)
+    assert rows[0]["profile_skills"] == ["SQL"] and rows[0]["skills"][0]["evidence_level"] == "self_reported"
+    assert rows[1]["match"] is None and rows[1]["skills"] == []
+    profile = {"skills": ["SQL"], "education": [{"level": "Bachelor", "field": "Statistics"}],
+               "experience": [{"title": "Analyst", "organisation": "Synthetic Co", "start": "2022-01", "end": "2023-12",
+                               "type": "full_time", "highlights": ["Wrote SQL reports"]}]}
+    database.tables["resume_analyses"][0]["result"]["profile"] = profile
+    first = call("GET", path, params={"company_id": c}).json()[0]
+    assert (first["match"], first["education"], first["years_experience"]) == (100, "bachelor", 2.0)
+    assert first["skills"][0]["source"] == "Synthetic Co"
+    only = call("GET", path, params={"company_id": c, "status": "shortlisted"}).json()
+    assert [r["id"] for r in only] == [second["id"]]
+    assert call("GET", path, params={"company_id": c, "limit": 101}).status_code == 422
+
+
+def test_applicant_match_is_scoped_to_the_recruiters_company(journey):
+    database, call, _, c, job, _, _, _, _ = journey
+    path = f"/recruiter/jobs/{job}/applicant-match"
+    assert call("GET", path, "foreign", params={"company_id": c}).status_code == 404
+    assert call("GET", path, "job_seeker", params={"company_id": c}).status_code == 403
+    foreign_job = database.add("jobs", company_id=uid())
+    assert call("GET", f"/recruiter/jobs/{foreign_job['id']}/applicant-match", params={"company_id": c}).status_code == 404
+
+
+def test_resume_text_serves_extracted_text_for_every_file_type(journey):
+    database, call, _, c, _, a, _, _, _ = journey
+    path = f"/recruiter/applications/{a}/resume/text"
+    resume = database.tables["resumes"][0]
+    resume.update(parsed_markdown="## Skills\nSQL", mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    body = call("GET", path, params={"company_id": c}).json()
+    assert body == {"text": "## Skills\nSQL", "mime_type": resume["mime_type"], "file_removed": False}
+    resume["parsed_data"] = {"file_removed": True}
+    again = call("GET", path, params={"company_id": c}).json()
+    assert again["file_removed"] is True and again["text"] == "## Skills\nSQL"
+    assert not any("/storage/" in p for _, p, _ in database.calls)
+
+
+def test_resume_text_after_the_resume_was_deleted_and_for_other_companies(journey):
+    database, call, _, c, _, a, _, _, _ = journey
+    path = f"/recruiter/applications/{a}/resume/text"
+    assert call("GET", path, "foreign", params={"company_id": c}).status_code == 404
+    assert call("GET", path, "job_seeker", params={"company_id": c}).status_code == 403
+    database.tables["applications"][0]["resume_id"] = None
+    assert call("GET", path, params={"company_id": c}).json() == {"text": "", "mime_type": None, "file_removed": True}
+
+
+def test_missing_certificate_is_a_fixed_rejection_reason(journey):
+    from app.services.rejection import ADVICE, RejectionReason
+
+    _, call, _, c, _, a, _, _, _ = journey
+    assert set(ADVICE) == {reason.value for reason in RejectionReason}
+    body = {"status": "rejected", "rejection_reason": "missing_certificate"}
+    assert call("PUT", f"/recruiter/applications/{a}/status", params={"company_id": c}, json=body).status_code == 200
+    seen = call("GET", f"/seeker/applications/{a}", "job_seeker").json()
+    assert seen["rejection_reason"] == "missing_certificate"
+    assert seen["rejection_advice"] == ADVICE["missing_certificate"]

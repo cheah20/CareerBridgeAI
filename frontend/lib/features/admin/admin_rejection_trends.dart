@@ -6,6 +6,7 @@ const _reasons = {
   'availability': 'Availability',
   'role_closed': 'Role closed',
   'other_candidate': 'Other candidate',
+  'missing_certificate': 'Missing certificate',
 };
 
 void _exportTrends(List<Map> records) {

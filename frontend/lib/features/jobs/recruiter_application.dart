@@ -15,6 +15,7 @@ extension _RecruiterApplication on _RecruiterState {
               "availability",
               "role_closed",
               "other_candidate",
+              "missing_certificate",
             ])
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, reason),
@@ -115,6 +116,9 @@ extension _RecruiterApplication on _RecruiterState {
       'Schedule interview',
       fields,
       requiredFields: {'interview_at'},
+      labels: {
+        'interview_note': 'Notes for candidate (optional, included in the email)',
+      },
       choices: {
         'interview_mode': ['on_site', 'phone', 'video'],
       },
@@ -139,44 +143,101 @@ extension _RecruiterApplication on _RecruiterState {
     if (mounted && detail != null) await emailCandidate();
   }
 
-  Future<void> resume() async {
-    http.Response? downloaded;
-    await act(() async {
+  Future<void> downloadResume() async {
+    final file = resumeFile;
+    if (file == null) return;
+    final mime = file.headers['content-type']?.split(';').first;
+    await FilePicker.saveFile(
+      fileName:
+          const {
+            'application/pdf': 'resume.pdf',
+            'image/png': 'resume.png',
+            'image/jpeg': 'resume.jpg',
+            'image/webp': 'resume.webp',
+            'text/plain': 'resume.txt',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+                'resume.docx',
+          }[mime] ??
+          'resume',
+      bytes: file.bodyBytes,
+    );
+  }
+
+  // text first, so a removed or unreadable file still leaves the extracted text
+  Future<(Map?, http.Response?, String?)> fetchResume() async {
+    final Map info;
+    try {
+      info = await call('/applications/${widget.id}/resume/text') as Map;
+    } catch (err) {
+      return (null, null, errorText(err));
+    }
+    if (info['file_removed'] == true) return (info, null, null);
+    try {
       final path = Uri(
         path: '/recruiter/applications/${widget.id}/resume',
         queryParameters: {'company_id': companyId!},
       );
-      downloaded = await api.api.send(path.toString(), absolute: true);
-    });
-    final response = downloaded;
-    if (!mounted || response == null) return;
+      return (info, await api.api.send(path.toString(), absolute: true), null);
+    } catch (err) {
+      return (info, null, errorText(err));
+    }
+  }
+
+  Widget resumePanel() {
+    final info = resumeInfo;
+    final file = resumeFile;
     final mime =
-        response.headers['content-type']?.split(';').first ??
-        'application/octet-stream';
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Submitted resume'),
-        content: SizedBox(
-          width: 850,
-          height: 600,
-          child: ['application/pdf', 'text/plain'].contains(mime)
-              ? ResumeViewer(bytes: response.bodyBytes, mime: mime)
-              : const Text('Download this document to view its format.'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
+        file?.headers['content-type']?.split(';').first ??
+        '${info?['mime_type'] ?? ''}';
+    final text = '${info?['text'] ?? ''}'.trim();
+    final Widget body;
+    if (info == null) {
+      body = Text(resumeError ?? 'The resume could not be loaded.');
+    } else if (file != null && ['application/pdf', 'text/plain'].contains(mime)) {
+      body = SizedBox(
+        height: 640,
+        child: ResumeViewer(bytes: file.bodyBytes, mime: mime),
+      );
+    } else if (file != null && mime.startsWith('image/')) {
+      body = SizedBox(
+        height: 640,
+        child: InteractiveViewer(
+          child: Image.memory(
+            file.bodyBytes,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const Text(
+              'This image could not be shown. Download the original file.',
+            ),
           ),
-          TextButton(
-            onPressed: () async {
-              await FilePicker.saveFile(
-                fileName: mime == 'application/pdf' ? 'resume.pdf' : 'resume',
-                bytes: response.bodyBytes,
-              );
-            },
-            child: const Text('Download original file'),
+        ),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            info['file_removed'] == true
+                ? 'The original file was removed after analysis. This is the text we extracted from it.'
+                : resumeError != null
+                ? 'The original file could not be loaded. This is the text we extracted from it.'
+                : 'This file type cannot be shown here. This is the text we extracted from it.',
+          ),
+          const SizedBox(height: 12),
+          SelectableText(text.isEmpty ? 'No text could be read from this resume.' : text),
+        ],
+      );
+    }
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CardHeader(title: 'Submitted resume'),
+          if (info != null && resumeError != null) Text(resumeError!),
+          body,
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: button('Download original file', downloadResume, enabled: file != null),
           ),
         ],
       ),
@@ -293,7 +354,6 @@ extension _RecruiterApplication on _RecruiterState {
         Wrap(
           spacing: 10,
           children: [
-            button('View resume', resume),
             button('Reject…', () => changeStatus('rejected'), enabled: !ended),
           ],
         ),
@@ -310,37 +370,51 @@ extension _RecruiterApplication on _RecruiterState {
         ),
         const SizedBox(height: 24),
         TwoPane(
+          mainFlex: 5,
+          sideFlex: 4,
+          main: resumePanel(),
+          side: GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const CardHeader(title: 'Skill evidence'),
+                ReviewDataTable(
+                  headings: const [
+                    'Required skill',
+                    'Evidence',
+                    'Where it was found',
+                  ],
+                  total: (detail!['skills'] as List).length,
+                  rows: [
+                    for (final skill in detail!['skills'] as List)
+                      [
+                        Text('${skill['skill']}'),
+                        StatusChip(
+                          label: fieldLabel('${skill['evidence_level']}'),
+                        ),
+                        SizedBox(
+                          width: 200,
+                          child: Text(
+                            evidenceSource(skill) == null
+                                ? 'Not in the resume or profile'
+                                : '${evidenceSource(skill)}: ${skill['proof']}',
+                          ),
+                        ),
+                      ],
+                  ],
+                ),
+                const Text(
+                  'Prepared automatically from the submitted evidence. It never ranks or hides applicants.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: Gaps.card),
+        TwoPane(
           main: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const CardHeader(title: 'Skill evidence'),
-              ReviewDataTable(
-                headings: const [
-                  'Required skill',
-                  'Evidence',
-                  'Where it was found',
-                ],
-                total: (detail!['skills'] as List).length,
-                rows: [
-                  for (final skill in detail!['skills'] as List)
-                    [
-                      Text('${skill['skill']}'),
-                      StatusChip(
-                        label: fieldLabel('${skill['evidence_level']}'),
-                      ),
-                      SizedBox(
-                        width: 200,
-                        child: Text(
-                          '${skill['proof'] ?? 'Not in the resume or profile'}',
-                        ),
-                      ),
-                    ],
-                ],
-              ),
-              const Text(
-                'Prepared automatically from the submitted evidence. It never ranks or hides applicants.',
-              ),
-              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,8 +493,6 @@ extension _RecruiterApplication on _RecruiterState {
                         const Text(
                           'The evidence report could not be prepared.',
                         ),
-                      if (report!['report'] != null)
-                        reportText(report!['report']),
                       if (report!['draft'] != null)
                         reportText(report!['draft']),
                       button(
@@ -541,6 +613,10 @@ extension _RecruiterApplication on _RecruiterState {
             ],
           ),
         ),
+        if (report?['report'] is Map) ...[
+          const SizedBox(height: Gaps.card),
+          EvidenceReport(report: report!['report'] as Map),
+        ],
       ],
     );
   }

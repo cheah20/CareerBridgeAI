@@ -27,7 +27,7 @@ begin
   insert into auth.users(id, email, raw_user_meta_data) values
     (a, 'admin-round-a@example.test', '{}'), (b, 'admin-round-b@example.test', '{}'),
     (c, 'admin-round-c@example.test', '{}'), (d, 'admin-round-d@example.test', '{"role":"recruiter"}');
-  update public.profiles set role = 'admin' where id = a;
+  update public.profiles set role = 'admin', is_super_admin = true where id = a;
   insert into public.companies(id, name) values (company, 'Synthetic Admin Company');
   insert into public.company_members(company_id, user_id) values (company, d);
   insert into public.jobs(id, company_id, title, work_type, work_mode, experience_level, status)

@@ -398,7 +398,8 @@ def api(monkeypatch, tmp_path, caplog):
     users = {}
     for role in [UserRole.JOB_SEEKER, UserRole.JOB_SEEKER, UserRole.RECRUITER, UserRole.ADMIN]:
         identity = uid()
-        users[identity] = CurrentUser(id=identity, email=None, role=role, account_status="active", access_token=uid())
+        users[identity] = CurrentUser(id=identity, email=None, role=role, account_status="active",
+                                      access_token=uid(), is_super_admin=role == UserRole.ADMIN)
         fake.add("profiles", {"id": identity, "role": role.value, "account_status": "active"})
     ids = list(users)
     key = secrets.token_urlsafe(32)

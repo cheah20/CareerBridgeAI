@@ -1,9 +1,10 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.services.rejection import RejectionReason
 
@@ -78,21 +79,38 @@ class Job(JobFields):
 
 
 class SeekerJob(Job):
+    source: Literal["careerbridge"] = "careerbridge"
     matched_skills: list[str] = Field(default_factory=list)
     missing_skills: list[str] = Field(default_factory=list)
     applied: bool = False
 
 
+def jooble_url(value) -> bool:
+    try:
+        url = urlsplit(str(value or ""))
+    except ValueError:
+        return False
+    host = (url.hostname or "").lower()
+    return url.scheme in ("http", "https") and (host == "jooble.org" or host.endswith(".jooble.org"))
+
+
 class ExternalJob(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: UUID
-    source: str
-    url: str
+    source: Literal["jooble"]
+    url: str | None
     title: str
     company: str | None = None
     location: str | None = None
     snippet: str | None = None
-    estimated_match: int | None = None
+    salary: str | None = None
+    posted_at: datetime | None = None
+
+    @field_validator("url", mode="before")
+    @classmethod
+    def jooble_only(cls, value):
+        # the seeker is sent here, so anything but a jooble page is dropped
+        return value if jooble_url(value) else None
 
 
 class TalentRequirements(Input):
@@ -286,11 +304,26 @@ class SkillEvidence(BaseModel):
     skill: str
     evidence_level: Literal["documented", "self_reported", "missing", "hypothetical", "verified"]
     proof: str | None = None
+    source: str | None = None
 
 
 class ApplicantDetail(BaseModel):
     application: Application
     skills: list[SkillEvidence]
+
+
+class RankedApplication(Application):
+    match: int | None = Field(default=None, ge=0, le=100)
+    education: Literal["diploma", "bachelor", "postgraduate"] | None = None
+    years_experience: float | None = None
+    profile_skills: list[str] = Field(default_factory=list)
+    skills: list[SkillEvidence] = Field(default_factory=list)
+
+
+class ResumeText(BaseModel):
+    text: str
+    mime_type: str | None = None
+    file_removed: bool
 
 
 class Report(BaseModel):

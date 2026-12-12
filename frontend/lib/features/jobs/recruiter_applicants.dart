@@ -1,11 +1,156 @@
 part of 'recruiter_workspace.dart';
 
+const _bands = {
+  'all': 'All scores',
+  '80': '80% and above',
+  '60': '60% to 79%',
+  'below': 'Below 60%',
+};
+const _levels = {
+  'all': 'All levels',
+  'diploma': 'Diploma or below',
+  'bachelor': "Bachelor's degree",
+  'postgraduate': "Master's or PhD",
+};
+const _experiences = {
+  'all': 'All experience',
+  'fresh': 'Fresh graduate',
+  'few': '1 to 2 years',
+  'many': '3+ years',
+};
+
 extension _RecruiterApplicants on _RecruiterState {
-  Widget applicantList() {
-    final filtered = arrivals
+  // arrival order unless the recruiter asks to sort by AI match
+  List shownApplicants() {
+    final rows = arrivals
         .where((a) => status == null || a['status'] == status)
-        .length;
+        .toList();
+    if (widget.page != 'applicants') return rows;
+    rows.retainWhere(_passes);
+    // List.sort is not stable, so the index keeps ties in arrival order
+    final indexed = [for (var i = 0; i < rows.length; i++) (i, rows[i])];
+    indexed.sort((x, y) {
+      final byScore = ((y.$2['match'] as int?) ?? -1).compareTo(
+        (x.$2['match'] as int?) ?? -1,
+      );
+      final order = sort == 'match' ? byScore : 0;
+      return order != 0 ? order : x.$1.compareTo(y.$1);
+    });
+    return [for (final (_, row) in indexed) row];
+  }
+
+  bool _passes(dynamic a) {
+    final score = a['match'] as int?;
+    final years = (a['years_experience'] as num?)?.toDouble();
+    final known = {
+      for (final s in [
+        ...(a['profile_skills'] as List? ?? []),
+        for (final s in a['skills'] as List? ?? [])
+          if (s['evidence_level'] != 'missing') s['skill'],
+      ])
+        '$s'.toLowerCase(),
+    };
+    return switch (band) {
+          'all' => true,
+          '80' => score != null && score >= 80,
+          '60' => score != null && score >= 60 && score < 80,
+          _ => score != null && score < 60,
+        } &&
+        (education == 'all' || a['education'] == education) &&
+        // no dated work found counts as a fresh graduate
+        switch (experience) {
+          'all' => true,
+          'fresh' => (years ?? 0) < 1,
+          'few' => years != null && years >= 1 && years < 3,
+          _ => years != null && years >= 3,
+        } &&
+        [
+          for (final w in skillWords.split(','))
+            if (w.trim().isNotEmpty) w.trim().toLowerCase(),
+        ].every((w) => known.any((s) => s.contains(w)));
+  }
+
+  Widget filterChoice(
+    String label,
+    String value,
+    Map<String, String> options,
+    void Function(String) onPick,
+  ) => SizedBox(
+    width: 190,
+    child: DropdownButtonFormField<String>(
+      key: ValueKey('$label-$value'),
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        for (final e in options.entries)
+          DropdownMenuItem(value: e.key, child: Text(e.value)),
+      ],
+      onChanged: (v) {
+        if (v != null) onPick(v);
+      },
+    ),
+  );
+
+  Widget applicantFilters() => GlassCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const CardHeader(title: 'Filter applicants'),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            filterChoice(
+              'AI match',
+              band,
+              _bands,
+              (v) => _refilter(() => band = v),
+            ),
+            filterChoice(
+              'Education',
+              education,
+              _levels,
+              (v) => _refilter(() => education = v),
+            ),
+            filterChoice(
+              'Experience',
+              experience,
+              _experiences,
+              (v) => _refilter(() => experience = v),
+            ),
+            SizedBox(
+              width: 220,
+              child: TextField(
+                controller: skillField,
+                decoration: const InputDecoration(
+                  labelText: 'Key skill keyword',
+                  hintText: 'e.g. SQL, Dart',
+                ),
+                onChanged: (v) => _refilter(() => skillWords = v),
+              ),
+            ),
+            OutlinedButton(
+              onPressed: () {
+                skillField.clear();
+                _refilter(() {
+                  band = education = experience = 'all';
+                  skillWords = '';
+                });
+              },
+              child: const Text('Reset filters'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget applicantList() {
+    final filtered = shownApplicants().length;
     final selected = selectedApplicant;
+    final ranked = widget.page == 'applicants';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -65,28 +210,53 @@ extension _RecruiterApplicants on _RecruiterState {
                 ),
                 onPressed: busy
                     ? null
-                    : () {
+                    : () => _refilter(() {
                         status = stage;
                         offset = 0;
-                        load();
-                      },
+                      }),
                 child: Text(
                   '${stage == null ? 'All' : fieldLabel(stage)} ${stage == null ? arrivals.length : arrivals.where((a) => a['status'] == stage).length}',
                 ),
               ),
           ],
         ),
+        if (ranked) ...[
+          const SizedBox(height: 16),
+          applicantFilters(),
+        ],
         const SizedBox(height: 20),
-        const Text(
-          'Applicants in arrival order. Nothing is ranked or hidden by a score.',
-        ),
-        if (widget.page == 'interviews')
+        if (ranked)
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                sort == 'match'
+                    ? 'Sorted by AI match. The score helps; you decide.'
+                    : 'Arrival order. Nothing is ranked unless you sort by AI match.',
+              ),
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'arrival', label: Text('Arrival order')),
+                  ButtonSegment(value: 'match', label: Text('Sort by AI match')),
+                ],
+                selected: {sort},
+                onSelectionChanged: (v) => _refilter(() {
+                  sort = v.first;
+                  offset = 0;
+                }),
+              ),
+            ],
+          )
+        else
           const Text(
             'Open an application to review or schedule an interview. Saving a schedule does not send an invitation.',
           ),
         const SizedBox(height: 16),
         TwoPane(
-          mainFlex: 7,
+          mainFlex: ranked ? 8 : 7,
           sideFlex: 3,
           main: ReviewDataTable(
             columnSpacing: 8,
@@ -94,30 +264,21 @@ extension _RecruiterApplicants on _RecruiterState {
               'Applicant',
               'Applied',
               'Stage',
-              if (widget.page == 'interviews')
-                'Interview date'
-              else
-                'Skill evidence',
+              if (!ranked) 'Interview date' else ...['AI match', 'Skill evidence'],
             ],
             total: filtered,
             start: offset,
             onPrevious: !busy && offset > 0
-                ? () {
-                    offset -= 6;
-                    load();
-                  }
+                ? () => _refilter(() => offset -= 6)
                 : null,
             onNext: !busy && offset + applicants.length < filtered
-                ? () {
-                    offset += 6;
-                    load();
-                  }
+                ? () => _refilter(() => offset += 6)
                 : null,
             rows: [
               for (final a in applicants)
                 [
                   SizedBox(
-                    width: 144,
+                    width: ranked ? 104 : 144,
                     child: InkWell(
                       onTap: () => _selectApplicant(a as Map),
                       child: NameCell(
@@ -129,24 +290,25 @@ extension _RecruiterApplicants on _RecruiterState {
                   ),
                   Text(displayDate(a['applied_at']).split(',').first),
                   statusChip(a['status']),
-                  if (widget.page == 'interviews')
+                  if (!ranked)
                     SizedBox(
                       width: 144,
                       child: Text(
-                        (a['interview'] as Map?)?['interview_at'] == null
+                        a['interview_at'] == null
                             ? 'Not scheduled'
-                            : displayDate(a['interview']['interview_at']),
+                            : displayDate(a['interview_at']),
                       ),
                     )
-                  else
+                  else ...[
+                    SizedBox(width: 64, child: Text(matchLabel(a as Map))),
                     SizedBox(
-                      width: 144,
+                      width: 112,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${evidenceShown(a as Map)} of ${(a['skills'] as List? ?? []).length} skills shown',
+                            '${evidenceShown(a)} of ${(a['skills'] as List? ?? []).length} skills shown',
                           ),
                           const SizedBox(height: 8),
                           LinearProgressIndicator(
@@ -159,6 +321,7 @@ extension _RecruiterApplicants on _RecruiterState {
                         ],
                       ),
                     ),
+                  ],
                 ],
             ],
           ),
@@ -183,6 +346,10 @@ extension _RecruiterApplicants on _RecruiterState {
                         alignment: Alignment.centerLeft,
                         child: statusChip(selected['status']),
                       ),
+                      if (ranked) ...[
+                        const SizedBox(height: 8),
+                        Text(matchLabel(selected)),
+                      ],
                       const SizedBox(height: 12),
                       for (final skill in selected['skills'] as List? ?? [])
                         Padding(
@@ -192,10 +359,9 @@ extension _RecruiterApplicants on _RecruiterState {
                           ),
                         ),
                       Text('Applied ${displayDate(selected['applied_at'])}'),
-                      if (widget.page == 'interviews' &&
-                          selected['interview'] is Map) ...[
+                      if (!ranked && selected['interview_at'] != null) ...[
                         const SizedBox(height: 12),
-                        recordText(selected['interview'] as Map, [
+                        recordText(selected, [
                           'interview_at',
                           'interview_mode',
                           'interview_place',
@@ -218,7 +384,7 @@ extension _RecruiterApplicants on _RecruiterState {
           const JobEmptyState(
             title: 'No applicants for this selection.',
             message:
-                'Choose another job or status, or return when someone applies.',
+                'Choose another job, status or filter, or return when someone applies.',
           ),
         Wrap(
           spacing: 8,
@@ -238,4 +404,7 @@ extension _RecruiterApplicants on _RecruiterState {
       ],
     );
   }
+
+  String matchLabel(Map a) =>
+      a['match'] == null ? 'AI Match not available' : 'AI Match ${a['match']}%';
 }

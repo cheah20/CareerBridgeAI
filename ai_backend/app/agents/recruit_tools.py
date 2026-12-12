@@ -28,6 +28,14 @@ class Report(Args):
     summary: str = Field(description="Three short sentences for the recruiter. Facts only, no hiring advice.")
 
 
+_POINTS = {"documented": 1, "verified": 1, "self_reported": 0.5}
+
+
+def match_percent(rows: list[dict]) -> int | None:
+    # a listed-only skill counts half, a skill shown at work counts in full
+    return round(100 * sum(_POINTS.get(r["evidence_level"], 0) for r in rows) / len(rows)) if rows else None
+
+
 def strict_aliases(name: str) -> set[str]:
     # "sql server" must not match on "sql" alone
     core = [w for w in skill_key(name).split() if w not in _VENDORS]
@@ -80,7 +88,8 @@ def check_evidence(ctx: dict, a: SkillList) -> tuple[dict, str]:
         aliases = strict_aliases(skill)
         proof = _evidence(aliases, profile, md)
         level = "documented" if aliases & at_work else ("self_reported" if proof else "missing")
-        rows.append({"skill": skill, "evidence_level": level, "proof": proof["text"] if proof else None})
+        rows.append({"skill": skill, "evidence_level": level, "proof": proof["text"] if proof else None,
+                     "source": proof["where"] if proof else None})
     counts = {k: sum(r["evidence_level"] == k for r in rows) for k in ("documented", "self_reported", "missing")}
     # merge with earlier checks instead of replacing them
     merged = {r["skill"]: r for r in (ctx.get("evidence") or {}).get("skills", [])} | {r["skill"]: r for r in rows}

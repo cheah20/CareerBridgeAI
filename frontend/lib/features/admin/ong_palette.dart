@@ -13,6 +13,7 @@ abstract final class OngPalette {
     Color(0xFFD97706),
     Color(0xFF0891B2),
     FiqzPalette.muted,
+    FiqzPalette.red,
   ];
   static const progress = Color(0xFF6D28D9);
   static const dotSize = 12.0;

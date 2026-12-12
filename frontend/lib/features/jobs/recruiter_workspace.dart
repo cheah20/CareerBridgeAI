@@ -20,6 +20,7 @@ import '../recruiter/job_form_page.dart';
 import '../recruiter/recruiter_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'evidence_report.dart';
 import 'record_form.dart';
 import 'resume_viewer.dart';
 part 'recruiter_company.dart';
@@ -55,7 +56,17 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   List applicants = [];
   List arrivals = [];
   Map? selectedApplicant;
+  // applicant list: arrival order unless the recruiter sorts by AI match
+  String sort = 'arrival';
+  String band = 'all';
+  String education = 'all';
+  String experience = 'all';
+  String skillWords = '';
+  final skillField = TextEditingController();
   Map? detail;
+  Map? resumeInfo;
+  http.Response? resumeFile;
+  String? resumeError;
   List history = [];
   Map? report;
   List requests = [];
@@ -75,6 +86,21 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
 
   void _selectApplicant(Map applicant) {
     setState(() => selectedApplicant = applicant);
+  }
+
+  // filters and sorting work on the rows already loaded, so no new request
+  void _refilter([void Function()? change]) {
+    change?.call();
+    setState(() {
+      applicants = shownApplicants().skip(offset).take(6).toList();
+      selectedApplicant = applicants.isEmpty ? null : applicants.first as Map;
+    });
+  }
+
+  @override
+  void dispose() {
+    skillField.dispose();
+    super.dispose();
   }
 
   String? get companyId => ref.read(companySelectionProvider);
@@ -107,6 +133,9 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         oldWidget.id != widget.id ||
         oldWidget.jobId != widget.jobId) {
       detail = null;
+      resumeInfo = null;
+      resumeFile = null;
+      resumeError = null;
       report = null;
       check = null;
       requests = [];
@@ -184,12 +213,19 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
           ? null
           : await call('/applications/${widget.id}/report/${widget.reportId}')
                 as Map;
+      // the file does not change while the page is open, so keep what was loaded
+      final (info, file, failed) = resumeInfo == null
+          ? await fetchResume()
+          : (resumeInfo, resumeFile, resumeError);
       if (current()) {
         setState(() {
           company = profile;
           detail = data;
           history = changes;
           requests = questions;
+          resumeInfo = info;
+          resumeFile = file;
+          resumeError = failed;
           if (restored != null) report = restored;
         });
       }
@@ -207,26 +243,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     selectedJob ??= rows.isEmpty ? null : '${rows.first['id']}';
     if (['applicants', 'interviews'].contains(widget.page) &&
         selectedJob != null) {
-      final all = await api.all(
-        '/recruiter/jobs/$selectedJob/applicants',
+      arrivals = await api.all(
+        '/recruiter/jobs/$selectedJob/applicant-match',
         company: companyId,
       );
-      arrivals = all;
-      final page = all
-          .where((a) => status == null || a['status'] == status)
-          .skip(offset)
-          .take(6)
-          .toList();
-      people = await Future.wait(
-        page.map((a) async {
-          final evidence = await call('/applications/${a['id']}') as Map;
-          return {
-            ...a as Map,
-            'skills': evidence['skills'],
-            'interview': evidence['application'],
-          };
-        }),
-      );
+      people = shownApplicants().skip(offset).take(6).toList();
     }
     if (current()) {
       setState(() {
@@ -369,7 +390,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                       _ => null,
                     },
               subtitle: switch (widget.page) {
-                'applicants' => 'Review applications in arrival order.',
+                'applicants' => 'Review applications in arrival order. The AI match helps you review; you make the decision.',
                 'home' => 'See your company details and open the jobs you are hiring for.',
                 'jobs' => 'Manage drafts, submitted posts and published jobs.',
                 'edit' => 'Review the posting before submitting it for review.',

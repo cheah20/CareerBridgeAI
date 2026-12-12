@@ -90,6 +90,11 @@ class _JobDataViewState extends State<JobDataView> {
 
 String words(dynamic value) => '${value ?? ''}'.replaceAll('_', ' ');
 
+// where a skill's proof came from; older reports did not store it
+String? evidenceSource(Map skill) => skill['proof'] == null
+    ? null
+    : '${skill['source'] ?? (skill['proof_source'] == 'candidate_reply' ? 'Candidate reply' : 'Resume')}';
+
 const jobLabels = {
   'id': 'Record reference',
   'title': 'Job title',
