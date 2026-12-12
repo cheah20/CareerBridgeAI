@@ -123,7 +123,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
       outside = [];
       more = false;
       if (!widget.public && source != 'careerbridge') {
-        outsideNote = 'Jooble listings are hidden for these filters because they do not state work type, level, industry or salary.';
+        outsideNote = 'Jooble listings are hidden while Industry, Work Type, Experience Level or Min Salary is set, because Jooble does not give those details.';
       }
       return;
     }
@@ -380,6 +380,11 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                 ],
               ),
               const SizedBox(height: 14),
+              // on top, so it is seen before the long list
+              if (outsideNote != null) ...[
+                Text(outsideNote!, style: fiqzText(13, color: Fiqz.muted)),
+                const SizedBox(height: 14),
+              ],
               if (!busy && error == null && total == 0)
                 Container(
                   padding: const EdgeInsets.all(28),
@@ -413,10 +418,6 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                     onPressed: busy ? null : loadMore,
                   ),
                 ),
-              ],
-              if (outsideNote != null) ...[
-                const SizedBox(height: 14),
-                Text(outsideNote!, style: fiqzText(13, color: Fiqz.muted)),
               ],
             ],
           ),

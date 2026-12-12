@@ -268,6 +268,11 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(opened, ['https://jooble.org/desc/1']);
+    await tester.tap(
+      find.text('Jooble not opening? Search this job on Google'),
+    );
+    await tester.pump();
+    expect(Uri.parse(opened.last).host, 'www.google.com');
   });
 
   test('only http(s) Jooble links can open', () {

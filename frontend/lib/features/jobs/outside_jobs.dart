@@ -70,6 +70,28 @@ class ApplyOnJooble extends ConsumerWidget {
   }
 }
 
+// Jooble blocks some networks, so offer another way to find the same post
+class SearchOnGoogle extends ConsumerWidget {
+  const SearchOnGoogle(this.job, {super.key});
+  final Map job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final words = [
+      job['title'],
+      job['company'],
+    ].where((value) => value != null && '$value'.isNotEmpty).join(' ');
+    final url = Uri.https('www.google.com', '/search', {'q': '$words job'});
+    return TextButton(
+      onPressed: () => ref.read(openLinkProvider)(url.toString()),
+      child: Text(
+        'Jooble not opening? Search this job on Google',
+        style: fiqzText(13, color: Fiqz.muted),
+      ),
+    );
+  }
+}
+
 String postedAge(Object? value) {
   final date = DateTime.tryParse('${value ?? ''}');
   if (date == null) return '';
@@ -254,7 +276,11 @@ class _OutsideJobPageState extends ConsumerState<OutsideJobPage> {
                     ApplyOnJooble(row, size: 15),
                   ],
                 ),
-                const SizedBox(height: 32),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: SearchOnGoogle(row),
+                ),
+                const SizedBox(height: 24),
                 FiqzCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
