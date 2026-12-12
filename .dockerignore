@@ -2,6 +2,7 @@
 !ai_backend/requirements.txt
 !ai_backend/app/**/*.py
 !ai_backend/app/agents/demo.html
+!ai_backend/app/agents/brain.html
 !ai_backend/app/demo/*.sql
 !ai_backend/data/catalog/roles.json
 !ai_backend/models/**

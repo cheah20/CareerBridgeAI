@@ -36,7 +36,7 @@ jobs:
             sleep 2
           done
           test "$(docker inspect -f '{{.State.Health.Status}}' backend)" = healthy
-          docker exec backend sh -ec 'test "$(id -u)" -ne 0 && test -w /srv/data && test ! -e /srv/.env && test ! -e /srv/app/agents/gate_test.py && test ! -e /srv/app/agents/demo_check.js'
+          docker exec backend sh -ec 'test "$(id -u)" -ne 0 && test -f /srv/app/agents/brain.html && test -w /srv/data && test ! -e /srv/.env && test ! -e /srv/app/agents/gate_test.py && test ! -e /srv/app/agents/demo_check.js'
           docker exec backend python -c "import cv2, pymupdf, onnxruntime, sklearn, tokenizers; from app.matching.roles import load_roles; from app.services.resume_text import _get_ocr; assert load_roles(); _get_ocr()"
           if [ -f ai_backend/models/registry.json ]; then
             docker exec backend python -c "from app.ml.predict import deployed_version, _load; print('model', deployed_version(), type(_load(deployed_version())).__name__)"
