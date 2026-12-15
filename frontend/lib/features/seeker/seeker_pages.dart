@@ -452,7 +452,11 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
                   Material(
                     type: MaterialType.transparency,
                     child: ListTile(
-                      title: Text(row['file_name'] as String),
+                      title: Text(
+                        row['file_name'] as String,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text(
                         [
                           if (row['created_at'] != null)

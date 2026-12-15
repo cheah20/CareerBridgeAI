@@ -109,7 +109,12 @@ def download(path: str, bucket: str = BUCKET) -> bytes:
 
 
 def remove(path: str, bucket: str = BUCKET) -> None:
-    _send("DELETE", f"/storage/v1/object/{bucket}/{path}")
+    try:
+        _send("DELETE", f"/storage/v1/object/{bucket}/{path}")
+    except Refused as exc:
+        # photos are dropped after analysis, so the file may already be gone
+        if "not found" not in exc.code.lower():
+            raise
 
 
 def eq(value) -> str:
