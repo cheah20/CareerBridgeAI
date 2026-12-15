@@ -86,7 +86,7 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
                   style: OutlinedButton.styleFrom(
                     backgroundColor: _status == stage
                         ? StatusPalette.strongText
-                        : Colors.white,
+                        : StatusPalette.surface,
                     foregroundColor: _status == stage
                         ? Colors.white
                         : StatusPalette.strongText,

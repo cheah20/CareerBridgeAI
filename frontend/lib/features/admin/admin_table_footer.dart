@@ -68,13 +68,8 @@ class AdminTableFooter extends StatelessWidget {
         child: OutlinedButton(
           style: selected
               ? style.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(tokens.accent),
-                  foregroundColor: WidgetStatePropertyAll(
-                    ThemeData.estimateBrightnessForColor(tokens.accent) ==
-                            Brightness.dark
-                        ? Colors.white
-                        : Colors.black,
-                  ),
+                  backgroundColor: WidgetStatePropertyAll(tokens.ink),
+                  foregroundColor: WidgetStatePropertyAll(tokens.inkText),
                   side: const WidgetStatePropertyAll(BorderSide.none),
                 )
               : style,

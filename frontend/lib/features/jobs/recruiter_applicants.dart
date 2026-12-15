@@ -203,7 +203,7 @@ extension _RecruiterApplicants on _RecruiterState {
                 style: OutlinedButton.styleFrom(
                   backgroundColor: status == stage
                       ? StatusPalette.strongText
-                      : Colors.white,
+                      : StatusPalette.surface,
                   foregroundColor: status == stage
                       ? Colors.white
                       : StatusPalette.strongText,

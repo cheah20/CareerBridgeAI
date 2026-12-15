@@ -572,7 +572,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             child: Card(
               color: _companyStatus == entry.key
                   ? StatusPalette.selectedCard
-                  : Colors.white,
+                  : StatusPalette.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(

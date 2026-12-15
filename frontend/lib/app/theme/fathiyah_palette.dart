@@ -15,10 +15,10 @@ abstract final class FathiyahPalette {
   static const greenFill = FiqzPalette.greenBadge;
   static const amberFill = FiqzPalette.amberBadge;
   static const redFill = Color(0xFFFDECEC);
-  static const blueFill = Color(0xFFE8F0FD);
-  static const coverageFill = Color(0xFFF4F6FF);
-  static const coverage = Color(0xFF345BA8);
-  static const track = Color(0xFFE5EAF2);
+  static const blueFill = Color(0xFFFBE3D2);
+  static const coverageFill = Color(0xFFFBEFE6);
+  static const coverage = Color(0xFFA8440F);
+  static const track = Color(0xFFE6DCC8);
 
   static const padding = FiqzPalette.cardPadding;
   static const radius = FiqzPalette.cardRadius;

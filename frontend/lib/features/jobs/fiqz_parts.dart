@@ -74,10 +74,10 @@ class FiqzButton extends StatelessWidget {
   Widget build(BuildContext context) => OutlinedButton(
     onPressed: onPressed,
     style: OutlinedButton.styleFrom(
-      backgroundColor: primary ? Fiqz.text : Fiqz.card,
-      foregroundColor: primary ? Fiqz.card : Fiqz.text,
+      backgroundColor: primary ? Fiqz.brand : Fiqz.card,
+      foregroundColor: primary ? Fiqz.onBrand : Fiqz.text,
       disabledBackgroundColor: Fiqz.soft,
-      side: BorderSide(color: primary ? Fiqz.text : Fiqz.line),
+      side: BorderSide(color: primary ? Fiqz.brand : Fiqz.line),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Fiqz.controlRadius),
       ),

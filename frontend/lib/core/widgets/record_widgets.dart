@@ -334,7 +334,7 @@ class StageStepper extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: stage == current
                       ? StatusPalette.strongText
-                      : Colors.white,
+                      : StatusPalette.surface,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -355,7 +355,7 @@ class StageStepper extends StatelessWidget {
                       ? StatusPalette.strongText
                       : stage == next
                       ? StatusPalette.infoBackground
-                      : Colors.white,
+                      : StatusPalette.surface,
                   foregroundColor: stage == current
                       ? Colors.white
                       : StatusPalette.secondaryText,
@@ -501,7 +501,7 @@ class NotificationListItem extends StatelessWidget {
     };
     return OwnerFocusRing(
       child: Material(
-        color: Colors.white,
+        color: StatusPalette.surface,
         child: InkWell(
           onTap: onTap,
           hoverColor: StatusPalette.hoverSurface,

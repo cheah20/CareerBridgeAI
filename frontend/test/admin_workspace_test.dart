@@ -271,7 +271,7 @@ void main() {
             .style
             ?.backgroundColor
             ?.resolve({}),
-        GlassTokens.paper.accent,
+        GlassTokens.paper.ink,
       );
       await tester.ensureVisible(next);
       await tester.tap(next);
