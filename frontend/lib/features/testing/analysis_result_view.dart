@@ -59,7 +59,11 @@ class _AnalysisResultViewState extends State<AnalysisResultView> {
                     session.role == UserRole.jobSeeker &&
                     !session.isPreview
                 ? TextButton(
-                    onPressed: () => Navigator.of(context).push(
+                    // full window: the shell's content area scrolls, which a Scaffold cannot sit in
+                    onPressed: () => Navigator.of(
+                      context,
+                      rootNavigator: true,
+                    ).push(
                       MaterialPageRoute<void>(
                         builder: (_) =>
                             XrayPage(entryId: entry["id"] as String),
