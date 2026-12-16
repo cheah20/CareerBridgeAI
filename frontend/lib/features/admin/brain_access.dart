@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/config.dart';
@@ -9,6 +10,14 @@ const brainPath = '/admin/brain';
 bool canViewBrain(Session session) => session.isSuperAdmin;
 
 // the live map is its own site on the backend, with the whole window to itself
-Uri get brainSite => Uri.parse('${AppConfig.apiBaseUrl}/brain');
+Uri brainSite([String base = AppConfig.apiBaseUrl]) =>
+    Uri.parse(base.endsWith('/') ? base : '$base/').resolve('brain');
 
-Future<bool> openBrain() => launchUrl(brainSite, webOnlyWindowName: '_blank');
+Future<void> openBrain(BuildContext context) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (!await launchUrl(brainSite(), webOnlyWindowName: '_blank')) {
+    messenger?.showSnackBar(
+      const SnackBar(content: Text('The System brain tab was blocked.')),
+    );
+  }
+}

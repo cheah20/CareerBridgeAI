@@ -8,7 +8,7 @@ The catalogue is already in the image at `/srv/data/catalog/roles.json`. The car
 
 ## Static desktop web
 
-From `frontend/`, run `flutter pub get`, then `flutter build web --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" --dart-define=API_BASE_URL="$API_BASE_URL"`. These three values are public. Do not supply a secret key. Host only `frontend/build/web/`, never the repository or config directory. Serve over HTTPS with fallback to `index.html` for app routes. Configure Supabase Auth site URL and allowed redirect URLs for the exact deployed origin. Configure API CORS for that origin. Check the built output for unexpected files before upload.
+From `frontend/`, run `flutter pub get`, then `flutter build web --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" --dart-define=API_BASE_URL="$API_BASE_URL"`. These three values are public. Do not supply a secret key. Host only `frontend/build/web/`, never the repository or config directory. Serve over HTTPS with fallback to `index.html` for app routes. Configure Supabase Auth site URL and allowed redirect URLs for the exact deployed origin, plus `<API_BASE_URL>/brain` so Google sign-in works on the System brain site. Configure API CORS for that origin. Check the built output for unexpected files before upload.
 
 ## Scheduled checks
 

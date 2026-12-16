@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../admin/brain_access.dart';
 import '../auth/session.dart';
@@ -240,7 +242,8 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       path: brainPath,
       label: 'System brain',
       superOnly: true,
-      icon: Icons.hub_outlined,
+      // opens in its own tab
+      icon: Icons.open_in_new,
       group: 'AI',
     ),
     NavItem(
@@ -325,3 +328,17 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
     ),
   ],
 };
+
+// sidebar and bottom-bar taps: the brain opens in a new tab, the rest in place
+void goNav(BuildContext context, String path) {
+  // preview users have no real sign-in, so they get the page that explains it
+  final preview = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(sessionProvider).isPreview;
+  if (path == brainPath && !preview) {
+    openBrain(context);
+  } else {
+    context.go(path);
+  }
+}

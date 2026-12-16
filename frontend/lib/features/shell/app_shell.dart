@@ -249,9 +249,7 @@ class _Rail extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () => item.path == brainPath
-                      ? openBrain()
-                      : context.go(item.path),
+                  onTap: () => goNav(context, item.path),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -273,6 +271,8 @@ class _Rail extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        if (item.path == brainPath)
+                          Icon(Icons.open_in_new, size: 15, color: t.textFaint),
                         if (item.label == 'Notifications' &&
                             unread != null &&
                             unread > 0)

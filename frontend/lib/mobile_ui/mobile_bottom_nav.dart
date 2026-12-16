@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../app/theme/glass_tokens.dart';
 import '../features/shell/nav_items.dart';
@@ -36,7 +35,7 @@ class MobileBottomNav extends StatelessWidget {
                 icon: item.icon,
                 label: item.label.split(' ').first,
                 selected: item == current,
-                onTap: () => context.go(item.path),
+                onTap: () => goNav(context, item.path),
               ),
             ),
           if (items.length > _visible)
@@ -67,7 +66,7 @@ class MobileBottomNav extends StatelessWidget {
                 title: Text(item.label, style: TextStyle(color: t.focusText)),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(item.path);
+                  goNav(context, item.path);
                 },
               ),
             const SizedBox(height: 8),
