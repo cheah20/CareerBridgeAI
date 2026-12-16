@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../seeker/seeker_api.dart';
 
@@ -47,7 +48,17 @@ class _XrayState extends ConsumerState<XrayPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Resume X-ray')),
+    appBar: AppBar(
+      title: const Text('Resume X-ray'),
+      // opened from a pasted link there is nothing to pop, so go to the analysis
+      leading: BackButton(
+        onPressed: () => context.canPop()
+            ? context.pop()
+            : context.go(
+                '/seeker/analyse?analysis=${Uri.encodeComponent(widget.entryId)}',
+              ),
+      ),
+    ),
     body: busy
         ? const Center(child: CircularProgressIndicator())
         : error != null

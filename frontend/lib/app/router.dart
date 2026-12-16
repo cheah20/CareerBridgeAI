@@ -41,6 +41,7 @@ import '../features/seeker/seeker_overview_page.dart';
 import '../features/seeker/seeker_pages.dart';
 import '../features/testing/logbook_page.dart';
 import '../features/testing/resume_analysis_page.dart';
+import '../features/testing/xray_page.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/nav_items.dart';
 
@@ -173,6 +174,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/first-login',
         pageBuilder: (context, state) =>
             _fade(state, const FirstLoginPage()),
+      ),
+      // full window: the shell's content scrolls, so a Scaffold there has no height
+      GoRoute(
+        path: '/seeker/xray/:id',
+        pageBuilder: (context, state) => _fade(
+          state,
+          XrayPage(entryId: state.pathParameters['id']!),
+        ),
       ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import '../auth/session.dart';
-import 'xray_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
@@ -59,15 +59,9 @@ class _AnalysisResultViewState extends State<AnalysisResultView> {
                     session.role == UserRole.jobSeeker &&
                     !session.isPreview
                 ? TextButton(
-                    // full window: the shell's content area scrolls, which a Scaffold cannot sit in
-                    onPressed: () => Navigator.of(
-                      context,
-                      rootNavigator: true,
-                    ).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            XrayPage(entryId: entry["id"] as String),
-                      ),
+                    // its own route outside the shell, so browser Back closes it too
+                    onPressed: () => context.push(
+                      '/seeker/xray/${Uri.encodeComponent(entry["id"] as String)}',
                     ),
                     child: const Text("Resume X-ray"),
                   )

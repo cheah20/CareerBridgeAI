@@ -2,8 +2,7 @@ import 'dart:convert';
 
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
-import 'package:careerbridge_ai/features/testing/xray_page.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -51,19 +50,27 @@ void main() {
       auth: FakeAuthBackend(savedToken: 's@example.test'),
       profiles: FakeProfileApi({'s@example.test': 'job_seeker'}),
       seeker: seeker,
+      testing: FakeTestingApi(),
     );
-    container.read(routerProvider).go('/seeker/analyse');
+    container
+        .read(routerProvider)
+        .go('/seeker/analyse?analysis=20261018-120000-abc123');
     await tester.pumpAndSettle();
-    expect(find.text('New analysis'), findsOneWidget);
-    Navigator.of(
-      tester.element(find.text('New analysis')),
-      rootNavigator: true,
-    ).push(
-      MaterialPageRoute<void>(builder: (_) => const XrayPage(entryId: 'e1')),
+    // middle of the view, clear of the glass top bar
+    Scrollable.ensureVisible(
+      tester.element(find.text('Resume X-ray')),
+      alignment: .5,
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resume X-ray'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Resume X-ray'), findsWidgets);
+    expect(find.text('Resume X-ray'), findsOneWidget);
     expect(find.text('Skills: SQL'), findsOneWidget);
+    // back returns to the analysis, as does browser Back
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Skills: SQL'), findsNothing);
+    expect(find.text('Resume X-ray'), findsOneWidget);
   });
 }
