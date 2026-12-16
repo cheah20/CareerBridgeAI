@@ -1325,6 +1325,28 @@ void main() {
       expect(find.text('Submit for review'), findsNothing);
     },
   );
+  testWidgets('check draft shows the result inside that job card', (
+    tester,
+  ) async {
+    final server = ContractServer()..jobStatus = 'draft';
+    await pumpPage(tester, recruiter('jobs'), server);
+    await press(tester, 'Check draft');
+    final result = find.byKey(const Key('draft-check'));
+    expect(
+      find.ancestor(of: result, matching: find.byType(Card)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: result,
+        matching: find.textContaining('Add a clear description.'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Hide check'));
+    await tester.pumpAndSettle();
+    expect(result, findsNothing);
+  });
   testWidgets(
     'job submit shows the API message while the company is unverified',
     (tester) async {

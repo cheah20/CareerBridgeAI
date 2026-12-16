@@ -94,6 +94,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   }
 
   void setBoardView(bool value) => setState(() => boardView = value);
+  void hideCheck() => setState(() => check = null);
 
   // filters and sorting work on the rows already loaded, so no new request
   void _refilter([void Function()? change]) {

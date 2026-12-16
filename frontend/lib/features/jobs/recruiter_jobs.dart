@@ -61,7 +61,7 @@ extension _RecruiterJobs on _RecruiterState {
       ) as Map;
       // every saved draft is checked right away; the findings are only shown here
       final findings = await call('/jobs/${saved['id']}/check', method: 'POST');
-      check = {'job': saved['title'], ...findings as Map};
+      check = {'id': saved['id'], 'job': saved['title'], ...findings as Map};
       await refresh();
     });
   }
@@ -167,7 +167,11 @@ extension _RecruiterJobs on _RecruiterState {
                             method: 'POST',
                           );
                           if (mounted) {
-                            check = {'job': row['title'], ...data as Map};
+                            check = {
+                              'id': row['id'],
+                              'job': row['title'],
+                              ...data as Map,
+                            };
                           }
                         }),
                       ),
@@ -187,20 +191,13 @@ extension _RecruiterJobs on _RecruiterState {
                       ),
                   ],
                 ),
+                // show the result under the job that was checked, not at the end of the list
+                if (check != null && check!['id'] == row['id'])
+                  draftCheck(check!),
               ],
             ),
           ),
         ),
-      ],
-      if (check != null) ...[
-        Text('Draft check: ${check!['job']}'),
-        const Text(
-          'Findings are for your company to review. They do not verify a job or remove it from view.',
-        ),
-        if ((check!['findings'] as List).isEmpty)
-          const Text('No issues found in this check.'),
-        for (final f in check!['findings'] as List)
-          Text('${f['level']}: ${f['text']} ${f['why']}'),
       ],
       const SizedBox(height: Gaps.card),
       Wrap(
@@ -219,6 +216,77 @@ extension _RecruiterJobs on _RecruiterState {
       ),
     ],
   );
+
+  Widget draftCheck(Map result) {
+    final findings = result['findings'] as List? ?? [];
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: findings.isEmpty
+            ? StatusPalette.successBackground
+            : StatusPalette.warningBackground,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        key: const Key('draft-check'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  findings.isEmpty
+                      ? 'Draft check: no issues found'
+                      : 'Draft check: ${findings.length} to look at',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: StatusPalette.strongText,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Hide check',
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: hideCheck,
+              ),
+            ],
+          ),
+          for (final f in findings)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    f['level'] == 'fix'
+                        ? Icons.error_outline
+                        : Icons.info_outline,
+                    size: 18,
+                    color: f['level'] == 'fix'
+                        ? StatusPalette.dangerText
+                        : StatusPalette.warningText,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${f['text']} ${f['why']}',
+                      style: const TextStyle(color: StatusPalette.strongText),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          const Text(
+            'Only your company sees this. It does not publish or hide the job.',
+            style: TextStyle(fontSize: 12, color: StatusPalette.strongText),
+          ),
+        ],
+      ),
+    );
+  }
 
   int evidenceShown(Map a) => (a['skills'] as List? ?? [])
       .where(
