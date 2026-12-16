@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/pill_tabs.dart';
 import '../public/public_frame.dart';
 import 'auth_backend.dart';
 import 'auth_widgets.dart';
@@ -104,24 +105,14 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
                 style: TextStyle(fontSize: 12.5, color: t.textSub),
               ),
               const SizedBox(height: 8),
-              SegmentedButton<UserRole>(
+              PillTabs<UserRole>(
                 key: const Key('signup-role'),
-                segments: const [
-                  ButtonSegment(
-                    value: UserRole.jobSeeker,
-                    label: Text('Job seeker'),
-                    icon: Icon(Icons.person_search_outlined),
-                  ),
-                  ButtonSegment(
-                    value: UserRole.recruiter,
-                    label: Text('Recruiter'),
-                    icon: Icon(Icons.apartment_outlined),
-                  ),
-                ],
-                selected: {_role},
-                onSelectionChanged: _busy
-                    ? null
-                    : (s) => setState(() => _role = s.first),
+                tabs: const {
+                  UserRole.jobSeeker: 'Job seeker',
+                  UserRole.recruiter: 'Recruiter',
+                },
+                value: _role,
+                onChanged: _busy ? null : (role) => setState(() => _role = role),
               ),
               const SizedBox(height: 18),
               if (_error != null) ...[

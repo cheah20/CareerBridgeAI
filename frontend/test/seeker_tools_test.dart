@@ -54,6 +54,8 @@ Future<void> show(
 }
 
 Future<void> press(WidgetTester tester, Finder finder) async {
+  // a focused field may still be scrolling into view, which blocks taps
+  await tester.pumpAndSettle();
   await tester.ensureVisible(finder);
   await tester.tap(finder);
   await tester.pumpAndSettle();
@@ -61,7 +63,7 @@ Future<void> press(WidgetTester tester, Finder finder) async {
 
 void main() {
   testWidgets(
-    'withdrawal confirms once and rejected rows show stored feedback',
+    'withdrawal can be undone and rejected rows show stored feedback',
     (tester) async {
       var writes = 0;
       final application = {
@@ -143,12 +145,23 @@ void main() {
       );
       final withdraw = find.widgetWithText(OutlinedButton, 'Withdraw');
       expect(withdraw, findsOneWidget);
-      await press(tester, withdraw);
+      await tester.ensureVisible(withdraw);
+      await tester.tap(withdraw);
+      await tester.pump();
       expect(writes, 0);
-      await press(tester, find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(withdraw, findsNothing);
+      // tapped straight away: settling first would let the countdown run out
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
       expect(writes, 0);
-      await press(tester, withdraw);
-      await press(tester, find.text('Confirm'));
+      expect(withdraw, findsOneWidget);
+      await tester.tap(withdraw);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(writes, 0);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
       expect(writes, 1);
       expect(find.text('Withdrawn'), findsOneWidget);
       expect(find.text('Reporting analyst'), findsOneWidget);

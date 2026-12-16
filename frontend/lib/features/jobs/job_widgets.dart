@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/widgets/confirm.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import '../../core/widgets/glass.dart';
@@ -8,26 +10,15 @@ import '../../core/widgets/glass.dart';
 Future<bool> confirmJobAction(
   BuildContext context,
   String title,
-  String detail,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(detail),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+  String detail, {
+  bool delete = false,
+}) => confirmAction(
+  context,
+  title: title,
+  detail: detail,
+  action: delete ? 'Delete' : 'Confirm',
+  delete: delete,
+);
 
 class JobDataView extends StatefulWidget {
   const JobDataView({
@@ -37,12 +28,20 @@ class JobDataView extends StatefulWidget {
     this.header,
     required this.retry,
     required this.child,
+    this.skeleton = false,
+    this.bones = const ListBones(),
   });
   final bool loading;
   final String? error;
   final Widget? header;
   final VoidCallback retry;
   final Widget child;
+
+  /// The page draws its own bones on the first load, so skip the bar then.
+  final bool skeleton;
+
+  /// First-load placeholder shaped like the page.
+  final Widget bones;
   @override
   State<JobDataView> createState() => _JobDataViewState();
 }
@@ -63,7 +62,11 @@ class _JobDataViewState extends State<JobDataView> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (widget.header != null) widget.header!,
-      if (widget.loading) const LinearProgressIndicator(),
+      // first load: nothing for 1s, then bones (or the page's own bones)
+      if (widget.loading && _loadedAt != null)
+        const LinearProgressIndicator()
+      else if (widget.loading && !widget.skeleton)
+        Skeleton(widget.bones),
       if (widget.error != null) ...[
         Text(widget.error!),
         const Text('Not refreshed.'),

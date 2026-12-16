@@ -117,7 +117,7 @@ extension _AdminModels on _AdminWorkspaceState {
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
+        title: ModalTitle(
           '${row['version']} · ${row['algorithm'] ?? 'Not recorded'}',
         ),
         content: SizedBox(

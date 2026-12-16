@@ -71,6 +71,7 @@ extension _RecruiterJobs on _RecruiterState {
       context,
       '${words(action)} job?',
       '${job['title']}',
+      delete: action == 'delete',
     )) {
       return;
     }
@@ -88,10 +89,12 @@ extension _RecruiterJobs on _RecruiterState {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (jobs.isEmpty && !busy && error == null)
-        const JobEmptyState(
+        FirstRun(
           title: 'No jobs yet.',
           message:
               'Post a job when your company is ready to receive applications.',
+          label: 'Post a job',
+          onPressed: () => context.go('/recruiter/jobs/new'),
         ),
       for (final (index, row) in jobs.indexed) ...[
         if (index > 0) const SizedBox(height: Gaps.card),

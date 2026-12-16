@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import '../../app/theme/glass_tokens.dart';
@@ -65,7 +66,7 @@ class _RecruiterSupportPageState extends State<RecruiterSupportPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Report sent'),
+        title: const ModalTitle('Report sent'),
         content: Text('Your reference is ${ticket.ref}. The Admin replies here, under Earlier reports.'),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
       ),

@@ -178,6 +178,11 @@ Future<void> showPage(
       ],
       child: MaterialApp(
         theme: buildAppTheme(GlassTokens.paper),
+        // the empty-state illustration loops; reduced motion lets pumpAndSettle finish
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: SingleChildScrollView(
             child: Padding(
@@ -435,24 +440,76 @@ void main() {
     },
   );
 
-  testWidgets('resume deletion needs confirmation and refreshes the list', (
+  testWidgets(
+    'resume deletion can be undone, then goes out after the countdown',
+    (tester) async {
+      final api = FakeSeekerApi();
+      await showPage(tester, api, const ResumeProfilePage());
+      expect(
+        find.textContaining('also removes its saved analyses'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Delete resume'));
+      await tester.pump();
+      expect(find.text('Undo'), findsOneWidget);
+      expect(api.writes, isEmpty);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(api.writes, isEmpty);
+      expect(find.text('No saved resumes yet.'), findsNothing);
+      await tester.tap(find.byTooltip('Delete resume'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(api.writes, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(api.writes.single['method'], 'DELETE');
+      expect(api.writes.single['path'], '/resumes/resume');
+      expect(find.text('No saved resumes yet.'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a failed resume deletion shows the error and brings the row back',
+    (tester) async {
+      final api = FakeSeekerApi();
+      await showPage(tester, api, const ResumeProfilePage());
+      await tester.tap(find.byTooltip('Delete resume'));
+      await tester.pump();
+      api.fail = true;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Please try again.'), findsWidgets);
+      expect(find.text('example.pdf'), findsOneWidget);
+      expect(find.text('No saved resumes yet.'), findsNothing);
+    },
+  );
+
+  testWidgets('leaving the page sends the pending resume deletion', (
     tester,
   ) async {
     final api = FakeSeekerApi();
     await showPage(tester, api, const ResumeProfilePage());
     await tester.tap(find.byTooltip('Delete resume'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(api.writes, isEmpty);
-    await tester.tap(find.text('Keep'));
-    await tester.pumpAndSettle();
-    expect(api.writes, isEmpty);
-    await tester.tap(find.byTooltip('Delete resume'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
     expect(api.writes.single['method'], 'DELETE');
-    expect(api.writes.single['path'], '/resumes/resume');
-    expect(find.text('No saved resumes yet.'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('a failed deletion after leaving the page is not uncaught', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi();
+    await showPage(tester, api, const ResumeProfilePage());
+    await tester.tap(find.byTooltip('Delete resume'));
+    await tester.pump();
+    api.fail = true;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('diff saves only explicitly confirmed fields', (tester) async {

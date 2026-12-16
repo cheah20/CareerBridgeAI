@@ -7,10 +7,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/fathiyah_palette.dart';
 import '../../app/theme/glass_tokens.dart';
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/skeleton.dart';
+import '../../core/widgets/undo.dart';
 import '../jobs/job_widgets.dart';
+import 'fathiyah_parts.dart';
 import 'seeker_api.dart';
 
 export 'mission_page.dart';
@@ -39,14 +44,62 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
   final editing = <String>{};
   bool busy = false;
   bool loaded = false;
+  bool leaving = false;
   String? message;
+  final undo = UndoSlot();
+  final hidden = <Object?>{};
 
   @override
   void dispose() {
+    leaving = true;
+    undo.flush();
     for (final controller in fields.values) {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  // the call goes out when the undo countdown ends, or when the page is left
+  void deleteResume(Map row) {
+    final id = row['id'];
+    final api = ref.read(seekerApiProvider);
+    final box = ProviderScope.containerOf(context, listen: false);
+    void refresh() {
+      box.invalidate(resumesProvider);
+      box.invalidate(missionsProvider);
+      box.invalidate(latestAnalysesProvider);
+    }
+
+    setState(() => hidden.add(id));
+    undo.start(
+      context,
+      label: '${row['file_name']} deleted',
+      back: '${row['file_name']} restored',
+      undo: () => setState(() => hidden.remove(id)),
+      commit: () async {
+        if (leaving) {
+          try {
+            await api.request('/resumes/$id', method: 'DELETE');
+            refresh();
+          } catch (_) {
+            // the page is gone; the resume shows again on next load
+          }
+          return;
+        }
+        await act(() async {
+          await api.request('/resumes/$id', method: 'DELETE');
+          diff = null;
+          selected.clear();
+          refresh();
+        });
+        if (!mounted) return;
+        if (message != null) setState(() => hidden.remove(id));
+        // the page message sits above the fold, so say it here too
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message ?? 'Resume deleted.')));
+      },
+    );
   }
 
   void fill(Map<String, dynamic> data) {
@@ -134,7 +187,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: Text(label),
+          title: ModalTitle(label),
           content: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 16,
@@ -436,85 +489,83 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
         ),
         if (message != null) Text(message!),
         resumes.when(
-          loading: () => const LinearProgressIndicator(),
+          // same card and rows as the saved list below
+          loading: () => GlassCard(
+            child: Column(
+              children: [
+                const CardHeader(title: 'Saved resumes'),
+                Skeleton(
+                  Column(
+                    children: [
+                      for (final name in [.6, .45])
+                        ListTile(
+                          title: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: name,
+                            child: const Bone(height: 14),
+                          ),
+                          subtitle: const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: .3,
+                              child: Bone(height: 11),
+                            ),
+                          ),
+                          trailing: const Bone(
+                            width: 24,
+                            height: 24,
+                            radius: 6,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           error: (e, _) =>
               RetryMessage('$e', () => ref.invalidate(resumesProvider)),
           data: (rows) => GlassCard(
             child: Column(
               children: [
                 const CardHeader(title: 'Saved resumes'),
-                if (rows.isEmpty)
-                  const JobEmptyState(
+                if (rows.isNotEmpty)
+                  const FathiyahMuted(
+                    'Deleting a resume also removes its saved analyses. Coach sessions and saved plans stay.',
+                  ),
+                if (rows.every((row) => hidden.contains(row['id'])))
+                  FirstRun(
                     title: 'No saved resumes yet.',
                     message: 'Upload a resume to start your profile.',
+                    label: 'Upload resume',
+                    onPressed: () => context.go('/seeker/analyse'),
+                    card: false,
                   ),
                 for (final row in rows)
-                  Material(
-                    type: MaterialType.transparency,
-                    child: ListTile(
-                      title: Text(
-                        row['file_name'] as String,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        [
-                          if (row['created_at'] != null)
-                            'Uploaded ${displayDate(row['created_at']).split(',').first}',
-                          if (row['file_removed'] == true)
-                            'Photo removed after analysis',
-                        ].join(' · '),
-                      ),
-                      trailing: IconButton(
-                        tooltip: 'Delete resume',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: busy
-                            ? null
-                            : () async {
-                                final confirmed = await showDialog<bool>(
-                                  context: context,
-                                  builder: (context) => AlertDialog(
-                                    title: const Text('Delete this resume?'),
-                                    content: const Text(
-                                      'Its saved analyses will be removed. Coach sessions and saved plans stay.',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, false),
-                                        child: const Text('Keep'),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, true),
-                                        child: const Text('Delete'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (confirmed != true || !mounted) return;
-                                await act(() async {
-                                  await ref
-                                      .read(seekerApiProvider)
-                                      .request(
-                                        '/resumes/${row['id']}',
-                                        method: 'DELETE',
-                                      );
-                                  diff = null;
-                                  selected.clear();
-                                  ref.invalidate(resumesProvider);
-                                  ref.invalidate(missionsProvider);
-                                  ref.invalidate(latestAnalysesProvider);
-                                });
-                                // the page message sits above the fold, so say it here too
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(message ?? 'Resume deleted.'),
-                                    ),
-                                  );
-                                }
-                              },
+                  UndoRow(
+                    gone: hidden.contains(row['id']),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        title: Text(
+                          row['file_name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          [
+                            if (row['created_at'] != null)
+                              'Uploaded ${displayDate(row['created_at']).split(',').first}',
+                            if (row['file_removed'] == true)
+                              'Photo removed after analysis',
+                          ].join(' · '),
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Delete resume',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: busy ? null : () => deleteResume(row),
+                        ),
                       ),
                     ),
                   ),

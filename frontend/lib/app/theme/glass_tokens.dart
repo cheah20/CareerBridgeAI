@@ -84,6 +84,14 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   /// Blur used by the glass bars.
   final double blurSigma;
 
+  // Drop shadows for floating bits (tooltip, dialog, sliding tab).
+  Color get shadow => brightness == Brightness.light
+      ? const Color(0x24281E50)
+      : const Color(0x73000000);
+  Color get shadowStrong => brightness == Brightness.light
+      ? const Color(0x4D281E50)
+      : const Color(0xB8000000);
+
   /// Light: oatmilk latte with atomic orange. All text is 4.5:1 or more.
   static const paper = GlassTokens(
     brightness: Brightness.light,

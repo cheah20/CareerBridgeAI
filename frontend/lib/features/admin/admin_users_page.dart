@@ -6,6 +6,7 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/confirm.dart';
 import 'admin_table_footer.dart';
 
 enum _Role {
@@ -144,24 +145,13 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     String done,
     VoidCallback onYes,
   ) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final yes = await confirmAction(
+      context,
+      title: title,
+      detail: message,
+      action: action,
     );
-    if (yes == true && mounted) {
+    if (yes && mounted) {
       setState(onYes);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
     }

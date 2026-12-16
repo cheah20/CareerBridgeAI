@@ -6,6 +6,7 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../jobs/job_widgets.dart';
+import '../../core/widgets/confirm.dart';
 
 typedef AdminAccountAction = Future<Map<String, dynamic>?> Function(String id);
 typedef CreateAdminAccount =
@@ -102,31 +103,20 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     AdminAccountAction run,
   ) async {
     final name = '${row['full_name'] ?? 'this admin'}';
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('$title $name?'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final yes = await confirmAction(
+      context,
+      title: '$title $name?',
+      detail: message,
+      action: action,
     );
-    if (yes != true || !mounted) return;
+    if (!yes || !mounted) return;
     await _run(() => run('${row['id']}'), 'Could not update this admin account.');
   }
 
   Future<void> _showPassword(String password) => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Temporary password'),
+      title: const ModalTitle('Temporary password'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -270,7 +260,7 @@ class _AddAdminDialogState extends State<_AddAdminDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Add admin'),
+    title: const ModalTitle('Add admin'),
     content: SizedBox(
       width: 420,
       child: Form(

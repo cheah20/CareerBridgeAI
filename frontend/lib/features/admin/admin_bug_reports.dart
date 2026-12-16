@@ -46,7 +46,7 @@ extension _AdminBugReports on _AdminWorkspaceState {
     final status = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_bugTitle(row)),
+        title: ModalTitle(_bugTitle(row)),
         scrollable: true,
         content: SizedBox(
           width: 520,
@@ -181,14 +181,10 @@ class _BugReportsState extends State<_BugReports> {
       children: [
         Align(
           alignment: Alignment.centerRight,
-          child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('Kanban board')),
-              ButtonSegment(value: false, label: Text('Table')),
-            ],
-            selected: {_board},
-            onSelectionChanged: (value) =>
-                setState(() => _board = value.single),
+          child: PillTabs<bool>(
+            tabs: const {true: 'Kanban board', false: 'Table'},
+            value: _board,
+            onChanged: (value) => setState(() => _board = value),
           ),
         ),
         Wrap(
@@ -423,7 +419,7 @@ class _ResolutionConfirmationState extends State<_ResolutionConfirmation> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: ModalTitle(widget.title),
     scrollable: true,
     content: SizedBox(
       width: 480,

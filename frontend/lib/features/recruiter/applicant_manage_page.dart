@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
@@ -78,7 +79,7 @@ class _ApplicantManagePageState extends State<ApplicantManagePage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Interview set'),
+        title: const ModalTitle('Interview set'),
         content: Text(
           '${a.name}: ${shortDate(when)} at ${clock(when)}, ${_place.text.trim()}.\n\n'
           'Their status is now Interview. Email invitations start once email is set up.',

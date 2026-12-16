@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/status_palette.dart';
 
+import '../../core/widgets/confirm.dart';
+import '../../core/widgets/faq.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/glass.dart';
@@ -181,28 +183,12 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
 
   Future<void> _deletion(bool cancel) async {
     final session = ref.read(sessionProvider);
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          cancel ? 'Cancel deletion request?' : 'Request account deletion?',
-        ),
-        content: Text(
-          'Selected account: ${session.displayName}\n${cancel ? 'Keep your account.' : 'Your account is scheduled for disabling after 30 days. You can cancel the request.'}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Back'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
+    final yes = await confirmAction(
+      context,
+      title: cancel ? 'Cancel deletion request?' : 'Request account deletion?',
+      detail: 'Selected account: ${session.displayName}\n${cancel ? 'Keep your account.' : 'Your account is scheduled for disabling after 30 days. You can cancel the request.'}',
     );
-    if (yes == true && mounted) {
+    if (yes && mounted) {
       await _send(
         '/account/deletion-request',
         method: cancel ? 'DELETE' : 'POST',
@@ -520,6 +506,10 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                 ),
               ),
             ],
+          if (widget.page == 'support' && recruiter) ...[
+            const SizedBox(height: Gaps.section),
+            const Faq(recruiterFaq),
+          ],
         ],
       ],
     );

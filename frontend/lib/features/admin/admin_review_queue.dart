@@ -78,7 +78,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('What needs to change?'),
+          title: const ModalTitle('What needs to change?'),
           content: Form(
             key: form,
             child: Column(
@@ -329,20 +329,13 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(
-                          value: true,
-                          label: Text('Sort by check findings'),
-                        ),
-                        ButtonSegment(
-                          value: false,
-                          label: Text('Reset to arrival order'),
-                        ),
-                      ],
-                      selected: {_sortFindings},
-                      onSelectionChanged: (value) =>
-                          _sortByFindings(value.single),
+                    child: PillTabs<bool>(
+                      tabs: const {
+                        true: 'Sort by check findings',
+                        false: 'Reset to arrival order',
+                      },
+                      value: _sortFindings,
+                      onChanged: _sortByFindings,
                     ),
                   ),
                 ],

@@ -1,13 +1,27 @@
 part of 'recruiter_workspace.dart';
 
 extension _RecruiterApplication on _RecruiterState {
-  Future<void> changeStatus(String next, {bool confirmed = false}) async {
+  Future<void> moveApplication(String applicationId, String next) async {
+    if (busy) return;
+    if (next == 'interview') {
+      await interview(applicationId: applicationId);
+    } else {
+      await changeStatus(next, applicationId: applicationId);
+    }
+  }
+
+  Future<void> changeStatus(
+    String next, {
+    bool confirmed = false,
+    String? applicationId,
+  }) async {
+    final id = applicationId ?? widget.id;
     String? reason;
     if (next == "rejected") {
       reason = await showDialog<String>(
         context: context,
         builder: (context) => SimpleDialog(
-          title: const Text("Choose a rejection reason"),
+          title: const ModalTitle('Choose a rejection reason'),
           children: [
             for (final reason in [
               "skills",
@@ -37,7 +51,7 @@ extension _RecruiterApplication on _RecruiterState {
     if (!mounted) return;
     await act(() async {
       await call(
-        '/applications/${widget.id}/status',
+        '/applications/$id/status',
         method: 'PUT',
         body: {'status': next, 'rejection_reason': ?reason},
       );
@@ -69,7 +83,7 @@ extension _RecruiterApplication on _RecruiterState {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Send this email?'),
+        title: const ModalTitle('Send this email?'),
         content: SizedBox(
           width: 600,
           child: SingleChildScrollView(
@@ -103,7 +117,8 @@ extension _RecruiterApplication on _RecruiterState {
     });
   }
 
-  Future<void> interview() async {
+  Future<void> interview({String? applicationId}) async {
+    final id = applicationId ?? widget.id;
     final fields = <String, dynamic>{
       'interview_at': '',
       'interview_mode': 'video',
@@ -134,7 +149,7 @@ extension _RecruiterApplication on _RecruiterState {
     if (!mounted) return;
     await act(() async {
       await call(
-        '/applications/${widget.id}/interview',
+        '/applications/$id/interview',
         method: 'PUT',
         body: body,
       );

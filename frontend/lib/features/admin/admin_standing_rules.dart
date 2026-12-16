@@ -27,7 +27,7 @@ extension _AdminStandingRules on _AdminWorkspaceState {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
+        title: ModalTitle(
           '${_ruleLabel(row['scope'])} rule · Version ${row['version']}',
         ),
         content: TextField(

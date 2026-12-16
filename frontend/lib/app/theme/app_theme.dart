@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/tooltips.dart';
 import 'glass_tokens.dart';
 
 enum GlassStyle { paper, night }
@@ -174,15 +175,34 @@ ThemeData buildAppTheme(GlassTokens t) {
         borderSide: BorderSide(color: t.accent, width: 1.5),
       ),
     ),
+    // bubble from lucianlabs.dev/uxui-prompt/#437: sits above with an arrow
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(
-        color: t.focusCard,
-        borderRadius: BorderRadius.circular(10),
+      // dark bubble by day, raised light-on-dark bubble with a ring at night
+      decoration: ShapeDecoration(
+        color: t.brightness == Brightness.light ? t.text : t.row,
+        shape: const ArrowBubble(),
+        shadows: [
+          if (t.brightness == Brightness.dark)
+            BoxShadow(color: t.cardEdge, spreadRadius: 1),
+          BoxShadow(
+            color: t.shadowStrong,
+            offset: const Offset(0, 8),
+            blurRadius: 20,
+            spreadRadius: -8,
+          ),
+        ],
       ),
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      verticalOffset: 30,
+      preferBelow: false,
+      waitDuration: const Duration(milliseconds: 400),
+      exitDuration: const Duration(milliseconds: 100),
       textStyle: TextStyle(
         inherit: false,
-        color: t.focusText,
+        color: t.brightness == Brightness.light ? t.card : t.text,
         fontSize: 13,
+        fontWeight: FontWeight.w600,
         fontFamily: appFont,
       ),
     ),
@@ -274,8 +294,20 @@ class OwnerPageTheme extends StatelessWidget {
             ),
           ),
         ),
+        // the chosen segment is a raised card, the rest sit on the track
         segmentedButtonTheme: SegmentedButtonThemeData(
-          style: focusStyle(base.segmentedButtonTheme.style),
+          style: focusStyle(base.segmentedButtonTheme.style).copyWith(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? tokens.card
+                  : tokens.row,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? tokens.text
+                  : tokens.textFaint,
+            ),
+          ),
         ),
         dataTableTheme: base.dataTableTheme.copyWith(
           headingRowColor: WidgetStatePropertyAll(tokens.row),

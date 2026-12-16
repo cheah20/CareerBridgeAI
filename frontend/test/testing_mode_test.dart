@@ -132,7 +132,7 @@ void main() {
       find.text('Resume analysis'),
       findsWidgets,
     ); // page title and menu item
-    expect(find.text('Choose resume (PDF, DOCX, JPG, PNG)'), findsOneWidget);
+    expect(find.text('Choose a resume'), findsOneWidget);
     expect(
       find.text('Test logbook (dev)'),
       findsOneWidget,
@@ -891,8 +891,10 @@ void main() {
       'status': 'processing',
       'step': 'Reading the details with AI',
     });
-    expect(find.text('Reading the details with AI…'), findsOneWidget);
-    expect(find.text('Processing'), findsOneWidget);
+    expect(find.text('Reading the details with AI'), findsOneWidget);
+    expect(find.text('Reading the file'), findsOneWidget);
+    expect(find.text('Scoring the fit'), findsOneWidget);
+    expect(find.text('Working'), findsOneWidget);
     expect(find.text('Failed'), findsNothing);
   });
 

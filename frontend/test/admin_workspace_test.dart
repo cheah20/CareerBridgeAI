@@ -5,6 +5,7 @@ import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
+import 'package:careerbridge_ai/core/widgets/confirm.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
 import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
@@ -900,13 +901,35 @@ void main() {
         '/admin/patrol' => {'last_pass': null},
         '/admin/agent-traces' || '/admin/standing-rules' => <Object>[],
         '/admin/models' => {'deployed': null, 'versions': <Object>[]},
+        '/admin/alerts' => [
+          {
+            'id': 'a1',
+            'summary': 'Model errors rising',
+            'severity': 'critical',
+            'status': 'open',
+            'service': 'api',
+          },
+          {
+            'id': 'a2',
+            'summary': 'Old',
+            'severity': 'critical',
+            'status': 'resolved',
+          },
+        ],
         _ => throw StateError('Unexpected read'),
       };
       return http.Response(jsonEncode(result), 200);
     });
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
     expect(reads, containsAll(['/admin/dashboard', '/admin/helper-oversight']));
-    expect(reads.length, 6);
+    expect(reads.length, 7);
+    // open critical alerts sit inline on the dashboard, no popup
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('Critical alert: Model errors rising'), findsOneWidget);
+    expect(find.textContaining('Old'), findsNothing);
+    await tester.tap(find.byTooltip('Hide this alert'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show alerts again (1)'), findsOneWidget);
     expect(find.text('Scout: 4 waiting'), findsOneWidget);
     expect(find.text('Failed in the last day: 1'), findsOneWidget);
     expect(find.text('Drafts prepared in the last day: 2'), findsOneWidget);
@@ -1247,7 +1270,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Make recruiter'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(ConfirmDialog), findsOneWidget);
+      expect(find.byTooltip('Close'), findsOneWidget);
       expect(find.textContaining('Selected: Example User'), findsOneWidget);
       expect(writes, 0);
       await tester.tap(find.text(button));
@@ -1580,7 +1604,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(writes, isEmpty);
     expect(find.textContaining('Selected account:'), findsOneWidget);
-    await tester.tap(find.text('Back'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(writes, isEmpty);
     await tester.tap(find.text('Request account deletion'));

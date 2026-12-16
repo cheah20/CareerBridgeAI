@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/skeleton.dart';
+import '../../core/widgets/no_results.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
@@ -88,16 +91,19 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
   final locations = <String>{};
   final industries = <String>{};
   final keyword = TextEditingController();
+  final search = FocusNode();
   List<dynamic> jobs = [];
   List<dynamic> outside = [];
   bool more = false;
   bool busy = true;
+  bool loadedOnce = false;
   String? error;
   String? outsideNote;
 
   @override
   void dispose() {
     keyword.dispose();
+    search.dispose();
     super.dispose();
   }
 
@@ -205,13 +211,16 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
         setState(() => error = 'Jobs are unavailable. Please try again.');
       }
     }
-    if (mounted) setState(() => busy = false);
+    if (mounted) {
+      setState(() => busy = false);
+      loadedOnce = true;
+    }
   }
 
-  void reset() {
+  Future<void> reset() {
     filters.clear();
     keyword.clear();
-    load();
+    return load();
   }
 
   Widget filter(String key) {
@@ -240,9 +249,29 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
 
   int get total => jobs.length + outside.length;
 
+  List<(String, Future<void> Function())> get chips => [
+    if (keyword.text.trim().isNotEmpty)
+      (
+        '“${keyword.text.trim()}”',
+        () {
+          keyword.clear();
+          return load();
+        },
+      ),
+    for (final entry in filters.entries)
+      (
+        _filters[entry.key]!.$2[entry.value] ?? entry.value,
+        () {
+          filters.remove(entry.key);
+          return load();
+        },
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) => JobDataView(
     loading: busy,
+    skeleton: true,
     error: error,
     retry: load,
     header: Padding(
@@ -315,6 +344,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                             const SizedBox(height: 6),
                             TextField(
                               controller: keyword,
+                              focusNode: search,
                               style: Fiqz.textStyle,
                               decoration: fiqzInput(
                                 hint: 'Title, company or skill',
@@ -385,21 +415,21 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                 Text(outsideNote!, style: fiqzText(13, color: Fiqz.muted)),
                 const SizedBox(height: 14),
               ],
-              if (!busy && error == null && total == 0)
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: fiqzBox(),
-                  child: Column(
-                    children: [
-                      Text(
-                        'No open jobs match these filters',
-                        style: fiqzText(16, weight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      FiqzButton('Reset All', onPressed: reset),
-                    ],
-                  ),
+              // stays up while a removed filter reloads, so focus has somewhere to go
+              if (error == null && total == 0 && (!busy || chips.isNotEmpty))
+                NoResults(
+                  title: 'No open jobs match these filters',
+                  hint: chips.isEmpty
+                      ? ''
+                      : 'Remove a filter to see more jobs.',
+                  chips: chips,
+                  onReset: reset,
+                  field: search,
+                  // the Fiqz card is always light
+                  tokens: GlassTokens.paper,
                 ),
+              // reloads show the bar only
+              if (busy && total == 0 && !loadedOnce) Skeleton(_JobBones(public: widget.public)),
               for (final (index, job) in jobs.indexed) ...[
                 if (index > 0) const SizedBox(height: Gaps.card),
                 _JobCard(job: job as Map, public: widget.public),
@@ -424,6 +454,63 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
         ),
       ],
     ),
+  );
+}
+
+// same boxes as _JobCard, so the page does not jump when jobs arrive
+class _JobBones extends StatelessWidget {
+  const _JobBones({required this.public});
+  final bool public;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: Gaps.card,
+    children: [
+      for (final title in [220.0, 170.0, 250.0])
+        Container(
+          decoration: fiqzBox(radius: Fiqz.tileRadius),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Bone(width: title, height: 17),
+                    const SizedBox(height: 10),
+                    const FractionallySizedBox(
+                      widthFactor: .55,
+                      child: Bone(height: 13),
+                    ),
+                    const SizedBox(height: 12),
+                    const Wrap(
+                      spacing: 14,
+                      children: [
+                        Bone(width: 96),
+                        Bone(width: 64),
+                        Bone(width: 52),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    const Wrap(
+                      spacing: 6,
+                      children: [
+                        Bone(width: 58, height: 20, radius: 10),
+                        Bone(width: 74, height: 20, radius: 10),
+                        Bone(width: 46, height: 20, radius: 10),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Fiqz.gutter),
+              public
+                  ? const Bone(width: 96, height: 38, radius: Fiqz.controlRadius)
+                  : const Bone(width: 115, height: 96, radius: Fiqz.controlRadius),
+            ],
+          ),
+        ),
+    ],
   );
 }
 

@@ -4,8 +4,11 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme/status_palette.dart';
 
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +23,7 @@ import '../recruiter/job_form_page.dart';
 import '../recruiter/recruiter_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'applicant_board.dart';
 import 'evidence_report.dart';
 import 'record_form.dart';
 import 'resume_viewer.dart';
@@ -58,6 +62,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   Map? selectedApplicant;
   // applicant list: arrival order unless the recruiter sorts by AI match
   String sort = 'arrival';
+  bool boardView = false;
   String band = 'all';
   String education = 'all';
   String experience = 'all';
@@ -87,6 +92,8 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   void _selectApplicant(Map applicant) {
     setState(() => selectedApplicant = applicant);
   }
+
+  void setBoardView(bool value) => setState(() => boardView = value);
 
   // filters and sorting work on the rows already loaded, so no new request
   void _refilter([void Function()? change]) {
@@ -372,7 +379,8 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               trailing: selection == null || error != null
                   ? null
                   : switch (widget.page) {
-                      'home' || 'jobs' => button(
+                      // the empty list has its own Post a job button
+                      'home' || 'jobs' when jobs.isNotEmpty => button(
                         'Post a job',
                         () => editJob(),
                         primary: true,

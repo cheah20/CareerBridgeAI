@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/confirm.dart';
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/record_widgets.dart';
+import '../../core/widgets/undo.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,11 +28,21 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
   String? error;
   bool busy = true;
   int offset = 0;
+  bool leaving = false;
+  final undo = UndoSlot();
+  final pending = <Object?>{};
 
   @override
   void initState() {
     super.initState();
     Future.microtask(load);
+  }
+
+  @override
+  void dispose() {
+    leaving = true;
+    undo.flush();
+    super.dispose();
   }
 
   Future<void> act(Future<void> Function() action) async {
@@ -95,16 +108,48 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
   bool canWithdraw(Map row) =>
       !['withdrawn', 'rejected', 'hired'].contains(row['status']);
 
-  Future<void> withdraw(Map row) async {
-    if (busy ||
-        !await confirmJobAction(
-          context,
-          'Withdraw application?',
-          'This withdraws your application from this job.',
-        )) {
-      return;
-    }
-    if (!mounted || busy) return;
+  List<Map> get shown => [
+    for (final row in rows.cast<Map>())
+      if (!pending.contains(row['id'])) row,
+  ];
+
+  // a DataRow cannot animate its height, so each cell folds on its own
+  Widget fold(Map row, Widget child) => UndoRow(
+    gone: pending.contains(row['id']),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
+        child: child,
+      ),
+    ),
+  );
+
+  void withdraw(Map row) {
+    if (busy) return;
+    final id = row['id'];
+    final api = ref.read(jobsApiProvider);
+    final job = row['job_title'] ?? 'this job';
+    // the call goes out when the undo countdown ends, or when the page is left
+    setState(() => pending.add(id));
+    undo.start(
+      context,
+      label: 'Application for $job withdrawn',
+      back: 'Application for $job restored',
+      undo: () => setState(() => pending.remove(id)),
+      commit: () async {
+        if (!leaving) return send(row);
+        try {
+          await api.call('/seeker/applications/$id/withdraw', method: 'POST');
+        } catch (_) {
+          // the page is gone; the row shows again on next load
+        }
+      },
+    );
+  }
+
+  Future<void> send(Map row) async {
     await act(() async {
       final data =
           await ref
@@ -128,6 +173,8 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
         if (selected?['id'] == row['id']) selected = updated;
       });
     });
+    // after a failure the row comes back
+    if (mounted) setState(() => pending.remove(row['id']));
     if (mounted && error == null && selected != null) await open(selected!);
   }
 
@@ -173,10 +220,12 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             ? 'Track your job applications and check their latest status.'
             : 'Review the status history and any requests from the recruiter.',
         trailing: selected == null
-            ? FilledButton(
-                onPressed: () => context.go('/seeker/jobs'),
-                child: const Text('Browse jobs'),
-              )
+            ? rows.isEmpty
+                  ? null
+                  : FilledButton(
+                      onPressed: () => context.go('/seeker/jobs'),
+                      child: const Text('Browse jobs'),
+                    )
             : OutlinedButton.icon(
                 icon: const Icon(Icons.arrow_back),
                 label: const Text('Back to applications'),
@@ -197,9 +246,11 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
         children: [
           if (selected == null) ...[
             if (!busy && rows.isEmpty && error == null)
-              JobEmptyState(
+              FirstRun(
                 title: 'You have no applications yet.',
                 message: 'Browse jobs and choose a role you would like to apply for.',
+                label: 'Browse jobs',
+                onPressed: () => context.go('/seeker/jobs'),
               ),
             if (rows.isNotEmpty) ...[
               if (offset > 0 || rows.length == 20)
@@ -224,7 +275,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                           ),
                           children: [
                             Text(
-                              '${status == null ? rows.length : rows.where((r) => r['status'] == status).length}',
+                              '${status == null ? shown.length : shown.where((r) => r['status'] == status).length}',
                               style: const TextStyle(
                                 fontSize: 34,
                                 fontWeight: FontWeight.w700,
@@ -258,6 +309,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                           child: DataTable(
                             horizontalMargin: 12,
                             columnSpacing: 16,
+                            dataRowMinHeight: 0,
                             dataRowMaxHeight: double.infinity,
                             headingRowColor: const WidgetStatePropertyAll(
                               SeekerColors.soft,
@@ -284,26 +336,26 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                                 DataRow(
                                   cells: [
                                     DataCell(
-                                      Text(
+                                      fold(row, Text(
                                         '${row['job_title'] ?? 'Job unavailable'}',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                      ),
+                                      )),
                                       onTap: busy ? null : () => open(row),
                                     ),
                                     DataCell(
-                                      Text(
+                                      fold(row, Text(
                                         '${row['company_name'] ?? 'Company unavailable'}',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                      ),
+                                      )),
                                     ),
                                     DataCell(
-                                      Text(displayDate(row['applied_at'])),
+                                      fold(row, Text(displayDate(row['applied_at']))),
                                     ),
-                                    DataCell(applicationStatus(row)),
+                                    DataCell(fold(row, applicationStatus(row))),
                                     DataCell(
-                                      canWithdraw(row)
+                                      fold(row, canWithdraw(row)
                                           ? OutlinedButton(
                                               style: OutlinedButton.styleFrom(
                                                 foregroundColor:
@@ -314,7 +366,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                                                   : () => withdraw(row),
                                               child: const Text('Withdraw'),
                                             )
-                                          : const FathiyahMuted('None'),
+                                          : const FathiyahMuted('None')),
                                     ),
                                   ],
                                 ),
@@ -395,12 +447,15 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             ),
             const SizedBox(height: Gaps.card),
             if (canWithdraw(selected!))
-              Align(
-                alignment: Alignment.centerLeft,
-                child: AvailableAction(
-                  label: 'Withdraw application',
-                  destructive: true,
-                  onPressed: busy ? null : () => withdraw(selected!),
+              UndoRow(
+                gone: pending.contains(selected!['id']),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AvailableAction(
+                    label: 'Withdraw application',
+                    destructive: true,
+                    onPressed: busy ? null : () => withdraw(selected!),
+                  ),
                 ),
               ),
             if (selected!['status'] == 'rejected') feedback(selected!),
@@ -463,7 +518,7 @@ class _EvidenceReplyState extends State<_EvidenceReplyDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Answer evidence request'),
+    title: const ModalTitle('Answer evidence request'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [

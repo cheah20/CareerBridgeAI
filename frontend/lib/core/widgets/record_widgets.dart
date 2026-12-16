@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/status_palette.dart';
+import 'confirm.dart';
 
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.label});
@@ -363,26 +364,12 @@ class StageStepper extends StatelessWidget {
                 onPressed: !enabled || stage != next
                     ? null
                     : () async {
-                        final yes = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Change application status?'),
-                            content: Text(
-                              'Move to $stage? This change is recorded in the history.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Confirm'),
-                              ),
-                            ],
-                          ),
+                        final yes = await confirmAction(
+                          context,
+                          title: 'Change application status?',
+                          detail: 'Move to $stage? This change is recorded in the history.',
                         );
-                        if (yes == true && context.mounted) onMove(stage);
+                        if (yes && context.mounted) onMove(stage);
                       },
                 child: Text('${index + 1} · $stage'),
               ),

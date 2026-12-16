@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../jobs/job_widgets.dart' show displayDate;
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/faq.dart';
+import '../../app/theme/glass_tokens.dart';
 import '../jobs/jobs_api.dart';
 import 'fathiyah_parts.dart';
 
@@ -193,6 +195,12 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
                       : rows.cast<Map>().map(report).toList(),
                 ),
           ],
+        ),
+        // this page is always the light Fathiyah palette, so the list is too;
+        // Faq reads only GlassTokens, so swapping the extensions is safe here
+        Theme(
+          data: Theme.of(context).copyWith(extensions: [GlassTokens.paper]),
+          child: const Faq(seekerFaq),
         ),
       ],
     ),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../jobs/job_widgets.dart';
 import '../testing/skill_comparison.dart';
@@ -146,7 +147,7 @@ class _TodayCardState extends ConsumerState<TodayCard> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Review your preference'),
+          title: const ModalTitle('Review your preference'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -4,10 +4,12 @@ import '../../core/widgets/record_widgets.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import 'recruiter_parts.dart';
 import '../jobs/job_widgets.dart';
+import '../../core/widgets/confirm.dart';
 import 'recruiter_sample.dart';
 
 const _flex = [5, 2, 2, 2, 3];
@@ -55,22 +57,24 @@ class JobPostsPage extends StatelessWidget {
                           style: Theme.of(context).textTheme.sectionHeading,
                         ),
                       ),
-                      FilledButton.icon(
-                        onPressed: () => context.go('/recruiter/jobs/new'),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Post a job'),
-                      ),
+                      if (s.jobs.isNotEmpty)
+                        FilledButton.icon(
+                          onPressed: () => context.go('/recruiter/jobs/new'),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Post a job'),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const TableHead(labels: ['Job', 'Status', 'Applicants', 'Closes', 'Actions'], flex: _flex),
+                  if (s.jobs.isNotEmpty) const TableHead(labels: ['Job', 'Status', 'Applicants', 'Closes', 'Actions'], flex: _flex),
                   if (s.jobs.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Text(
-                        'No jobs yet. Post your first job to start receiving applicants.',
-                        textAlign: TextAlign.center,
-                      ),
+                    FirstRun(
+                      title: 'No jobs yet.',
+                      message:
+                          'Post your first job to start receiving applicants.',
+                      label: 'Post a job',
+                      onPressed: () => context.go('/recruiter/jobs/new'),
+                      card: false,
                     ),
                   for (final job in s.jobs) _JobRow(job: job, store: s),
                 ],
@@ -95,20 +99,17 @@ class _JobRow extends StatelessWidget {
     String message,
     String action,
     String done,
-    VoidCallback onYes,
-  ) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
-        ],
-      ),
+    VoidCallback onYes, {
+    bool delete = false,
+  }) async {
+    final yes = await confirmAction(
+      context,
+      title: title,
+      detail: message,
+      action: action,
+      delete: delete,
     );
-    if (yes == true && context.mounted) {
+    if (yes && context.mounted) {
       onYes();
       showDone(context, done);
     }
@@ -144,6 +145,7 @@ class _JobRow extends StatelessWidget {
             'Delete',
             'Draft deleted.',
             () => store.deleteJob(job),
+            delete: true,
           ),
           child: const Text('Delete'),
         ),

@@ -236,17 +236,22 @@ extension _RecruiterApplicants on _RecruiterState {
                     ? 'Sorted by AI match. The score helps; you decide.'
                     : 'Arrival order. Nothing is ranked unless you sort by AI match.',
               ),
-              SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 'arrival', label: Text('Arrival order')),
-                  ButtonSegment(value: 'match', label: Text('Sort by AI match')),
-                ],
-                selected: {sort},
-                onSelectionChanged: (v) => _refilter(() {
-                  sort = v.first;
+              PillTabs<String>(
+                tabs: const {
+                  'arrival': 'Arrival order',
+                  'match': 'Sort by AI match',
+                },
+                value: sort,
+                onChanged: (v) => _refilter(() {
+                  sort = v;
                   offset = 0;
                 }),
+              ),
+              PillTabs<bool>(
+                key: const Key('applicants-view'),
+                tabs: const {false: 'List', true: 'Board'},
+                value: boardView,
+                onChanged: setBoardView,
               ),
             ],
           )
@@ -255,131 +260,138 @@ extension _RecruiterApplicants on _RecruiterState {
             'Open an application to review or schedule an interview. Saving a schedule does not send an invitation.',
           ),
         const SizedBox(height: 16),
-        TwoPane(
-          mainFlex: ranked ? 8 : 7,
-          sideFlex: 3,
-          main: ReviewDataTable(
-            columnSpacing: 8,
-            headings: [
-              'Applicant',
-              'Applied',
-              'Stage',
-              if (!ranked) 'Interview date' else ...['AI match', 'Skill evidence'],
-            ],
-            total: filtered,
-            start: offset,
-            onPrevious: !busy && offset > 0
-                ? () => _refilter(() => offset -= 6)
-                : null,
-            onNext: !busy && offset + applicants.length < filtered
-                ? () => _refilter(() => offset += 6)
-                : null,
-            rows: [
-              for (final a in applicants)
-                [
-                  SizedBox(
-                    width: ranked ? 104 : 144,
-                    child: InkWell(
-                      onTap: () => _selectApplicant(a as Map),
-                      child: NameCell(
-                        name:
-                            '${a['applicant_name'] ?? 'Applicant unavailable'}',
-                        subtitle: '${a['location'] ?? ''}',
+        if (boardView && ranked)
+          ApplicantBoard(
+            rows: [for (final a in shownApplicants()) a as Map],
+            onOpen: (a) => context.go('/recruiter/applicants/${a['id']}'),
+            onMove: (a, next) => moveApplication('${a['id']}', next),
+          )
+        else
+          TwoPane(
+            mainFlex: ranked ? 8 : 7,
+            sideFlex: 3,
+            main: ReviewDataTable(
+              columnSpacing: 8,
+              headings: [
+                'Applicant',
+                'Applied',
+                'Stage',
+                if (!ranked) 'Interview date' else ...['AI match', 'Skill evidence'],
+              ],
+              total: filtered,
+              start: offset,
+              onPrevious: !busy && offset > 0
+                  ? () => _refilter(() => offset -= 6)
+                  : null,
+              onNext: !busy && offset + applicants.length < filtered
+                  ? () => _refilter(() => offset += 6)
+                  : null,
+              rows: [
+                for (final a in applicants)
+                  [
+                    SizedBox(
+                      width: ranked ? 104 : 144,
+                      child: InkWell(
+                        onTap: () => _selectApplicant(a as Map),
+                        child: NameCell(
+                          name:
+                              '${a['applicant_name'] ?? 'Applicant unavailable'}',
+                          subtitle: '${a['location'] ?? ''}',
+                        ),
                       ),
                     ),
-                  ),
-                  Text(displayDate(a['applied_at']).split(',').first),
-                  statusChip(a['status']),
-                  if (!ranked)
-                    SizedBox(
-                      width: 144,
-                      child: Text(
-                        a['interview_at'] == null
-                            ? 'Not scheduled'
-                            : displayDate(a['interview_at']),
-                      ),
-                    )
-                  else ...[
-                    SizedBox(width: 64, child: Text(matchLabel(a as Map))),
-                    SizedBox(
-                      width: 112,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${evidenceShown(a)} of ${(a['skills'] as List? ?? []).length} skills shown',
-                          ),
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            minHeight: 3,
-                            value: (a['skills'] as List? ?? []).isEmpty
-                                ? 0
-                                : evidenceShown(a) /
-                                      (a['skills'] as List).length,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-            ],
-          ),
-          side: selected == null
-              ? const Text('Choose an applicant to preview.')
-              : GlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      InitialsAvatar(
-                        name:
-                            '${selected['applicant_name'] ?? 'Applicant unavailable'}',
-                        size: 64,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '${selected['applicant_name'] ?? 'Applicant unavailable'}',
-                        style: Theme.of(context).textTheme.sectionHeading,
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: statusChip(selected['status']),
-                      ),
-                      if (ranked) ...[
-                        const SizedBox(height: 8),
-                        Text(matchLabel(selected)),
-                      ],
-                      const SizedBox(height: 12),
-                      for (final skill in selected['skills'] as List? ?? [])
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Text(
-                            '• ${skill['skill']}: ${fieldLabel('${skill['evidence_level']}')}',
-                          ),
+                    Text(displayDate(a['applied_at']).split(',').first),
+                    statusChip(a['status']),
+                    if (!ranked)
+                      SizedBox(
+                        width: 144,
+                        child: Text(
+                          a['interview_at'] == null
+                              ? 'Not scheduled'
+                              : displayDate(a['interview_at']),
                         ),
-                      Text('Applied ${displayDate(selected['applied_at'])}'),
-                      if (!ranked && selected['interview_at'] != null) ...[
-                        const SizedBox(height: 12),
-                        recordText(selected, [
-                          'interview_at',
-                          'interview_mode',
-                          'interview_place',
-                          'interview_link',
-                        ]),
-                      ],
-                      const SizedBox(height: 16),
-                      button(
-                        'Open application',
-                        () => context.go(
-                          '/recruiter/applicants/${selected['id']}',
+                      )
+                    else ...[
+                      SizedBox(width: 64, child: Text(matchLabel(a as Map))),
+                      SizedBox(
+                        width: 112,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${evidenceShown(a)} of ${(a['skills'] as List? ?? []).length} skills shown',
+                            ),
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              minHeight: 3,
+                              value: (a['skills'] as List? ?? []).isEmpty
+                                  ? 0
+                                  : evidenceShown(a) /
+                                        (a['skills'] as List).length,
+                            ),
+                          ],
                         ),
-                        primary: true,
                       ),
                     ],
+                  ],
+              ],
+            ),
+            side: selected == null
+                ? const Text('Choose an applicant to preview.')
+                : GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        InitialsAvatar(
+                          name:
+                              '${selected['applicant_name'] ?? 'Applicant unavailable'}',
+                          size: 64,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          '${selected['applicant_name'] ?? 'Applicant unavailable'}',
+                          style: Theme.of(context).textTheme.sectionHeading,
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: statusChip(selected['status']),
+                        ),
+                        if (ranked) ...[
+                          const SizedBox(height: 8),
+                          Text(matchLabel(selected)),
+                        ],
+                        const SizedBox(height: 12),
+                        for (final skill in selected['skills'] as List? ?? [])
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(
+                              '• ${skill['skill']}: ${fieldLabel('${skill['evidence_level']}')}',
+                            ),
+                          ),
+                        Text('Applied ${displayDate(selected['applied_at'])}'),
+                        if (!ranked && selected['interview_at'] != null) ...[
+                          const SizedBox(height: 12),
+                          recordText(selected, [
+                            'interview_at',
+                            'interview_mode',
+                            'interview_place',
+                            'interview_link',
+                          ]),
+                        ],
+                        const SizedBox(height: 16),
+                        button(
+                          'Open application',
+                          () => context.go(
+                            '/recruiter/applicants/${selected['id']}',
+                          ),
+                          primary: true,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-        ),
+          ),
         if (!busy && applicants.isEmpty && error == null)
           const JobEmptyState(
             title: 'No applicants for this selection.',

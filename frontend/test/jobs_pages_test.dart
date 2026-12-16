@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/first_run.dart';
 import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
+import 'package:careerbridge_ai/core/widgets/skeleton.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/jobs/applications_page.dart';
@@ -459,8 +461,11 @@ Future<ProviderContainer> pumpPage(
       child: MaterialApp(
         theme: buildAppTheme(GlassTokens.paper),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            // the empty-state illustrations loop; reduced motion lets pumpAndSettle finish
+            disableAnimations: true,
+          ),
           child: child!,
         ),
         home: Scaffold(
@@ -1007,6 +1012,33 @@ void main() {
     expect(find.text('CareerBridge company'), findsOneWidget);
   });
 
+  testWidgets('empty search lists the set filters and removes one at a time', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      const JobBrowsePage(),
+      server,
+      role: UserRole.jobSeeker,
+    );
+    Uri ours() => server.seen
+        .lastWhere((r) => r.url.path == '/seeker/jobs/recommended')
+        .url;
+    await choose(
+      tester,
+      find.byType(DropdownButtonFormField<String>).first,
+      'Penang',
+    );
+    await press(tester, 'Apply Filters');
+    expect(find.text('No open jobs match these filters'), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove Penang filter'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Remove Penang filter'));
+    await tester.pumpAndSettle();
+    expect(ours().queryParameters, isNot(contains('location')));
+    expect(find.text('No open jobs match these filters'), findsNothing);
+  });
+
   testWidgets('industry filter sends the chosen industry and clears on reset', (
     tester,
   ) async {
@@ -1206,7 +1238,7 @@ void main() {
   );
 
   testWidgets(
-    'applications show history and answer requests, withdrawal needs confirmation',
+    'applications show history and answer requests, withdrawal can be undone',
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, const ApplicationsPage(), server);
@@ -1226,11 +1258,17 @@ void main() {
       await tester.pump();
       await press(tester, 'Send response');
       expect(server.writes.length, 1);
-      await press(tester, 'Withdraw application');
-      await press(tester, 'Cancel');
+      await tester.tap(find.text('Withdraw application'));
+      await tester.pump();
       expect(server.writes.length, 1);
-      await press(tester, 'Withdraw application');
-      await press(tester, 'Confirm');
+      expect(find.text('Undo'), findsOneWidget);
+      expect(find.text('Withdraw application'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(server.writes.length, 1);
+      expect(find.text('Withdraw application'), findsOneWidget);
+      await tester.tap(find.text('Withdraw application'));
+      await tester.pumpAndSettle();
       expect(server.status, 'withdrawn');
       expect(find.text('Withdraw application'), findsNothing);
       expect(server.writes.length, 2);
@@ -1396,6 +1434,144 @@ void main() {
     expect(
       tester.getTopLeft(find.text('Synthetic Rowan').first).dy,
       lessThan(tester.getTopLeft(find.text('Synthetic Willow').first).dy),
+    );
+  });
+
+  testWidgets('applicants board menu changes status through the same endpoint', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(tester, recruiter('applicants'), server);
+    await tester.tap(find.text('Board'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('board-column-under_review')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('board-menu-$applicationId')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PopupMenuItem<String>),
+        matching: find.text('Under review'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Change application status?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+    await tester.pumpAndSettle();
+    expect(server.status, 'under_review');
+    expect(
+      server.writes.where(
+        (r) => r.url.path == '/recruiter/applications/$applicationId/status',
+      ),
+      hasLength(1),
+    );
+    final matchPath = '/recruiter/jobs/$jobId/applicant-match';
+    final writeAt = server.seen.indexWhere(
+      (r) =>
+          r.method == 'PUT' &&
+          r.url.path == '/recruiter/applications/$applicationId/status',
+    );
+    final reloadAt = server.seen.lastIndexWhere(
+      (r) => r.url.path == matchPath,
+    );
+    expect(reloadAt, greaterThan(writeAt));
+    expect(
+      server.seen.where((r) => r.url.path == matchPath),
+      hasLength(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-column-under_review')),
+        matching: find.text('Synthetic Rowan'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-column-applied')),
+        matching: find.text('Synthetic Rowan'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('applicants board opens the interview schedule from the menu', (
+    tester,
+  ) async {
+    final server = ContractServer()..status = 'shortlisted';
+    await pumpPage(tester, recruiter('applicants'), server);
+    await tester.tap(find.text('Board'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-menu-$applicationId')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PopupMenuItem<String>),
+        matching: find.text('Interview'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Schedule interview'), findsOneWidget);
+    expect(server.writes, isEmpty);
+    await press(tester, 'Cancel');
+  });
+
+  testWidgets('applicants board opens the rejection reason from the menu', (
+    tester,
+  ) async {
+    final server = ContractServer()..status = 'shortlisted';
+    await pumpPage(tester, recruiter('applicants'), server);
+    await tester.tap(find.text('Board'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-menu-$applicationId')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PopupMenuItem<String>),
+        matching: find.text('Rejected'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a rejection reason'), findsOneWidget);
+    expect(server.writes, isEmpty);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a rejection reason'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-column-shortlisted')),
+        matching: find.text('Synthetic Rowan'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('cancelled rejection keeps the card in its column', (
+    tester,
+  ) async {
+    final server = ContractServer()..status = 'shortlisted';
+    await pumpPage(tester, recruiter('applicants'), server);
+    await tester.tap(find.text('Board'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('board-menu-$applicationId')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PopupMenuItem<String>),
+        matching: find.text('Rejected'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SimpleDialogOption, 'Skills'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change application status?'), findsOneWidget);
+    await press(tester, 'Cancel');
+    expect(server.writes, isEmpty);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('board-column-shortlisted')),
+        matching: find.text('Synthetic Rowan'),
+      ),
+      findsOneWidget,
     );
   });
   testWidgets('resume shows beside the evidence and stacks on a narrow screen', (
@@ -1730,6 +1906,10 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildAppTheme(GlassTokens.paper),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: const Scaffold(
             body: SingleChildScrollView(child: JobBrowsePage(public: true)),
           ),
@@ -1737,7 +1917,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    // first load: no bar and no skeleton for the first second
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(Bone), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(Bone), findsWidgets);
     expect(
       find
           .byType(AbsorbPointer)
@@ -1788,6 +1972,13 @@ void main() {
     final server = ContractServer()..empty = true;
     await pumpPage(tester, const ApplicationsPage(), server);
     expect(find.text('You have no applications yet.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FirstRun),
+        matching: find.text('Browse jobs'),
+      ),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox());
     server.fail = true;
     await pumpPage(tester, const ApplicationsPage(), server);
@@ -1810,6 +2001,15 @@ void main() {
         ),
         findsOneWidget,
       );
+      if (page == 'jobs') {
+        expect(
+          find.descendant(
+            of: find.byType(FirstRun),
+            matching: find.text('Post a job'),
+          ),
+          findsOneWidget,
+        );
+      }
       expect(server.writes, isEmpty);
     });
   }

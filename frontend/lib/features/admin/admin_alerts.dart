@@ -22,7 +22,7 @@ extension _AdminAlerts on _AdminWorkspaceState {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_text(row['summary'])),
+        title: ModalTitle(_text(row['summary'])),
         content: Text(
           '${row['service']} · ${fieldLabel(row['severity'])}\n'
           'Recorded: ${displayDate(row['observed_at'])}',

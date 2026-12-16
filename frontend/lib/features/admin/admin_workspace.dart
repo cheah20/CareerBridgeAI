@@ -9,7 +9,9 @@ import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/record_widgets.dart';
@@ -22,6 +24,7 @@ import 'admin_table_footer.dart';
 import 'admin_accounts_page.dart';
 import 'admin_users_page.dart';
 import 'admin_overview_page.dart';
+import 'critical_alerts.dart';
 import 'ong_palette.dart';
 import 'trends_export.dart'
     if (dart.library.js_interop) 'trends_export_web.dart';
@@ -275,7 +278,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             if (superAdmin) 'alerts': '/admin/alerts',
           }.entries.where(
             (entry) => widget.page == 'overview'
-                ? !['usage', 'alerts'].contains(entry.key)
+                ? entry.key != 'usage'
                 : ['alerts', 'usage'].contains(entry.key),
           )) {
         try {
@@ -379,12 +382,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         row['full_name'] ??
         row['version'] ??
         'Selected record';
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('$label?'),
-        content: Text(
-          'Selected: $selected\n${body.entries.map((e) => '${_sentence(e.key)}: ${e.key == 'expires_at'
+    final yes = await confirmAction(
+      context,
+      title: '$label?',
+      detail: 'Selected: $selected\n${body.entries.map((e) => '${_sentence(e.key)}: ${e.key == 'expires_at'
               ? displayDate(e.value)
               : e.value is bool
               ? (e.value == true ? 'Yes' : 'No')
@@ -393,20 +394,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               : e.key == 'duty'
               ? _ruleLabel(e.value)
               : fieldLabel(e.value)}').join('\n')}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
     );
-    if (yes != true || !mounted) return;
+    if (!yes || !mounted) return;
     await _write(path, method, body);
   }
 
@@ -422,7 +411,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(title),
+        title: ModalTitle(title),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -930,6 +919,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         if (widget.page == 'overview') ...[
           if (_failedSources.contains('reviews'))
             const Text('Not refreshed. Dashboard source unavailable.'),
+          if (superAdmin)
+            CriticalAlerts(
+              (_sources['alerts'] as List? ?? const []).cast<Map>(),
+            ),
           AdminOverviewPage(
             dashboard: (_sources['reviews'] ?? _data) as Map?,
             models: superAdmin ? _sources['models'] as Map? : null,
