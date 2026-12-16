@@ -9,6 +9,17 @@ const _reasons = {
   'missing_certificate': 'Missing certificate',
 };
 
+String _recordsKey(List<Map> records) =>
+    records.map((r) => '${r['month']}:${r['reason']}:${r['count']}').join('|');
+
+double _barScale(int i, int total, double t) {
+  final start = total < 2 ? 0.0 : i * .5 / (total - 1);
+  final end = total < 2 ? 1.0 : start + .5;
+  return Curves.easeOutBack
+      .transform(Interval(start, end).transform(t))
+      .clamp(0, 1.2);
+}
+
 void _exportTrends(List<Map> records) {
   final csv = StringBuffer('Month,Reason,Count\r\n');
   for (final row in records) {
@@ -35,8 +46,50 @@ class _RejectionTrends extends StatefulWidget {
   State<_RejectionTrends> createState() => _RejectionTrendsState();
 }
 
-class _RejectionTrendsState extends State<_RejectionTrends> {
+class _RejectionTrendsState extends State<_RejectionTrends>
+    with SingleTickerProviderStateMixin {
   final _selected = _reasons.keys.toSet();
+  late final _grow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+  late String _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = _recordsKey(widget.records);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_grow.isAnimating || _grow.isCompleted) return;
+    _replay();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RejectionTrends old) {
+    super.didUpdateWidget(old);
+    final records = _recordsKey(widget.records);
+    if (records == _seen) return;
+    _seen = records;
+    _replay();
+  }
+
+  @override
+  void dispose() {
+    _grow.dispose();
+    super.dispose();
+  }
+
+  void _replay() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _grow.value = 1;
+    } else {
+      _grow.forward(from: 0);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +241,7 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
                         } else {
                           _selected.remove(reason);
                         }
+                        _replay();
                       }),
                     ),
                 ],
@@ -195,44 +249,64 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
               if (peak == 0)
                 const Text('No visible counts for the selected reasons.')
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    spacing: Gaps.card,
-                    children: [
-                      for (final month in months)
-                        Column(
-                          children: [
-                            SizedBox(
-                              height: OngPalette.chartHeight,
-                              width: 68,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  for (final (index, reason) in reasons.indexed)
-                                    if (_selected.contains(reason) &&
-                                        count(month, reason) > 0)
-                                      Tooltip(
-                                        message:
-                                            '${_reasons[reason]}: ${count(month, reason)}',
-                                        child: ColoredBox(
-                                          color: OngPalette.trends[index],
-                                          child: SizedBox(
-                                            width: 48,
-                                            height:
-                                                OngPalette.chartHeight *
-                                                count(month, reason) /
-                                                peak,
-                                          ),
-                                        ),
+                RepaintBoundary(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: AnimatedBuilder(
+                      animation: _grow,
+                      builder: (context, _) => Row(
+                        spacing: Gaps.card,
+                        children: [
+                          for (final (i, month) in months.indexed)
+                            Column(
+                              children: [
+                                SizedBox(
+                                  height: OngPalette.chartHeight,
+                                  width: 68,
+                                  child: ClipRect(
+                                    // minHeight 0 so bars sit on the baseline, not the top
+                                    child: OverflowBox(
+                                      alignment: Alignment.bottomCenter,
+                                      minHeight: 0,
+                                      maxHeight: double.infinity,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          for (final (index, reason)
+                                              in reasons.indexed)
+                                            if (_selected.contains(reason) &&
+                                                count(month, reason) > 0)
+                                              Tooltip(
+                                                message:
+                                                    '${_reasons[reason]}: ${count(month, reason)}',
+                                                child: ColoredBox(
+                                                  color:
+                                                      OngPalette.trends[index],
+                                                  child: SizedBox(
+                                                    width: 48,
+                                                    height:
+                                                        OngPalette.chartHeight *
+                                                        count(month, reason) /
+                                                        peak *
+                                                        _barScale(
+                                                          i,
+                                                          months.length,
+                                                          _grow.value,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                        ],
                                       ),
-                                ],
-                              ),
+                                    ),
+                                  ),
+                                ),
+                                Text(month),
+                              ],
                             ),
-                            Text(month),
-                          ],
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
             ],

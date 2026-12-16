@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_parts.dart';
 import '../testing/testing_api.dart';
 import 'fathiyah_parts.dart';
@@ -74,7 +75,7 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const FathiyahMuted('Current Skill Coverage'),
-                Text(
+                CountUp(
                   '${(progress * 100).round()}%',
                   style: const TextStyle(
                     color: SeekerColors.coverage,
@@ -88,12 +89,19 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
               ],
             ),
           ),
-          LinearProgressIndicator(
-            value: progress,
-            color: SeekerColors.coverage,
-            backgroundColor: SeekerColors.track,
-            minHeight: SeekerColors.smallGap,
-            borderRadius: BorderRadius.circular(SeekerColors.radius),
+          RepaintBoundary(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: progress),
+              duration: motionTime(context, 900),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, _) => LinearProgressIndicator(
+                value: v,
+                color: SeekerColors.coverage,
+                backgroundColor: SeekerColors.track,
+                minHeight: SeekerColors.smallGap,
+                borderRadius: BorderRadius.circular(SeekerColors.radius),
+              ),
+            ),
           ),
           const FathiyahMuted(
             "Coverage compares your saved skills with the selected job's required skills.",

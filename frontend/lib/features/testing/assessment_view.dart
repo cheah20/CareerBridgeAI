@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/motion.dart';
 import 'profile_editor.dart';
 import 'skill_comparison.dart';
 import 'testing_api.dart';
@@ -209,30 +210,10 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
     final band = _Band.of(score, t);
     final rescored = widget.entry['rescored_from'];
 
-    final scoreText = Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$score',
-            style: TextStyle(
-              fontSize: wide ? 80 : 64,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              letterSpacing: -2,
-              color: t.text,
-            ),
-          ),
-          TextSpan(
-            text: '%',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w600,
-              color: t.textSub,
-            ),
-          ),
-        ],
-      ),
+    final scoreText = ScoreRing(
       key: const Key('result-score'),
+      score: score,
+      size: wide ? 124 : 104,
     );
     final headline = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,7 +290,11 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
               ],
             )
           else ...[
-            scoreText,
+            // a stretched column would squash the ring into an oval
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: scoreText,
+            ),
             const SizedBox(height: 12),
             headline,
             const SizedBox(height: 14),

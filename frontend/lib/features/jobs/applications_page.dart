@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/first_run.dart';
 import '../../core/widgets/record_widgets.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/undo.dart';
 
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/list_parts.dart';
 import '../seeker/fathiyah_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'status_timeline.dart';
 
 class ApplicationsPage extends ConsumerStatefulWidget {
   const ApplicationsPage({super.key});
@@ -116,12 +118,15 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
   // a DataRow cannot animate its height, so each cell folds on its own
   Widget fold(Map row, Widget child) => UndoRow(
     gone: pending.contains(row['id']),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        widthFactor: 1,
-        child: child,
+    child: FadeSlideIn(
+      index: rows.indexOf(row),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          child: child,
+        ),
       ),
     ),
   );
@@ -461,17 +466,11 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             if (selected!['status'] == 'rejected') feedback(selected!),
             const SizedBox(height: 24),
             const CardHeader(title: 'Status history'),
-            for (final row in history)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    statusChip(row['to_status']),
-                    const SizedBox(width: 8),
-                    Text(displayDate(row['changed_at'])),
-                  ],
-                ),
-              ),
+            // new key per application and per load, so the line draws again
+            StatusTimeline(
+              key: ValueKey('${selected!['id']}-${history.length}'),
+              history: history.cast<Map>(),
+            ),
             const SizedBox(height: 24),
             const CardHeader(title: 'Evidence requests'),
             if (requests.isEmpty) const Text('No evidence requests.'),

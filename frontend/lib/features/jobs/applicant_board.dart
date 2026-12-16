@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../app/theme/fiqz_palette.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
+import '../../core/widgets/avatars.dart';
 import 'job_widgets.dart';
 
 part 'board_card.dart';
@@ -428,6 +429,11 @@ class _ApplicantBoardState extends State<ApplicantBoard> {
     }
     if (phAt == seen) children.add(ph);
     final count = others + (phHere ? 1 : 0);
+    // same rows as the badge: the card being dragged doesn't count here
+    final names = [
+      for (final r in rows)
+        if (_id(r) != d?.id) ?r['applicant_name'] as String?,
+    ];
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -449,20 +455,30 @@ class _ApplicantBoardState extends State<ApplicantBoard> {
             Container(
               key: _headerKeys.putIfAbsent(status, GlobalKey.new),
               padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-              child: Row(
-                children: [
-                  _dot(status, t),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      fieldLabel(status),
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: _bold(13, t.textSub),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    _dot(status, t),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        fieldLabel(status),
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: _bold(13, t.textSub),
+                      ),
                     ),
-                  ),
-                  _CountBadge(value: count, pop: _popStatuses.contains(status)),
-                ],
+                    // narrow columns need the room for the title
+                    if (names.isNotEmpty && box.maxWidth >= 220) ...[
+                      AvatarStack(names: names, size: 24),
+                      const SizedBox(width: 4),
+                    ],
+                    _CountBadge(
+                      value: count,
+                      pop: _popStatuses.contains(status),
+                    ),
+                  ],
+                ),
               ),
             ),
             ...children,

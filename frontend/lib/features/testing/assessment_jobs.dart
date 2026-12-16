@@ -7,6 +7,12 @@ extension _AssessmentJobs on _AssessmentViewState {
     final t = GlassTokens.of(context);
     final roles = (widget.entry['related_roles'] as List? ?? const [])
         .cast<Map<String, dynamic>>();
+    // only worth pointing at when there's more than one to pick from
+    final best = roles.length < 2
+        ? null
+        : roles.reduce(
+            (a, b) => (b['score'] as int) > (a['score'] as int) ? b : a,
+          );
     final openings = GlassCard(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -104,49 +110,55 @@ extension _AssessmentJobs on _AssessmentViewState {
                 gap: 12,
                 children: [
                   for (final r in roles)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: t.cardEdge),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${r['title']}',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: t.text,
+                    _glowIf(
+                      r == best,
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: t.cardEdge),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${r['title']}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: t.text,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                CountUp(
+                                  '${r['score']}%',
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w700,
+                                    color: t.text,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                _Pill(
+                                  '${r['label']}',
+                                  _Band.of(r['score'] as int, t).color,
+                                ),
+                              ],
+                            ),
+                            if ((r['to_add'] as List).isNotEmpty) ...[
+                              const SizedBox(height: 6),
                               Text(
-                                '${r['score']}%',
+                                'To grow: ${(r['to_add'] as List).join(', ')}',
                                 style: TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w700,
-                                  color: t.text,
+                                  fontSize: 14,
+                                  color: t.textSub,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              _Pill(
-                                '${r['label']}',
-                                _Band.of(r['score'] as int, t).color,
-                              ),
                             ],
-                          ),
-                          if ((r['to_add'] as List).isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'To grow: ${(r['to_add'] as List).join(', ')}',
-                              style: TextStyle(fontSize: 14, color: t.textSub),
-                            ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
                 ],
@@ -157,4 +169,7 @@ extension _AssessmentJobs on _AssessmentViewState {
       ],
     );
   }
+
+  Widget _glowIf(bool on, Widget child) =>
+      on ? GlowBorder(radius: 12, child: child) : child;
 }

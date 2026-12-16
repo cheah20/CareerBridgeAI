@@ -4,6 +4,7 @@ import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/motion.dart';
 import 'package:careerbridge_ai/features/testing/analysis_result_view.dart';
 import 'package:careerbridge_ai/features/testing/resume_analysis_page.dart';
 import 'package:careerbridge_ai/features/testing/testing_api.dart';
@@ -243,6 +244,46 @@ void main() {
       expect(asked, isTrue);
     },
   );
+
+  testWidgets('a single related role gets no glow', (tester) async {
+    await pumpResult(tester);
+    await tester.tap(find.byKey(const Key('tab-jobs')));
+    await tester.pumpAndSettle();
+    expect(find.text('Business Analyst'), findsOneWidget);
+    expect(find.byType(GlowBorder), findsNothing);
+  });
+
+  testWidgets('only the best related role gets the glow', (tester) async {
+    final entry = sampleEntryV2()
+      ..['related_roles'] = [
+        {
+          'id': 'ba',
+          'title': 'Business Analyst',
+          'score': 68,
+          'label': 'Good match',
+          'to_add': [],
+        },
+        {
+          'id': 'de',
+          'title': 'Data Engineer',
+          'score': 77,
+          'label': 'Strong match',
+          'to_add': [],
+        },
+      ];
+    await pumpResult(tester, entry: entry);
+    await tester.tap(find.byKey(const Key('tab-jobs')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlowBorder), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Data Engineer'),
+        matching: find.byType(GlowBorder),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('77%'), findsOneWidget);
+  });
 
   testWidgets('ticking a missing skill previews the new score', (tester) async {
     final api = await pumpResult(tester);

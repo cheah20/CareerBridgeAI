@@ -7,6 +7,7 @@ import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/core/widgets/confirm.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/core/widgets/motion.dart';
 import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/admin/account_controls.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:leak_tracker_flutter_testing/leak_tracker_flutter_testing.dart';
 
 class SignedIn extends SessionNotifier {
   SignedIn(this.role, {this.superAdmin = false});
@@ -41,6 +43,8 @@ Future<void> showPage(
   double textScale = 1,
   bool desktopLayout = false,
   double? width,
+  bool still = false,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = Size(width ?? (desktopLayout ? 1280 : 1440), 1400);
   tester.view.devicePixelRatio = 1;
@@ -67,8 +71,10 @@ Future<void> showPage(
       child: MaterialApp(
         theme: buildAppTheme(GlassTokens.paper),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: still,
+          ),
           child: child!,
         ),
         home: Scaffold(
@@ -84,11 +90,54 @@ Future<void> showPage(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 Finder kpi(String hint) =>
     find.ancestor(of: find.text(hint), matching: find.byType(InkWell));
+
+// fails the test if a controller is never disposed
+final _leaks = LeakTesting.settings.withTrackedAll().withIgnored(
+  createdByTestHelpers: true,
+);
+
+MockClient trendsClient() => MockClient((request) async {
+  expectSync(request.url.path, '/admin/rejection-trends');
+  return http.Response(
+    jsonEncode([
+      {'month': '2026-10', 'reason': 'skills', 'count': '12'},
+      {'month': '2026-11', 'reason': 'skills', 'count': '6'},
+      {'month': '2026-11', 'reason': 'experience', 'count': '8'},
+    ]),
+    200,
+  );
+});
+
+Future<void> showTrends(
+  WidgetTester tester, {
+  bool still = false,
+}) async {
+  await showPage(
+    tester,
+    const AdminWorkspace(page: 'rejection-trends'),
+    trendsClient(),
+    still: still,
+    settle: false,
+  );
+  for (var i = 0; i < 30 && find.byTooltip('Skills: 12').evaluate().isEmpty; i++) {
+    await tester.pump();
+  }
+  expect(find.byTooltip('Skills: 12'), findsOneWidget);
+}
+
+double barHeight(WidgetTester tester, String tooltip) => tester
+    .getSize(
+      find.descendant(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(ColoredBox),
+      ),
+    )
+    .height;
 
 void main() {
   for (final page in [
@@ -853,7 +902,8 @@ void main() {
         final dateColumn = table.columns.indexWhere(
           (column) => (column.label as Text).data == 'Submitted',
         );
-        final date = table.rows.single.cells[dateColumn].child as Text;
+        final cell = table.rows.single.cells[dateColumn].child as FadeSlideIn;
+        final date = cell.child as Text;
         expect(date.maxLines, 1);
         expect(date.softWrap, isFalse);
       }
@@ -1982,6 +2032,75 @@ void main() {
     expect(values.first.style?.fontSize, values.last.style?.fontSize);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'trend bars grow a month at a time and replay on filter change',
+    experimentalLeakTesting: _leaks,
+    (tester) async {
+      await showTrends(tester);
+      expect(barHeight(tester, 'Skills: 12'), 0);
+      expect(barHeight(tester, 'Experience: 8'), 0);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184 * 12 / 14, .01));
+      expect(barHeight(tester, 'Experience: 8'), 0);
+      await tester.pumpAndSettle();
+      expect(barHeight(tester, 'Skills: 6'), closeTo(184 * 6 / 14, .01));
+      expect(barHeight(tester, 'Experience: 8'), closeTo(184 * 8 / 14, .01));
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Experience'));
+      await tester.pump();
+      expect(barHeight(tester, 'Skills: 12'), 0);
+      await tester.pumpAndSettle();
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184, .01));
+    },
+  );
+
+  testWidgets(
+    'trend bars keep going on an unrelated rebuild',
+    experimentalLeakTesting: _leaks,
+    (tester) async {
+      await showTrends(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final before = barHeight(tester, 'Skills: 12');
+      expect(before, greaterThan(0));
+      tester.element(find.byType(AdminWorkspace)).markNeedsBuild();
+      await tester.pump();
+      expect(barHeight(tester, 'Skills: 12'), before);
+      await tester.pumpAndSettle();
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184 * 12 / 14, .01));
+    },
+  );
+
+  testWidgets(
+    'trend bars show full heights at once with reduced motion',
+    experimentalLeakTesting: _leaks,
+    (tester) async {
+      await showTrends(tester, still: true);
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184 * 12 / 14, .01));
+      expect(barHeight(tester, 'Experience: 8'), closeTo(184 * 8 / 14, .01));
+      expect(await tester.pumpAndSettle(), lessThan(30));
+      // bars stand on the baseline instead of hanging from the top
+      var checked = 0;
+      for (final clip in find.byType(ClipRect).evaluate()) {
+        final box = tester.getRect(find.byWidget(clip.widget));
+        if (box.height != 184) continue;
+        final bars = find.descendant(
+          of: find.byWidget(clip.widget),
+          matching: find.byType(Tooltip),
+        );
+        if (bars.evaluate().isEmpty) continue;
+        final lowest = bars
+            .evaluate()
+            .map((e) => tester.getRect(find.byWidget(e.widget)).bottom)
+            .reduce((a, b) => a > b ? a : b);
+        expect(lowest, closeTo(box.bottom, .5));
+        checked++;
+      }
+      expect(checked, greaterThan(0));
+    },
+  );
 
   testWidgets('recruiter cannot open admin traces', (tester) async {
     final client = MockClient(

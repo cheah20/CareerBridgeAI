@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import 'glass.dart';
+import 'motion.dart';
 
 /// Small context line, big title and one supporting sentence.
 class PageHeader extends StatelessWidget {
@@ -119,7 +120,7 @@ class StatStrip extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
-                        Text(
+                        CountUp(
                           item.value,
                           style: theme.textTheme.headlineMedium?.copyWith(
                             color: t.text,

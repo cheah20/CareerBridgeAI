@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/no_results.dart';
 import 'fiqz_parts.dart';
@@ -432,13 +433,21 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
               if (busy && total == 0 && !loadedOnce) Skeleton(_JobBones(public: widget.public)),
               for (final (index, job) in jobs.indexed) ...[
                 if (index > 0) const SizedBox(height: Gaps.card),
-                _JobCard(job: job as Map, public: widget.public),
+                FadeSlideIn(
+                  index: index,
+                  child: SpringHover(
+                    child: _JobCard(job: job as Map, public: widget.public),
+                  ),
+                ),
               ],
               // ours always come first so outside listings never push them down
               for (final (index, job) in outside.indexed) ...[
                 if (jobs.isNotEmpty || index > 0)
                   const SizedBox(height: Gaps.card),
-                OutsideJobCard(job: job as Map),
+                FadeSlideIn(
+                  index: jobs.length + index,
+                  child: OutsideJobCard(job: job as Map),
+                ),
               ],
               if (more) ...[
                 const SizedBox(height: 14),

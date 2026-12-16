@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/widgets/avatars.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/first_run.dart';
 import '../../core/widgets/list_parts.dart';
@@ -118,7 +119,7 @@ class _JobRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    final applicants = store.applicantsFor(job.id).length;
+    final applicants = store.applicantsFor(job.id);
     final edit = TextButton(onPressed: () => context.go('/recruiter/jobs/${job.id}/edit'), child: const Text('Edit'));
     final actions = switch (job.status) {
       JobStatus.closed => [
@@ -176,12 +177,22 @@ class _JobRow extends StatelessWidget {
       cells: [
         TwoLines(job.title, where),
         StatusChip(label: job.status.label),
-        applicants == 0
+        applicants.isEmpty
             ? Text('None yet', style: TextStyle(fontSize: 15, color: t.textFaint))
-            : TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
-                onPressed: () => context.go('/recruiter/applicants?job=${job.id}'),
-                child: Text('$applicants applicant${applicants == 1 ? '' : 's'}'),
+            : Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  AvatarStack(
+                    names: [for (final a in applicants) a.name],
+                    size: 24,
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
+                    onPressed: () => context.go('/recruiter/applicants?job=${job.id}'),
+                    child: Text('${applicants.length} applicant${applicants.length == 1 ? '' : 's'}'),
+                  ),
+                ],
               ),
         Text(job.closing == null ? 'Not set' : shortDate(job.closing!), style: TextStyle(fontSize: 15, color: t.text)),
         Wrap(spacing: 4, children: actions),

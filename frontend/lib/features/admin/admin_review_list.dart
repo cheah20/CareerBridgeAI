@@ -49,22 +49,27 @@ extension _AdminReviewList on _AdminWorkspaceState {
     return _recordTable(
       [if (!companies) 'Job', 'Company', 'Status', 'Submitted', 'Action'],
       [
-        for (final row in records)
+        for (final (i, row) in records.indexed)
           DataRow(
             cells: [
-              if (!companies)
-                _reviewName(row['job_title'] ?? 'Job unavailable'),
-              _reviewName(row['company_name'] ?? 'Company unavailable'),
-              DataCell(statusChip(row['verification_status'] ?? row['status'])),
-              _dateCell(row['created_at']),
-              DataCell(
-                _rowAction(
-                  companies ? 'Review company' : 'Review job',
-                  () => context.go(
-                    '/admin/$section?record=${row['id']}&status=${row['verification_status'] ?? 'pending'}',
+              for (final cell in [
+                if (!companies)
+                  _reviewName(row['job_title'] ?? 'Job unavailable'),
+                _reviewName(row['company_name'] ?? 'Company unavailable'),
+                DataCell(
+                  statusChip(row['verification_status'] ?? row['status']),
+                ),
+                _dateCell(row['created_at']),
+                DataCell(
+                  _rowAction(
+                    companies ? 'Review company' : 'Review job',
+                    () => context.go(
+                      '/admin/$section?record=${row['id']}&status=${row['verification_status'] ?? 'pending'}',
+                    ),
                   ),
                 ),
-              ),
+              ])
+                DataCell(FadeSlideIn(index: i, child: cell.child)),
             ],
           ),
       ],
