@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../admin/account_controls.dart';
+import '../admin/brain_access.dart';
 import '../../app/theme/status_palette.dart';
 
 import 'package:flutter/material.dart';
@@ -248,7 +249,9 @@ class _Rail extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () => context.go(item.path),
+                  onTap: () => item.path == brainPath
+                      ? openBrain()
+                      : context.go(item.path),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
