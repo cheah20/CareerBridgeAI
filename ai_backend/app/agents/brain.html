@@ -80,7 +80,10 @@ const color = s => COLORS[s] || '#75819c';
 const TABS = {All: () => true, Coach: r => r.lane === 'coach', Recruitment: r => r.lane === 'recruitment', Events: () => false};
 let token = null, refresh = null, expires = 0, since = null, timer = null, tab = 'All', zoom = 1;
 let data = {roles: [], runs: new Map(), events: new Map(), stats: {}, needs_review: []};
-const open = new Set(), fresh = new Map();
+const unfolded = new Set(), fresh = new Map();
+const ENDED = 'Your session ended. Sign in again.';
+// bumped on every sign out, so work started for an older session is dropped
+let renewing = null, polling = false, epoch = 0;
 
 function node(tag, attrs, parent, text) {
   const el = document.createElementNS(NS, tag);
@@ -105,24 +108,56 @@ async function signIn(body, grant) {
     headers: {apikey: config.key, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw Error('Email or password is not correct.');
-  token = result.access_token; refresh = result.refresh_token;
-  expires = Date.now() + (result.expires_in || 3600) * 1000 - 60000;
+  return result;
+}
+function use(session) {
+  token = session.access_token; refresh = session.refresh_token;
+  expires = Date.now() + (Number(session.expires_in) || 3600) * 1000 - 60000;
+}
+// one refresh at a time: the refresh token rotates, so a second use would sign the user out
+function renew() {
+  if (renewing) return renewing;
+  const mine = epoch;
+  const job = signIn({refresh_token: refresh}, 'refresh_token').then(
+    session => { if (mine === epoch) use(session); },
+    () => { if (mine === epoch) signOut(ENDED); throw Error(ENDED); },
+  ).finally(() => { if (renewing === job) renewing = null; });
+  return renewing = job;
+}
+// end the session on the server too, so the refresh token stops working
+async function logout() {
+  // a failed refresh has already ended the session
+  if (refresh && Date.now() > expires) await renew().catch(() => {});
+  if (!token) return;
+  const response = await fetch(`${config.supabase}/auth/v1/logout`, {method: 'POST',
+    headers: {apikey: config.key, Authorization: `Bearer ${token}`}}).catch(() => null);
+  if (!response?.ok) console.warn('Server sign-out failed; the session ends when its token expires.');
 }
 async function api(path) {
-  if (refresh && Date.now() > expires) await signIn({refresh_token: refresh}, 'refresh_token').catch(signOut);
-  if (!token) throw Error('Signed out.');
+  const mine = epoch;
+  if (refresh && Date.now() > expires) await renew();
+  if (!token || mine !== epoch) throw Error(ENDED);
   const response = await fetch(path, {headers: {Authorization: `Bearer ${token}`}, cache: 'no-store'});
-  if (response.status === 401) { signOut(); throw Error('Your session ended. Sign in again.'); }
-  if (response.status === 403) { signOut('Super admins only. This account cannot open the system brain.'); throw Error('Super admins only.'); }
+  if (mine !== epoch) throw Error(ENDED);
+  if (response.status === 401) { signOut(ENDED); throw Error(ENDED); }
+  if (response.status === 403) {
+    await logout();
+    if (mine !== epoch) throw Error(ENDED);
+    signOut('Super admins only. This account cannot open the system brain.');
+    throw Error('Super admins only.');
+  }
   if (!response.ok) throw Error(`Request failed (${response.status}).`);
   return response.json();
 }
 function signOut(message) {
-  token = refresh = since = null;
+  epoch++;
+  token = refresh = since = renewing = null;
+  polling = false;
   clearTimeout(timer);
   data = {roles: [], runs: new Map(), events: new Map(), stats: {}, needs_review: []};
   $('app').hidden = $('tabs').hidden = $('tools').hidden = true;
   $('login').hidden = false;
+  $('error').textContent = '';
   $('login-error').textContent = typeof message === 'string' ? message : '';
 }
 async function start() {
@@ -135,7 +170,7 @@ $('login').addEventListener('submit', async event => {
   event.preventDefault();
   $('login-error').textContent = '';
   try {
-    await signIn({email: $('email').value.trim(), password: $('password').value}, 'password');
+    use(await signIn({email: $('email').value.trim(), password: $('password').value}, 'password'));
     $('password').value = '';
     await start();
   } catch (error) { if (!$('login-error').textContent) $('login-error').textContent = error.message; }
@@ -148,14 +183,22 @@ $('google').addEventListener('click', () => {
 function fromGoogle() {
   const hash = new URLSearchParams(location.hash.slice(1));
   history.replaceState(null, '', location.pathname);
-  if (hash.get('error_description')) return signOut(hash.get('error_description'));
+  if (hash.get('error') || hash.get('error_description')) {
+    signOut(hash.get('error_description') || 'Google sign-in did not finish. Try again.');
+    return false;
+  }
   if (!hash.get('access_token')) return false;
-  token = hash.get('access_token'); refresh = hash.get('refresh_token');
-  expires = Date.now() + (Number(hash.get('expires_in')) || 3600) * 1000 - 60000;
+  use({access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token'), expires_in: hash.get('expires_in')});
   start().catch(error => signOut(error.message));
   return true;
 }
-$('sign-out').addEventListener('click', () => signOut());
+$('sign-out').addEventListener('click', async () => {
+  const mine = epoch;
+  $('sign-out').disabled = true;
+  await logout();
+  $('sign-out').disabled = false;
+  if (mine === epoch) signOut();
+});
 $('zoom-in').addEventListener('click', () => { zoom = Math.min(2, zoom + 0.2); draw(); });
 $('zoom-out').addEventListener('click', () => { zoom = Math.max(0.4, zoom - 0.2); draw(); });
 for (const name of Object.keys(TABS)) {
@@ -172,8 +215,13 @@ for (const name of Object.keys(TABS)) {
 
 async function poll() {
   clearTimeout(timer);
+  // the timer and a tab switch can both ask at once; older answers must not win
+  if (polling) return;
+  const mine = epoch;
+  polling = true;
   try {
     const next = await api('/admin/brain' + (since ? `?since=${encodeURIComponent(since)}` : ''));
+    if (mine !== epoch) return;
     const first = since === null;
     since = next.now;
     data.roles = next.roles; data.stats = next.stats; data.needs_review = next.needs_review;
@@ -184,10 +232,13 @@ async function poll() {
     $('online').textContent = '● Online'; $('online').classList.remove('offline');
     draw();
   } catch (error) {
-    $('error').textContent = error.message;
-    $('online').textContent = '● Offline'; $('online').classList.add('offline');
-  }
-  if (token && !document.hidden) timer = setTimeout(poll, 5000);
+    // once signed out the reason is on the sign-in form instead
+    if (token && mine === epoch) {
+      $('error').textContent = error.message;
+      $('online').textContent = '● Offline'; $('online').classList.add('offline');
+    }
+  } finally { if (mine === epoch) polling = false; }
+  if (token && mine === epoch && !document.hidden) timer = setTimeout(poll, 5000);
 }
 function trim(map, key, limit) {
   if (map.size <= limit) return;
@@ -222,7 +273,7 @@ function draw() {
     const start = y;
     const items = block.items.map(item => {
       const at = y;
-      y += rowH + (open.has(item.id) ? item.steps.length * stepH : 0);
+      y += rowH + (unfolded.has(item.id) ? item.steps.length * stepH : 0);
       return {item, y: at};
     });
     placed.push({...block, items, y: (start + y - rowH) / 2});
@@ -262,7 +313,7 @@ function draw() {
         clickable(dot, `${words(s.tool)} ${s.status}`, () => showStep(item, s));
       });
       if (item.steps.length > 24) node('text', {x: 640 + 24 * 18, y: cy + 4, class: 'sub'}, svg, `+${item.steps.length - 24}`);
-      if (open.has(item.id)) item.steps.forEach((s, i) => {
+      if (unfolded.has(item.id)) item.steps.forEach((s, i) => {
         const sy = cy + rowH - 6 + i * stepH;
         const g = node('g', {}, svg);
         node('circle', {cx: 456, cy: sy, r: 4, fill: color(s.status)}, g);
@@ -274,13 +325,19 @@ function draw() {
   drawSide();
 }
 function toggle(run) {
-  open.has(run.id) ? open.delete(run.id) : open.add(run.id);
+  unfolded.has(run.id) ? unfolded.delete(run.id) : unfolded.add(run.id);
   showRun(run);
   draw();
-  if (run.kind === 'run') api(`/admin/brain/runs/${run.id}`).then(full => {
-    data.runs.set(full.id, {...run, ...full});
+  if (run.kind !== 'run') return;
+  const mine = epoch;
+  api(`/admin/brain/runs/${run.id}`).then(full => {
+    const latest = data.runs.get(full.id);
+    // a poll may have brought a newer copy while this was loading
+    if (mine !== epoch) return;
+    const newer = latest && String(latest.updated_at) > String(full.updated_at);
+    data.runs.set(full.id, newer ? {...latest, approvals: full.approvals} : {...(latest || run), ...full});
     showRun(data.runs.get(full.id));
-  }).catch(error => { $('error').textContent = error.message; });
+  }).catch(error => { if (token && mine === epoch) $('error').textContent = error.message; });
 }
 function facts(title, pairs) {
   const box = $('detail');

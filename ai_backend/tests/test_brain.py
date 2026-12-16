@@ -164,6 +164,8 @@ def test_brain_page_is_public_html_without_secrets(monkeypatch):
     assert "sb_publishable_test" in response.text and "__NONCE__" not in response.text
     policy = response.headers["content-security-policy"]
     assert "default-src 'none'" in policy and "frame-ancestors 'none'" in policy and "unsafe-inline" not in policy
+    supabase = get_settings().supabase_url.rstrip("/")
+    assert f"connect-src 'self' {supabase};" in policy
     assert response.headers["cache-control"] == "no-store"
     config = json.loads(response.text.split('type="application/json">')[1].split("</script>")[0])
     assert set(config) == {"supabase", "key"}
