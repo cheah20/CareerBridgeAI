@@ -94,6 +94,25 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
       ? const Color(0x4D281E50)
       : const Color(0xB8000000);
 
+  // ink can sit just under 4.5:1 on a card, so text links get pulled toward text
+  Color get link {
+    final back = Color.alphaBlend(card, sceneBase);
+    double ratio(Color c) {
+      final a = c.computeLuminance(), b = back.computeLuminance();
+      return (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05);
+    }
+
+    for (var i = 0; i <= 20; i++) {
+      final c = Color.lerp(ink, text, i / 20)!;
+      if (ratio(c) >= 4.5) return c;
+    }
+    return text;
+  }
+
+  // soft fill for warning notes; the body text stays [text]
+  Color get warningSoft =>
+      Color.alphaBlend(warning.withValues(alpha: .1), card);
+
   /// Light: oatmilk latte with atomic orange. All text is 4.5:1 or more.
   static const paper = GlassTokens(
     brightness: Brightness.light,
