@@ -470,7 +470,8 @@ function fill(row, item) {
     dot.addEventListener('click', () => showStep(row.item, row.item.steps[i]));
     return dot;
   });
-  if (item.steps.length > STEPS) dots.push(el('small', '', `+${item.steps.length - STEPS}`));
+  const total = item.step_count ?? item.steps.length;
+  if (total > STEPS) dots.push(el('small', '', `+${total - STEPS}`));
   if (!item.steps.length) dots.push(el('small', 'hint', 'no steps recorded'));
   row.dots.replaceChildren(...dots);
   row.list.replaceChildren(...(open ? item.steps.map((s, i) => {
@@ -580,7 +581,7 @@ function issueList() {
     if (seen.has(id)) return;
     seen.add(id);
     const [title, what, check] = ISSUES[code] || [`Issue: ${words(code)}`, 'The system flagged this item.', 'The backend log for this id.'];
-    const bad = run?.steps.find(s => s.status === 'failed' || s.status === 'blocked');
+    const bad = run?.failed_step || run?.steps.find(s => s.status === 'failed' || s.status === 'blocked');
     const where = [run ? `${words(run.agent)} ${run.kind}` : null, bad ? `step ${bad.n} ${words(bad.tool)} (${bad.status}, tries ${bad.tries})` : null]
       .filter(Boolean).join(' · ') || 'not loaded';
     out.push({id, code, title, what, check, where, at, run, key: code === 'approval' || code === 'candidate' ? 'waiting' : 'failed'});
@@ -726,7 +727,7 @@ function facts(title, pairs) {
 function showRun(run) {
   const box = facts(`${words(run.agent)} · ${run.short}`, [['Kind', run.kind], ['Status', words(run.status)],
     ['Waiting for', run.waiting_for || 'nothing'], ['Started', when(run.started_at)], ['Updated', when(run.updated_at)],
-    ['Duration', ms(run.ms)], ['Steps', String(run.steps.length)], ['Model calls', String(run.model_calls)],
+    ['Duration', ms(run.ms)], ['Steps', String(run.step_count ?? run.steps.length)], ['Model calls', String(run.model_calls)],
     ['Tokens', String(run.tokens)], ['Error', run.error || 'none']]);
   if (run.approvals?.length) {
     const p = document.createElement('p'); p.className = 'muted';

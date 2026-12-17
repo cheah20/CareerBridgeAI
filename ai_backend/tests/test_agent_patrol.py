@@ -359,3 +359,20 @@ def test_inbox_provides_only_known_source_types(local, source, expected):
     assert item["source_type"] == expected
     assert item["record_id"] == record_id
     assert item["target_id"] == record_id
+
+
+def test_every_patrol_duty_can_ask_for_a_rule():
+    # the newest definition of the database check must accept each duty patrol reports
+    import re
+    from pathlib import Path
+    sql = ""
+    for path in sorted((Path(__file__).resolve().parents[2] / "supabase" / "migrations").glob("*.sql")):
+        text = path.read_text(encoding="utf-8")
+        if "function public.notify_patrol_rule_required" in text:
+            sql = text
+    allowed = re.search(r"duty not in \(([^)]*)\)", sql).group(1)
+    code = (Path(__file__).resolve().parents[1] / "app" / "agents" / "admin_patrol.py").read_text(encoding="utf-8")
+    duties = set(re.findall(r'"duty": "(\w+)"', code)) | set(re.findall(r'\("\w+", "(\w+)"\)', code))
+    assert duties == {"failed", "stuck", "approval", "prep_late", "request_errors"}
+    for duty in duties:
+        assert f"'{duty}'" in allowed

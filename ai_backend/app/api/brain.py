@@ -3,6 +3,7 @@
 import json
 import secrets
 from datetime import datetime
+from functools import cache
 from pathlib import Path
 from uuid import UUID
 
@@ -14,6 +15,12 @@ from app.core.config import get_settings
 from app.core.security import require_super_admin
 
 PAGE = Path(__file__).resolve().parent.parent / "agents" / "brain.html"
+
+
+@cache
+def template() -> str:
+    # read once; only the nonce and config change per request
+    return PAGE.read_text(encoding="utf-8")
 
 
 # the one gate for the brain
@@ -41,7 +48,7 @@ def page() -> HTMLResponse:
     supabase = settings.supabase_url.rstrip("/")
     # only the public sign-in key goes to the browser
     config = json.dumps({"supabase": supabase, "key": settings.supabase_publishable_key}).replace("<", "\\u003c")
-    html = PAGE.read_text(encoding="utf-8").replace("__NONCE__", nonce).replace("__CONFIG__", config)
+    html = template().replace("__NONCE__", nonce).replace("__CONFIG__", config)
     return HTMLResponse(html, headers={
         "Cache-Control": "no-store",
         "Content-Security-Policy": (

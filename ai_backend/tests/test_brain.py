@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.agents import admin_patrol, worker
+from app.agents import brain as brain_data
 from app.api import brain
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -78,6 +79,7 @@ def api(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", lambda *a, **k: (_ for _ in ()).throw(AssertionError("network")))
     monkeypatch.setattr(db, "_send", store.send)
+    monkeypatch.setattr(brain_data, "_cache", {"at": 0.0, "day": None, "rows": None})
     monkeypatch.setattr(admin_patrol, "_last", {"at": "2026-12-12T08:10:00+00:00", "incidents_created": 0,
                                                 "needs_rule": 1, "findings": [{"source": RUN, "version": 1,
                                                                                "duty": "approval"}]})
@@ -170,3 +172,27 @@ def test_brain_page_is_public_html_without_secrets(monkeypatch):
     config = json.loads(response.text.split('type="application/json">')[1].split("</script>")[0])
     assert set(config) == {"supabase", "key"}
     assert TestClient(main_app).get("/admin/brain").status_code == 401
+
+
+def test_daily_counts_are_shared_for_a_few_seconds(api):
+    def daily(calls):
+        marks = ("started_at", "applied_at", "created_at")
+        return [c for c in calls if any(k in c[2].get("params", {}) for k in marks)
+                or c[2].get("params", {}).get("state") == "eq.failed"]
+    api.request("/admin/brain", UserRole.ADMIN)
+    first = len(api.store.calls)
+    assert len(daily(api.store.calls)) >= 3
+    api.request("/admin/brain?since=2026-12-12T08:06:00Z", UserRole.ADMIN)
+    later = api.store.calls[first:]
+    # the second poll reuses the daily counts
+    assert later and daily(later) == []
+
+
+def test_graph_caps_steps_but_keeps_the_count_and_failure():
+    steps = [{"n": i, "tool": "read_resume", "status": "ok"} for i in range(1, 40)]
+    steps.append({"n": 40, "tool": "language_model", "status": "failed"})
+    row = {"id": RUN, "agent": "career_coach", "status": "failed", "steps": steps}
+    capped = brain_data.run(row, cap=brain_data.STEP_CAP)
+    assert len(capped["steps"]) == brain_data.STEP_CAP and capped["step_count"] == 40
+    assert capped["failed_step"]["n"] == 40 and capped["error"] == "model_failed"
+    assert len(brain_data.run(row)["steps"]) == 40

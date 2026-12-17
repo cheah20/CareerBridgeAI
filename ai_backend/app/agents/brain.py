@@ -1,5 +1,7 @@
 """What the system did, for the admin brain view: ids, tools, states and counts only."""
 
+import threading
+import time
 from datetime import UTC, datetime
 
 from app.agents import admin_patrol, worker
@@ -8,6 +10,8 @@ from app.agents.tools import COACH_TOOLS
 from app.db import supabase as db
 
 LIMIT = 200
+STEP_CAP = 24
+STATS_TTL = 15
 ROLES = [{"id": "job_seeker", "title": "Job seeker"}, {"id": "recruiter", "title": "Recruiter"},
          {"id": "admin", "title": "Admin"}, {"id": "shared", "title": "Shared"}]
 LANES = {"career_coach": ("job_seeker", "coach"), "recruitment": ("recruiter", "recruitment"),
@@ -58,13 +62,13 @@ def step(raw: dict, n: int) -> dict:
             "summary": SAYS.get(status, "Step could not finish")}
 
 
-def run(row: dict, waiting: dict | None = None) -> dict:
+def run(row: dict, waiting: dict | None = None, cap: int | None = None) -> dict:
     role, lane = LANES.get(row.get("agent"), ("shared", "other"))
     steps = [step(s, i) for i, s in enumerate(row.get("steps") or [], 1) if isinstance(s, dict)][:100]
-    failed = next((s["tool"] for s in reversed(steps) if s["status"] == "failed"), None)
+    failed = next((s for s in reversed(steps) if s["status"] == "failed"), None)
     error = None
     if row.get("status") == "failed":
-        error = "model_failed" if failed == "language_model" else "step_failed" if failed else "run_failed"
+        error = "model_failed" if failed and failed["tool"] == "language_model" else "step_failed" if failed else "run_failed"
     wait = (waiting or {}).get(row["id"])
     return {"id": row["id"], "short": short(row["id"]), "kind": "run", "agent": row.get("agent"),
             "role": role, "lane": lane, "status": row.get("status"),
@@ -73,7 +77,7 @@ def run(row: dict, waiting: dict | None = None) -> dict:
             "finished_at": row.get("finished_at"),
             "ms": _ms(row.get("started_at"), row.get("finished_at")) if row.get("finished_at") else None,
             "model_calls": _num(row.get("model_calls")), "tokens": _num(row.get("tokens")),
-            "error": error, "steps": steps}
+            "error": error, "steps": steps[:cap] if cap else steps, "step_count": len(steps), "failed_step": failed}
 
 
 def task(row: dict) -> dict:
@@ -148,13 +152,35 @@ def _waiting(rows: list[dict]) -> dict:
     return {r["run_id"]: r.get("waiting_for") for r in found}
 
 
+_cache = {"at": 0.0, "day": None, "rows": None}
+_cache_lock = threading.Lock()
+
+
+def _today_rows(today: str) -> tuple:
+    # every open brain tab polls every 5 s; these daily counts can be a few seconds old
+    with _cache_lock:
+        if _cache["day"] == today and time.monotonic() - _cache["at"] < STATS_TTL:
+            return _cache["rows"]
+        started = db.select("agent_runs", select="id,status,model_calls", started_at=f"gte.{today}", limit="1000")
+        open_filter = f'(status.in.({",".join(PAUSED)}),and(status.eq.failed,updated_at.gte."{today}"))'
+        open_runs = db.select("agent_runs", select="id,agent,status,updated_at", order="updated_at.desc,id",
+                              limit="1000", **{"or": open_filter})
+        failed_tasks = db.select("agent_tasks", select="id,action,safe_error_code,finished_at", state="eq.failed",
+                                 finished_at=f"gte.{today}", order="finished_at.desc,id", limit="100")
+        analyses = db.select("resume_analyses", select="id", created_at=f"gte.{today}", limit="1000")
+        applications = db.select("applications", select="id", applied_at=f"gte.{today}", limit="1000")
+        rows = (started, open_runs, failed_tasks, analyses, applications)
+        _cache.update(at=time.monotonic(), day=today, rows=rows)
+        return rows
+
+
 def graph(since: datetime | None = None) -> dict:
     now = datetime.now(UTC).isoformat()
     after, today = _since(since), _today()
     newer = {"updated_at": f"gt.{after}"} if after else {}
     rows = db.select("agent_runs", select=RUN_COLUMNS, order="updated_at.desc,id", limit=str(LIMIT), **newer)
     waiting = _waiting(rows)
-    runs = [run(r, waiting) for r in rows]
+    runs = [run(r, waiting, STEP_CAP) for r in rows]
     # quoted, so the dots and colons of a timestamp stay inside the value
     task_filter = {"or": f'(created_at.gt."{after}",finished_at.gt."{after}",claim_expiry.gt."{after}")'
                    } if after else {}
@@ -178,15 +204,7 @@ def graph(since: datetime | None = None) -> dict:
                                   order="updated_at.desc,id", limit="100", **newer)]
     events.sort(key=lambda e: e["at"] or "", reverse=True)
 
-    started = db.select("agent_runs", select="id,status,model_calls", started_at=f"gte.{today}", limit="1000")
-    open_filter = f'(status.in.({",".join(PAUSED)}),and(status.eq.failed,updated_at.gte."{today}"))'
-    open_runs = db.select("agent_runs", select="id,agent,status,updated_at", order="updated_at.desc,id",
-                          limit="1000", **{"or": open_filter})
-    failed_tasks = db.select("agent_tasks", select="id,action,safe_error_code,finished_at", state="eq.failed",
-                             finished_at=f"gte.{today}", order="finished_at.desc,id", limit="100")
-    analyses = db.select("resume_analyses", select="id", created_at=f"gte.{today}", limit="1000")
-    applications = db.select("applications", select="id", applied_at=f"gte.{today}", limit="1000")
-
+    started, open_runs, failed_tasks, analyses, applications = _today_rows(today)
     review = [{"id": r["id"], "short": short(r["id"]), "kind": "run", "agent": r.get("agent"),
                "reason": "approval" if r["status"] == "paused_for_approval" else "failed", "at": r["updated_at"]}
               for r in open_runs if r["status"] != "paused_for_user"]
