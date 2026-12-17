@@ -64,6 +64,12 @@ extension _RecruiterCompany on _RecruiterState {
             style: Theme.of(context).textTheme.displaySmall
                 ?.copyWith(fontSize: 30),
           ),
+          if (company!['verification_status'] == 'verified')
+            Icon(
+              Icons.verified,
+              size: 22,
+              color: GlassTokens.of(context).success,
+            ),
           statusChip(company!['verification_status']),
         ],
       ),
@@ -77,62 +83,89 @@ extension _RecruiterCompany on _RecruiterState {
     ],
   );
 
+  Widget companyTable() {
+    final t = GlassTokens.of(context);
+    final rows = {
+      'Name': company!['name'],
+      'Industry': company!['industry'],
+      'Location': company!['location'],
+      'Website': company!['website'],
+      'Registration number': company!['registration_no'],
+    };
+    return Column(
+      children: [
+        for (final e in rows.entries)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: t.cardEdge)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 170,
+                  child: Text(e.key, style: TextStyle(color: t.textSub)),
+                ),
+                Expanded(
+                  child: Text(
+                    '${e.value ?? ''}'.trim().isEmpty ? '-' : '${e.value}',
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget companyProfile() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       GlassCard(
         radius: 20,
         padding: EdgeInsets.all(ScreenSize.of(context).isCompact ? 16 : 28),
-        child: ScreenSize.of(context).isCompact
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      InitialsAvatar(
-                        name: '${company!['name']}',
-                        size: 80,
-                        tile: true,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(child: companyInfo()),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  button('Edit company', editCompany, primary: true),
-                ],
-              )
-            : Row(
-                children: [
-                  InitialsAvatar(
-                    name: '${company!['name']}',
-                    size: 80,
-                    tile: true,
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(child: companyInfo()),
-                  button('Edit company', editCompany, primary: true),
-                ],
-              ),
+        child: Row(
+          children: [
+            InitialsAvatar(name: '${company!['name']}', size: 80, tile: true),
+            SizedBox(width: ScreenSize.of(context).isCompact ? 16 : 20),
+            Expanded(child: companyInfo()),
+          ],
+        ),
       ),
-      const SizedBox(height: 24),
+      const SizedBox(height: Gaps.card),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: PillTabs<bool>(
+          tabs: const {false: 'Overview', true: 'Edit'},
+          value: companyEditTab,
+          onChanged: setCompanyEdit,
+        ),
+      ),
+      const SizedBox(height: Gaps.card),
       TwoPane(
         main: GlassCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CardHeader(title: 'About'),
-              Text('${company!['description'] ?? ''}'),
-              const SizedBox(height: Gaps.card),
-              KeyFactsGrid(
-                facts: {
-                  'Industry': company!['industry'],
-                  'Location': company!['location'],
-                  'Registration': company!['registration_no'],
-                },
-              ),
-            ],
-          ),
+          child: companyEditTab
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CardHeader(title: 'Edit company'),
+                    const Text(
+                      'Change the name, industry, website, location, registration number and description.',
+                    ),
+                    const SizedBox(height: Gaps.card),
+                    button('Edit company', editCompany, primary: true),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CardHeader(title: 'About'),
+                    Text('${company!['description'] ?? ''}'),
+                    const SizedBox(height: Gaps.card),
+                    companyTable(),
+                  ],
+                ),
         ),
         side: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

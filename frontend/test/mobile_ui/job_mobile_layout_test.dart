@@ -291,7 +291,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('recruiter company header puts the edit button under the name', (
+  testWidgets('recruiter company edit button sits under the name', (
     tester,
   ) async {
     await pumpPage(
@@ -301,6 +301,8 @@ void main() {
         preview: Text('Preview sample'),
       ),
     );
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
     final name = tester.getRect(find.text('Teratai Insight Sdn Bhd'));
     final edit = tester.getRect(
       find.widgetWithText(FilledButton, 'Edit company'),
