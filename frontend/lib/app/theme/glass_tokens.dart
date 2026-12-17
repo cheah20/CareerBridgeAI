@@ -32,6 +32,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     required this.danger,
     required this.sceneBase,
     required this.sceneBlobs,
+    required this.sceneBands,
     required this.sceneVeil,
     required this.blurSigma,
   });
@@ -79,6 +80,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   // Background behind everything.
   final Color sceneBase;
   final List<SceneBlob> sceneBlobs;
+  final List<Color> sceneBands;
   final Color sceneVeil;
 
   /// Blur used by the glass bars.
@@ -119,6 +121,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     danger: Color(0xFFA3231B),
     sceneBase: Color(0xFFEDE5D3),
     sceneBlobs: [],
+    sceneBands: paperBands,
     sceneVeil: Color(0x00000000),
     blurSigma: 16,
   );
@@ -150,6 +153,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     danger: Color(0xFFFF8A80),
     sceneBase: Color(0xFF0B1020),
     sceneBlobs: nightScene,
+    sceneBands: nightBands,
     sceneVeil: Color(0x00000000),
     blurSigma: 24,
   );
@@ -158,6 +162,22 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   static const nightScene = <SceneBlob>[
     SceneBlob(Rect.fromLTWH(-0.15, -0.20, 0.75, 0.75), Color(0xB33B2A7A)),
     SceneBlob(Rect.fromLTWH(0.50, 0.40, 0.70, 0.80), Color(0xA60D4F6E)),
+  ];
+
+  /// Warm oatmilk, orange and amber bands for light mode.
+  static const paperBands = <Color>[
+    Color(0xB3FFD8A8),
+    Color(0x99F39C3C),
+    Color(0x8CE2541A),
+    Color(0x99F7C66B),
+  ];
+
+  /// Deep amber and burnt orange bands for dark mode.
+  static const nightBands = <Color>[
+    Color(0x998A3A12),
+    Color(0x80D9621F),
+    Color(0x66FF9A5A),
+    Color(0x80B8740F),
   ];
 
   static GlassTokens of(BuildContext context) {
@@ -199,6 +219,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
       danger: c(danger, other.danger),
       sceneBase: c(sceneBase, other.sceneBase),
       sceneBlobs: t < 0.5 ? sceneBlobs : other.sceneBlobs,
+      sceneBands: t < 0.5 ? sceneBands : other.sceneBands,
       sceneVeil: c(sceneVeil, other.sceneVeil),
       blurSigma: lerpDouble(blurSigma, other.blurSigma, t)!,
     );

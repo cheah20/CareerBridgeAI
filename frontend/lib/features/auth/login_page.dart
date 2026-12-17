@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,19 +50,30 @@ class _LoginForm extends ConsumerStatefulWidget {
   ConsumerState<_LoginForm> createState() => _LoginFormState();
 }
 
-class _LoginFormState extends ConsumerState<_LoginForm> {
+class _LoginFormState extends ConsumerState<_LoginForm>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  late final _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
   bool _busy = false;
   bool _hidePassword = true;
   String? _error;
 
   @override
   void dispose() {
+    _shake.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  void _playShake() {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _shake.forward(from: 0);
   }
 
   Future<void> _submit() async {
@@ -75,7 +88,10 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
           .signIn(_email.text.trim(), _password.text);
       // The router moves on once the role has loaded.
     } on AuthFailure catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() => _error = e.message);
+        _playShake();
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -86,7 +102,10 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
     try {
       await ref.read(authBackendProvider).signInWithGoogle();
     } on AuthFailure catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() => _error = e.message);
+        _playShake();
+      }
     }
   }
 
@@ -94,7 +113,7 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final error = _error ?? ref.watch(sessionProvider).error;
-    return GlassCard(
+    final card = GlassCard(
       padding: const EdgeInsets.all(24),
       child: Form(
         key: _formKey,
@@ -184,6 +203,15 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
           ),
         ),
       ),
+    );
+    return AnimatedBuilder(
+      animation: _shake,
+      child: card,
+      builder: (context, child) {
+        final t = _shake.value;
+        final dx = math.sin(t * math.pi * 6) * (1 - t) * 10;
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
     );
   }
 }

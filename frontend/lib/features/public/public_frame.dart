@@ -42,7 +42,7 @@ class PublicFrame extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const PhotoBackground(),
+          const SceneBackground(aurora: true, photo: true),
           Column(
             children: [
               GlassBar(
