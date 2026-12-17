@@ -10,6 +10,7 @@ import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/record_widgets.dart';
+import '../../core/widgets/theme_picker.dart';
 import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
@@ -343,6 +344,16 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
         if (widget.page == 'settings') ...[
+          const GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardHeader(title: 'Theme'),
+                ThemePicker(),
+              ],
+            ),
+          ),
+          const SizedBox(height: Gaps.card),
           if (_seekerSettings) const JobHelperSettings(),
           if (_applicationEmails != null) ...[
             if (_seekerSettings) const SizedBox(height: Gaps.card),

@@ -1,28 +1,74 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/tooltips.dart';
 import 'glass_tokens.dart';
+import 'theme_palettes.dart';
+import 'theme_storage_stub.dart'
+    if (dart.library.js_interop) 'theme_storage_web.dart'
+    as storage;
 
-enum GlassStyle { paper, night }
+/// Colour theme plus light or dark (default: oat, light).
+class ThemeChoice {
+  const ThemeChoice({this.id = 'oat', this.dark = false});
 
-/// Light or dark (default: light).
-final glassStyleProvider = NotifierProvider<GlassStyleNotifier, GlassStyle>(
-  GlassStyleNotifier.new,
-);
+  final String id;
+  final bool dark;
 
-class GlassStyleNotifier extends Notifier<GlassStyle> {
-  @override
-  GlassStyle build() => GlassStyle.paper;
+  /// Unknown or garbled saved values fall back to oat light.
+  static ThemeChoice parse(String? raw) {
+    if (raw == null) return const ThemeChoice();
+    try {
+      if (jsonDecode(raw) case {'id': String id, 'dark': bool dark}
+          when themePalettes.any((p) => p.id == id)) {
+        return ThemeChoice(id: id, dark: dark);
+      }
+    } on FormatException {
+      // not json, use the default below
+    }
+    return const ThemeChoice();
+  }
 
-  void toggle() =>
-      state = state == GlassStyle.paper ? GlassStyle.night : GlassStyle.paper;
+  String toJson() => jsonEncode({'id': id, 'dark': dark});
 }
 
-GlassTokens tokensFor(GlassStyle style) => switch (style) {
-  GlassStyle.paper => GlassTokens.paper,
-  GlassStyle.night => GlassTokens.night,
-};
+/// Where the choice is kept between visits (localStorage on the web).
+class ThemeStore {
+  const ThemeStore();
+
+  String? read() => storage.readTheme();
+  void write(String value) => storage.saveTheme(value);
+}
+
+final themeStoreProvider = Provider<ThemeStore>((ref) => const ThemeStore());
+
+final themeChoiceProvider = NotifierProvider<ThemeNotifier, ThemeChoice>(
+  ThemeNotifier.new,
+);
+
+class ThemeNotifier extends Notifier<ThemeChoice> {
+  // read synchronously so the first frame already has the saved theme
+  @override
+  ThemeChoice build() => ThemeChoice.parse(ref.read(themeStoreProvider).read());
+
+  void choose(String id) => _save(ThemeChoice(id: id, dark: state.dark));
+
+  void setDark(bool dark) => _save(ThemeChoice(id: state.id, dark: dark));
+
+  void toggle() => setDark(!state.dark);
+
+  void _save(ThemeChoice choice) {
+    state = choice;
+    ref.read(themeStoreProvider).write(choice.toJson());
+  }
+}
+
+GlassTokens tokensFor(ThemeChoice choice) {
+  final palette = paletteById(choice.id);
+  return choice.dark ? palette.dark : palette.light;
+}
 
 const appFont = 'Inter';
 
@@ -143,7 +189,12 @@ ThemeData buildAppTheme(GlassTokens t) {
       style: OutlinedButton.styleFrom(
         foregroundColor: t.text,
         backgroundColor: t.card,
-        side: const BorderSide(color: Color(0xFFCBD2DC)),
+        // oat keeps its original cool grey edge
+        side: BorderSide(
+          color: t == GlassTokens.paper || t == GlassTokens.night
+              ? const Color(0xFFCBD2DC)
+              : t.textFaint.withValues(alpha: 0.4),
+        ),
         shape: pillShape,
         padding: buttonPadding,
         minimumSize: const Size(0, 44),

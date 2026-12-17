@@ -128,7 +128,9 @@ void main() {
           .brightness,
       Brightness.light,
     );
-    await tester.tap(find.byTooltip('Switch to dark'));
+    await tester.tap(find.byTooltip('Theme'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.text('Everything running smoothly')))

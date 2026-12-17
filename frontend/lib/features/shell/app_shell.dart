@@ -2,16 +2,15 @@ import 'dart:async';
 
 import '../admin/account_controls.dart';
 import '../admin/brain_access.dart';
-import '../../app/theme/status_palette.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/theme_picker.dart';
 import '../../mobile_ui/mobile_bottom_nav.dart';
 import '../auth/session.dart';
 import '../seeker/today_card.dart';
@@ -183,7 +182,7 @@ class _Logo extends StatelessWidget {
       child: Text(
         'C',
         style: TextStyle(
-          color: t.inkText,
+          color: t.focusText,
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -265,9 +264,7 @@ class _Rail extends ConsumerWidget {
                             item.label,
                             style: TextStyle(
                               fontSize: 15,
-                              color: item == current
-                                  ? StatusPalette.infoText
-                                  : t.textSub,
+                              color: item == current ? t.link : t.textSub,
                               fontWeight: item == current
                                   ? FontWeight.bold
                                   : FontWeight.normal,
@@ -323,7 +320,6 @@ class _TopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = GlassTokens.of(context);
-    final style = ref.watch(glassStyleProvider);
     return GlassBar(
       border: Border(bottom: BorderSide(color: t.shellEdge)),
       child: SizedBox(
@@ -366,18 +362,7 @@ class _TopBar extends ConsumerWidget {
                       : '/${role.apiValue}/notifications',
                 ),
               ),
-              IconButton(
-                tooltip: style == GlassStyle.night
-                    ? 'Switch to light'
-                    : 'Switch to dark',
-                onPressed: () => ref.read(glassStyleProvider.notifier).toggle(),
-                icon: Icon(
-                  style == GlassStyle.night
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                  color: t.textSub,
-                ),
-              ),
+              const ThemeButton(),
               const SizedBox(width: 4),
               _AccountMenu(role: role, compact: compact),
             ],
