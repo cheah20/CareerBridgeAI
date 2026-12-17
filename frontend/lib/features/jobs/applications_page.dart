@@ -90,7 +90,11 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
   Future<void> reply(Map request) async {
     final text = await showDialog<String>(
       context: context,
-      builder: (_) => _EvidenceReplyDialog(draft: '${request['draft']}'),
+      builder: (_) => _EvidenceReplyDialog(
+        request: request,
+        company: '${selected?['company_name'] ?? ''}',
+        job: '${selected?['job_title'] ?? ''}',
+      ),
     );
     if (text == null || !mounted) return;
     await act(() async {
@@ -502,48 +506,221 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
 }
 
 class _EvidenceReplyDialog extends StatefulWidget {
-  const _EvidenceReplyDialog({required this.draft});
-  final String draft;
+  const _EvidenceReplyDialog({
+    required this.request,
+    required this.company,
+    required this.job,
+  });
+  final Map request;
+  final String company;
+  final String job;
   @override
   State<_EvidenceReplyDialog> createState() => _EvidenceReplyState();
 }
 
 class _EvidenceReplyState extends State<_EvidenceReplyDialog> {
   final controller = TextEditingController();
+  bool consent = false;
+
   @override
   void dispose() {
     controller.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const ModalTitle('Answer evidence request'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
+  bool get canSend => consent && controller.text.trim().isNotEmpty;
+
+  Widget asked(GlassTokens t) {
+    final request = widget.request;
+    final skill = '${request['skill'] ?? ''}'.trim();
+    final company = widget.company.trim();
+    final job = widget.job.trim();
+    final label = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      letterSpacing: .4,
+      color: t.textSub,
+    );
+    final heading = TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: t.text,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.draft),
-        TextField(
-          controller: controller,
-          maxLength: 5000,
-          minLines: 2,
-          maxLines: 6,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'Your response'),
+        Text('What is being asked', style: heading),
+        const SizedBox(height: 14),
+        if (skill.isNotEmpty) ...[
+          Text('Skill asked', style: label),
+          const SizedBox(height: 6),
+          seekerTag(skill, t.text, t.row),
+          const SizedBox(height: 14),
+        ],
+        Text('Request', style: label),
+        const SizedBox(height: 6),
+        Text(
+          '${request['draft'] ?? ''}',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            height: 1.45,
+            color: t.text,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: t.row,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Asked by', style: label),
+              const SizedBox(height: 2),
+              Text(
+                company.isEmpty ? 'The recruiter' : company,
+                style: TextStyle(fontSize: 14, color: t.text),
+              ),
+              if (job.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text('Job', style: label),
+                const SizedBox(height: 2),
+                Text(job, style: TextStyle(fontSize: 14, color: t.text)),
+              ],
+              const SizedBox(height: 10),
+              Text('Asked', style: label),
+              const SizedBox(height: 2),
+              Text(
+                displayDate(request['shared_at']),
+                style: TextStyle(fontSize: 14, color: t.text),
+              ),
+            ],
+          ),
         ),
       ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+    );
+  }
+
+  Widget answer(GlassTokens t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Your reply',
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: t.text,
+        ),
       ),
-      FilledButton(
-        onPressed: controller.text.trim().isEmpty
-            ? null
-            : () => Navigator.pop(context, controller.text.trim()),
-        child: const Text('Send response'),
+      const SizedBox(height: 14),
+      TextField(
+        controller: controller,
+        maxLength: 5000,
+        minLines: 4,
+        maxLines: 8,
+        onChanged: (_) => setState(() {}),
+        style: TextStyle(fontSize: 14, color: t.text),
+        decoration: const InputDecoration(
+          labelText: 'Your response',
+          alignLabelWithHint: true,
+          hintText: 'Say where and how you used it, and what the result was.',
+        ),
+      ),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: t.warningSoft,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.privacy_tip_outlined, size: 16, color: t.warning),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Only share what this job needs. Do not send IC numbers, addresses or bank details.',
+                style: TextStyle(fontSize: 13, height: 1.45, color: t.text),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: Checkbox(
+              value: consent,
+              onChanged: (value) => setState(() => consent = value == true),
+              activeColor: t.link,
+              checkColor: t.inkText,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => consent = !consent),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'I agree to share this reply with the recruiter for this job.',
+                  style: TextStyle(fontSize: 14, height: 1.4, color: t.text),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final left = asked(t);
+    final right = answer(t);
+    return AlertDialog(
+      title: const ModalTitle('Answer evidence request'),
+      scrollable: true,
+      content: SizedBox(
+        width: 760,
+        child: wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 10, child: left),
+                  const SizedBox(width: 24),
+                  Expanded(flex: 13, child: right),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [left, const SizedBox(height: 20), right],
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: canSend
+              ? () => Navigator.pop(context, controller.text.trim())
+              : null,
+          child: const Text('Send response'),
+        ),
+      ],
+    );
+  }
 }
