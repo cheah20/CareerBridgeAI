@@ -20,12 +20,14 @@ class MobileBottomNav extends StatelessWidget {
     final moreSelected = !shown.contains(current);
     return Container(
       key: const Key('bottom-nav'),
-      margin: const EdgeInsets.only(top: 8),
+      // the shell wraps us in SafeArea, so the home indicator inset is already there
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 14),
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: t.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: t.cardEdge),
+        boxShadow: [BoxShadow(color: t.shadow, blurRadius: 18, offset: const Offset(0, 6))],
       ),
       child: Row(
         children: [
@@ -100,14 +102,14 @@ class _BottomTab extends StatelessWidget {
       selected: selected,
       button: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
             color: selected ? t.selected : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
