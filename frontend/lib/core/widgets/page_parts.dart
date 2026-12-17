@@ -76,11 +76,14 @@ class PageHeader extends StatelessWidget {
 }
 
 class StatItem {
-  const StatItem(this.label, this.value, this.caption);
+  const StatItem(this.label, this.value, this.caption, {this.leading});
 
   final String label;
   final String value;
   final String caption;
+
+  /// Small visual before the number, e.g. a ring.
+  final Widget? leading;
 }
 
 /// A row of big numbers inside one glass card; wraps to 2 columns on narrow screens.
@@ -119,32 +122,45 @@ class StatStrip extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
+                      spacing: 14,
                       children: [
-                        Text(
-                          item.label,
-                          style: TextStyle(fontSize: 14, color: t.textSub),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        CountUp(
-                          item.value,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            color: t.text,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.5,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        ?item.leading,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.label,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: t.textSub,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              CountUp(
+                                item.value,
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  color: t.text,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.5,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                item.caption,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: t.textSub,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                        ),
-                        Text(
-                          item.caption,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: t.textSub,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),

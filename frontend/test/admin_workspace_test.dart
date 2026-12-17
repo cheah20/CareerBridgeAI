@@ -7,6 +7,7 @@ import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/core/widgets/confirm.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/core/widgets/list_parts.dart';
 import 'package:careerbridge_ai/core/widgets/motion.dart';
 import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
@@ -980,11 +981,20 @@ void main() {
     await tester.tap(find.byTooltip('Hide this alert'));
     await tester.pumpAndSettle();
     expect(find.text('Show alerts again (1)'), findsOneWidget);
-    expect(find.text('Scout: 4 waiting'), findsOneWidget);
-    expect(find.text('Failed in the last day: 1'), findsOneWidget);
-    expect(find.text('Drafts prepared in the last day: 2'), findsOneWidget);
-    expect(find.text('Summaries prepared in the last day: 3'), findsOneWidget);
-    expect(find.text('Input tokens: 60'), findsOneWidget);
+    expect(find.widgetWithText(LevelBar, '4 waiting'), findsOneWidget);
+    Finder tile(String label) =>
+        find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+    for (final (label, value) in [
+      ('Failed', '1'),
+      ('Drafts', '2'),
+      ('Summaries', '3'),
+      ('Input tokens', '60'),
+    ]) {
+      expect(
+        find.descendant(of: tile(label), matching: find.text(value)),
+        findsOneWidget,
+      );
+    }
     final reviewTotals = find.ancestor(
       of: find.text('Job reviews'),
       matching: find.byType(StatStrip),

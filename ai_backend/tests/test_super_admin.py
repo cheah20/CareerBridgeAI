@@ -275,6 +275,14 @@ def test_admin_routes_keep_regular_admins(api, method, path, body, actor, status
     assert api.request(method, path, actor, **kwargs).status_code == status
 
 
+def test_dashboard_technical_counters_are_super_only(api):
+    plain = api.request("GET", "/admin/dashboard", "admin").json()
+    assert not {"agent_runs", "errors", "ai_usage"} & plain.keys()
+    assert plain["users"] == 6 and "applications_by_status" in plain
+    full = api.request("GET", "/admin/dashboard", "super").json()
+    assert {"agent_runs", "errors", "ai_usage"} <= full.keys()
+
+
 @pytest.mark.parametrize("actor,status", [
     (None, 401), ("seeker", 403), ("recruiter", 403), ("admin", 403),
     ("super", 403), ("locked", 403), ("pending", 200),

@@ -166,6 +166,9 @@ class DeletionRequest(BaseModel):
 @router.get("/admin/dashboard")
 def dashboard(user: Admin):
     result = admin_store.read(user.id, "stats")
+    if not user.is_super_admin:
+        # technical counters are super admin only
+        return {key: val for key, val in result.items() if key not in ("agent_runs", "errors")}
     return {**result, "ai_usage": admin_store.usage_this_month()}
 
 

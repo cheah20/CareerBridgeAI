@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/bento.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
@@ -80,22 +82,78 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         .firstOrNull;
     String value(String key, String sample) =>
         widget.live ? '${dashboard[key] ?? 'Unavailable'}' : sample;
+    final users = dashboard['users'];
+    final active = dashboard['active_users'];
+    // fields a regular admin no longer receives stay hidden instead of showing 0
+    final runs = widget.live ? dashboard['agent_runs'] : '0';
+    final errors = !widget.live || dashboard['errors'] != null;
     final applications = GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const CardHeader(title: 'Applications by status'),
-          if (widget.live && breakdown == null)
-            const Text('No status counts to display.')
-          else
-            for (final (label, count) in statuses)
-              _StatusRow(
-                label: label,
-                count: count,
-                share: most == 0 ? 0 : count / most,
-                color: _statusColor(t, label),
+      child: BentoFill(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const CardHeader(title: 'Applications by status'),
+            if (widget.live && breakdown == null)
+              const Text('No status counts to display.')
+            else
+              for (final (label, count) in statuses)
+                _StatusRow(
+                  label: label,
+                  count: count,
+                  share: most == 0 ? 0 : count / most,
+                  color: _statusColor(t, label),
+                ),
+          ],
+        ),
+      ),
+    );
+    final modelCard = GlassCard(
+      child: BentoFill(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CardHeader(
+              title: 'Current AI model',
+              status: StatusChip(
+                label: widget.live
+                    ? (deployed == null ? 'Unavailable' : 'Active')
+                    : 'Online',
               ),
-        ],
+            ),
+            _Fact(
+              label: 'Version',
+              value: widget.live
+                  ? '${deployed ?? 'Unavailable'}'
+                  : 'v2, linear SVM with TF-IDF',
+            ),
+            _Fact(
+              label: 'Deployed',
+              value: widget.live
+                  ? displayDate(model?['deployed_at'])
+                  : '18 Oct 2026',
+            ),
+          ],
+        ),
+      ),
+    );
+    final errorsCard = GlassCard(
+      child: BentoFill(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CardHeader(
+              title: widget.live ? 'Recorded errors' : 'Recent errors',
+              trailing: widget.live ? null : 'Last 24 hours',
+            ),
+            if (widget.live)
+              _Fact(label: 'Failed runs', value: value('errors', '0'))
+            else ...[
+              _Fact(label: 'Critical errors', badge: StatusChip(label: '0')),
+              _Fact(label: 'Warnings', badge: StatusChip(label: '3')),
+              _Fact(label: 'System health', badge: StatusChip(label: 'Good')),
+            ],
+          ],
+        ),
       ),
     );
     return Column(
@@ -130,7 +188,21 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         const _SectionTitle('Users per role'),
         StatStrip(
           items: [
-            StatItem('Total users', value('users', '12,845'), 'All accounts'),
+            StatItem(
+              'Total users',
+              value('users', '12,845'),
+              active is int ? '$active active' : 'All accounts',
+              leading: users is int && active is int
+                  ? Semantics(
+                      label: '$active of $users accounts active',
+                      excludeSemantics: true,
+                      child: ScoreRing(
+                        score: users == 0 ? 0 : (active * 100 / users).round(),
+                        size: 52,
+                      ),
+                    )
+                  : null,
+            ),
             StatItem(
               'Job seekers',
               value('job_seekers', '10,240'),
@@ -163,12 +235,8 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
               value('applications', _format(total)),
               'Across all jobs',
             ),
-            if (widget.live && widget.showAi)
-              StatItem(
-                'Preparation runs',
-                value('agent_runs', '0'),
-                'Recorded runs',
-              )
+            if (widget.live && widget.showAi && runs != null)
+              StatItem('Preparation runs', '$runs', 'Recorded runs')
             else if (!widget.live)
               const StatItem(
                 'API requests today',
@@ -179,69 +247,22 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         ),
         const SizedBox(height: Gaps.card),
         if (widget.showAi)
-          TwoPane(
-            main: applications,
-            side: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                GlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const CardHeader(title: 'Current AI model'),
-                      _Fact(
-                        label: 'Version',
-                        value: widget.live
-                            ? '${deployed ?? 'Unavailable'}'
-                            : 'v2, linear SVM with TF-IDF',
-                      ),
-                      _Fact(
-                        label: 'Deployed',
-                        value: widget.live
-                            ? displayDate(model?['deployed_at'])
-                            : '18 Oct 2026',
-                      ),
-                      _Fact(
-                        label: 'Status',
-                        badge: StatusChip(
-                          label: widget.live
-                              ? (deployed == null ? 'Unavailable' : 'Active')
-                              : 'Online',
-                        ),
-                      ),
-                    ],
-                  ),
+          BentoRow(
+            height: 356,
+            flex: const [8, 4],
+            children: [
+              applications,
+              LayoutBuilder(
+                builder: (context, box) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: Gaps.card,
+                  children: [
+                    for (final card in [modelCard, if (errors) errorsCard])
+                      box.hasBoundedHeight ? Expanded(child: card) : card,
+                  ],
                 ),
-                const SizedBox(height: Gaps.card),
-                GlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CardHeader(
-                        title: widget.live ? 'Recorded errors' : 'Recent errors',
-                        trailing: widget.live ? null : 'Last 24 hours',
-                      ),
-                      if (widget.live)
-                        _Fact(label: 'Failed runs', value: value('errors', '0'))
-                      else ...[
-                        _Fact(
-                          label: 'Critical errors',
-                          badge: StatusChip(label: '0'),
-                        ),
-                        _Fact(
-                          label: 'Warnings',
-                          badge: StatusChip(label: '3'),
-                        ),
-                        _Fact(
-                          label: 'System health',
-                          badge: StatusChip(label: 'Good'),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           )
         else
           applications,

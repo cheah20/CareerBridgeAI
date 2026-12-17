@@ -123,9 +123,12 @@ class _AppShellState extends ConsumerState<AppShell> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(40, _barHeight + 28, 40, 48),
               child: Align(
-                alignment: Alignment.topLeft,
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1180),
+                  // only the admin dashboard grid gets the wide layout; forms keep short lines
+                  constraints: BoxConstraints(
+                    maxWidth: location == '/admin' ? 1360 : 1180,
+                  ),
                   child: SelectionArea(child: widget.child),
                 ),
               ),
