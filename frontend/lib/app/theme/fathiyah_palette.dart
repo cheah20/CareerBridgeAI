@@ -2,12 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'fiqz_palette.dart';
 
+// surfaces and text come from GlassTokens, these are just the tag colours
 abstract final class FathiyahPalette {
-  static const card = FiqzPalette.card;
-  static const soft = FiqzPalette.soft;
-  static const line = FiqzPalette.line;
-  static const text = FiqzPalette.text;
-  static const muted = FiqzPalette.muted;
   static const accent = FiqzPalette.accent;
   static const green = FiqzPalette.green;
   static const amber = FiqzPalette.amber;
@@ -16,9 +12,6 @@ abstract final class FathiyahPalette {
   static const amberFill = FiqzPalette.amberBadge;
   static const redFill = Color(0xFFFDECEC);
   static const blueFill = Color(0xFFFBE3D2);
-  static const coverageFill = Color(0xFFFBEFE6);
-  static const coverage = Color(0xFFA8440F);
-  static const track = Color(0xFFE6DCC8);
 
   static const padding = FiqzPalette.cardPadding;
   static const radius = FiqzPalette.cardRadius;

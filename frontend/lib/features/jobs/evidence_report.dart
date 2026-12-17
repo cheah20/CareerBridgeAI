@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
-import '../../app/theme/status_palette.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
@@ -54,25 +53,25 @@ class EvidenceReport extends StatelessWidget {
                 color: match == null
                     ? t.textSub
                     : match >= 80
-                    ? StatusPalette.successText
+                    ? t.success
                     : match >= 60
-                    ? StatusPalette.warningText
-                    : StatusPalette.dangerText,
+                    ? t.warning
+                    : t.danger,
               ),
               _SummaryCard(
                 label: 'Strong',
                 value: '${count(['verified', 'documented'])}',
-                color: StatusPalette.successText,
+                color: t.success,
               ),
               _SummaryCard(
                 label: 'Partial',
                 value: '${count(['self_reported', 'hypothetical'])}',
-                color: StatusPalette.warningText,
+                color: t.warning,
               ),
               _SummaryCard(
                 label: 'Missing',
                 value: '${count(['missing'])}',
-                color: StatusPalette.dangerText,
+                color: t.danger,
               ),
             ],
           ),
@@ -181,7 +180,7 @@ class _SummaryCard extends StatelessWidget {
     width: 200,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: StatusPalette.hoverSurface,
+        color: GlassTokens.of(context).row,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(

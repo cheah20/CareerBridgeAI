@@ -207,13 +207,11 @@ class _AlertRowState extends State<_AlertRow> {
                           color: c,
                           borderRadius: BorderRadius.circular(9),
                         ),
-                        // dark ink on the pale night red, white on the day red
+                        // light on the day red, dark on the pale night red
                         child: Icon(
                           Icons.priority_high,
                           size: 16,
-                          color: t.brightness == Brightness.light
-                              ? Colors.white
-                              : t.card,
+                          color: t.inkText,
                         ),
                       ),
                       Expanded(child: _body(t, c, ms, ease)),

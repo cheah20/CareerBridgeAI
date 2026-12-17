@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme/fathiyah_palette.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/confirm.dart';
 import 'profile_header.dart';
@@ -115,15 +114,20 @@ Future<String?> pickMonth(
 
 Widget profileValue(String value, {String? label, bool multiline = false}) {
   final empty = value.trim().isEmpty;
-  return Text.rich(
-    TextSpan(
-      children: [
-        if (label != null) TextSpan(text: multiline ? '$label\n' : '$label: '),
-        TextSpan(
-          text: empty ? 'Not added yet' : value,
-          style: empty ? const TextStyle(color: FathiyahPalette.muted) : null,
-        ),
-      ],
+  return Builder(
+    builder: (context) => Text.rich(
+      TextSpan(
+        children: [
+          if (label != null)
+            TextSpan(text: multiline ? '$label\n' : '$label: '),
+          TextSpan(
+            text: empty ? 'Not added yet' : value,
+            style: empty
+                ? TextStyle(color: GlassTokens.of(context).textSub)
+                : null,
+          ),
+        ],
+      ),
     ),
   );
 }

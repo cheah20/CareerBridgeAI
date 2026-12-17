@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/first_run.dart';
 import '../../core/widgets/record_widgets.dart';
@@ -185,7 +186,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
 
   Widget feedback(Map row) => Container(
     padding: const EdgeInsets.all(SeekerColors.inset),
-    color: SeekerColors.soft,
+    color: GlassTokens.of(context).row,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -205,7 +206,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
       'interview' => (SeekerColors.accent, SeekerColors.blueFill),
       'rejected' => (SeekerColors.red, SeekerColors.redFill),
       'hired' => (SeekerColors.green, SeekerColors.greenFill),
-      _ => (SeekerColors.muted, SeekerColors.soft),
+      _ => (GlassTokens.of(context).textSub, GlassTokens.of(context).row),
     };
     return seekerTag(fieldLabel(row['status']), color, fill);
   }
@@ -274,8 +275,8 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                       Expanded(
                         child: FathiyahCard(
                           title: label,
-                          titleStyle: const TextStyle(
-                            color: SeekerColors.muted,
+                          titleStyle: TextStyle(
+                            color: GlassTokens.of(context).textSub,
                             fontSize: 15,
                           ),
                           children: [
@@ -316,8 +317,8 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                             columnSpacing: 16,
                             dataRowMinHeight: 0,
                             dataRowMaxHeight: double.infinity,
-                            headingRowColor: const WidgetStatePropertyAll(
-                              SeekerColors.soft,
+                            headingRowColor: WidgetStatePropertyAll(
+                              GlassTokens.of(context).row,
                             ),
                             columns: [
                               for (final (label, width)
@@ -364,7 +365,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                                           ? OutlinedButton(
                                               style: OutlinedButton.styleFrom(
                                                 foregroundColor:
-                                                    SeekerColors.red,
+                                                    GlassTokens.of(context).danger,
                                               ),
                                               onPressed: busy
                                                   ? null

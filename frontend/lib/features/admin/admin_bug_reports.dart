@@ -339,9 +339,10 @@ class _BugReportsState extends State<_BugReports> {
                           fieldLabel(row['severity']),
                           style: TextStyle(
                             color: switch (row['severity']) {
-                              'critical' || 'high' => OngPalette.red,
-                              'medium' => OngPalette.amber,
-                              _ => OngPalette.blue,
+                              'critical' ||
+                              'high' => GlassTokens.of(context).danger,
+                              'medium' => GlassTokens.of(context).warning,
+                              _ => GlassTokens.of(context).ink,
                             },
                           ),
                         ),

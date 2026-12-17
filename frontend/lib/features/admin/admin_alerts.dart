@@ -199,9 +199,9 @@ class _AlertQueueState extends State<_AlertQueue> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 if (_mode == index)
-                  const Text(
+                  Text(
                     'Viewing',
-                    style: TextStyle(color: OngPalette.blue),
+                    style: TextStyle(color: GlassTokens.of(context).link),
                   ),
               ],
             ),
@@ -282,7 +282,7 @@ class _AlertQueueState extends State<_AlertQueue> {
                           color: switch (row['severity']) {
                             'critical' => OngPalette.red,
                             'warning' => OngPalette.amber,
-                            _ => OngPalette.blue,
+                            _ => GlassTokens.of(context).ink,
                           },
                         ),
                         // trailing would squeeze the title to a sliver on a phone
@@ -326,7 +326,7 @@ class _AlertQueueState extends State<_AlertQueue> {
           color: switch (row['status']) {
             'resolved' => OngPalette.green,
             'investigating' => OngPalette.amber,
-            _ => OngPalette.blue,
+            _ => GlassTokens.of(context).ink,
           },
         ),
       ),

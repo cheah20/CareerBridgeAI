@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/fiqz_palette.dart';
 import '../../app/theme/glass_tokens.dart';
 import 'glass.dart';
 
@@ -111,7 +110,7 @@ class _FirstRunState extends State<FirstRun>
                     ],
                   ),
                   child: Material(
-                    color: FiqzPalette.brand,
+                    color: t.ink,
                     shape: const StadiumBorder(),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -141,15 +140,11 @@ class _FirstRunState extends State<FirstRun>
                           mainAxisSize: MainAxisSize.min,
                           spacing: 7,
                           children: [
-                            const Icon(
-                              Icons.add_rounded,
-                              size: 15,
-                              color: FiqzPalette.onBrand,
-                            ),
+                            Icon(Icons.add_rounded, size: 15, color: t.inkText),
                             Text(
                               widget.label,
-                              style: const TextStyle(
-                                color: FiqzPalette.onBrand,
+                              style: TextStyle(
+                                color: t.inkText,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),

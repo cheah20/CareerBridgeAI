@@ -15,19 +15,12 @@ abstract final class StatusPalette {
   static const dangerText = Color(0xFFA3231B);
   static const warningBackground = Color(0xFFFFF4E5);
   static const warningText = Color(0xFF8A4B06);
+  // text on the always-light draft check box, other text comes from GlassTokens
   static const strongText = Color(0xFF2A2118);
-  static const mutedText = Color(0xFF6B6052);
-  static const onDarkMutedText = Color(0xFFB9C2D0);
   static const dangerBorder = Color(0xFFF3C2BE);
-  static const secondaryText = Color(0xFF5E5447);
-  static const surface = Color(0xFFF7F6EF);
-  static const hoverSurface = Color(0xFFF3F1E7);
   static const linkText = Color(0xFFB04A10);
   static const photoBackground = Color(0xFF1C2238);
   static const photoVeil = Color(0x47101528);
-  static const selectedCard = Color(0xFFFBEFE6);
-  static const activeModelRow = Color(0xFFF2FAF5);
-  static const tableHeading = Color(0xFFEBEBDF);
   static const publicShadow = Color(0x40101528);
   static const publicLightSurface = Color(0xDEFBFBF9);
   static const publicDarkSurface = Color(0xCC12141C);

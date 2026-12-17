@@ -560,8 +560,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       for (final entry in cards.entries)
         Card(
           color: _companyStatus == entry.key
-              ? StatusPalette.selectedCard
-              : StatusPalette.surface,
+              ? GlassTokens.of(context).selected
+              : GlassTokens.of(context).card,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
@@ -699,7 +699,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
                             children: [
                               Text(
                                 headings[j],
-                                style: const TextStyle(fontSize: 12, color: StatusPalette.mutedText),
+                                style: TextStyle(fontSize: 12, color: GlassTokens.of(context).textFaint),
                               ),
                               const SizedBox(height: 4),
                               cell.child,
@@ -1086,14 +1086,14 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
         ),
         dataTableTheme: theme.dataTableTheme.copyWith(
-          headingRowColor: const WidgetStatePropertyAll(
-            StatusPalette.tableHeading,
+          headingRowColor: WidgetStatePropertyAll(
+            GlassTokens.of(context).row,
           ),
-          headingTextStyle: const TextStyle(
+          headingTextStyle: TextStyle(
             fontFamily: appFont,
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: StatusPalette.secondaryText,
+            color: GlassTokens.of(context).textSub,
           ),
         ),
       ),

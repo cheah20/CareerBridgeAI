@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
-import '../../app/theme/status_palette.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/record_widgets.dart';
@@ -110,17 +109,16 @@ class CloseMatchNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = "'${related['text'] ?? ''}'";
+    final t = GlassTokens.of(context);
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        border: Border.all(
-          color: StatusPalette.mutedText.withValues(alpha: .4),
-        ),
+        border: Border.all(color: t.textFaint.withValues(alpha: .4)),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: const Text(
+      child: Text(
         'Missing - close match',
-        style: TextStyle(fontSize: 12, color: StatusPalette.mutedText),
+        style: TextStyle(fontSize: 12, color: t.textFaint),
       ),
     );
     return Tooltip(
@@ -137,17 +135,14 @@ class CloseMatchNote extends StatelessWidget {
                   line,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontStyle: FontStyle.italic,
-                    color: StatusPalette.secondaryText,
+                    color: t.textSub,
                   ),
                 ),
                 Text(
                   '${related['where'] ?? 'Resume'} · not counted as shown',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: StatusPalette.mutedText,
-                  ),
+                  style: TextStyle(fontSize: 12, color: t.textFaint),
                 ),
               ],
             ),

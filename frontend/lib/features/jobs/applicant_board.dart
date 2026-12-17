@@ -5,7 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../app/theme/fiqz_palette.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 import '../../core/widgets/avatars.dart';

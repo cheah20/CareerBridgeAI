@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 import '../layout/breakpoints.dart';
 import 'confirm.dart';
@@ -95,6 +96,7 @@ class InitialsAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
     final words = name
         .trim()
         .split(RegExp(r'\s+'))
@@ -111,7 +113,7 @@ class InitialsAvatar extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: tile ? StatusPalette.strongText : StatusPalette.infoBackground,
+          color: tile ? t.focusCard : StatusPalette.infoBackground,
           shape: tile ? BoxShape.rectangle : BoxShape.circle,
           borderRadius: tile ? BorderRadius.circular(20) : null,
         ),
@@ -121,7 +123,7 @@ class InitialsAvatar extends StatelessWidget {
             style: TextStyle(
               fontSize: size / 3,
               fontWeight: FontWeight.bold,
-              color: tile ? Colors.white : StatusPalette.infoText,
+              color: tile ? t.focusText : StatusPalette.infoText,
             ),
           ),
         ),
@@ -153,9 +155,9 @@ class NameCell extends StatelessWidget {
             if (subtitle.isNotEmpty)
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: StatusPalette.mutedText,
+                  color: GlassTokens.of(context).textFaint,
                 ),
               ),
           ],
@@ -211,8 +213,8 @@ class KeyFactsGrid extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       color: inverse
-                          ? StatusPalette.onDarkMutedText
-                          : StatusPalette.mutedText,
+                          ? GlassTokens.of(context).focusTextSub
+                          : GlassTokens.of(context).textFaint,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -220,7 +222,9 @@ class KeyFactsGrid extends StatelessWidget {
                     '${entry.value}',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: inverse ? Colors.white : StatusPalette.strongText,
+                      color: inverse
+                          ? GlassTokens.of(context).focusText
+                          : GlassTokens.of(context).text,
                     ),
                   ),
                 ],
@@ -252,7 +256,7 @@ class AvailableAction extends StatelessWidget {
     return OutlinedButton(
       style: destructive
           ? OutlinedButton.styleFrom(
-              foregroundColor: StatusPalette.dangerText,
+              foregroundColor: GlassTokens.of(context).danger,
               side: const BorderSide(color: StatusPalette.dangerBorder),
             )
           : null,
@@ -280,9 +284,12 @@ class NextStepCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Next step',
-            style: TextStyle(fontSize: 13, color: StatusPalette.mutedText),
+            style: TextStyle(
+              fontSize: 13,
+              color: GlassTokens.of(context).textFaint,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -335,8 +342,8 @@ class StageStepper extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: stage == current
-                      ? StatusPalette.strongText
-                      : StatusPalette.surface,
+                      ? GlassTokens.of(context).focusCard
+                      : GlassTokens.of(context).card,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -345,8 +352,8 @@ class StageStepper extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: stage == current
-                        ? Colors.white
-                        : StatusPalette.mutedText,
+                        ? GlassTokens.of(context).focusText
+                        : GlassTokens.of(context).textFaint,
                   ),
                 ),
               )
@@ -354,13 +361,13 @@ class StageStepper extends StatelessWidget {
               TextButton(
                 style: TextButton.styleFrom(
                   backgroundColor: stage == current
-                      ? StatusPalette.strongText
+                      ? GlassTokens.of(context).focusCard
                       : stage == next
-                      ? StatusPalette.infoBackground
-                      : StatusPalette.surface,
+                      ? GlassTokens.of(context).selected
+                      : GlassTokens.of(context).card,
                   foregroundColor: stage == current
-                      ? Colors.white
-                      : StatusPalette.secondaryText,
+                      ? GlassTokens.of(context).focusText
+                      : GlassTokens.of(context).textSub,
                 ),
                 onPressed: !enabled || stage != next
                     ? null
@@ -433,9 +440,9 @@ class ReviewDataTable extends StatelessWidget {
                           children: [
                             Text(
                               j < headings.length ? headings[j] : '',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: StatusPalette.mutedText,
+                                color: GlassTokens.of(context).textFaint,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -459,9 +466,9 @@ class ReviewDataTable extends StatelessWidget {
                 dataRowMaxHeight: double.infinity,
                 columnSpacing: columnSpacing,
                 horizontalMargin: 20,
-                headingTextStyle: const TextStyle(
+                headingTextStyle: TextStyle(
                   fontSize: 13,
-                  color: StatusPalette.mutedText,
+                  color: GlassTokens.of(context).textFaint,
                 ),
                 columns: [
                   for (final heading in headings)
@@ -472,7 +479,7 @@ class ReviewDataTable extends StatelessWidget {
                     DataRow(
                       color: WidgetStateProperty.resolveWith(
                         (states) => states.contains(WidgetState.hovered)
-                            ? StatusPalette.hoverSurface
+                            ? GlassTokens.of(context).row
                             : null,
                       ),
                       cells: [for (final cell in row) DataCell(cell)],
@@ -532,16 +539,17 @@ class NotificationListItem extends StatelessWidget {
     };
     // the time column squeezes the title on a phone, so it moves under it
     final compact = ScreenSize.of(context).isCompact;
+    final t = GlassTokens.of(context);
     final when = Text(
       time,
-      style: const TextStyle(fontSize: 13, color: StatusPalette.mutedText),
+      style: TextStyle(fontSize: 13, color: t.textFaint),
     );
     return OwnerFocusRing(
       child: Material(
-        color: StatusPalette.surface,
+        color: t.card,
         child: InkWell(
           onTap: onTap,
-          hoverColor: StatusPalette.hoverSurface,
+          hoverColor: t.row,
           child: Padding(
             padding: EdgeInsets.all(compact ? 16 : 20),
             child: Row(
@@ -585,9 +593,9 @@ class NotificationListItem extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           body,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
-                            color: StatusPalette.secondaryText,
+                            color: t.textSub,
                           ),
                         ),
                       ],
@@ -609,8 +617,8 @@ class NotificationListItem extends StatelessWidget {
                           child: Container(
                             width: 10,
                             height: 10,
-                            decoration: const BoxDecoration(
-                              color: StatusPalette.linkText,
+                            decoration: BoxDecoration(
+                              color: t.ink,
                               shape: BoxShape.circle,
                             ),
                           ),

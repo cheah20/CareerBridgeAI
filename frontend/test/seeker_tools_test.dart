@@ -122,7 +122,7 @@ void main() {
       expect(summary.first.left, tester.getRect(cards.at(4)).left);
       expect(summary.last.right, tester.getRect(cards.at(4)).right);
       final label = tester.widget<Text>(find.text('Total Applications'));
-      expect(label.style?.color, SeekerColors.muted);
+      expect(label.style?.color, GlassTokens.paper.textSub);
       final number = tester.widget<Text>(
         find.descendant(of: cards.first, matching: find.text('2')),
       );

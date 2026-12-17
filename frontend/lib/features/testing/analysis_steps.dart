@@ -338,7 +338,7 @@ class _StepIconState extends State<_StepIcon>
     final t = GlassTokens.of(context);
     final calm = MediaQuery.disableAnimationsOf(context);
     final state = widget.state;
-    final mark = t.brightness == Brightness.dark ? t.sceneBase : Colors.white;
+    final mark = t.inkText;
     Widget swap(bool on, Widget child, double off) => AnimatedOpacity(
       opacity: on ? 1 : 0,
       duration: calm ? Duration.zero : const Duration(milliseconds: 250),

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
-import 'package:careerbridge_ai/app/theme/fathiyah_palette.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
@@ -387,7 +386,7 @@ void main() {
       find.text('Graduation year: Not added yet'),
     );
     final value = (graduation.textSpan! as TextSpan).children!.last;
-    expect(value.style?.color, FathiyahPalette.muted);
+    expect(value.style?.color, GlassTokens.paper.textSub);
     expect(find.text('Not added yet'), findsOneWidget);
     expect(find.textContaining('None'), findsNothing);
     expect(

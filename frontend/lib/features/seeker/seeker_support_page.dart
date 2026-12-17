@@ -79,7 +79,11 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
       ),
       'resolved' ||
       'closed' => ('Resolved', SeekerColors.green, SeekerColors.greenFill),
-      _ => ('Status unavailable', SeekerColors.muted, SeekerColors.soft),
+      _ => (
+        'Status unavailable',
+        GlassTokens.of(context).textSub,
+        GlassTokens.of(context).row,
+      ),
     };
     final note = row['admin_note'] as String?;
     return Column(
@@ -103,7 +107,7 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
         if (note != null && note.trim().isNotEmpty)
           Container(
             width: double.infinity,
-            color: SeekerColors.soft,
+            color: GlassTokens.of(context).row,
             padding: const EdgeInsets.all(SeekerColors.inset),
             child: Text('Admin response\n$note'),
           ),

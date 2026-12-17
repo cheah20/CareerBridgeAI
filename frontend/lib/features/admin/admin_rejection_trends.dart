@@ -149,6 +149,7 @@ class _RejectionTrendsState extends State<_RejectionTrends>
     );
     const needsTwoMonths = 'Needs two months of data';
     final theme = Theme.of(context).textTheme;
+    final trends = OngPalette.trends(GlassTokens.of(context));
     String share(String reason) =>
         total == 0 ? '0%' : '${(100 * totals[reason]! / total).round()}%';
 
@@ -204,7 +205,7 @@ class _RejectionTrendsState extends State<_RejectionTrends>
             Text('${_reasons[reason]} · ${share(reason)} (${totals[reason]})'),
             LinearProgressIndicator(
               value: total == 0 ? 0 : totals[reason]! / total,
-              color: OngPalette.trends[reasons.indexOf(reason)],
+              color: trends[reasons.indexOf(reason)],
             ),
           ],
         ],
@@ -278,7 +279,7 @@ class _RejectionTrendsState extends State<_RejectionTrends>
                       avatar: Icon(
                         Icons.circle,
                         size: OngPalette.dotSize,
-                        color: OngPalette.trends[index],
+                        color: trends[index],
                       ),
                       label: Text(_reasons[reason]!),
                       selected: _selected.contains(reason),
@@ -327,8 +328,7 @@ class _RejectionTrendsState extends State<_RejectionTrends>
                                                 message:
                                                     '${_reasons[reason]}: ${count(month, reason)}',
                                                 child: ColoredBox(
-                                                  color:
-                                                      OngPalette.trends[index],
+                                                  color: trends[index],
                                                   child: SizedBox(
                                                     width: 48,
                                                     height:

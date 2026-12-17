@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_parts.dart';
 import '../testing/testing_api.dart';
@@ -69,7 +70,7 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
         title: 'Your Skill Coverage',
         children: [
           Container(
-            color: SeekerColors.coverageFill,
+            color: GlassTokens.of(context).selected,
             padding: const EdgeInsets.all(SeekerColors.padding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,8 +78,8 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
                 const FathiyahMuted('Current Skill Coverage'),
                 CountUp(
                   '${(progress * 100).round()}%',
-                  style: const TextStyle(
-                    color: SeekerColors.coverage,
+                  style: TextStyle(
+                    color: GlassTokens.of(context).ink,
                     fontSize: 42,
                     fontWeight: FontWeight.w700,
                   ),
@@ -96,8 +97,8 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
               curve: Curves.easeOutCubic,
               builder: (_, v, _) => LinearProgressIndicator(
                 value: v,
-                color: SeekerColors.coverage,
-                backgroundColor: SeekerColors.track,
+                color: GlassTokens.of(context).ink,
+                backgroundColor: GlassTokens.of(context).cardEdge,
                 minHeight: SeekerColors.smallGap,
                 borderRadius: BorderRadius.circular(SeekerColors.radius),
               ),
@@ -137,9 +138,12 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
           for (final name in suggestions)
             Container(
               padding: const EdgeInsets.only(left: SeekerColors.inset),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
-                  left: BorderSide(color: SeekerColors.accent, width: 3),
+                  left: BorderSide(
+                    color: GlassTokens.of(context).ink,
+                    width: 3,
+                  ),
                 ),
               ),
               child: Text('Learn $name basics'),
@@ -163,7 +167,7 @@ class _DigitalTwinPageState extends ConsumerState<DigitalTwinPage> {
         children: [
           Container(
             padding: const EdgeInsets.all(SeekerColors.inset),
-            color: SeekerColors.soft,
+            color: GlassTokens.of(context).row,
             child: Text(
               total == 0
                   ? 'This target job has no listed skill requirements yet.'

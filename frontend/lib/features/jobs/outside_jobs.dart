@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import 'fiqz_parts.dart';
 import 'job_widgets.dart';
 import 'jobs_api.dart';
@@ -31,7 +32,11 @@ class SourceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => isOutside(job)
-      ? const FiqzPill('From Jooble', border: Fiqz.line, size: 12)
+      ? FiqzPill(
+          'From Jooble',
+          border: GlassTokens.of(context).cardEdge,
+          size: 12,
+        )
       : const FiqzPill(
           'CareerBridge company',
           color: Fiqz.green,
@@ -86,7 +91,7 @@ class SearchOnGoogle extends ConsumerWidget {
       onPressed: () => ref.read(openLinkProvider)(url.toString()),
       child: Text(
         'Jooble not opening? Search this job on Google',
-        style: fiqzText(13, color: Fiqz.muted),
+        style: fiqzText(13, color: GlassTokens.of(context).textSub),
       ),
     );
   }
@@ -113,8 +118,9 @@ class OutsideJobCard extends StatelessWidget {
       '/seeker/jobs/jooble/${Uri.encodeComponent('${job['id']}')}',
     );
     final age = postedAge(job['posted_at']);
+    final t = GlassTokens.of(context);
     return Container(
-      decoration: fiqzBox(radius: Fiqz.tileRadius),
+      decoration: fiqzBox(t, radius: Fiqz.tileRadius),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       child: Row(
         children: [
@@ -135,7 +141,7 @@ class OutsideJobCard extends StatelessWidget {
                     ),
                     SourceBadge(job),
                     if (age.isNotEmpty)
-                      Text('• $age', style: fiqzText(12, color: Fiqz.muted)),
+                      Text('• $age', style: fiqzText(12, color: t.textSub)),
                   ],
                 ),
                 Padding(
@@ -144,7 +150,7 @@ class OutsideJobCard extends StatelessWidget {
                     '${job['company'] ?? 'Company not stated'} • ${job['location'] ?? 'Location not stated'}',
                     style: fiqzText(
                       14,
-                      color: Fiqz.muted,
+                      color: t.textSub,
                       weight: FontWeight.w500,
                     ),
                   ),
@@ -160,10 +166,10 @@ class OutsideJobCard extends StatelessWidget {
                     '${job['snippet']}',
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: fiqzText(13, color: Fiqz.muted),
+                    style: fiqzText(13, color: t.textSub),
                   ),
                 const SizedBox(height: 8),
-                Text(notScored, style: fiqzText(12, color: Fiqz.muted)),
+                Text(notScored, style: fiqzText(12, color: t.textSub)),
               ],
             ),
           ),
@@ -225,6 +231,7 @@ class _OutsideJobPageState extends ConsumerState<OutsideJobPage> {
   @override
   Widget build(BuildContext context) {
     final row = job;
+    final t = GlassTokens.of(context);
     final back = Align(
       alignment: Alignment.centerLeft,
       child: TextButton(
@@ -264,7 +271,7 @@ class _OutsideJobPageState extends ConsumerState<OutsideJobPage> {
                             children: [
                               Text(
                                 '${row['company'] ?? 'Company not stated'} • ${row['location'] ?? 'Location not stated'}',
-                                style: fiqzText(16, color: Fiqz.muted),
+                                style: fiqzText(16, color: t.textSub),
                               ),
                               SourceBadge(row),
                             ],
@@ -314,11 +321,11 @@ class _OutsideJobPageState extends ConsumerState<OutsideJobPage> {
                             ),
                           ),
                       const SizedBox(height: 6),
-                      Text(notScored, style: fiqzText(13, color: Fiqz.muted)),
+                      Text(notScored, style: fiqzText(13, color: t.textSub)),
                       const SizedBox(height: 4),
                       Text(
                         'CareerBridge does not check this listing. You apply on Jooble and the application is not tracked here.',
-                        style: fiqzText(13, color: Fiqz.muted),
+                        style: fiqzText(13, color: t.textSub),
                       ),
                     ],
                   ),

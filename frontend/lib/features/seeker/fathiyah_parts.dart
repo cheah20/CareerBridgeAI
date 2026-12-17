@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/fathiyah_palette.dart';
 import '../../app/theme/fiqz_palette.dart';
+import '../../app/theme/glass_tokens.dart';
 
 typedef SeekerColors = FathiyahPalette;
 
@@ -12,58 +13,65 @@ class FathiyahFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
+    final t = GlassTokens.of(context);
     final text = base.textTheme.apply(
       fontFamily: 'Inter',
-      bodyColor: SeekerColors.text,
-      displayColor: SeekerColors.text,
+      bodyColor: t.text,
+      displayColor: t.text,
     );
     return Theme(
       data: base.copyWith(
-        colorScheme: const ColorScheme.light(
-          primary: SeekerColors.accent,
-          onSurface: SeekerColors.text,
-          surface: SeekerColors.card,
-          error: SeekerColors.red,
-          outline: SeekerColors.muted,
+        colorScheme: ColorScheme.light(
+          brightness: t.brightness,
+          primary: t.ink,
+          onPrimary: t.inkText,
+          onSurface: t.text,
+          surface: t.card,
+          error: t.danger,
+          outline: t.textSub,
         ),
         textTheme: text.copyWith(
           displaySmall: text.displaySmall?.copyWith(
             fontSize: FiqzPalette.heading,
           ),
-          bodyMedium: text.bodyMedium?.copyWith(color: SeekerColors.muted),
+          bodyMedium: text.bodyMedium?.copyWith(color: t.textSub),
         ),
-        dividerTheme: const DividerThemeData(color: SeekerColors.line),
+        dividerTheme: DividerThemeData(color: t.cardEdge),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: SeekerColors.text,
-            foregroundColor: SeekerColors.card,
+            backgroundColor: t.text,
+            // card is see-through at night, so the label uses the page colour
+            foregroundColor: t.sceneBase,
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: SeekerColors.text,
-            backgroundColor: SeekerColors.card,
-            side: const BorderSide(color: SeekerColors.line),
+            foregroundColor: t.text,
+            backgroundColor: t.card,
+            side: BorderSide(color: t.cardEdge),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(foregroundColor: SeekerColors.accent),
+          style: TextButton.styleFrom(foregroundColor: t.link),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: SeekerColors.card,
-          hintStyle: const TextStyle(color: SeekerColors.muted),
-          labelStyle: const TextStyle(color: SeekerColors.muted),
+          fillColor: t.card,
+          hintStyle: TextStyle(color: t.textSub),
+          labelStyle: TextStyle(color: t.textSub),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(FiqzPalette.controlRadius),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(FiqzPalette.controlRadius),
-            borderSide: const BorderSide(color: SeekerColors.line),
+            borderSide: BorderSide(color: t.cardEdge),
           ),
         ),
       ),
-      child: DefaultTextStyle.merge(style: FiqzPalette.textStyle, child: child),
+      child: DefaultTextStyle.merge(
+        style: FiqzPalette.textStyle.copyWith(color: t.text),
+        child: child,
+      ),
     );
   }
 }
@@ -86,8 +94,8 @@ class FathiyahCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(SeekerColors.padding),
     decoration: BoxDecoration(
-      color: SeekerColors.card,
-      border: Border.all(color: SeekerColors.line),
+      color: GlassTokens.of(context).card,
+      border: Border.all(color: GlassTokens.of(context).cardEdge),
       borderRadius: BorderRadius.circular(SeekerColors.radius),
     ),
     child: Column(
@@ -107,7 +115,7 @@ class FathiyahMuted extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(text, style: const TextStyle(color: SeekerColors.muted));
+      Text(text, style: TextStyle(color: GlassTokens.of(context).textSub));
 }
 
 Widget seekerTag(String label, Color color, Color fill) => DecoratedBox(

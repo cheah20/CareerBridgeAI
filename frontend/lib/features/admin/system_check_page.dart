@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/glass_tokens.dart';
-import '../../app/theme/status_palette.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
@@ -86,8 +85,8 @@ class _SystemCheckState extends ConsumerState<SystemCheckPage> {
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: passed == _checks.length
-                    ? StatusPalette.successText
-                    : StatusPalette.dangerText,
+                    ? t.success
+                    : t.danger,
               ),
             ),
           ),
@@ -125,8 +124,8 @@ class _CheckRow extends StatelessWidget {
     final status = result?['status'];
     final text = '${result?['error'] ?? result?['detail'] ?? ''}';
     final (icon, color) = switch (status) {
-      'pass' => (Icons.check_circle_outline, StatusPalette.successText),
-      'fail' => (Icons.cancel_outlined, StatusPalette.dangerText),
+      'pass' => (Icons.check_circle_outline, GlassTokens.of(context).success),
+      'fail' => (Icons.cancel_outlined, GlassTokens.of(context).danger),
       _ => (Icons.hourglass_empty, muted),
     };
     final head = Row(

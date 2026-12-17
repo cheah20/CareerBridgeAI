@@ -332,7 +332,7 @@ void main() {
       });
     }
 
-    testWidgets('job search keeps light colours, keyword chip and reset in '
+    testWidgets('job search follows night colours, keyword chip and reset in '
         'night mode', (tester) async {
       await page(
         tester,
@@ -344,10 +344,10 @@ void main() {
       await tester.tap(find.text('Apply Filters'));
       await tester.pumpAndSettle();
       expect(find.text('No open jobs match these filters'), findsOneWidget);
-      expect(colorOf(tester, '“zzz”'), GlassTokens.paper.card);
+      expect(colorOf(tester, '“zzz”'), GlassTokens.night.inkText);
       expect(
         colorOf(tester, 'No open jobs match these filters'),
-        GlassTokens.paper.text,
+        GlassTokens.night.text,
       );
 
       focusOf(tester, find.text('“zzz”')).requestFocus();

@@ -352,8 +352,8 @@ extension _AdminModels on _AdminWorkspaceState {
                             for (final row in _pageRows(rows))
                               DataRow(
                                 color: row == live
-                                    ? const WidgetStatePropertyAll(
-                                        StatusPalette.activeModelRow,
+                                    ? WidgetStatePropertyAll(
+                                        GlassTokens.of(context).successSoft,
                                       )
                                     : null,
                                 cells: [

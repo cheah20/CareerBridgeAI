@@ -43,7 +43,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
         content: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: needsNote ? StatusPalette.warningBackground : null,
+            color: needsNote ? GlassTokens.of(context).warningSoft : null,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
@@ -218,11 +218,11 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: approve
-                    ? StatusPalette.successText
+                    ? GlassTokens.of(context).success
                     : Theme.of(context).colorScheme.error,
                 side: BorderSide(
                   color: approve
-                      ? StatusPalette.successText
+                      ? GlassTokens.of(context).success
                       : Theme.of(context).colorScheme.error,
                 ),
                 padding: const EdgeInsets.symmetric(
@@ -316,7 +316,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
                   Text(
                     'Prepared automatically · Zero findings means no implemented check triggered.',
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: StatusPalette.mutedText),
+                        ?.copyWith(color: GlassTokens.of(context).textFaint),
                   ),
                   const SizedBox(height: 8),
                   Align(

@@ -11,7 +11,7 @@ Widget _cardContent(
   final done = '${row['status']}' == 'hired';
   final match = row['match'];
   final id = _id(row);
-  final checkColor = t.brightness == .dark ? t.sceneBase : Colors.white;
+  final checkColor = t.inkText;
   return Stack(
     fit: StackFit.passthrough,
     children: [
@@ -58,13 +58,10 @@ Widget _cardContent(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
-                  color: FiqzPalette.brand,
+                  color: t.ink,
                   borderRadius: _pillRadius,
                 ),
-                child: Text(
-                  'AI Match $match%',
-                  style: _bold(11.5, FiqzPalette.onBrand),
-                ),
+                child: Text('AI Match $match%', style: _bold(11.5, t.inkText)),
               ),
             ),
           ],

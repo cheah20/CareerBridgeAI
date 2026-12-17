@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme/glass_tokens.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
@@ -95,6 +96,8 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
     }
   }
 
+  GlassTokens get t => GlassTokens.of(context);
+
   bool get open {
     final deadline = DateTime.tryParse('${job?['application_deadline']}');
     final today = DateUtils.dateOnly(DateTime.now());
@@ -139,7 +142,7 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
     child: TextButton(
       onPressed: () => context.go(listPath),
       style: TextButton.styleFrom(
-        foregroundColor: Fiqz.muted,
+        foregroundColor: t.textSub,
         textStyle: fiqzText(13, weight: FontWeight.w600),
         padding: EdgeInsets.zero,
         minimumSize: Size.zero,
@@ -187,13 +190,13 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
                                 '${row['company_name'] ?? 'Company unavailable'}',
                                 style: fiqzText(
                                   16,
-                                  color: Fiqz.muted,
+                                  color: t.textSub,
                                   weight: FontWeight.w700,
                                 ),
                               ),
                               Text(
                                 '• ${row['location'] ?? 'Location not stated'} (${jobValue(row['work_mode'])}) •',
-                                style: fiqzText(16, color: Fiqz.muted),
+                                style: fiqzText(16, color: t.textSub),
                               ),
                               SourceBadge(row),
                               FiqzPill(
@@ -211,7 +214,7 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
                   ],
                 ),
                 if (applyError != null)
-                  Text(applyError!, style: fiqzText(13, color: Fiqz.red)),
+                  Text(applyError!, style: fiqzText(13, color: t.danger)),
                 const SizedBox(height: 44),
                 if (widget.public)
                   _Overview(job: row)
@@ -271,6 +274,7 @@ class _Overview extends StatelessWidget {
       job['description'] as String?,
       job['education_requirement'] as String?,
     );
+    final t = GlassTokens.of(context);
     return FiqzCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -283,7 +287,7 @@ class _Overview extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Fiqz.soft,
+              color: t.row,
               borderRadius: BorderRadius.circular(Fiqz.controlRadius),
             ),
             child: LayoutBuilder(
@@ -328,12 +332,12 @@ class _Overview extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('•', style: fiqzText(14, color: Fiqz.muted)),
+                      Text('•', style: fiqzText(14, color: t.textSub)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: SelectableText(
                           item,
-                          style: fiqzText(14, color: Fiqz.muted, height: 1.65),
+                          style: fiqzText(14, color: t.textSub, height: 1.65),
                         ),
                       ),
                     ],
@@ -354,6 +358,7 @@ class _Skills extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fit = JobFit(job);
+    final t = GlassTokens.of(context);
     return FiqzCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -373,7 +378,8 @@ class _Skills extends StatelessWidget {
           const SizedBox(height: 16),
           Container(
             decoration: fiqzBox(
-              color: Fiqz.fitPanel,
+              t,
+              color: t.successSoft,
               border: Fiqz.matchingLine,
             ),
             padding: const EdgeInsets.all(16),
@@ -384,7 +390,7 @@ class _Skills extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: fiqzText(
                     38,
-                    color: fit.color,
+                    color: fit.tone(t),
                     weight: FontWeight.w700,
                     height: 1.1,
                   ),
@@ -393,16 +399,16 @@ class _Skills extends StatelessWidget {
                 Text(
                   '${fit.count} (decision support only)',
                   textAlign: TextAlign.center,
-                  style: fiqzText(13, color: Fiqz.muted),
+                  style: fiqzText(13, color: t.textSub),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
           _SkillTags(skills: fit.matched, matching: true),
-          const Padding(
-            padding: EdgeInsets.only(top: 18, bottom: 16),
-            child: Divider(height: 1, color: Fiqz.line),
+          Padding(
+            padding: const EdgeInsets.only(top: 18, bottom: 16),
+            child: Divider(height: 1, color: t.cardEdge),
           ),
           _SkillTags(skills: fit.missing, matching: false),
           if (fit.missing.isNotEmpty)
@@ -410,18 +416,18 @@ class _Skills extends StatelessWidget {
               margin: const EdgeInsets.only(top: 18),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Fiqz.soft,
+                color: t.row,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lightbulb_outline, size: 16, color: Fiqz.amber),
+                  Icon(Icons.lightbulb_outline, size: 16, color: t.warning),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Add proof of ${fit.missing.first} to your profile, such as a project or certificate.',
-                      style: fiqzText(13, color: Fiqz.muted),
+                      style: fiqzText(13, color: t.textSub),
                     ),
                   ),
                 ],
@@ -442,7 +448,9 @@ class _SkillTags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = matching ? Fiqz.matchingText : Fiqz.missingText;
+    final t = GlassTokens.of(context);
+    // heading sits on the card; the pills keep their fixed pair
+    final color = matching ? t.success : t.danger;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -469,7 +477,7 @@ class _SkillTags extends StatelessWidget {
               : matching
               ? 'Found in your profile and job requirements:'
               : 'Required for the job and missing from your profile:',
-          style: fiqzText(12, color: Fiqz.muted),
+          style: fiqzText(12, color: t.textSub),
         ),
         if (skills.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -480,7 +488,7 @@ class _SkillTags extends StatelessWidget {
               for (final skill in skills)
                 FiqzPill(
                   skill,
-                  color: color,
+                  color: matching ? Fiqz.matchingText : Fiqz.missingText,
                   fill: matching ? Fiqz.matchingFill : Fiqz.missingFill,
                   border: matching ? Fiqz.matchingLine : Fiqz.missingLine,
                   weight: FontWeight.w500,
@@ -511,86 +519,94 @@ class _ApplyDialogState extends State<_ApplyDialog> {
   String note = '';
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    backgroundColor: Fiqz.card,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Fiqz.tileRadius),
-    ),
-    child: SizedBox(
-      width: 460,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-        child: DefaultTextStyle(
-          style: Fiqz.textStyle,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Apply for ${widget.job['title']}',
-                style: fiqzText(18, weight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Submitting to ${widget.job['company_name'] ?? 'the recruiter'}.',
-                style: fiqzText(13, color: Fiqz.muted),
-              ),
-              const SizedBox(height: 14),
-              if (widget.resumes.isEmpty)
-                const Text('Upload a completed resume before applying.')
-              else ...[
-                FiqzSelect(
-                  label: 'Select Authorized Resume *',
-                  value: resume,
-                  options: {
-                    '': 'Choose a resume',
-                    for (final row in widget.resumes)
-                      '${row['id']}': '${row['file_name'] ?? 'Saved resume'}',
-                  },
-                  onChanged: (id) =>
-                      setState(() => resume = id?.isEmpty == true ? null : id),
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    return Dialog(
+      backgroundColor: Color.alphaBlend(t.card, t.sceneBase),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Fiqz.tileRadius),
+      ),
+      child: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          child: DefaultTextStyle(
+            style: Fiqz.textStyle.copyWith(color: t.text),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Apply for ${widget.job['title']}',
+                  style: fiqzText(18, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Submitting to ${widget.job['company_name'] ?? 'the recruiter'}.',
+                  style: fiqzText(13, color: t.textSub),
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  'Short Note to Recruiter (Optional)',
-                  style: fiqzText(14, weight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  style: Fiqz.textStyle,
-                  minLines: 3,
-                  maxLines: 3,
-                  maxLength: 5000,
-                  decoration: fiqzInput(
-                    hint: 'Briefly explain why you are a great fit...',
-                  ).copyWith(counterText: ''),
-                  onChanged: (value) => note = value,
-                ),
-              ],
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: FiqzButton(
-                      'Confirm & Submit Application',
-                      primary: true,
-                      onPressed: resume == null
-                          ? null
-                          : () => Navigator.pop(context, {
-                              'job_id': widget.job['id'],
-                              'resume_id': resume,
-                              if (note.trim().isNotEmpty) 'note': note.trim(),
-                            }),
+                if (widget.resumes.isEmpty)
+                  const Text('Upload a completed resume before applying.')
+                else ...[
+                  FiqzSelect(
+                    label: 'Select Authorized Resume *',
+                    value: resume,
+                    options: {
+                      '': 'Choose a resume',
+                      for (final row in widget.resumes)
+                        '${row['id']}': '${row['file_name'] ?? 'Saved resume'}',
+                    },
+                    onChanged: (id) => setState(
+                      () => resume = id?.isEmpty == true ? null : id,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  FiqzButton('Cancel', onPressed: () => Navigator.pop(context)),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Short Note to Recruiter (Optional)',
+                    style: fiqzText(14, weight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    style: Fiqz.textStyle.copyWith(color: t.text),
+                    minLines: 3,
+                    maxLines: 3,
+                    maxLength: 5000,
+                    decoration: fiqzInput(
+                      t,
+                      hint: 'Briefly explain why you are a great fit...',
+                    ).copyWith(counterText: ''),
+                    onChanged: (value) => note = value,
+                  ),
                 ],
-              ),
-            ],
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FiqzButton(
+                        'Confirm & Submit Application',
+                        primary: true,
+                        onPressed: resume == null
+                            ? null
+                            : () => Navigator.pop(context, {
+                                'job_id': widget.job['id'],
+                                'resume_id': resume,
+                                if (note.trim().isNotEmpty) 'note': note.trim(),
+                              }),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    FiqzButton(
+                      'Cancel',
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -272,6 +272,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
   ];
 
   bool get compact => ScreenSize.of(context).isCompact;
+  GlassTokens get t => GlassTokens.of(context);
 
   Widget pageTitle() => Text(
     widget.public ? 'Open Jobs' : 'Recommended Open Jobs',
@@ -282,7 +283,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
     widget.public
         ? 'Showing open vacancies.'
         : 'Showing CareerBridge vacancies matched to your profile, sorted by skill coverage (highest first). Jooble listings follow, newest first, and are not scored.',
-    style: fiqzText(Fiqz.body, color: Fiqz.muted),
+    style: fiqzText(Fiqz.body, color: t.textSub),
   );
 
   Widget sortedLabel() => Text.rich(
@@ -295,12 +296,12 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
         ),
       ],
     ),
-    style: fiqzText(13, color: Fiqz.muted),
+    style: fiqzText(13, color: t.textSub),
   );
 
   Widget showingCount() => Text(
     'Showing $total open job${total == 1 ? '' : 's'}',
-    style: fiqzText(13, color: Fiqz.muted, weight: FontWeight.w600),
+    style: fiqzText(13, color: t.textSub, weight: FontWeight.w600),
   );
 
   Widget pageHeader() => Padding(
@@ -367,7 +368,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
         ],
         if (!compact || filtersOpen)
           FiqzCard(
-            color: Fiqz.soft,
+            color: t.row,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -402,8 +403,9 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                               TextField(
                                 controller: keyword,
                                 focusNode: search,
-                                style: Fiqz.textStyle,
+                                style: Fiqz.textStyle.copyWith(color: t.text),
                                 decoration: fiqzInput(
+                                  t,
                                   hint: 'Title, company or skill',
                                 ),
                                 onSubmitted: (_) => load(),
@@ -497,7 +499,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
               const SizedBox(height: 14),
               // on top, so it is seen before the long list
               if (outsideNote != null) ...[
-                Text(outsideNote!, style: fiqzText(13, color: Fiqz.muted)),
+                Text(outsideNote!, style: fiqzText(13, color: t.textSub)),
                 const SizedBox(height: 14),
               ],
               // stays up while a removed filter reloads, so focus has somewhere to go
@@ -510,8 +512,6 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                   chips: chips,
                   onReset: reset,
                   field: search,
-                  // the Fiqz card is always light
-                  tokens: GlassTokens.paper,
                 ),
               // reloads show the bar only
               if (busy && total == 0 && !loadedOnce) Skeleton(_JobBones(public: widget.public)),
@@ -561,7 +561,7 @@ class _JobBones extends StatelessWidget {
     children: [
       for (final title in [220.0, 170.0, 250.0])
         Container(
-          decoration: fiqzBox(radius: Fiqz.tileRadius),
+          decoration: fiqzBox(GlassTokens.of(context), radius: Fiqz.tileRadius),
           padding: EdgeInsets.symmetric(
             horizontal: ScreenSize.of(context).isCompact ? 12 : 20,
             vertical: ScreenSize.of(context).isCompact ? 14 : 18,
@@ -621,6 +621,7 @@ class _JobCard extends StatelessWidget {
     void open() =>
         context.push('${public ? '/jobs' : '/seeker/jobs'}/${job['id']}');
     final fit = JobFit(job);
+    final t = GlassTokens.of(context);
     final date = DateTime.tryParse('${job['published_at']}');
     final days = date == null ? null : DateTime.now().difference(date).inDays;
     final age = days == null
@@ -656,14 +657,14 @@ class _JobCard extends StatelessWidget {
             ),
             SourceBadge(job),
             if (age != null)
-              Text('• $age', style: fiqzText(12, color: Fiqz.muted)),
+              Text('• $age', style: fiqzText(12, color: t.textSub)),
           ],
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 8),
           child: Text(
             '${job['company_name'] ?? 'Company unavailable'} • ${job['location'] ?? 'Location not stated'} (${jobValue(job['work_mode'])})',
-            style: fiqzText(14, color: Fiqz.muted, weight: FontWeight.w500),
+            style: fiqzText(14, color: t.textSub, weight: FontWeight.w500),
           ),
         ),
         Wrap(
@@ -684,7 +685,7 @@ class _JobCard extends StatelessWidget {
             for (final skill in job['required_skills'] as List? ?? [])
               FiqzPill(
                 '$skill',
-                border: Fiqz.line,
+                border: t.cardEdge,
                 size: 12,
                 weight: FontWeight.w500,
                 padding: const EdgeInsets.symmetric(
@@ -698,7 +699,7 @@ class _JobCard extends StatelessWidget {
     );
     final fitBox = Container(
       constraints: const BoxConstraints(minWidth: 115),
-      decoration: fiqzBox(color: Fiqz.fitCard),
+      decoration: fiqzBox(t, color: t.row),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -706,12 +707,12 @@ class _JobCard extends StatelessWidget {
           Text(
             fit.percentage,
             textAlign: TextAlign.center,
-            style: fiqzText(24, color: fit.color, weight: FontWeight.w700),
+            style: fiqzText(24, color: fit.tone(t), weight: FontWeight.w700),
           ),
           Text(
             fit.count,
             textAlign: TextAlign.center,
-            style: fiqzText(11, color: Fiqz.muted),
+            style: fiqzText(11, color: t.textSub),
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -722,7 +723,7 @@ class _JobCard extends StatelessWidget {
       ),
     );
     return Container(
-      decoration: fiqzBox(radius: Fiqz.tileRadius),
+      decoration: fiqzBox(t, radius: Fiqz.tileRadius),
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 12 : 20,
         vertical: compact ? 14 : 18,

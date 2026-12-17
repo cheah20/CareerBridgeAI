@@ -204,11 +204,11 @@ extension _RecruiterApplicants on _RecruiterState {
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   backgroundColor: status == stage
-                      ? StatusPalette.strongText
-                      : StatusPalette.surface,
+                      ? GlassTokens.of(context).focusCard
+                      : GlassTokens.of(context).card,
                   foregroundColor: status == stage
-                      ? Colors.white
-                      : StatusPalette.strongText,
+                      ? GlassTokens.of(context).focusText
+                      : GlassTokens.of(context).text,
                 ),
                 onPressed: busy
                     ? null

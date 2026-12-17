@@ -123,7 +123,7 @@ class _MissionPageState extends ConsumerState<MissionPage> {
       FathiyahMuted('$completed of ${steps.length} steps completed'),
       LinearProgressIndicator(
         value: steps.isEmpty ? 0 : completed / steps.length,
-        backgroundColor: SeekerColors.track,
+        backgroundColor: GlassTokens.of(context).cardEdge,
       ),
     ];
   }
