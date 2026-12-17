@@ -1,16 +1,24 @@
 import hashlib
+import re
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
 from app.core import scope
 from app.db import supabase as db
 from app.db.supabase import eq
+from app.services import skills
 
 MIME = {"pdf": "application/pdf",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 _STALE = {"stale_run", "stale_confirmation", "stale_analysis", "stale_mission"}
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_MIME_EXT = {"application/pdf": "pdf",
+             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+             "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+_B64_NAME = re.compile(r"^[A-Za-z0-9+/_=-]+$")
 
 
 class ResumeInUse(Exception):
@@ -39,6 +47,47 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+def _today():
+    return datetime.now(UTC).date()
+
+
+def _ext_for(name: str, kind: str) -> str:
+    suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if suffix in MIME:
+        return "jpg" if suffix == "jpeg" else suffix
+    kind = kind.lower()
+    if kind in MIME:
+        return "jpg" if kind == "jpeg" else kind
+    return _MIME_EXT.get(kind, "pdf")
+
+
+def _garbage_name(name: str) -> bool:
+    if len(name) <= 40 or re.search(r"\s", name):
+        return False
+    stem = name
+    head, dot, tail = name.rpartition(".")
+    if dot and 1 <= len(tail) <= 5 and tail.isalnum():
+        stem = head
+    return bool(_B64_NAME.fullmatch(stem))
+
+
+def clean_file_name(name: str, kind: str, when=None) -> str:
+    if not _garbage_name(name):
+        return name
+    if isinstance(when, str):
+        try:
+            when = datetime.fromisoformat(when).date()
+        except ValueError:
+            when = _today()
+    elif isinstance(when, datetime):
+        when = when.date()
+    elif when is None:
+        when = _today()
+    ext = _ext_for(name, kind)
+    prefix = "Photo resume" if ext in {"jpg", "jpeg", "png", "webp"} else "Resume"
+    return f"{prefix} {when.day} {_MONTHS[when.month - 1]} {when.year}.{ext}"
+
+
 # resumes and analyses
 
 def _resume_for(data: bytes, name: str, kind: str, markdown: str) -> str:
@@ -51,8 +100,9 @@ def _resume_for(data: bytes, name: str, kind: str, markdown: str) -> str:
     mime = MIME.get(kind.lower())
     if mime is None:
         raise db.Refused("unsupported_file")
+    stored = clean_file_name(name, kind)[:200]
     try:
-        row = db.rpc("reserve_resume", actor=_uid(), filename=name[:200], mime=mime, size_bytes=len(data))
+        row = db.rpc("reserve_resume", actor=_uid(), filename=stored, mime=mime, size_bytes=len(data))
     except db.Refused as exc:
         if exc.code == "resume_limit":
             raise ResumeLimit() from None
@@ -113,8 +163,13 @@ def list_entries(limit: int = 50) -> list[dict]:
 def list_resumes() -> list[dict]:
     rows = db.select("resumes", owner_id=eq(_uid()), upload_state="eq.completed", order="created_at.desc",
                      select="id,file_name,mime_type,file_size_bytes,created_at,parsed_data")
-    return [{**{k: v for k, v in row.items() if k != "parsed_data"},
-             "file_removed": bool((row.get("parsed_data") or {}).get("file_removed"))} for row in rows]
+    out = []
+    for row in rows:
+        kind = _MIME_EXT.get(row.get("mime_type") or "", "")
+        out.append({**{k: v for k, v in row.items() if k != "parsed_data"},
+                    "file_name": clean_file_name(row["file_name"], kind, row.get("created_at")),
+                    "file_removed": bool((row.get("parsed_data") or {}).get("file_removed"))})
+    return out
 
 
 def delete_resume(resume_id: str) -> bool:
@@ -247,13 +302,19 @@ def practice_done(mission_id: str, skill: str) -> dict:
     return row["practice"]
 
 
-_PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "languages": [], "education": [], "experience": [],
+_PROFILE_DEFAULTS = {"headline": None, "summary": None, "skills": [], "languages": [], "language_levels": [],
+                     "education": [], "experience": [], "certifications": [], "open_to_work": False,
                      "years_experience": None, "preferred_locations": []}
 
 
 def get_profile() -> dict:
     row = db.one("seeker_profiles", user_id=eq(_uid()), select=",".join(_PROFILE_DEFAULTS))
-    return {key: (row or {}).get(key, value) for key, value in _PROFILE_DEFAULTS.items()}
+    data = {key: (row or {}).get(key) if (row or {}).get(key) is not None else value
+            for key, value in _PROFILE_DEFAULTS.items()}
+    person = db.one("profiles", id=eq(_uid()), select="*") or {}
+    data["name"] = person.get("full_name") or ""
+    data["location"] = person.get("location") or ""
+    return data
 
 
 def skill_coverage(required: list[str]) -> dict:
@@ -261,6 +322,30 @@ def skill_coverage(required: list[str]) -> dict:
 
 
 def save_profile(changes: dict) -> dict:
+    changes = dict(changes)
+    if "skills" in changes:
+        seen, cleaned = set(), []
+        for raw in changes["skills"]:
+            name = skills.canonical(raw)
+            if name and name.lower() not in seen:
+                seen.add(name.lower())
+                cleaned.append(name)
+        changes["skills"] = cleaned
+    if "language_levels" in changes:
+        seen, levels = set(), []
+        for item in changes["language_levels"]:
+            name = item["name"].strip()
+            if not name or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            levels.append({"name": name, "level": item.get("level")})
+        changes["language_levels"] = levels
+        changes["languages"] = [item["name"] for item in levels]
+    if "certifications" in changes:
+        changes["certifications"] = [
+            {"name": item["name"].strip(), "issuer": (item.get("issuer") or "").strip() or None,
+             "year": item.get("year")}
+            for item in changes["certifications"] if item["name"].strip()]
     db.rpc("save_seeker_profile", actor=_uid(), changes=changes)
     return get_profile()
 
@@ -274,7 +359,11 @@ def profile_diff(analysis_id: str | None = None) -> dict:
     if entry is None:
         raise HTTPException(404, "Analysis not found.")
     saved = get_profile()
-    extracted = entry.get("profile_original") or entry.get("profile") or {}
+    extracted = dict(entry.get("profile_original") or entry.get("profile") or {})
+    if isinstance(extracted.get("certifications"), list):
+        extracted["certifications"] = [
+            item if isinstance(item, dict) else {"name": str(item), "issuer": None, "year": None}
+            for item in extracted["certifications"] if str(item).strip()]
     return {"analysis_id": entry["id"], "fields": [
         {"field": key, "saved": saved[key], "extracted": extracted[key]}
         for key in _PROFILE_DEFAULTS if key in extracted and saved[key] != extracted[key]]}

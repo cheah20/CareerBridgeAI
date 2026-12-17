@@ -69,6 +69,13 @@ def canonical(name: str) -> str:
     return _catalog().get(clean.lower(), clean)
 
 
+def catalog() -> dict:
+    entries = _catalog()
+    names = sorted({std for std in entries.values()}, key=str.lower)
+    aliases = {key: std for key, std in entries.items() if key != std.lower()}
+    return {"names": names, "aliases": aliases}
+
+
 def _clauses(text: str) -> list[str]:
     parts = re.split(r"(?<=[.!?;])\s+|[\n\r\u2022]+|,?\s+but\s+", text)
     return [p.strip() for p in parts if p.strip()]

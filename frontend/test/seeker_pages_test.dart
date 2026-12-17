@@ -26,11 +26,18 @@ class FakeSeekerApi extends SeekerApi {
     'headline': 'Graduate',
     'summary': '',
     'skills': ['SQL'],
+    'languages': [],
+    'language_levels': [],
     'education': [],
     'experience': [],
+    'certifications': [],
+    'open_to_work': false,
     'years_experience': null,
     'preferred_locations': [],
+    'name': 'Aina Rahman',
+    'location': 'Kuala Lumpur',
   };
+  final suggested = <String>[];
   final mission = <String, dynamic>{
     'id': 'mission',
     'goal': 'Learn SQL',
@@ -109,12 +116,35 @@ class FakeSeekerApi extends SeekerApi {
         },
       ];
     }
+    if (path == '/skills') {
+      return {
+        'names': [
+          'Excel',
+          'Flutter',
+          'Node.js',
+          'Power BI',
+          'Python',
+          'React',
+          'SQL',
+        ],
+        'aliases': {
+          'nodejs': 'Node.js',
+          'powerbi': 'Power BI',
+          'reactjs': 'React',
+        },
+      };
+    }
     if (path == '/logbook') {
       return empty
           ? []
           : [
-              {'score': 73},
+              {'id': 'analysis', 'score': 73},
             ];
+    }
+    if (path == '/logbook/analysis') {
+      return {
+        'profile': {'skills': suggested},
+      };
     }
     if (path == '/jobs/recommended?limit=3') {
       return empty
@@ -166,8 +196,10 @@ Future<void> showPage(
   FakeSeekerApi api,
   Widget page, {
   double width = 1280,
+  double height = 1600,
+  EdgeInsets padding = const EdgeInsets.fromLTRB(272, 28, 40, 48),
 }) async {
-  tester.view.physicalSize = Size(width, 1600);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -185,10 +217,7 @@ Future<void> showPage(
         ),
         home: Scaffold(
           body: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(272, 28, 40, 48),
-              child: page,
-            ),
+            child: Padding(padding: padding, child: page),
           ),
         ),
       ),
@@ -536,6 +565,241 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.writes.single['body'], {'headline': 'Analyst'});
     expect(api.profile['skills'], ['SQL']);
+  });
+
+  testWidgets('skill search maps an alias and free text is marked', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi();
+    api.profile['skills'] = [];
+    await showPage(tester, api, const ResumeProfilePage(), width: 1366);
+    await tester.ensureVisible(find.text('Edit skills'));
+    await tester.tap(find.text('Edit skills'));
+    await tester.pumpAndSettle();
+    final search = find.widgetWithText(TextField, 'Search skills');
+    await tester.enterText(search, 'reactj');
+    await tester.pump();
+    expect(find.text('React'), findsOneWidget);
+    await tester.tap(find.text('React'));
+    await tester.pumpAndSettle();
+    expect(find.text('React'), findsOneWidget);
+
+    await tester.enterText(search, 'reactjs');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('React'), findsOneWidget);
+
+    await tester.enterText(search, 'quantum knitting');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('quantum knitting'), findsOneWidget);
+    expect(find.text('Not in catalogue'), findsOneWidget);
+    expect(find.textContaining('not used for matching'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    final body = api.writes.single['body'] as Map;
+    expect(body['skills'], ['React', 'quantum knitting']);
+  });
+
+  testWidgets('done editing saves the section', (tester) async {
+    final api = FakeSeekerApi();
+    api.profile['skills'] = [];
+    await showPage(tester, api, const ResumeProfilePage(), width: 1366);
+    await tester.ensureVisible(find.text('Edit skills'));
+    await tester.tap(find.text('Edit skills'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search skills'),
+      'reactj',
+    );
+    await tester.pump();
+    await tester.tap(find.text('React'));
+    await tester.pumpAndSettle();
+    expect(api.writes, isEmpty);
+    await tester.tap(find.text('Done editing'));
+    await tester.pumpAndSettle();
+    expect((api.writes.single['body'] as Map)['skills'], ['React']);
+  });
+
+  testWidgets('language picker sets levels and accepts free text', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi();
+    await showPage(tester, api, const ResumeProfilePage(), width: 1366);
+    await tester.ensureVisible(find.text('Edit languages'));
+    await tester.tap(find.text('Edit languages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'Mandarin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Professional').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add a language'),
+      'Klingon',
+    );
+    await tester.tap(find.byTooltip('Add language'));
+    await tester.pumpAndSettle();
+    expect(find.text('Klingon'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    final body = api.writes.single['body'] as Map;
+    expect(body['languages'], ['Mandarin', 'Klingon']);
+    expect(body['language_levels'], [
+      {'name': 'Mandarin', 'level': 'Professional'},
+      {'name': 'Klingon', 'level': null},
+    ]);
+    await tester.tap(find.text('Done editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mandarin'), findsOneWidget);
+    expect(find.text('Professional'), findsOneWidget);
+    expect(find.text('Klingon'), findsOneWidget);
+  });
+
+  testWidgets('suggested skills can all be added', (tester) async {
+    final api = FakeSeekerApi();
+    api.suggested.addAll(['Python', 'Excel', 'SQL']);
+    await showPage(tester, api, const ResumeProfilePage(), width: 1366);
+    expect(find.text('Suggested from your resume'), findsOneWidget);
+    expect(find.text('Python'), findsOneWidget);
+    expect(find.text('Excel'), findsOneWidget);
+    expect(find.text('SQL'), findsOneWidget);
+    await tester.ensureVisible(find.text('Add all'));
+    await tester.tap(find.text('Add all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Python'), findsOneWidget);
+    expect(find.text('Excel'), findsOneWidget);
+    expect(find.text('Add all'), findsNothing);
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    final body = api.writes.single['body'] as Map;
+    expect(body['skills'], ['SQL', 'Python', 'Excel']);
+  });
+
+  testWidgets('headline and certifications save from their sections', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi();
+    api.profile['certifications'] = [
+      {'name': 'Cloud certificate', 'issuer': 'Example', 'year': 2025},
+    ];
+    await showPage(tester, api, const ResumeProfilePage(), width: 1366);
+    expect(find.text('Cloud certificate'), findsOneWidget);
+    expect(find.text('Example · 2025'), findsOneWidget);
+    await tester.ensureVisible(find.text('Edit headline'));
+    await tester.tap(find.text('Edit headline'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Headline'),
+      'Junior analyst',
+    );
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.text('Open to work'), findsOneWidget);
+    await tester.tap(find.text('Done editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open to work'), findsOneWidget);
+    await tester.ensureVisible(find.text('Edit certifications'));
+    await tester.tap(find.text('Edit certifications'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Year'), '2026');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    final body = api.writes.last['body'] as Map;
+    expect(body['headline'], 'Junior analyst');
+    expect(body['open_to_work'], isTrue);
+    expect(body['certifications'], [
+      {'name': 'Cloud certificate', 'issuer': 'Example', 'year': 2026},
+    ]);
+  });
+
+  testWidgets('profile is one column on a phone without overflow', (
+    tester,
+  ) async {
+    final api = FakeSeekerApi();
+    api.profile.addAll({
+      'name': 'Aina Rahman',
+      'location': 'Kuala Lumpur',
+      'summary': 'Graduate analyst who likes clean data.',
+      'open_to_work': true,
+      'skills': ['SQL', 'React'],
+      'language_levels': [
+        {'name': 'Malay', 'level': 'Native'},
+      ],
+      'languages': ['Malay'],
+      'education': [
+        {'level': 'Diploma', 'institution': 'Example College'},
+      ],
+      'experience': [
+        {'title': 'Analyst', 'organisation': 'Example Corp'},
+      ],
+      'certifications': [
+        {'name': 'Cloud certificate', 'issuer': 'Example', 'year': 2025},
+      ],
+      'years_experience': 2,
+      'preferred_locations': ['Kuala Lumpur'],
+    });
+    await showPage(
+      tester,
+      api,
+      const ResumeProfilePage(),
+      width: 390,
+      height: 844,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    );
+    final header = find.ancestor(
+      of: find.text('Aina Rahman'),
+      matching: find.byType(GlassCard),
+    );
+    final completeness = find.ancestor(
+      of: find.text('Profile completeness'),
+      matching: find.byType(GlassCard),
+    );
+    expect(
+      tester.getRect(header).left,
+      closeTo(tester.getRect(completeness).left, 0.5),
+    );
+    expect(
+      tester.getTopLeft(completeness).dy,
+      greaterThan(tester.getRect(header).bottom),
+    );
+    expect(find.text('Open to work'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('profile is two columns on desktop', (tester) async {
+    final api = FakeSeekerApi();
+    await showPage(
+      tester,
+      api,
+      const ResumeProfilePage(),
+      width: 1280,
+      height: 800,
+    );
+    final header = find.ancestor(
+      of: find.text('Aina Rahman'),
+      matching: find.byType(GlassCard),
+    );
+    final completeness = find.ancestor(
+      of: find.text('Profile completeness'),
+      matching: find.byType(GlassCard),
+    );
+    expect(
+      tester.getRect(completeness).left,
+      greaterThan(tester.getRect(header).right),
+    );
+    expect(
+      tester.getTopLeft(completeness).dy,
+      closeTo(tester.getTopLeft(header).dy, 1),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('roadmap submits the displayed step version', (tester) async {

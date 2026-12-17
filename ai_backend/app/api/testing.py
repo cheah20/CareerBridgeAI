@@ -13,7 +13,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 from app.agents.activity import record
 from app.core import scope
-from app.db.seeker_store import ResumeLimit
+from app.db.seeker_store import ResumeLimit, clean_file_name
 from app.db.supabase import StoreUnavailable
 from app.llm.advice import coach
 from app.llm.client import LLMUnavailable, budget_status, user_status
@@ -116,6 +116,7 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
             record("job_seeker", "ocr", "ok", f"{extracted.ocr_pages} pages read", flow_id=flow_id)
     except UnsupportedFile as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+    file_name = clean_file_name(file_name, str(extracted.kind))
     markdown = to_markdown(extracted.text)
     clean = without_personal_details(markdown)
     timings["read_ms"] = round((time.perf_counter() - t0) * 1000)

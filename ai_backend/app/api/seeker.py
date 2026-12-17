@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
@@ -12,6 +12,7 @@ from app.db import seeker_store
 from app.matching.fit import requirements_for
 from app.matching.roles import load_roles
 from app.schemas.user import CurrentUser, UserRole
+from app.services import skills
 
 
 async def signed_in_seeker(user: Annotated[CurrentUser, Depends(require_role(UserRole.JOB_SEEKER))]):
@@ -85,6 +86,21 @@ def tick() -> dict:
     return worker.run_due()
 
 
+class LanguageLevel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=60)
+    level: Literal["Basic", "Conversational", "Professional", "Native"] | None = None
+
+
+class Certification(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    issuer: str | None = Field(default=None, max_length=120)
+    year: int | None = Field(default=None, ge=1900, le=2100)
+
+
 class SavedProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -92,8 +108,11 @@ class SavedProfile(BaseModel):
     summary: str | None = Field(default=None, max_length=5000)
     skills: list[str] = Field(default_factory=list, max_length=100)
     languages: list[str] = Field(default_factory=list, max_length=15)
+    language_levels: list[LanguageLevel] = Field(default_factory=list, max_length=15)
     education: list[dict] = Field(default_factory=list, max_length=20)
     experience: list[dict] = Field(default_factory=list, max_length=50)
+    certifications: list[Certification] = Field(default_factory=list, max_length=30)
+    open_to_work: bool = False
     years_experience: float | None = Field(default=None, ge=0, le=999)
     preferred_locations: list[str] = Field(default_factory=list, max_length=30)
 
@@ -115,6 +134,12 @@ def step_done(mission_id: str, n: int, body: StepDone) -> dict:
 @router.get("/profile")
 def profile() -> dict:
     return seeker_store.get_profile()
+
+
+@router.get("/skills")
+def skill_catalog(response: Response) -> dict:
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    return skills.catalog()
 
 
 @router.get("/twin/{role_id}")
