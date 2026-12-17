@@ -42,3 +42,15 @@ def normalise_resume_text(text: str) -> str:
     text = _EMAIL.sub(" ", text)
     text = _PUNCT.sub("", text)
     return " ".join(w for w in text.split() if w not in _STOP_WORDS)
+
+
+# Gender, race and religion fields common on Malaysian resumes, after clean_resume_text.
+_PERSONAL = re.compile(
+    r"\b(?:gender|sex|jantina) (?:male|female|lelaki|perempuan)\b"
+    r"|\b(?:race|bangsa) (?:malay|chinese|indian|melayu|cina|india|bumiputera)\b"
+    r"|\b(?:religion|agama) (?:islam|muslim|buddhism|buddhist|hinduism|hindu|christian|christianity)\b")
+
+
+def drop_personal_details(texts) -> list[str]:
+    """Remove fields that say nothing about a career, so they cannot sway the model."""
+    return [" ".join(_PERSONAL.sub(" ", t).split()) for t in texts]

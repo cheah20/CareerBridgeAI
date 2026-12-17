@@ -119,3 +119,7 @@ def friendly(label: str) -> str:
 
 def model_dir(version: str) -> Path:
     return MODELS_DIR / version
+
+
+# Labels the data cannot tell apart, scored as one class (old label -> kept label).
+LABEL_MERGES = {"SQL Developer": "Database"}
