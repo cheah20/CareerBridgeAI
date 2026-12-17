@@ -10,13 +10,22 @@ class FirstRun extends StatefulWidget {
     super.key,
     required this.title,
     required this.message,
-    required this.label,
-    required this.onPressed,
+    this.label,
+    this.onPressed,
+    this.action,
+    this.loops,
     this.card = true,
   });
 
-  final String title, message, label;
-  final VoidCallback onPressed;
+  final String title, message;
+  final String? label;
+  final VoidCallback? onPressed;
+
+  // used instead of the dark button when the page has its own
+  final Widget? action;
+
+  // null floats forever; a count rests after that many cycles
+  final int? loops;
 
   // off when the page already puts it inside a card
   final bool card;
@@ -42,7 +51,7 @@ class _FirstRunState extends State<FirstRun>
       // reset also notifies, so the art repaints at its end frame
       loop.reset();
     } else if (!loop.isAnimating) {
-      loop.repeat();
+      loop.repeat(count: widget.loops);
     }
   }
 
@@ -83,97 +92,107 @@ class _FirstRunState extends State<FirstRun>
             textAlign: TextAlign.center,
             style: TextStyle(color: t.textSub, fontSize: 14),
           ),
-          const SizedBox(height: 16),
-          AnimatedScale(
-            scale: down
-                ? .94
-                : hover
-                ? 1.03
-                : 1,
-            duration: Duration(milliseconds: down ? 100 : 450),
-            curve: down
-                ? const Cubic(.2, .8, .2, 1)
-                : const Cubic(.34, 1.7, .5, 1),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: const StadiumBorder(),
-                    shadows: [
-                      BoxShadow(
-                        color: t.accent,
-                        blurRadius: 22,
-                        spreadRadius: -12,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Material(
-                    color: t.ink,
-                    shape: const StadiumBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: widget.onPressed,
-                      onHover: (v) => setState(() => hover = v),
-                      onHighlightChanged: (v) => setState(() => down = v),
-                      onFocusChange: (v) => setState(() => focus = v),
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        // flutter has no inset shadow; a 1px top band does the same
-                        foregroundDecoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: const [0, 1 / 44, 1 / 44, 1],
-                            colors: [
-                              Colors.white.withValues(alpha: .2),
-                              Colors.white.withValues(alpha: .2),
-                              Colors.transparent,
-                              Colors.transparent,
+          if (widget.action case final action?) ...[
+            const SizedBox(height: 16),
+            action,
+          ],
+          if (widget.onPressed != null) ...[
+            const SizedBox(height: 16),
+            AnimatedScale(
+              scale: down
+                  ? .94
+                  : hover
+                  ? 1.03
+                  : 1,
+              duration: Duration(milliseconds: down ? 100 : 450),
+              curve: down
+                  ? const Cubic(.2, .8, .2, 1)
+                  : const Cubic(.34, 1.7, .5, 1),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: const StadiumBorder(),
+                      shadows: [
+                        BoxShadow(
+                          color: t.accent,
+                          blurRadius: 22,
+                          spreadRadius: -12,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: t.ink,
+                      shape: const StadiumBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: widget.onPressed,
+                        onHover: (v) => setState(() => hover = v),
+                        onHighlightChanged: (v) => setState(() => down = v),
+                        onFocusChange: (v) => setState(() => focus = v),
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          // flutter has no inset shadow; a 1px top band does the same
+                          foregroundDecoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0, 1 / 44, 1 / 44, 1],
+                              colors: [
+                                Colors.white.withValues(alpha: .2),
+                                Colors.white.withValues(alpha: .2),
+                                Colors.transparent,
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 7,
+                            children: [
+                              Icon(
+                                Icons.add_rounded,
+                                size: 15,
+                                color: t.inkText,
+                              ),
+                              Text(
+                                widget.label ?? '',
+                                style: TextStyle(
+                                  color: t.inkText,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 7,
-                          children: [
-                            Icon(Icons.add_rounded, size: 15, color: t.inkText),
-                            Text(
-                              widget.label,
-                              style: TextStyle(
-                                color: t.inkText,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ),
-                ),
-                if (focus)
-                  Positioned.fill(
-                    left: -5,
-                    top: -5,
-                    right: -5,
-                    bottom: -5,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          shape: StadiumBorder(
-                            side: BorderSide(color: t.accent, width: 2),
+                  if (focus)
+                    Positioned.fill(
+                      left: -5,
+                      top: -5,
+                      right: -5,
+                      bottom: -5,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: StadiumBorder(
+                              side: BorderSide(color: t.accent, width: 2),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

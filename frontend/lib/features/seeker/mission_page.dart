@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../jobs/job_widgets.dart' show displayDate;
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/page_parts.dart';
 import 'fathiyah_parts.dart';
 import 'seeker_api.dart';
@@ -152,18 +153,11 @@ class _MissionPageState extends ConsumerState<MissionPage> {
 
   Widget plans(List<dynamic> rows) {
     if (rows.isEmpty) {
-      return FathiyahCard(
+      return FirstRun(
         title: 'Confirm a plan with your coach to get started.',
-        children: [
-          const FathiyahMuted('Your confirmed plans appear here.'),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(
-              onPressed: () => context.go('/seeker/analyse'),
-              child: const Text('Resume analysis'),
-            ),
-          ),
-        ],
+        message: 'Your confirmed plans appear here.',
+        label: 'Resume analysis',
+        onPressed: () => context.go('/seeker/analyse'),
       );
     }
     if (!positioned) {

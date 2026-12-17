@@ -22,8 +22,9 @@ Future<void> show(
   Widget page,
   http.Response Function(http.Request) respond, {
   TestingApi? catalog,
+  Size size = const Size(1366, 900),
 }) async {
-  tester.view.physicalSize = const Size(1366, 900);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -42,7 +43,9 @@ Future<void> show(
         home: Scaffold(
           body: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(272, 24, 40, 24),
+              padding: size.width < 760
+                  ? const EdgeInsets.all(16)
+                  : const EdgeInsets.fromLTRB(272, 24, 40, 24),
               child: page,
             ),
           ),
@@ -400,4 +403,30 @@ void main() {
       }
     });
   }
+
+  testWidgets('application counts sit two by two on a phone', (tester) async {
+    await show(
+      tester,
+      const ApplicationsPage(),
+      (_) => payload([
+        {
+          'id': 'first',
+          'job_title': 'Reporting analyst',
+          'company_name': 'Example company',
+          'applied_at': '2026-11-18T12:34:00Z',
+          'status': 'under_review',
+        },
+      ]),
+      size: const Size(390, 844),
+    );
+    final total = tester.getRect(find.text('Total Applications'));
+    final review = tester.getRect(find.text('Under Review'));
+    final interview = tester.getRect(find.text('Interview'));
+    expect(review.top, total.top);
+    expect(interview.top, greaterThan(total.bottom));
+    // each tile gets half the phone instead of a quarter
+    final tile = tester.getRect(find.byType(FathiyahCard).first);
+    expect(tile.width, greaterThan(150));
+    expect(tester.takeException(), isNull);
+  });
 }

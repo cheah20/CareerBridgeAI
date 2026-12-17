@@ -225,7 +225,17 @@ class _BugReportsState extends State<_BugReports> {
             ),
           ],
         ),
-        if (_board)
+        // three lanes side by side are too narrow to read on a phone
+        if (_board && ScreenSize.of(context).isCompact)
+          Column(
+            spacing: Gaps.card,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final status in _bugStatuses.keys.take(3))
+                _lane(status, visible),
+            ],
+          )
+        else if (_board)
           Row(
             spacing: Gaps.card,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,7 +320,23 @@ class _BugReportsState extends State<_BugReports> {
               ],
             ),
             if (candidates.isNotEmpty) const Text('Drop to move report'),
-            if (rows.isEmpty) const Text('No reports'),
+            if (rows.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  spacing: 6,
+                  children: [
+                    Icon(
+                      Icons.inbox_outlined,
+                      color: GlassTokens.of(context).textFaint,
+                    ),
+                    Text(
+                      'No reports',
+                      style: TextStyle(color: GlassTokens.of(context).textSub),
+                    ),
+                  ],
+                ),
+              ),
             for (final row in rows)
               Draggable<Map>(
                 data: row,

@@ -54,6 +54,8 @@ class StatusChip extends StatelessWidget {
     'Missing': StatusPalette.danger,
     'Hypothetical': StatusPalette.info,
     'Disabled': StatusPalette.danger,
+    'Answered': StatusPalette.success,
+    'Awaiting answer': StatusPalette.warning,
   };
 
   @override

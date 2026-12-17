@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/first_run.dart';
+import '../../core/layout/breakpoints.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/undo.dart';
@@ -265,19 +267,16 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             if (rows.isNotEmpty) ...[
               if (offset > 0 || rows.length == 20)
                 const FathiyahMuted('Summary for this page'),
-              IntrinsicHeight(
-                child: Row(
-                  spacing: SeekerColors.gap,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+              Builder(
+                builder: (context) {
+                  final tiles = [
                     for (final (label, status) in const [
                       ('Total Applications', null),
                       ('Under Review', 'under_review'),
                       ('Interview', 'interview'),
                       ('Rejected', 'rejected'),
                     ])
-                      Expanded(
-                        child: FathiyahCard(
+                      FathiyahCard(
                           title: label,
                           titleStyle: TextStyle(
                             color: GlassTokens.of(context).textSub,
@@ -294,9 +293,24 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                             ),
                           ],
                         ),
-                      ),
-                  ],
-                ),
+                  ];
+                  Widget line(List<Widget> items) => IntrinsicHeight(
+                    child: Row(
+                      spacing: SeekerColors.gap,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [for (final t in items) Expanded(child: t)],
+                    ),
+                  );
+                  // four across squeezes the labels to a few letters on a phone
+                  if (!ScreenSize.of(context).isCompact) return line(tiles);
+                  return Column(
+                    spacing: SeekerColors.gap,
+                    children: [
+                      line(tiles.sublist(0, 2)),
+                      line(tiles.sublist(2)),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: Gaps.card),
               FathiyahCard(
@@ -479,30 +493,116 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             const SizedBox(height: 24),
             const CardHeader(title: 'Evidence requests'),
             if (requests.isEmpty) const Text('No evidence requests.'),
-            for (final r in requests)
-              ListTile(
-                title: Text('${r['draft']}'),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Shared: ${displayDate(r['shared_at'])}'),
-                    Text('${r['reply'] ?? 'Awaiting your response'}'),
-                  ],
-                ),
-                trailing: AvailableAction(
-                  label: 'Answer',
-                  primary: true,
-                  onPressed:
-                      busy || r['replied_at'] != null || r['shared_at'] == null
-                      ? null
-                      : () => reply(r as Map),
-                ),
+            for (final r in requests) ...[
+              _RequestCard(
+                request: r as Map,
+                company: '${selected?['company_name'] ?? 'The recruiter'}',
+                onAnswer:
+                    busy || r['replied_at'] != null || r['shared_at'] == null
+                    ? null
+                    : () => reply(r),
               ),
+              const SizedBox(height: 12),
+            ],
           ],
         ],
       ),
     ),
   );
+}
+
+class _RequestCard extends StatelessWidget {
+  const _RequestCard({
+    required this.request,
+    required this.company,
+    required this.onAnswer,
+  });
+  final Map request;
+  final String company;
+  final VoidCallback? onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    final answered = request['reply'] != null;
+    final skill = '${request['skill'] ?? ''}'.trim();
+    final small = TextStyle(fontSize: 13, color: t.textSub);
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.forum_outlined, size: 18, color: t.link),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Question from $company', style: small),
+              ),
+              StatusChip(label: answered ? 'Answered' : 'Awaiting answer'),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${request['draft']}',
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+              color: t.text,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (skill.isNotEmpty) seekerTag(skill, t.text, t.row),
+              Text('Asked ${displayDate(request['shared_at'])}', style: small),
+            ],
+          ),
+          if (answered) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              decoration: BoxDecoration(
+                color: t.row,
+                borderRadius: BorderRadius.circular(10),
+                border: Border(left: BorderSide(color: t.success, width: 3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    request['replied_at'] == null
+                        ? 'Your answer'
+                        : 'Your answer · ${displayDate(request['replied_at'])}',
+                    style: small,
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    '${request['reply']}',
+                    style: TextStyle(fontSize: 14, height: 1.5, color: t.text),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: AvailableAction(
+                label: 'Answer',
+                primary: true,
+                onPressed: onAnswer,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _EvidenceReplyDialog extends StatefulWidget {

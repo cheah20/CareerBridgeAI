@@ -104,7 +104,12 @@ class _RejectionTrendsState extends State<_RejectionTrends>
             : null;
       }
     }
-    if (grid.isEmpty) return const Text('No rejection reasons recorded yet.');
+    if (grid.isEmpty) {
+      return const JobEmptyState(
+        title: 'No rejection reasons recorded yet.',
+        message: 'Monthly counts appear here once recruiters record reasons.',
+      );
+    }
 
     final months = grid.keys.toList()..sort();
     final reasons = _reasons.keys.toList();

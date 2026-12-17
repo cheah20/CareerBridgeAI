@@ -1327,11 +1327,16 @@ void main() {
     );
     await tester.tap(find.text('Sample engineer').first);
     await tester.pumpAndSettle();
+    expect(find.text('Awaiting answer'), findsOneWidget);
+    expect(find.text('Question from Example company'), findsOneWidget);
     await press(tester, 'Answer');
     expect(find.text('What is being asked'), findsOneWidget);
     expect(find.text('Your reply'), findsOneWidget);
     expect(find.text('Describe a Dart project.'), findsWidgets);
-    expect(find.text('Dart'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('Dart')),
+      findsOneWidget,
+    );
     expect(find.text('Asked by'), findsOneWidget);
     expect(find.text('Example company'), findsWidgets);
     expect(find.textContaining('Nov 2026'), findsWidgets);

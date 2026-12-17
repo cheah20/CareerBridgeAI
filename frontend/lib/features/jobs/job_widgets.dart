@@ -5,6 +5,7 @@ import '../../core/widgets/confirm.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/record_widgets.dart';
 
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/glass.dart';
 
 Future<bool> confirmJobAction(
@@ -309,15 +310,11 @@ class JobEmptyState extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => GlassCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.sectionHeading),
-        const SizedBox(height: 6),
-        Text(message),
-        ?action,
-      ],
-    ),
+  Widget build(BuildContext context) => FirstRun(
+    title: title,
+    message: message,
+    action: action,
+    // pages can show several of these, so they settle after two cycles
+    loops: 2,
   );
 }
