@@ -796,7 +796,7 @@ void main() {
     expect(find.text('Support hours'), findsOneWidget);
     expect(
       find.text(
-        'Monday to Friday, 9 am to 6 pm.\nWe reply within 1 working day.',
+        'Monday to Friday, 9 am to 6 pm.\nWe usually reply within 2 working days.',
       ),
       findsOneWidget,
     );
@@ -1621,7 +1621,10 @@ void main() {
     await tester.tap(find.text('Send bug report'));
     await tester.pumpAndSettle();
     expect(posts, isEmpty);
-    await tester.enterText(find.byType(TextField), 'The page did not load.');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Problem description'),
+      'The page did not load.',
+    );
     expect(posts, isEmpty);
     await tester.tap(find.text('Send bug report'));
     await tester.pumpAndSettle();
@@ -1630,6 +1633,56 @@ void main() {
       jsonDecode(posts.single.body)['description'],
       'The page did not load.',
     );
+    expect(jsonDecode(posts.single.body).containsKey('subject'), isFalse);
+  });
+
+  testWidgets('recruiter subject is sent when filled and reports are a table', (
+    tester,
+  ) async {
+    final posts = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'POST') {
+        posts.add(request);
+        return http.Response('{}', 200);
+      }
+      return http.Response(
+        jsonEncode([
+          {
+            'subject': 'Login problem',
+            'description': 'Cannot sign in',
+            'created_at': '2026-11-13T15:03:02+08:00',
+            'status': 'open',
+          },
+          {
+            'description': 'Page is slow\nafter filtering',
+            'created_at': '2026-11-12T10:00:00+08:00',
+            'status': 'resolved',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'support'),
+      client,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Subject'), findsOneWidget);
+    expect(find.text('Login problem'), findsOneWidget);
+    expect(find.text('Page is slow'), findsOneWidget);
+    expect(find.text('Resolved'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Subject (optional)'),
+      'Cannot upload proof',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Problem description'),
+      'The upload button does nothing.',
+    );
+    await tester.tap(find.text('Send bug report'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(posts.single.body)['subject'], 'Cannot upload proof');
   });
   testWidgets('forbidden response stays visible without sample data', (
     tester,

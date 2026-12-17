@@ -56,6 +56,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   List memberships = [];
   bool membershipsLoaded = false;
   Map? company;
+  bool companyEditTab = false;
   String? uploadedProofCompany;
   String? uploadedProofName;
   List jobs = [];
@@ -96,6 +97,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   }
 
   void setBoardView(bool value) => setState(() => boardView = value);
+  void setCompanyEdit(bool value) => setState(() => companyEditTab = value);
   void hideCheck() => setState(() => check = null);
 
   // filters and sorting work on the rows already loaded, so no new request

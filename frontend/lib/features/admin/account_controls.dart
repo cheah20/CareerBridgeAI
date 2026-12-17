@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 
 import '../../core/widgets/confirm.dart';
@@ -28,6 +29,7 @@ class AccountControls extends ConsumerStatefulWidget {
 
 class _AccountControlsState extends ConsumerState<AccountControls> {
   final _description = TextEditingController();
+  final _subject = TextEditingController();
   String _severity = 'low';
   List<dynamic> _rows = [];
   String? _message;
@@ -113,6 +115,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   @override
   void dispose() {
     _description.dispose();
+    _subject.dispose();
     super.dispose();
   }
 
@@ -173,6 +176,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         setState(() {
           _message = 'Your request was received.';
           _description.clear();
+          _subject.clear();
         });
       }
     } catch (e) {
@@ -294,6 +298,50 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
       onTap: _busy || row['read_at'] != null
           ? null
           : () => _send('$_path/${row['id']}/read'),
+    );
+  }
+
+  Widget _reportsTable() {
+    final t = GlassTokens.of(context);
+    final head = TextStyle(color: t.textSub, fontWeight: FontWeight.w600);
+    TableRow line(List<Widget> cells) => TableRow(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.cardEdge)),
+      ),
+      children: [
+        for (final cell in cells)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Align(alignment: Alignment.centerLeft, child: cell),
+          ),
+      ],
+    );
+    return GlassCard(
+      padding: const EdgeInsets.all(12),
+      child: Table(
+        columnWidths: const {
+          0: FixedColumnWidth(120),
+          2: IntrinsicColumnWidth(),
+        },
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        children: [
+          line([
+            Text('Date', style: head),
+            Text('Subject', style: head),
+            Text('Status', style: head),
+          ]),
+          for (final row in _rows)
+            line([
+              Text(displayDate(row['created_at'])),
+              Text(
+                '${row['subject'] ?? '${row['description'] ?? 'Reported problem'}'.split('\n').first}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              statusChip(row['status']),
+            ]),
+        ],
+      ),
     );
   }
 
@@ -428,6 +476,14 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                     'Describe what happened and what you expected. Leave out private information.',
                   ),
                   const SizedBox(height: 12),
+                  if (recruiter)
+                    TextField(
+                      controller: _subject,
+                      maxLength: 160,
+                      decoration: const InputDecoration(
+                        labelText: 'Subject (optional)',
+                      ),
+                    ),
                   TextField(
                     controller: _description,
                     maxLength: 4000,
@@ -469,6 +525,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                                 body: {
                                   'severity': _severity,
                                   'description': _description.text.trim(),
+                                  if (_subject.text.trim().isNotEmpty)
+                                    'subject': _subject.text.trim(),
                                 },
                               );
                             },
@@ -486,7 +544,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   children: [
                     CardHeader(title: 'Support hours'),
                     Text(
-                      'Monday to Friday, 9 am to 6 pm.\nWe reply within 1 working day.',
+                      'Monday to Friday, 9 am to 6 pm.\nWe usually reply within 2 working days.',
                     ),
                   ],
                 ),
@@ -505,7 +563,9 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   : 'Reports you send appear here with their current status.',
             ),
           if (widget.page == 'notifications') _notifications(),
-          if (widget.page == 'support')
+          if (widget.page == 'support' && recruiter && _rows.isNotEmpty)
+            _reportsTable(),
+          if (widget.page == 'support' && !recruiter)
             for (final (index, row) in _rows.indexed) ...[
               if (index > 0) const SizedBox(height: Gaps.card),
               Card(

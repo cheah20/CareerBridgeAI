@@ -92,6 +92,7 @@ class ContractServer {
   String status = 'applied';
   String? rejectionReason;
   String jobStatus = 'draft';
+  String companyStatus = 'verified';
   int resumes = 1;
   bool appliesWithNote = false;
   double coverage = .5;
@@ -256,7 +257,7 @@ class ContractServer {
       value = {
         'id': companyId,
         'name': 'Example company',
-        'verification_status': 'verified',
+        'verification_status': companyStatus,
         if (method == 'PUT') ...jsonDecode(request.body) as Map,
       };
     } else if (path == '/recruiter/jobs') {
@@ -1389,6 +1390,11 @@ void main() {
       await pumpPage(tester, recruiter('company'), server, company: false);
       expect(find.text('Company ID'), findsNothing);
       expect(find.text('Example company'), findsWidgets);
+      expect(find.byIcon(Icons.verified), findsOneWidget);
+      expect(find.text('Registration number'), findsOneWidget);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Registration number'), findsNothing);
       await press(tester, 'Edit company');
       await tester.enterText(find.widgetWithText(TextFormField, 'name'), '');
       await press(tester, 'Save changes');
@@ -1402,6 +1408,15 @@ void main() {
       expect(server.writes.single.method, 'PUT');
     },
   );
+  testWidgets('verified mark shows only for an approved company', (
+    tester,
+  ) async {
+    final server = ContractServer()..companyStatus = 'pending';
+    await pumpPage(tester, recruiter('company'), server, company: false);
+    expect(find.text('Example company'), findsWidgets);
+    expect(find.byIcon(Icons.verified), findsNothing);
+    expect(find.text('Verified'), findsNothing);
+  });
   testWidgets(
     'job form saves draft, checks it and submits only on confirmation',
     (tester) async {
