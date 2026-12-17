@@ -215,7 +215,7 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
                 ),
                 if (applyError != null)
                   Text(applyError!, style: fiqzText(13, color: t.danger)),
-                const SizedBox(height: 44),
+                const SizedBox(height: 20),
                 if (widget.public)
                   _Overview(job: row)
                 else
@@ -274,6 +274,14 @@ class _Overview extends StatelessWidget {
       job['description'] as String?,
       job['education_requirement'] as String?,
     );
+    final present = [
+      for (final (key, label) in const [
+        ('about', 'Role Description'),
+        ('duties', 'Key Responsibilities'),
+        ('needs', 'Minimum Qualifications'),
+      ])
+        if (sections[key] case final items?) (label, items),
+    ];
     final t = GlassTokens.of(context);
     return FiqzCard(
       child: Column(
@@ -317,33 +325,28 @@ class _Overview extends StatelessWidget {
               ),
             ),
           ),
-          for (final (key, label) in const [
-            ('about', 'Role Description'),
-            ('duties', 'Key Responsibilities'),
-            ('needs', 'Minimum Qualifications'),
-          ])
-            if (sections[key] case final items?) ...[
-              const SizedBox(height: 16),
-              Text(label, style: fiqzText(16, weight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              for (final item in items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('•', style: fiqzText(14, color: t.textSub)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: SelectableText(
-                          item,
-                          style: fiqzText(14, color: t.textSub, height: 1.65),
-                        ),
+          for (final (index, (label, items)) in present.indexed) ...[
+            SizedBox(height: index == 0 ? 18 : 16),
+            Text(label, style: fiqzText(16, weight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('•', style: fiqzText(14, color: t.textSub)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SelectableText(
+                        item,
+                        style: fiqzText(14, color: t.textSub, height: 1.7),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-            ],
+              ),
+          ],
         ],
       ),
     );
@@ -425,8 +428,19 @@ class _Skills extends StatelessWidget {
                   Icon(Icons.lightbulb_outline, size: 16, color: t.warning),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Add proof of ${fit.missing.first} to your profile, such as a project or certificate.',
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(
+                            text: 'Tip: ',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          TextSpan(
+                            text:
+                                'Add proof of ${fit.missing.first} to your profile, such as a project or certificate.',
+                          ),
+                        ],
+                      ),
                       style: fiqzText(13, color: t.textSub),
                     ),
                   ),

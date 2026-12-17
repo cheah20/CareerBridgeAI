@@ -72,6 +72,7 @@ Map<String, dynamic> application({String status = 'applied'}) => {
 Map<String, dynamic> question({bool shared = false}) => {
   'id': requestId,
   'application_id': applicationId,
+  'skill': 'Dart',
   'draft': 'Describe a Dart project.',
   'version': 3,
   'shared_at': shared ? '2026-11-10T08:30:00Z' : null,
@@ -1214,6 +1215,7 @@ void main() {
       expect(find.text('Talent Pool Simulator'), findsOneWidget);
       expect(find.text('20'), findsOneWidget);
       expect(find.text('Fewer than 5'), findsWidgets);
+      expect(find.text('-8 profiles'), findsOneWidget);
       expect(find.text('0 profiles'), findsOneWidget);
       expect(find.text('7 more people fit without Dart'), findsOneWidget);
       expect(find.textContaining('fit without Experience'), findsNothing);
@@ -1262,6 +1264,24 @@ void main() {
       );
       await tester.enterText(find.byType(TextField), 'Built a sample app.');
       await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Send response'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Send response'),
+            )
+            .onPressed,
+        isNotNull,
+      );
       await press(tester, 'Send response');
       expect(server.writes.length, 1);
       await tester.tap(find.text('Withdraw application'));
@@ -1280,6 +1300,75 @@ void main() {
       expect(server.writes.length, 2);
     },
   );
+
+  testWidgets('evidence reply shows the ask and the consent gate', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      const ApplicationsPage(),
+      server,
+      role: UserRole.jobSeeker,
+    );
+    await tester.tap(find.text('Sample engineer').first);
+    await tester.pumpAndSettle();
+    await press(tester, 'Answer');
+    expect(find.text('What is being asked'), findsOneWidget);
+    expect(find.text('Your reply'), findsOneWidget);
+    expect(find.text('Describe a Dart project.'), findsWidgets);
+    expect(find.text('Dart'), findsOneWidget);
+    expect(find.text('Asked by'), findsOneWidget);
+    expect(find.text('Example company'), findsWidgets);
+    expect(find.textContaining('Nov 2026'), findsWidgets);
+    expect(
+      find.text(
+        'Only share what this job needs. Do not send IC numbers, addresses or bank details.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('I agree to share this reply with the recruiter for this job.'),
+      findsOneWidget,
+    );
+    final send = find.widgetWithText(FilledButton, 'Send response');
+    await tester.enterText(find.byType(TextField), 'Built a sample app.');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(send).onPressed, isNotNull);
+    expect(server.writes, isEmpty);
+  });
+
+  for (final (name, size, wide) in [
+    ('wide', const Size(1400, 1800), true),
+    ('narrow', const Size(390, 844), false),
+  ]) {
+    testWidgets('evidence reply is $name laid out', (tester) async {
+      final server = ContractServer();
+      await pumpPage(
+        tester,
+        const ApplicationsPage(),
+        server,
+        role: UserRole.jobSeeker,
+        viewport: size,
+      );
+      await tester.tap(find.text('Sample engineer').first);
+      await tester.pumpAndSettle();
+      await press(tester, 'Answer');
+      final left = tester.getRect(find.text('What is being asked'));
+      final right = tester.getRect(find.text('Your reply'));
+      if (wide) {
+        expect(right.left, greaterThan(left.right));
+        expect((right.top - left.top).abs(), lessThan(4));
+      } else {
+        expect(right.top, greaterThan(left.bottom));
+        expect(right.left, closeTo(left.left, 1));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets(
     'company opens from membership and profile edits use scoped API',
     (tester) async {
