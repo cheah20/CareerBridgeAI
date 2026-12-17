@@ -31,6 +31,9 @@ class EvidenceReport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final skills = (report['skills'] as List? ?? []).cast<Map>();
+    final missing = skills
+        .where((s) => s['evidence_level'] == 'missing')
+        .toList();
     final match = report['match'] as int?;
     int count(List<String> keys) =>
         skills.where((s) => keys.contains(s['evidence_level'])).length;
@@ -137,6 +140,29 @@ class EvidenceReport extends StatelessWidget {
                 ),
             ],
           ),
+          const SizedBox(height: Gaps.card),
+          const Text(
+            'What is missing',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const Text(
+            'Skills the job asks for that were not found in the resume or profile.',
+          ),
+          const SizedBox(height: 6),
+          if (missing.isEmpty)
+            const Text('Nothing missing: every required skill has some evidence.')
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in missing)
+                  Chip(
+                    key: ValueKey('missing-${s['skill']}'),
+                    label: Text('${s['skill']}'),
+                  ),
+              ],
+            ),
           if ('${report['summary'] ?? ''}'.isNotEmpty) ...[
             const SizedBox(height: Gaps.card),
             Text('${report['summary']}'),

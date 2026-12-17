@@ -50,6 +50,15 @@ Future<void> show(WidgetTester tester, Map data, {double width = 1200}) async {
 }
 
 void main() {
+  testWidgets('lists what is missing, or says nothing is', (tester) async {
+    await show(tester, report());
+    expect(find.text('What is missing'), findsOneWidget);
+    expect(find.byKey(const ValueKey('missing-Rust')), findsOneWidget);
+    expect(find.byKey(const ValueKey('missing-SQL')), findsNothing);
+    final full = report()..['skills'] = [(report()['skills'] as List).first];
+    await show(tester, full);
+    expect(find.text('Nothing missing: every required skill has some evidence.'), findsOneWidget);
+  });
   testWidgets('shows the match bar, the three counts and each skill', (
     tester,
   ) async {

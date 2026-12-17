@@ -392,6 +392,11 @@ extension _RecruiterApplication on _RecruiterState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                MatchBreakdown(
+                  match: detail!['match'] as int?,
+                  skills: detail!['skills'] as List,
+                ),
+                const Divider(height: 32),
                 const CardHeader(title: 'Skill evidence'),
                 ReviewDataTable(
                   headings: const [
@@ -449,13 +454,23 @@ extension _RecruiterApplication on _RecruiterState {
                   children: [
                     const CardHeader(title: 'Application status history'),
                     if (history.isEmpty)
-                      Text('Applied · ${displayDate(a['applied_at'])}'),
-                    for (final h in history)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                          '● ${fieldLabel('${h['to_status'] ?? h['status'] ?? ''}')} · ${displayDate(h['changed_at'])}',
-                        ),
+                      Text('Applied · ${displayDate(a['applied_at'])}')
+                    else
+                      ReviewDataTable(
+                        headings: const ['Date', 'Change', 'Changed by'],
+                        total: history.length,
+                        rows: [
+                          for (final h in history)
+                            [
+                              Text(displayDate(h['changed_at'])),
+                              Text(
+                                h['from_status'] == null
+                                    ? fieldLabel('${h['to_status'] ?? ''}')
+                                    : '${fieldLabel('${h['from_status']}')} → ${fieldLabel('${h['to_status']}')}',
+                              ),
+                              Text(fieldLabel('${h['changed_by'] ?? 'system'}')),
+                            ],
+                        ],
                       ),
                   ],
                 ),

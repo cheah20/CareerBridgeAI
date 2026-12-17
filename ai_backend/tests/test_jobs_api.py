@@ -142,7 +142,7 @@ class Database:
             row = self.add("applications", job_id=a["job"], seeker_id=a["actor"], resume_id=a["resume"], cover_note=a["note"],
                            status="applied", applied_at=self.now())
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
-                     application_id=row["id"], to_status="applied", changed_at=row["applied_at"])
+                     application_id=row["id"], to_status="applied", changed_at=row["applied_at"], changed_by=str(a["actor"]))
             return row
         if name in ("withdraw_application", "change_application_status", "reject_application"):
             row = self.require("applications", id=a["application"], seeker_id=a["actor"]) if name == "withdraw_application" else self.actor_application(a)
@@ -150,7 +150,8 @@ class Database:
                 raise db.Refused("invalid_application_state")
             next_status = "withdrawn" if name == "withdraw_application" else "rejected" if name == "reject_application" else a["next_status"]
             self.add("application_status_history", id=len(self.tables["application_status_history"]) + 1,
-                     application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=self.now())
+                     application_id=row["id"], from_status=row["status"], to_status=next_status, changed_at=self.now(),
+                     changed_by=str(a["actor"]))
             if name == "reject_application":
                 row["rejection_reason"] = a["reason"]
             row.update(status=next_status, **a.get("interview", {}))
@@ -291,6 +292,8 @@ class Database:
                 rows = [r for r in rows if r.get(key) is not None]
             elif value.startswith("eq."):
                 rows = [r for r in rows if str(r.get(key)) == value[3:]]
+            elif value.startswith("in.("):
+                rows = [r for r in rows if str(r.get(key)) in value[4:-1].split(",")]
             elif value.startswith("ilike."):
                 rows = [r for r in rows if value[7:-1].casefold() in r[key].casefold()]
             else:
@@ -477,6 +480,7 @@ def test_an_application_whose_resume_was_deleted_still_opens(journey):
     response = call("GET", f"/recruiter/applications/{a}?company_id={c}")
     assert response.status_code == 200, response.text
     assert all(skill["evidence_level"] == "missing" for skill in response.json()["skills"])
+    assert response.json()["match"] == 0
     # no lookup is sent with an empty resume id
     assert not any("eq.None" in str(kw.get("params")) for _, _, kw in database.calls)
     assert call("GET", f"/recruiter/applications/{a}/resume?company_id={c}").status_code == 404
@@ -513,6 +517,9 @@ def test_apply_status_interview_history_withdraw_and_duplicates(journey):
     assert call("PUT", f"/recruiter/applications/{a}/interview?company_id={c}", json=body_for("/interview", journey)).json()["status"] == "interview"
     history = call("GET", f"/seeker/applications/{a}/history", "job_seeker").json()
     assert [r["to_status"] for r in history] == ["applied", "shortlisted", "interview"]
+    # who moved it is a role only, never an id
+    assert [r["changed_by"] for r in history] == ["candidate", "recruiter", "recruiter"]
+    assert str(actors["recruiter"]) not in str(history)
     assert call("GET", "/seeker/applications", "job_seeker").json()[0]["id"] == a
     assert call("GET", f"/seeker/applications/{a}", "job_seeker").json()["id"] == a
     assert call("GET", "/seeker/applications", "other").json() == []

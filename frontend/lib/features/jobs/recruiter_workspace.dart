@@ -26,6 +26,7 @@ import 'jobs_api.dart';
 import 'job_widgets.dart';
 import 'applicant_board.dart';
 import 'evidence_report.dart';
+import 'match_breakdown.dart';
 import 'record_form.dart';
 import 'resume_viewer.dart';
 part 'recruiter_company.dart';

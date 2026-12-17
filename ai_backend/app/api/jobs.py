@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
 from pydantic import BaseModel, Field
 
+from app.agents.recruit_tools import match_percent
 from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core import scope
 from app.core.security import require_role
@@ -187,7 +188,8 @@ def applicant_match(job_id: UUID, company_id: CompanyId, status: s.ApplicationSt
 def applicant(application_id: UUID, company_id: CompanyId):
     a = store.application(application_id, company_id)
     j = store.job(a["job_id"], company_id)
-    return {"application": a, "skills": store.skill_evidence(application_id, company_id, j["required_skills"])}
+    skills = store.skill_evidence(application_id, company_id, j["required_skills"])
+    return {"application": a, "skills": skills, "match": match_percent(skills)}
 
 
 @recruiter.get("/applications/{application_id}/history", response_model=list[s.History])

@@ -211,6 +211,8 @@ class History(BaseModel):
     from_status: ApplicationStatus | None = None
     to_status: ApplicationStatus
     changed_at: datetime
+    # a role, never a name or id: the seeker sees this list too
+    changed_by: Literal["candidate", "recruiter", "admin", "system"] = "system"
 
 
 class RequestDraft(Input):
@@ -325,6 +327,7 @@ class SkillEvidence(BaseModel):
 class ApplicantDetail(BaseModel):
     application: Application
     skills: list[SkillEvidence]
+    match: int | None = Field(default=None, ge=0, le=100)
 
 
 class RankedApplication(Application):

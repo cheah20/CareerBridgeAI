@@ -329,11 +329,24 @@ class ContractServer {
             'related': ?closeMatch,
           },
         ],
+        'match': 0,
       };
     } else if (path == '/recruiter/applications/$applicationId/history') {
       expectSync(request.method, 'GET');
       value = [
-        {'id': 1, 'to_status': 'applied', 'changed_at': '2026-11-09T10:00:00Z'},
+        {
+          'id': 1,
+          'to_status': 'applied',
+          'changed_at': '2026-11-09T10:00:00Z',
+          'changed_by': 'candidate',
+        },
+        {
+          'id': 2,
+          'from_status': 'applied',
+          'to_status': 'under_review',
+          'changed_at': '2026-11-10T10:00:00Z',
+          'changed_by': 'recruiter',
+        },
       ];
     } else if (path == '/recruiter/applications/$applicationId/status') {
       final body = jsonDecode(request.body) as Map;
@@ -1617,7 +1630,7 @@ void main() {
     expect(find.text('Skill evidence'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'View resume'), findsNothing);
     final resume = tester.getRect(find.text('Submitted resume'));
-    final evidence = tester.getRect(find.text('Skill evidence'));
+    final evidence = tester.getRect(find.text('AI Match Breakdown'));
     expect(resume.left, lessThan(evidence.left));
     expect((resume.top - evidence.top).abs(), lessThan(8));
     expect(find.text('Download original file'), findsOneWidget);
@@ -1682,6 +1695,27 @@ void main() {
     final evidence = tester.getRect(find.text('Skill evidence'));
     expect(resume.top, lessThan(evidence.top));
   });
+  testWidgets('applicant detail shows the match breakdown and who moved it', (
+    tester,
+  ) async {
+    final server = ContractServer();
+    await pumpPage(
+      tester,
+      recruiter('detail'),
+      server,
+      desktopLayout: true,
+      viewport: const Size(1366, 2400),
+    );
+    expect(find.text('AI Match Breakdown'), findsOneWidget);
+    expect(find.text('Weak match'), findsOneWidget);
+    expect(find.text('Missing skills'), findsOneWidget);
+    expect(find.text('Matching skills'), findsNothing);
+    expect(find.text('Decision support only · the recruiter decides.'), findsOneWidget);
+    expect(find.text('Changed by'), findsOneWidget);
+    expect(find.text('Candidate'), findsOneWidget);
+    expect(find.text('Applied → Under review'), findsOneWidget);
+    expect(server.writes, isEmpty);
+  });
   testWidgets('image resumes show as an image', (tester) async {
     final server = ContractServer()
       ..resumeMime = 'image/png'
@@ -1730,7 +1764,7 @@ void main() {
     final server = ContractServer()..resumeFails = true;
     await pumpPage(tester, recruiter('detail'), server);
     expect(find.text('Skill evidence'), findsOneWidget);
-    expect(find.text('Dart'), findsOneWidget);
+    expect(find.text('Dart'), findsNWidgets(2)); // evidence row and missing pill
     expect(find.text('Sample resume text'), findsOneWidget);
     expect(find.text('Download original file'), findsNothing);
   });
@@ -1739,7 +1773,7 @@ void main() {
     (tester) async {
       final server = ContractServer();
       await pumpPage(tester, recruiter('detail'), server);
-      expect(find.text('Dart'), findsOneWidget);
+      expect(find.text('Dart'), findsNWidgets(2));
       expect(find.text('Missing'), findsOneWidget);
       expect(find.text('Submitted resume'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);

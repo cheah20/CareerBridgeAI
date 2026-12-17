@@ -175,9 +175,18 @@ def requests(application_id, company, limit, offset):
 
 
 def history(application_id, limit, offset, company=None):
-    application(application_id, company)
-    return db.select("application_status_history", application_id=eq(application_id),
-                     select="id,application_id,from_status,to_status,changed_at", order="changed_at.asc,id.asc", limit=str(limit), offset=str(offset))
+    row = application(application_id, company)
+    rows = db.select("application_status_history", application_id=eq(application_id),
+                     select="id,application_id,from_status,to_status,changed_at,changed_by",
+                     order="changed_at.asc,id.asc", limit=str(limit), offset=str(offset))
+    people = {r["changed_by"] for r in rows if r.get("changed_by") and r["changed_by"] != row.get("seeker_id")}
+    roles = {p["id"]: p["role"] for p in db.select("profiles", id=f"in.({','.join(sorted(people))})",
+                                                    select="id,role")} if people else {}
+    for r in rows:
+        who = r.pop("changed_by", None)
+        r["changed_by"] = ("system" if who is None else "candidate" if who == row.get("seeker_id")
+                           else "admin" if roles.get(who) == "admin" else "recruiter")
+    return rows
 
 
 def download(application_id, company):
