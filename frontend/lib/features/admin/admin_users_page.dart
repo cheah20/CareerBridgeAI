@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../../core/widgets/list_parts.dart';
@@ -209,6 +210,40 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     String count(String key, bool Function(_User) test) => sample
         ? '${_users.where(test).length}'
         : '${widget.totals?[key] ?? '…'}';
+    final compact = ScreenSize.of(context).isCompact;
+    final search = TextField(
+      key: const Key('user-search'),
+      maxLength: sample ? null : 160,
+      decoration: InputDecoration(
+        labelText: sample ? 'Search by name or email' : 'Search by name',
+        counterText: '',
+        prefixIcon: Icon(Icons.search),
+      ),
+      onChanged:
+          widget.onSearch ??
+          (v) => setState(() {
+            _query = v;
+            _page = 0;
+          }),
+    );
+    final roleBox = DropdownButtonFormField<_Role?>(
+      isExpanded: true,
+      initialValue: _roleFilter,
+      decoration: const InputDecoration(labelText: 'Role'),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('All roles')),
+        for (final r in _Role.values)
+          if (widget.showAdmins || r != _Role.admin)
+            DropdownMenuItem(value: r, child: Text(r.label)),
+      ],
+      onChanged: (v) {
+        setState(() {
+          _roleFilter = v;
+          _page = 0;
+        });
+        widget.onRoleFilter?.call(v?.value);
+      },
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,56 +286,22 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const CardHeader(title: 'User management list'),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('user-search'),
-                      maxLength: sample ? null : 160,
-                      decoration: InputDecoration(
-                        labelText: sample
-                            ? 'Search by name or email'
-                            : 'Search by name',
-                        counterText: '',
-                        prefixIcon: Icon(Icons.search),
-                      ),
-                      onChanged:
-                          widget.onSearch ??
-                          (v) => setState(() {
-                            _query = v;
-                            _page = 0;
-                          }),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  SizedBox(
-                    width: 220,
-                    child: DropdownButtonFormField<_Role?>(
-                      isExpanded: true,
-                      initialValue: _roleFilter,
-                      decoration: const InputDecoration(labelText: 'Role'),
-                      items: [
-                        const DropdownMenuItem(
-                          value: null,
-                          child: Text('All roles'),
-                        ),
-                        for (final r in _Role.values)
-                          if (widget.showAdmins || r != _Role.admin)
-                            DropdownMenuItem(value: r, child: Text(r.label)),
-                      ],
-                      onChanged: (v) {
-                        setState(() {
-                          _roleFilter = v;
-                          _page = 0;
-                        });
-                        widget.onRoleFilter?.call(v?.value);
-                      },
-                    ),
-                  ),
-                ],
-              ),
+              if (compact)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [search, roleBox],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(child: search),
+                    const SizedBox(width: 16),
+                    SizedBox(width: 220, child: roleBox),
+                  ],
+                ),
               const SizedBox(height: 20),
-              const _HeaderRow(),
+              if (!compact) const _HeaderRow(),
               if (slice.isEmpty && !widget.busy)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
@@ -387,6 +388,98 @@ class _UserRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final isAdmin = user.role == _Role.admin;
+    final compact = ScreenSize.of(context).isCompact;
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          user.name,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: t.text,
+          ),
+        ),
+        if (user.email.isNotEmpty)
+          Text(
+            user.email,
+            style: TextStyle(fontSize: 14, color: t.textSub),
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+    );
+    final role = Align(
+      alignment: Alignment.centerLeft,
+      child: StatusChip(label: user.role.label),
+    );
+    final status = Align(
+      alignment: Alignment.centerLeft,
+      child: StatusChip(
+        label: user.active && user.record?['deletion_requested_at'] != null
+            ? 'Deletion requested'
+            : user.active
+            ? 'Active'
+            : 'Disabled',
+      ),
+    );
+    // Admin accounts are managed by the developer, so they cannot be changed here.
+    final actions = isAdmin
+        ? Text('Protected', style: TextStyle(fontSize: 14, color: t.textFaint))
+        : Wrap(
+            spacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              // Fixed width so "Change role" lines up on every row.
+              TextButton(
+                onPressed:
+                    !user.active &&
+                        user.record?['deletion_requested_at'] != null
+                    ? null
+                    : onToggle,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(84, 40),
+                  foregroundColor: user.active ? t.danger : t.success,
+                  textStyle: const TextStyle(
+                    fontFamily: appFont,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: Text(
+                  user.record == null
+                      ? (user.active ? 'Disable' : 'Enable')
+                      : (user.active ? 'Disable account' : 'Enable account'),
+                ),
+              ),
+              if (onRole != null)
+                PopupMenuButton<_Role>(
+                  tooltip: 'Change role',
+                  onSelected: onRole,
+                  itemBuilder: (context) => [
+                    for (final r in [_Role.seeker, _Role.recruiter])
+                      if (r != user.role)
+                        PopupMenuItem(
+                          value: r,
+                          child: Text('Make ${r.label.toLowerCase()}'),
+                        ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Text(
+                      'Change role',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: t.accent,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -394,119 +487,22 @@ class _UserRow extends StatelessWidget {
           bottom: BorderSide(color: t.cardEdge.withValues(alpha: 0.5)),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: _flex[0],
-            child: Column(
+      child: compact
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
               children: [
-                Text(
-                  user.name,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: t.text,
-                  ),
-                ),
-                if (user.email.isNotEmpty)
-                  Text(
-                    user.email,
-                    style: TextStyle(fontSize: 14, color: t.textSub),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                name,
+                Wrap(spacing: 8, children: [role, status]),
+                actions,
+              ],
+            )
+          : Row(
+              children: [
+                for (final (i, cell) in [name, role, status, actions].indexed)
+                  Expanded(flex: _flex[i], child: cell),
               ],
             ),
-          ),
-          Expanded(
-            flex: _flex[1],
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: StatusChip(label: user.role.label),
-            ),
-          ),
-          Expanded(
-            flex: _flex[2],
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: StatusChip(
-                label:
-                    user.active && user.record?['deletion_requested_at'] != null
-                    ? 'Deletion requested'
-                    : user.active
-                    ? 'Active'
-                    : 'Disabled',
-              ),
-            ),
-          ),
-          Expanded(
-            flex: _flex[3],
-            // Admin accounts are managed by the developer, so they cannot be changed here.
-            child: isAdmin
-                ? Text(
-                    'Protected',
-                    style: TextStyle(fontSize: 14, color: t.textFaint),
-                  )
-                : Wrap(
-                    spacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      // Fixed width so "Change role" lines up on every row.
-                      TextButton(
-                        onPressed:
-                            !user.active &&
-                                user.record?['deletion_requested_at'] != null
-                            ? null
-                            : onToggle,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(84, 40),
-                          foregroundColor: user.active ? t.danger : t.success,
-                          textStyle: const TextStyle(
-                            fontFamily: appFont,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        child: Text(
-                          user.record == null
-                              ? (user.active ? 'Disable' : 'Enable')
-                              : (user.active
-                                    ? 'Disable account'
-                                    : 'Enable account'),
-                        ),
-                      ),
-                      if (onRole != null)
-                        PopupMenuButton<_Role>(
-                          tooltip: 'Change role',
-                          onSelected: onRole,
-                          itemBuilder: (context) => [
-                            for (final r in [_Role.seeker, _Role.recruiter])
-                              if (r != user.role)
-                                PopupMenuItem(
-                                  value: r,
-                                  child: Text('Make ${r.label.toLowerCase()}'),
-                                ),
-                          ],
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Text(
-                              'Change role',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: t.accent,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
     );
   }
 }

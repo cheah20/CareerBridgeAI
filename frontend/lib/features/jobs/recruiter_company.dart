@@ -52,47 +52,68 @@ extension _RecruiterCompany on _RecruiterState {
     });
   }
 
+  Widget companyInfo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${company!['name']}',
+            style: Theme.of(context).textTheme.displaySmall
+                ?.copyWith(fontSize: 30),
+          ),
+          statusChip(company!['verification_status']),
+        ],
+      ),
+      Text(
+        [
+          company!['industry'],
+          company!['location'],
+          company!['website'],
+        ].where((value) => value != null && '$value'.isNotEmpty).join(' · '),
+      ),
+    ],
+  );
+
   Widget companyProfile() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       GlassCard(
         radius: 20,
-        padding: const EdgeInsets.all(28),
-        child: Row(
-          children: [
-            InitialsAvatar(name: '${company!['name']}', size: 80, tile: true),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        padding: EdgeInsets.all(ScreenSize.of(context).isCompact ? 16 : 28),
+        child: ScreenSize.of(context).isCompact
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  Row(
                     children: [
-                      Text(
-                        '${company!['name']}',
-                        style: Theme.of(context).textTheme.displaySmall
-                            ?.copyWith(fontSize: 30),
+                      InitialsAvatar(
+                        name: '${company!['name']}',
+                        size: 80,
+                        tile: true,
                       ),
-                      statusChip(company!['verification_status']),
+                      const SizedBox(width: 16),
+                      Expanded(child: companyInfo()),
                     ],
                   ),
-                  Text(
-                    [
-                          company!['industry'],
-                          company!['location'],
-                          company!['website'],
-                        ]
-                        .where((value) => value != null && '$value'.isNotEmpty)
-                        .join(' · '),
+                  const SizedBox(height: 16),
+                  button('Edit company', editCompany, primary: true),
+                ],
+              )
+            : Row(
+                children: [
+                  InitialsAvatar(
+                    name: '${company!['name']}',
+                    size: 80,
+                    tile: true,
                   ),
+                  const SizedBox(width: 20),
+                  Expanded(child: companyInfo()),
+                  button('Edit company', editCompany, primary: true),
                 ],
               ),
-            ),
-            button('Edit company', editCompany, primary: true),
-          ],
-        ),
       ),
       const SizedBox(height: 24),
       TwoPane(

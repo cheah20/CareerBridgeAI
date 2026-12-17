@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/layout/breakpoints.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
@@ -268,6 +269,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = ScreenSize.of(context).isCompact;
     final ranked = requirements.indexed.toList()
       ..sort((a, b) {
         int order(_Requirement term) =>
@@ -313,7 +315,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
       stat(
         'Active Requirements',
         '${enabled.length}',
-        note: 'Toggle rules on the left',
+        note: compact ? 'Toggle rules below' : 'Toggle rules on the left',
       ),
     ];
     return JobDataView(
@@ -436,44 +438,53 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
     );
   }
 
+  Widget draftHeading() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'Job Draft Requirements',
+        style: fiqzText(18, weight: FontWeight.w700),
+      ),
+      Text.rich(
+        TextSpan(
+          text: 'Draft Role: ',
+          children: [
+            TextSpan(
+              text: '${jobs.firstWhere((row) => row['id'] == job)['title']}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        style: fiqzText(13, color: Fiqz.muted),
+      ),
+    ],
+  );
+
+  Widget resetDefaults() => FiqzButton(
+    'Reset Defaults',
+    onPressed: () => change(requirements.toSet(), delay: Duration.zero),
+    padding: EdgeInsets.symmetric(
+      horizontal: 16,
+      vertical: ScreenSize.of(context).isCompact ? 13 : 9,
+    ),
+  );
+
   Widget requirementCard() => FiqzCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Job Draft Requirements',
-                    style: fiqzText(18, weight: FontWeight.w700),
-                  ),
-                  Text.rich(
-                    TextSpan(
-                      text: 'Draft Role: ',
-                      children: [
-                        TextSpan(
-                          text:
-                              '${jobs.firstWhere((row) => row['id'] == job)['title']}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                    style: fiqzText(13, color: Fiqz.muted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: Fiqz.inputGap),
-            FiqzButton(
-              'Reset Defaults',
-              onPressed: () =>
-                  change(requirements.toSet(), delay: Duration.zero),
-            ),
-          ],
-        ),
+        if (ScreenSize.of(context).isCompact) ...[
+          draftHeading(),
+          const SizedBox(height: 10),
+          resetDefaults(),
+        ] else
+          Row(
+            children: [
+              Expanded(child: draftHeading()),
+              const SizedBox(width: Fiqz.inputGap),
+              resetDefaults(),
+            ],
+          ),
         const SizedBox(height: 14),
         for (final (index, term) in requirements.indexed) ...[
           if (index > 0) const SizedBox(height: 10),

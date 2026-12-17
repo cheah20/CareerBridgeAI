@@ -152,68 +152,115 @@ class _RejectionTrendsState extends State<_RejectionTrends>
     String share(String reason) =>
         total == 0 ? '0%' : '${(100 * totals[reason]! / total).round()}%';
 
+    final compact = ScreenSize.of(context).isCompact;
+    final tiles = [
+      for (final (label, value, detail) in [
+        ('Total visible rejections', '$total', 'Across recorded months'),
+        (
+          'Top visible reason',
+          total == 0 ? 'Unavailable' : _reasons[ranked.first]!,
+          total == 0 ? null : '${share(ranked.first)} of visible rejections',
+        ),
+        (
+          'Latest month change',
+          months.first.compareTo(previous) <= 0
+              ? '${latest - prior}'
+              : needsTwoMonths,
+          'Change in visible rejections',
+        ),
+        (
+          'Fastest improving issue',
+          months.length < 2
+              ? needsTwoMonths
+              : improving == null
+              ? 'Unavailable'
+              : _reasons[improving]!,
+          improving == null ? null : '$biggestDrop fewer across the period',
+        ),
+      ])
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label),
+              Text(
+                value,
+                style: theme.titleLarge?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (detail != null) Text(detail, style: theme.bodySmall),
+            ],
+          ),
+        ),
+    ];
+    final breakdown = GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Gaps.card,
+        children: [
+          Text('Reason share breakdown', style: theme.titleLarge),
+          for (final reason in ranked) ...[
+            Text('${_reasons[reason]} · ${share(reason)} (${totals[reason]})'),
+            LinearProgressIndicator(
+              value: total == 0 ? 0 : totals[reason]! / total,
+              color: OngPalette.trends[reasons.indexOf(reason)],
+            ),
+          ],
+        ],
+      ),
+    );
+    final matrix = GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Monthly count matrix', style: theme.titleLarge),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              horizontalMargin: 8,
+              columnSpacing: 12,
+              columns: [
+                const DataColumn(label: Text('Month')),
+                for (final label in _reasons.values)
+                  DataColumn(label: Text(label)),
+              ],
+              rows: [
+                for (final month in months.reversed)
+                  DataRow(
+                    cells: [
+                      DataCell(Text(month)),
+                      for (final reason in reasons)
+                        DataCell(
+                          Text(
+                            grid[month]!.containsKey(reason)
+                                ? '${grid[month]![reason] ?? 'Fewer than 5'}'
+                                : '0',
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: Gaps.card,
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: Gaps.card,
-            children: [
-              for (final (label, value, detail) in [
-                (
-                  'Total visible rejections',
-                  '$total',
-                  'Across recorded months',
-                ),
-                (
-                  'Top visible reason',
-                  total == 0 ? 'Unavailable' : _reasons[ranked.first]!,
-                  total == 0
-                      ? null
-                      : '${share(ranked.first)} of visible rejections',
-                ),
-                (
-                  'Latest month change',
-                  months.first.compareTo(previous) <= 0
-                      ? '${latest - prior}'
-                      : needsTwoMonths,
-                  'Change in visible rejections',
-                ),
-                (
-                  'Fastest improving issue',
-                  months.length < 2
-                      ? needsTwoMonths
-                      : improving == null
-                      ? 'Unavailable'
-                      : _reasons[improving]!,
-                  improving == null
-                      ? null
-                      : '$biggestDrop fewer across the period',
-                ),
-              ])
-                Expanded(
-                  child: GlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label),
-                        Text(
-                          value,
-                          style: theme.titleLarge?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        if (detail != null)
-                          Text(detail, style: theme.bodySmall),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+        if (compact)
+          _pairs(tiles)
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Gaps.card,
+              children: [for (final tile in tiles) Expanded(child: tile)],
+            ),
           ),
-        ),
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,71 +359,18 @@ class _RejectionTrendsState extends State<_RejectionTrends>
             ],
           ),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: Gaps.card,
-          children: [
-            Expanded(
-              child: GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: Gaps.card,
-                  children: [
-                    Text('Reason share breakdown', style: theme.titleLarge),
-                    for (final reason in ranked) ...[
-                      Text(
-                        '${_reasons[reason]} · ${share(reason)} (${totals[reason]})',
-                      ),
-                      LinearProgressIndicator(
-                        value: total == 0 ? 0 : totals[reason]! / total,
-                        color: OngPalette.trends[reasons.indexOf(reason)],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Monthly count matrix', style: theme.titleLarge),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        horizontalMargin: 8,
-                        columnSpacing: 12,
-                        columns: [
-                          const DataColumn(label: Text('Month')),
-                          for (final label in _reasons.values)
-                            DataColumn(label: Text(label)),
-                        ],
-                        rows: [
-                          for (final month in months.reversed)
-                            DataRow(
-                              cells: [
-                                DataCell(Text(month)),
-                                for (final reason in reasons)
-                                  DataCell(
-                                    Text(
-                                      grid[month]!.containsKey(reason)
-                                          ? '${grid[month]![reason] ?? 'Fewer than 5'}'
-                                          : '0',
-                                    ),
-                                  ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+        if (compact) ...[
+          breakdown,
+          matrix,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Gaps.card,
+            children: [
+              Expanded(child: breakdown),
+              Expanded(flex: 2, child: matrix),
+            ],
+          ),
       ],
     );
   }

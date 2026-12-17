@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../jobs/job_widgets.dart';
@@ -269,34 +270,57 @@ class _TodayCardState extends ConsumerState<TodayCard> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+            child: ScreenSize.of(context).isCompact
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
                     children: [
-                      Text(
-                        'Today',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Today',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (marker is String) StatusChip(label: marker),
+                        ],
+                      ),
+                      Text('You decide what to do next.', style: muted),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Today',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (marker is String) StatusChip(label: marker),
+                          ],
                         ),
                       ),
-                      if (marker is String) StatusChip(label: marker),
+                      Expanded(
+                        child: Text(
+                          'You decide what to do next.',
+                          textAlign: TextAlign.end,
+                          style: muted,
+                        ),
+                      ),
                     ],
                   ),
-                ),
-                Expanded(
-                  child: Text(
-                    'You decide what to do next.',
-                    textAlign: TextAlign.end,
-                    style: muted,
-                  ),
-                ),
-              ],
-            ),
           ),
           const Divider(),
           today.when(
@@ -438,7 +462,12 @@ class _TodayCardState extends ConsumerState<TodayCard> {
                         ),
                       ),
                     ),
-                  if (activities.isNotEmpty)
+                  if (activities.isNotEmpty && ScreenSize.of(context).isCompact)
+                    for (final (index, activity) in activities.indexed) ...[
+                      if (index > 0) const Divider(height: 1),
+                      activity,
+                    ]
+                  else if (activities.isNotEmpty)
                     IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -526,98 +555,103 @@ class _TodayGap extends StatelessWidget {
     final detailed = latest != null && skills.isNotEmpty;
     final theme = Theme.of(context);
     final tokens = GlassTokens.of(context);
-    return Padding(
-      padding: _rowPadding,
-      child: Row(
-        spacing: 24,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 12,
+    final compact = ScreenSize.of(context).isCompact;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        if (!detailed)
+          Text(
+            latest == null
+                ? 'Analyse a resume to see which skills it shows.'
+                : 'Your latest analysis for ${latest['role']} has no skill-by-skill detail. Analyse again to see your gap.',
+          )
+        else ...[
+          Text.rich(
+            TextSpan(
               children: [
-                if (!detailed)
-                  Text(
-                    latest == null
-                        ? 'Analyse a resume to see which skills it shows.'
-                        : 'Your latest analysis for ${latest['role']} has no skill-by-skill detail. Analyse again to see your gap.',
-                  )
-                else ...[
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        const TextSpan(text: 'You show '),
-                        TextSpan(
-                          text: '$shown of ${core.length}',
-                          style: _itemTitle.copyWith(fontSize: 16),
-                        ),
-                        TextSpan(text: ' core skills for ${latest['role']}.'),
-                        if (gain != null) ...[
-                          TextSpan(
-                            text:
-                                " Showing ${top!['name']} is worth the most: ",
-                          ),
-                          TextSpan(
-                            text: '+$gain points',
-                            style: TextStyle(
-                              color: tokens.success,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const TextSpan(text: '.'),
-                        ],
-                      ],
-                    ),
-                    style: theme.textTheme.bodyLarge,
+                const TextSpan(text: 'You show '),
+                TextSpan(
+                  text: '$shown of ${core.length}',
+                  style: _itemTitle.copyWith(fontSize: 16),
+                ),
+                TextSpan(text: ' core skills for ${latest['role']}.'),
+                if (gain != null) ...[
+                  TextSpan(
+                    text: " Showing ${top!['name']} is worth the most: ",
                   ),
-                  if (core.isNotEmpty)
-                    Wrap(
-                      spacing: SkillGapTokens.gap,
-                      runSpacing: SkillGapTokens.gap,
-                      children: [
-                        for (final skill in core)
-                          Semantics(
-                            label: switch (skill['found']) {
-                              'work' => 'Used at work',
-                              'listed' => 'Listed only',
-                              _ => 'Not shown',
-                            },
-                            child: SkillProofSlot(
-                              compact: true,
-                              height: 28,
-                              radius: const BorderRadius.all(
-                                Radius.circular(6),
-                              ),
-                              found: skill['found'],
-                              child: Text(
-                                '${skill['name']}',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                  TextSpan(
+                    text: '+$gain points',
+                    style: TextStyle(
+                      color: tokens.success,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                  const TextSpan(text: '.'),
                 ],
               ],
             ),
+            style: theme.textTheme.bodyLarge,
           ),
-          OutlinedButton(
-            style: _outlinedAction(context),
-            onPressed: detailed
-                ? () => context.push(
-                    Uri(
-                      path: '/seeker/analyse',
-                      queryParameters: {'analysis': latest['id'] as String},
-                    ).toString(),
-                  )
-                : () => context.go('/seeker/analyse'),
-            child: Text(detailed ? 'See the whole gap' : 'Analyse a resume'),
-          ),
+          if (core.isNotEmpty)
+            Wrap(
+              spacing: SkillGapTokens.gap,
+              runSpacing: SkillGapTokens.gap,
+              children: [
+                for (final skill in core)
+                  Semantics(
+                    label: switch (skill['found']) {
+                      'work' => 'Used at work',
+                      'listed' => 'Listed only',
+                      _ => 'Not shown',
+                    },
+                    child: SkillProofSlot(
+                      compact: true,
+                      height: 28,
+                      radius: const BorderRadius.all(Radius.circular(6)),
+                      found: skill['found'],
+                      child: Text(
+                        '${skill['name']}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
         ],
-      ),
+      ],
+    );
+    final action = OutlinedButton(
+      style: _outlinedAction(context),
+      onPressed: detailed
+          ? () => context.push(
+              Uri(
+                path: '/seeker/analyse',
+                queryParameters: {'analysis': latest['id'] as String},
+              ).toString(),
+            )
+          : () => context.go('/seeker/analyse'),
+      child: Text(detailed ? 'See the whole gap' : 'Analyse a resume'),
+    );
+    // stacked on a phone so the text gets the full width
+    return Padding(
+      padding: _rowPadding,
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [text, action],
+            )
+          : Row(
+              spacing: 24,
+              children: [
+                Expanded(child: text),
+                action,
+              ],
+            ),
     );
   }
 }

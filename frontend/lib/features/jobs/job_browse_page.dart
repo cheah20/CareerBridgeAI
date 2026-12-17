@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/skeleton.dart';
@@ -97,6 +98,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
   List<dynamic> outside = [];
   bool more = false;
   bool busy = true;
+  bool filtersOpen = false;
   bool loadedOnce = false;
   String? error;
   String? outsideNote;
@@ -269,147 +271,229 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
       ),
   ];
 
+  bool get compact => ScreenSize.of(context).isCompact;
+
+  Widget pageTitle() => Text(
+    widget.public ? 'Open Jobs' : 'Recommended Open Jobs',
+    style: fiqzText(Fiqz.heading, weight: FontWeight.w700),
+  );
+
+  Widget pageSubtitle() => Text(
+    widget.public
+        ? 'Showing open vacancies.'
+        : 'Showing CareerBridge vacancies matched to your profile, sorted by skill coverage (highest first). Jooble listings follow, newest first, and are not scored.',
+    style: fiqzText(Fiqz.body, color: Fiqz.muted),
+  );
+
+  Widget sortedLabel() => Text.rich(
+    TextSpan(
+      text: 'Sorted by: ',
+      children: [
+        TextSpan(
+          text: 'Skill Coverage (Highest First)',
+          style: fiqzText(13, weight: FontWeight.w700),
+        ),
+      ],
+    ),
+    style: fiqzText(13, color: Fiqz.muted),
+  );
+
+  Widget showingCount() => Text(
+    'Showing $total open job${total == 1 ? '' : 's'}',
+    style: fiqzText(13, color: Fiqz.muted, weight: FontWeight.w600),
+  );
+
+  Widget pageHeader() => Padding(
+    padding: const EdgeInsets.only(bottom: 44),
+    child: compact
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              pageTitle(),
+              if (!widget.public) ...[
+                const SizedBox(height: 8),
+                const FiqzPill(
+                  'Skill Fit Active',
+                  color: Fiqz.green,
+                  fill: Fiqz.greenBadge,
+                ),
+              ],
+              const SizedBox(height: 4),
+              pageSubtitle(),
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    pageTitle(),
+                    const SizedBox(height: 4),
+                    pageSubtitle(),
+                  ],
+                ),
+              ),
+              if (!widget.public) ...[
+                const SizedBox(width: Fiqz.gutter),
+                const FiqzPill(
+                  'Skill Fit Active',
+                  color: Fiqz.green,
+                  fill: Fiqz.greenBadge,
+                ),
+              ],
+            ],
+          ),
+  );
+
   @override
   Widget build(BuildContext context) => JobDataView(
     loading: busy,
     skeleton: true,
     error: error,
     retry: load,
-    header: Padding(
-      padding: const EdgeInsets.only(bottom: 44),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.public ? 'Open Jobs' : 'Recommended Open Jobs',
-                  style: fiqzText(Fiqz.heading, weight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.public ? 'Showing open vacancies.' : 'Showing CareerBridge vacancies matched to your profile, sorted by skill coverage (highest first). Jooble listings follow, newest first, and are not scored.',
-                  style: fiqzText(Fiqz.body, color: Fiqz.muted),
-                ),
-              ],
-            ),
-          ),
-          if (!widget.public) ...[
-            const SizedBox(width: Fiqz.gutter),
-            const FiqzPill(
-              'Skill Fit Active',
-              color: Fiqz.green,
-              fill: Fiqz.greenBadge,
-            ),
-          ],
-        ],
-      ),
-    ),
+    header: pageHeader(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FiqzCard(
-          color: Fiqz.soft,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Filter Open Jobs',
-                style: fiqzText(16, weight: FontWeight.w700),
-              ),
-              const SizedBox(height: Fiqz.inputGap),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final columns = ((constraints.maxWidth + 12) ~/ 187).clamp(
-                    1,
-                    5,
-                  );
-                  final width =
+        if (compact) ...[
+          FiqzButton(
+            'Filters',
+            onPressed: () => setState(() => filtersOpen = !filtersOpen),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          ),
+          if (filtersOpen) const SizedBox(height: Fiqz.inputGap),
+        ],
+        if (!compact || filtersOpen)
+          FiqzCard(
+            color: Fiqz.soft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Filter Open Jobs',
+                  style: fiqzText(16, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: Fiqz.inputGap),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = ((constraints.maxWidth + 12) ~/ 187).clamp(
+                      1,
+                      5,
+                    );
+                    final width =
                       (constraints.maxWidth - (columns - 1) * Fiqz.inputGap) /
-                      columns;
-                  return Wrap(
-                    spacing: Fiqz.inputGap,
-                    runSpacing: Fiqz.inputGap,
-                    children: [
-                      SizedBox(
-                        width: width,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Keyword',
-                              style: fiqzText(14, weight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              controller: keyword,
-                              focusNode: search,
-                              style: Fiqz.textStyle,
-                              decoration: fiqzInput(
-                                hint: 'Title, company or skill',
+                        columns;
+                    return Wrap(
+                      spacing: Fiqz.inputGap,
+                      runSpacing: Fiqz.inputGap,
+                      children: [
+                        SizedBox(
+                          width: width,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Keyword',
+                                style: fiqzText(14, weight: FontWeight.w600),
                               ),
-                              onSubmitted: (_) => load(),
-                            ),
-                          ],
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: keyword,
+                                focusNode: search,
+                                style: Fiqz.textStyle,
+                                decoration: fiqzInput(
+                                  hint: 'Title, company or skill',
+                                ),
+                                onSubmitted: (_) => load(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        for (final key in _filters.keys)
+                          if (!widget.public || key != 'source')
+                            SizedBox(width: width, child: filter(key)),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
+                if (compact) ...[
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      FiqzButton(
+                        'Apply Filters',
+                        onPressed: load,
+                        primary: true,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 13,
                         ),
                       ),
-                      for (final key in _filters.keys)
-                        if (!widget.public || key != 'source')
-                          SizedBox(width: width, child: filter(key)),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  FiqzButton('Apply Filters', onPressed: load, primary: true),
-                  const SizedBox(width: 10),
-                  FiqzButton('Reset All', onPressed: reset),
-                  const Spacer(),
-                  if (!busy && error == null)
-                    Text(
-                      'Showing $total open job${total == 1 ? '' : 's'}',
-                      style: fiqzText(
-                        13,
-                        color: Fiqz.muted,
-                        weight: FontWeight.w600,
+                      FiqzButton(
+                        'Reset All',
+                        onPressed: reset,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 13,
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ],
+                    ],
+                  ),
+                  if (!busy && error == null) ...[
+                    const SizedBox(height: 10),
+                    showingCount(),
+                  ],
+                ] else
+                  Row(
+                    children: [
+                      FiqzButton(
+                        'Apply Filters',
+                        onPressed: load,
+                        primary: true,
+                      ),
+                      const SizedBox(width: 10),
+                      FiqzButton('Reset All', onPressed: reset),
+                      const Spacer(),
+                      if (!busy && error == null) showingCount(),
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: Fiqz.gutter),
         FiqzCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Open Vacancies',
-                    style: fiqzText(Fiqz.section, weight: FontWeight.w700),
-                  ),
-                  if (!widget.public)
-                    Text.rich(
-                      TextSpan(
-                        text: 'Sorted by: ',
-                        children: [
-                          TextSpan(
-                            text: 'Skill Coverage (Highest First)',
-                            style: fiqzText(13, weight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                      style: fiqzText(13, color: Fiqz.muted),
+              if (compact)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Open Vacancies',
+                      style: fiqzText(Fiqz.section, weight: FontWeight.w700),
                     ),
-                ],
-              ),
+                    if (!widget.public) ...[
+                      const SizedBox(height: 4),
+                      sortedLabel(),
+                    ],
+                  ],
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Open Vacancies',
+                      style: fiqzText(Fiqz.section, weight: FontWeight.w700),
+                    ),
+                    if (!widget.public) sortedLabel(),
+                  ],
+                ),
               const SizedBox(height: 14),
               // on top, so it is seen before the long list
               if (outsideNote != null) ...[
@@ -478,7 +562,10 @@ class _JobBones extends StatelessWidget {
       for (final title in [220.0, 170.0, 250.0])
         Container(
           decoration: fiqzBox(radius: Fiqz.tileRadius),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          padding: EdgeInsets.symmetric(
+            horizontal: ScreenSize.of(context).isCompact ? 12 : 20,
+            vertical: ScreenSize.of(context).isCompact ? 14 : 18,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -530,6 +617,7 @@ class _JobCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = ScreenSize.of(context).isCompact;
     void open() =>
         context.push('${public ? '/jobs' : '/seeker/jobs'}/${job['id']}');
     final fit = JobFit(job);
@@ -547,122 +635,114 @@ class _JobCard extends StatelessWidget {
       onPressed: open,
       primary: true,
       size: 13,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 14 : 10,
+        vertical: compact ? 13 : 10,
+      ),
+    );
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            InkWell(
+              onTap: open,
+              child: Text(
+                '${job['title']}',
+                style: fiqzText(17, weight: FontWeight.w700),
+              ),
+            ),
+            SourceBadge(job),
+            if (age != null)
+              Text('• $age', style: fiqzText(12, color: Fiqz.muted)),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          child: Text(
+            '${job['company_name'] ?? 'Company unavailable'} • ${job['location'] ?? 'Location not stated'} (${jobValue(job['work_mode'])})',
+            style: fiqzText(14, color: Fiqz.muted, weight: FontWeight.w500),
+          ),
+        ),
+        Wrap(
+          spacing: 14,
+          children: [
+            JobFact(Icons.payments_outlined, jobSalary(job), bold: true),
+            JobFact(Icons.work_outline, jobValue(job['work_type'])),
+            JobFact(Icons.school_outlined, jobValue(job['experience_level'])),
+            if (job['industry'] != null)
+              JobFact(Icons.apartment_outlined, '${job['industry']}'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final skill in job['required_skills'] as List? ?? [])
+              FiqzPill(
+                '$skill',
+                border: Fiqz.line,
+                size: 12,
+                weight: FontWeight.w500,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 3,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+    final fitBox = Container(
+      constraints: const BoxConstraints(minWidth: 115),
+      decoration: fiqzBox(color: Fiqz.fitCard),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            fit.percentage,
+            textAlign: TextAlign.center,
+            style: fiqzText(24, color: fit.color, weight: FontWeight.w700),
+          ),
+          Text(
+            fit.count,
+            textAlign: TextAlign.center,
+            style: fiqzText(11, color: Fiqz.muted),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: Center(child: fit.badge(size: 11)),
+          ),
+          details,
+        ],
+      ),
     );
     return Container(
       decoration: fiqzBox(radius: Fiqz.tileRadius),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 12 : 20,
+        vertical: compact ? 14 : 18,
+      ),
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    InkWell(
-                      onTap: open,
-                      child: Text(
-                        '${job['title']}',
-                        style: fiqzText(17, weight: FontWeight.w700),
-                      ),
-                    ),
-                    SourceBadge(job),
-                    if (age != null)
-                      Text('• $age', style: fiqzText(12, color: Fiqz.muted)),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 8),
-                  child: Text(
-                    '${job['company_name'] ?? 'Company unavailable'} • ${job['location'] ?? 'Location not stated'} (${jobValue(job['work_mode'])})',
-                    style: fiqzText(
-                      14,
-                      color: Fiqz.muted,
-                      weight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                Wrap(
-                  spacing: 14,
-                  children: [
-                    JobFact(
-                      Icons.payments_outlined,
-                      jobSalary(job),
-                      bold: true,
-                    ),
-                    JobFact(Icons.work_outline, jobValue(job['work_type'])),
-                    JobFact(
-                      Icons.school_outlined,
-                      jobValue(job['experience_level']),
-                    ),
-                    if (job['industry'] != null)
-                      JobFact(Icons.apartment_outlined, '${job['industry']}'),
-                  ],
-                ),
+                info,
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final skill in job['required_skills'] as List? ?? [])
-                      FiqzPill(
-                        '$skill',
-                        border: Fiqz.line,
-                        size: 12,
-                        weight: FontWeight.w500,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
-                        ),
-                      ),
-                  ],
-                ),
+                if (public) details else fitBox,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: Fiqz.gutter),
+                if (public) details else IntrinsicWidth(child: fitBox),
               ],
             ),
-          ),
-          const SizedBox(width: Fiqz.gutter),
-          if (public)
-            details
-          else
-            IntrinsicWidth(
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 115),
-                decoration: fiqzBox(color: Fiqz.fitCard),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      fit.percentage,
-                      textAlign: TextAlign.center,
-                      style: fiqzText(
-                        24,
-                        color: fit.color,
-                        weight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      fit.count,
-                      textAlign: TextAlign.center,
-                      style: fiqzText(11, color: Fiqz.muted),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 8),
-                      child: Center(child: fit.badge(size: 11)),
-                    ),
-                    details,
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

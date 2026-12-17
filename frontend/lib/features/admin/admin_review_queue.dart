@@ -247,6 +247,43 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
             ),
       ],
     );
+    final compact = ScreenSize.of(context).isCompact;
+    final head = Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          companies ? 'Verification queue' : 'Job review queue',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        Chip(
+          label: Text(
+            'Displaying: ${cards[_companyStatus]?.$1 ?? 'All'} (${rows.length})',
+          ),
+        ),
+      ],
+    );
+    final findingsBox = DropdownButtonFormField<String>(
+      initialValue: _findingsFilter,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Check findings'),
+      items: const [
+        DropdownMenuItem(value: 'all', child: Text('All')),
+        DropdownMenuItem(value: 'has', child: Text('Has findings')),
+        DropdownMenuItem(value: 'none', child: Text('No findings')),
+      ],
+      onChanged: _filterFindings,
+    );
+    final searchBox = TextField(
+      key: ValueKey(widget.page),
+      decoration: InputDecoration(
+        labelText: companies
+            ? 'Search company or registration number'
+            : 'Search title or company',
+      ),
+      onChanged: _searchRecords,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -258,67 +295,22 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            companies
-                                ? 'Verification queue'
-                                : 'Job review queue',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Chip(
-                            label: Text(
-                              'Displaying: ${cards[_companyStatus]?.$1 ?? 'All'} (${rows.length})',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    if (!companies)
-                      SizedBox(
-                        width: 160,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _findingsFilter,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Check findings',
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: 'all', child: Text('All')),
-                            DropdownMenuItem(
-                              value: 'has',
-                              child: Text('Has findings'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'none',
-                              child: Text('No findings'),
-                            ),
-                          ],
-                          onChanged: _filterFindings,
-                        ),
-                      ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 280,
-                      child: TextField(
-                        key: ValueKey(widget.page),
-                        decoration: InputDecoration(
-                          labelText: companies
-                              ? 'Search company or registration number'
-                              : 'Search title or company',
-                        ),
-                        onChanged: _searchRecords,
-                      ),
-                    ),
-                  ],
-                ),
+                if (compact)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [head, if (!companies) findingsBox, searchBox],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(child: head),
+                      const SizedBox(width: 16),
+                      if (!companies) SizedBox(width: 160, child: findingsBox),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 280, child: searchBox),
+                    ],
+                  ),
                 if (!companies) ...[
                   const SizedBox(height: 12),
                   Text(

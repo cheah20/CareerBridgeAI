@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/fiqz_palette.dart';
+import '../../core/layout/breakpoints.dart';
 import 'job_widgets.dart';
 
 typedef Fiqz = FiqzPalette;
@@ -45,7 +46,10 @@ class FiqzCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(Fiqz.cardPadding),
+    // nested cards eat the width on a phone
+    padding: EdgeInsets.all(
+      ScreenSize.of(context).isCompact ? 12 : Fiqz.cardPadding,
+    ),
     decoration: fiqzBox(color: color, radius: Fiqz.cardRadius).copyWith(
       boxShadow: const [
         BoxShadow(color: Fiqz.shadow, offset: Offset(0, 1), blurRadius: 2),

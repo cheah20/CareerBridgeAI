@@ -180,44 +180,65 @@ class _AlertQueueState extends State<_AlertQueue> {
           });
     final last = visible.isEmpty ? 0 : (visible.length - 1) ~/ _size;
     final page = _page.clamp(0, last);
+    final compact = ScreenSize.of(context).isCompact;
+    final tiles = [
+      for (final (index, label) in _labels.indexed)
+        GlassCard(
+          selected: _mode == index,
+          child: TextButton(
+            onPressed: () => setState(() {
+              _mode = index;
+              _page = 0;
+            }),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label),
+                Text(
+                  '${widget.records.where((row) => _matches(row, index)).length}',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                if (_mode == index)
+                  const Text(
+                    'Viewing',
+                    style: TextStyle(color: OngPalette.blue),
+                  ),
+              ],
+            ),
+          ),
+        ),
+    ];
+    final filters = [
+      _filter(
+        'severities',
+        _severity,
+        _severities,
+        (value) => _severity = value,
+      ),
+      _filter('services', _service, services, (value) => _service = value),
+      SizedBox(
+        width: compact ? null : 250,
+        child: TextField(
+          decoration: const InputDecoration(labelText: 'Search alerts'),
+          onChanged: (value) => setState(() {
+            _search = value.trim().toLowerCase();
+            _page = 0;
+          }),
+        ),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: Gaps.card,
       children: [
         if (widget.ready)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: Gaps.card,
-            children: [
-              for (final (index, label) in _labels.indexed)
-                Expanded(
-                  child: GlassCard(
-                    selected: _mode == index,
-                    child: TextButton(
-                      onPressed: () => setState(() {
-                        _mode = index;
-                        _page = 0;
-                      }),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(label),
-                          Text(
-                            '${widget.records.where((row) => _matches(row, index)).length}',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          if (_mode == index)
-                            const Text(
-                              'Viewing',
-                              style: TextStyle(color: OngPalette.blue),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+          compact
+              ? _pairs(tiles)
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: Gaps.card,
+                  children: [for (final tile in tiles) Expanded(child: tile)],
                 ),
-            ],
-          ),
         widget.usage,
         if (widget.failed) const Text('Could not refresh the alert list.'),
         const Text('Patrol findings reset when the server restarts.'),
@@ -231,88 +252,48 @@ class _AlertQueueState extends State<_AlertQueue> {
                   'System alerts',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                Wrap(
-                  spacing: Gaps.card,
-                  runSpacing: Gaps.card,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _filter(
-                      'severities',
-                      _severity,
-                      _severities,
-                      (value) => _severity = value,
-                    ),
-                    _filter(
-                      'services',
-                      _service,
-                      services,
-                      (value) => _service = value,
-                    ),
-                    SizedBox(
-                      width: 250,
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          labelText: 'Search alerts',
-                        ),
-                        onChanged: (value) => setState(() {
-                          _search = value.trim().toLowerCase();
-                          _page = 0;
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
+                if (compact)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: Gaps.card,
+                    children: filters,
+                  )
+                else
+                  Wrap(
+                    spacing: Gaps.card,
+                    runSpacing: Gaps.card,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: filters,
+                  ),
                 if (visible.isEmpty)
                   const Text('No alerts match these filters.'),
                 for (final row in visible.skip(page * _size).take(_size))
-                  ListTile(
-                    title: Text('${row['summary']}'),
-                    subtitle: Text(
-                      "${row['service']} · ${displayDate(row['observed_at'])}",
-                    ),
-                    leading: Icon(
-                      Icons.circle,
-                      size: OngPalette.dotSize,
-                      color: switch (row['severity']) {
-                        'critical' => OngPalette.red,
-                        'warning' => OngPalette.amber,
-                        _ => OngPalette.blue,
-                      },
-                    ),
-                    trailing: Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(fieldLabel(row['severity'])),
-                        Chip(
-                          label: Text(fieldLabel(row['status'])),
-                          side: BorderSide(
-                            color: switch (row['status']) {
-                              'resolved' => OngPalette.green,
-                              'investigating' => OngPalette.amber,
-                              _ => OngPalette.blue,
-                            },
-                          ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListTile(
+                        title: Text('${row['summary']}'),
+                        subtitle: Text(
+                          "${row['service']} · ${displayDate(row['observed_at'])}",
                         ),
-                        OutlinedButton(
-                          onPressed: widget.busy
-                              ? null
-                              : () => widget.investigate(row),
-                          child: Text(
-                            row['status'] == 'resolved'
-                                ? 'View'
-                                : 'Investigate',
-                          ),
+                        leading: Icon(
+                          Icons.circle,
+                          size: OngPalette.dotSize,
+                          color: switch (row['severity']) {
+                            'critical' => OngPalette.red,
+                            'warning' => OngPalette.amber,
+                            _ => OngPalette.blue,
+                          },
                         ),
-                        if (row['status'] != 'resolved')
-                          OutlinedButton(
-                            onPressed: widget.busy
-                                ? null
-                                : () => widget.resolve(row),
-                            child: const Text('Resolve'),
-                          ),
-                      ],
-                    ),
+                        // trailing would squeeze the title to a sliver on a phone
+                        trailing: compact ? null : _alertActions(row),
+                      ),
+                      if (compact)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 16),
+                          child: _alertActions(row),
+                        ),
+                    ],
                   ),
                 AdminTableFooter(
                   total: visible.length,
@@ -333,12 +314,41 @@ class _AlertQueueState extends State<_AlertQueue> {
     );
   }
 
+  Widget _alertActions(Map row) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(fieldLabel(row['severity'])),
+      Chip(
+        label: Text(fieldLabel(row['status'])),
+        side: BorderSide(
+          color: switch (row['status']) {
+            'resolved' => OngPalette.green,
+            'investigating' => OngPalette.amber,
+            _ => OngPalette.blue,
+          },
+        ),
+      ),
+      OutlinedButton(
+        onPressed: widget.busy ? null : () => widget.investigate(row),
+        child: Text(row['status'] == 'resolved' ? 'View' : 'Investigate'),
+      ),
+      if (row['status'] != 'resolved')
+        OutlinedButton(
+          onPressed: widget.busy ? null : () => widget.resolve(row),
+          child: const Text('Resolve'),
+        ),
+    ],
+  );
+
   Widget _filter(
     String label,
     String? value,
     List<String> options,
     ValueChanged<String?> change,
   ) => DropdownButton<String>(
+    isExpanded: ScreenSize.of(context).isCompact,
     value: options.contains(value) ? value : '',
     items: [
       DropdownMenuItem(value: '', child: Text('All $label')),

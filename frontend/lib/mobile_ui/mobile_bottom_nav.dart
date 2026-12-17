@@ -33,7 +33,7 @@ class MobileBottomNav extends StatelessWidget {
             Expanded(
               child: _BottomTab(
                 icon: item.icon,
-                label: item.label.split(' ').first,
+                label: _short(item, shown),
                 selected: item == current,
                 onTap: () => goNav(context, item.path),
               ),
@@ -75,6 +75,14 @@ class MobileBottomNav extends StatelessWidget {
       ),
     );
   }
+}
+
+// first word, unless two tabs share it ("Resume profile", "Resume analysis")
+String _short(NavItem item, List<NavItem> shown) {
+  final words = item.label.split(' ');
+  final shared = shown.where((o) => o.label.split(' ').first == words.first).length > 1;
+  if (!shared || words.length == 1) return words.first;
+  return words.last[0].toUpperCase() + words.last.substring(1);
 }
 
 class _BottomTab extends StatelessWidget {

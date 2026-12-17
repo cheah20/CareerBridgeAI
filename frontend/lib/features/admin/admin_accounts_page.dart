@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/record_widgets.dart';
@@ -195,7 +196,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                 ],
               ),
               const SizedBox(height: 16),
-              const _HeaderRow(),
+              if (!ScreenSize.of(context).isCompact) const _HeaderRow(),
               if (rows.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
@@ -382,6 +383,58 @@ class _AccountRow extends StatelessWidget {
         row['created_by_name'] ??
         row['admin_created_by'] ??
         (superAdmin ? 'Bootstrap' : '—');
+    final compact = ScreenSize.of(context).isCompact;
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${row['full_name'] ?? 'Name unavailable'}',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: t.text,
+          ),
+        ),
+        if (row['email'] != null)
+          Text(
+            '${row['email']}',
+            style: TextStyle(fontSize: 14, color: t.textSub),
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+    );
+    final chip = Align(
+      alignment: Alignment.centerLeft,
+      child: StatusChip(label: state),
+    );
+    final deadlineText = Text(
+      compact ? 'Setup deadline: $deadline' : deadline,
+      style: TextStyle(fontSize: 14, color: t.text),
+    );
+    final creatorText = Text(
+      compact ? 'Created by: $creator' : '$creator',
+      style: TextStyle(fontSize: 14, color: t.textSub),
+      overflow: TextOverflow.ellipsis,
+    );
+    final actions = superAdmin
+        ? Text('Protected', style: TextStyle(fontSize: 14, color: t.textFaint))
+        : Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              _AccountButton(
+                key: Key('admin-reset-${row['id']}'),
+                label: 'Reset password',
+                onPressed: busy ? null : onReset,
+              ),
+              if (state == 'Locked')
+                _AccountButton(
+                  key: Key('admin-unlock-${row['id']}'),
+                  label: 'Unlock',
+                  onPressed: busy ? null : onUnlock,
+                ),
+            ],
+          );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -389,77 +442,25 @@ class _AccountRow extends StatelessWidget {
           bottom: BorderSide(color: t.cardEdge.withValues(alpha: 0.5)),
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: _flex[0],
-            child: Column(
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [name, chip, deadlineText, creatorText, actions],
+            )
+          : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${row['full_name'] ?? 'Name unavailable'}',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: t.text,
-                  ),
-                ),
-                if (row['email'] != null)
-                  Text(
-                    '${row['email']}',
-                    style: TextStyle(fontSize: 14, color: t.textSub),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                for (final (i, cell) in [
+                  name,
+                  chip,
+                  deadlineText,
+                  creatorText,
+                  actions,
+                ].indexed)
+                  Expanded(flex: _flex[i], child: cell),
               ],
             ),
-          ),
-          Expanded(
-            flex: _flex[1],
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: StatusChip(label: state),
-            ),
-          ),
-          Expanded(
-            flex: _flex[2],
-            child: Text(deadline, style: TextStyle(fontSize: 14, color: t.text)),
-          ),
-          Expanded(
-            flex: _flex[3],
-            child: Text(
-              '$creator',
-              style: TextStyle(fontSize: 14, color: t.textSub),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Expanded(
-            flex: _flex[4],
-            child: superAdmin
-                ? Text(
-                    'Protected',
-                    style: TextStyle(fontSize: 14, color: t.textFaint),
-                  )
-                : Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: [
-                      _AccountButton(
-                        key: Key('admin-reset-${row['id']}'),
-                        label: 'Reset password',
-                        onPressed: busy ? null : onReset,
-                      ),
-                      if (state == 'Locked')
-                        _AccountButton(
-                          key: Key('admin-unlock-${row['id']}'),
-                          label: 'Unlock',
-                          onPressed: busy ? null : onUnlock,
-                        ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
     );
   }
 }

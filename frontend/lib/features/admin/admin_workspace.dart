@@ -9,6 +9,7 @@ import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 
+import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/pill_tabs.dart';
@@ -552,79 +553,86 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     ),
   );
 
-  Widget _kpis(Map<String, (String, String)> cards) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final entry in cards.entries) ...[
-          if (entry.key != cards.keys.first) const SizedBox(width: 12),
-          Expanded(
-            child: Card(
+  Widget _kpis(Map<String, (String, String)> cards) {
+    final tiles = [
+      for (final entry in cards.entries)
+        Card(
+          color: _companyStatus == entry.key
+              ? StatusPalette.selectedCard
+              : StatusPalette.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              width: _companyStatus == entry.key ? 2 : 1,
               color: _companyStatus == entry.key
-                  ? StatusPalette.selectedCard
-                  : StatusPalette.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  width: _companyStatus == entry.key ? 2 : 1,
-                  color: _companyStatus == entry.key
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).dividerColor,
-                ),
-              ),
-              child: InkWell(
-                onTap: () => setState(() {
-                  _companyStatus = entry.key;
-                  _page = 0;
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).dividerColor,
+            ),
+          ),
+          child: InkWell(
+            onTap: () => setState(() {
+              _companyStatus = entry.key;
+              _page = 0;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // half-width tiles on a phone: the chip drops under the label
+                  Flex(
+                    direction: ScreenSize.of(context).isCompact ? Axis.vertical : Axis.horizontal,
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: Text(entry.value.$1)),
-                          if (_companyStatus == entry.key)
-                            const Chip(
-                              backgroundColor: StatusPalette.infoBackground,
-                              side: BorderSide.none,
-                              label: Text(
-                                'Viewing',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: StatusPalette.infoText,
-                                ),
-                              ),
-                              visualDensity: VisualDensity.compact,
+                      if (ScreenSize.of(context).isCompact)
+                        Text(entry.value.$1)
+                      else
+                        Expanded(child: Text(entry.value.$1)),
+                      if (_companyStatus == entry.key)
+                        const Chip(
+                          backgroundColor: StatusPalette.infoBackground,
+                          side: BorderSide.none,
+                          label: Text(
+                            'Viewing',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: StatusPalette.infoText,
                             ),
-                        ],
-                      ),
-                      Text(
-                        entry.value.$2,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      Text(switch (entry.key) {
-                        'all' => 'Click to view all',
-                        'pending' => 'Needs admin action',
-                        'verified' => 'Verified employers',
-                        'rejected' => 'Failed verification',
-                        'findings' => 'Checks to review',
-                        'active' => 'Currently in use',
-                        'pipeline' => 'Live version',
-                        _ => 'Available for deploy or rollback',
-                      }, style: Theme.of(context).textTheme.bodySmall),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
                     ],
                   ),
-                ),
+                  Text(
+                    entry.value.$2,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Text(switch (entry.key) {
+                    'all' => 'Click to view all',
+                    'pending' => 'Needs admin action',
+                    'verified' => 'Verified employers',
+                    'rejected' => 'Failed verification',
+                    'findings' => 'Checks to review',
+                    'active' => 'Currently in use',
+                    'pipeline' => 'Live version',
+                    _ => 'Available for deploy or rollback',
+                  }, style: Theme.of(context).textTheme.bodySmall),
+                ],
               ),
             ),
           ),
-        ],
-      ],
-    ),
-  );
+        ),
+    ];
+    if (ScreenSize.of(context).isCompact) return _pairs(tiles);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [for (final tile in tiles) Expanded(child: tile)],
+      ),
+    );
+  }
 
   bool get _pagedRecords => const [
     'users',
@@ -657,7 +665,54 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   List<T> _pageRows<T>(List<T> rows) => _slice(rows, _page, _pageSize);
 
-  Widget _recordTable(List<String> headings, List<DataRow> rows) => Card(
+  Widget _recordTable(List<String> headings, List<DataRow> rows) {
+    // a phone gets one block per row, so the action button isn't off screen
+    if (ScreenSize.of(context).isCompact) {
+      return Card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, row) in rows.indexed)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  border: i == 0
+                      ? null
+                      : Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    row.cells.first.child,
+                    Wrap(
+                      spacing: 20,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      children: [
+                        for (final (j, cell) in row.cells.indexed.skip(1))
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                headings[j],
+                                style: const TextStyle(fontSize: 12, color: StatusPalette.mutedText),
+                              ),
+                              const SizedBox(height: 4),
+                              cell.child,
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return Card(
     child: LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -677,6 +732,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       ),
     ),
   );
+  }
 
   DataCell _dateCell(dynamic timestamp) =>
       DataCell(Text(displayDate(timestamp), maxLines: 1, softWrap: false));
@@ -1045,6 +1101,24 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 }
 
 int _lastPage(int total, int size) => total == 0 ? 0 : (total - 1) ~/ size;
+
+// two tiles per row on a phone
+Widget _pairs(List<Widget> tiles) => Column(
+  spacing: 12,
+  children: [
+    for (var i = 0; i < tiles.length; i += 2)
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Expanded(child: tiles[i]),
+            Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
+          ],
+        ),
+      ),
+  ],
+);
 
 List<T> _slice<T>(List<T> rows, int page, int size) => rows
     .skip(page.clamp(0, _lastPage(rows.length, size)) * size)

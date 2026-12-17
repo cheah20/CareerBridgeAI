@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../layout/breakpoints.dart';
 import 'glass.dart';
 import 'motion.dart';
 
@@ -43,12 +44,20 @@ class PageHeader extends StatelessWidget {
             ),
             const SizedBox(height: 6),
           ],
-          Row(
-            children: [
-              Expanded(child: Text(title, style: theme.textTheme.displaySmall)),
-              if (trailing != null) ...[const SizedBox(width: 24), trailing!],
-            ],
-          ),
+          // on a phone the buttons go under the title so it isn't squeezed
+          if (trailing != null && ScreenSize.of(context).isCompact) ...[
+            Text(title, style: theme.textTheme.displaySmall),
+            const SizedBox(height: 12),
+            trailing!,
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(title, style: theme.textTheme.displaySmall),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 24), trailing!],
+              ],
+            ),
           if (subtitle != null) ...[
             const SizedBox(height: 6),
             Text(subtitle!, style: theme.textTheme.bodyMedium),

@@ -70,13 +70,15 @@ extension _RecruiterApplicants on _RecruiterState {
         ].every((w) => known.any((s) => s.contains(w)));
   }
 
+  bool get _compact => ScreenSize.of(context).isCompact;
+
   Widget filterChoice(
     String label,
     String value,
     Map<String, String> options,
     void Function(String) onPick,
   ) => SizedBox(
-    width: 190,
+    width: _compact ? double.infinity : 190,
     child: DropdownButtonFormField<String>(
       key: ValueKey('$label-$value'),
       initialValue: value,
@@ -121,7 +123,7 @@ extension _RecruiterApplicants on _RecruiterState {
               (v) => _refilter(() => experience = v),
             ),
             SizedBox(
-              width: 220,
+              width: _compact ? double.infinity : 220,
               child: TextField(
                 controller: skillField,
                 decoration: const InputDecoration(
@@ -158,7 +160,7 @@ extension _RecruiterApplicants on _RecruiterState {
         Align(
           alignment: Alignment.centerRight,
           child: SizedBox(
-            width: 320,
+            width: _compact ? double.infinity : 320,
             child: DropdownButtonFormField<String>(
               key: ValueKey(selectedJob),
               initialValue: selectedJob,
@@ -290,7 +292,8 @@ extension _RecruiterApplicants on _RecruiterState {
                 for (final a in applicants)
                   [
                     SizedBox(
-                      width: ranked ? 104 : 144,
+                      // a phone shows the name on its own line, so no cap there
+                      width: _compact ? null : (ranked ? 104 : 144),
                       child: InkWell(
                         onTap: () => _selectApplicant(a as Map),
                         child: NameCell(
@@ -312,9 +315,12 @@ extension _RecruiterApplicants on _RecruiterState {
                         ),
                       )
                     else ...[
-                      SizedBox(width: 64, child: Text(matchLabel(a as Map))),
                       SizedBox(
-                        width: 112,
+                        width: _compact ? null : 64,
+                        child: Text(matchLabel(a as Map)),
+                      ),
+                      SizedBox(
+                        width: _compact ? null : 112,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,

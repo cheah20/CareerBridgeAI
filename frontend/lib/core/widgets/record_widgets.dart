@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/status_palette.dart';
+import '../layout/breakpoints.dart';
 import 'confirm.dart';
 
 class StatusChip extends StatelessWidget {
@@ -404,6 +405,49 @@ class ReviewDataTable extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // a phone gets one block per row instead of a squeezed table
+        if (ScreenSize.of(context).isCompact)
+          for (final (i, row) in rows.indexed)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : Border(
+                        top: BorderSide(color: Theme.of(context).dividerColor),
+                      ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (row.isNotEmpty) row.first,
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 20,
+                    runSpacing: 10,
+                    children: [
+                      for (final (j, cell) in row.indexed.skip(1))
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              j < headings.length ? headings[j] : '',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: StatusPalette.mutedText,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            cell,
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            )
+        else
         LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -486,6 +530,12 @@ class NotificationListItem extends StatelessWidget {
       'JOB' => StatusPalette.warning,
       _ => StatusPalette.info,
     };
+    // the time column squeezes the title on a phone, so it moves under it
+    final compact = ScreenSize.of(context).isCompact;
+    final when = Text(
+      time,
+      style: const TextStyle(fontSize: 13, color: StatusPalette.mutedText),
+    );
     return OwnerFocusRing(
       child: Material(
         color: StatusPalette.surface,
@@ -493,7 +543,7 @@ class NotificationListItem extends StatelessWidget {
           onTap: onTap,
           hoverColor: StatusPalette.hoverSurface,
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(compact ? 16 : 20),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -525,6 +575,7 @@ class NotificationListItem extends StatelessWidget {
                               : FontWeight.normal,
                         ),
                       ),
+                      if (compact) ...[const SizedBox(height: 2), when],
                       if (marker != null)
                         Text(
                           marker!,
@@ -547,13 +598,7 @@ class NotificationListItem extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      time,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: StatusPalette.mutedText,
-                      ),
-                    ),
+                    if (!compact) when,
                     if (unread)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
