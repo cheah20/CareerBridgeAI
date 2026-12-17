@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../app/theme/status_palette.dart';
 import '../../core/widgets/confirm.dart';
 import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/record_widgets.dart';
@@ -97,6 +98,62 @@ String words(dynamic value) => '${value ?? ''}'.replaceAll('_', ' ');
 String? evidenceSource(Map skill) => skill['proof'] == null
     ? null
     : '${skill['source'] ?? (skill['proof_source'] == 'candidate_reply' ? 'Candidate reply' : 'Resume')}';
+
+const closeMatchHint = 'Worded differently in the resume. Check it yourself.';
+
+// a resume line that may show a missing skill in other words; it stays missing
+class CloseMatchNote extends StatelessWidget {
+  const CloseMatchNote({super.key, required this.related, this.short = false});
+  final Map related;
+  final bool short;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = "'${related['text'] ?? ''}'";
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: StatusPalette.mutedText.withValues(alpha: .4),
+        ),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Text(
+        'Missing - close match',
+        style: TextStyle(fontSize: 12, color: StatusPalette.mutedText),
+      ),
+    );
+    return Tooltip(
+      message: short ? '$closeMatchHint\n$line' : closeMatchHint,
+      child: short
+          ? chip
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                chip,
+                const SizedBox(height: 4),
+                Text(
+                  line,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontStyle: FontStyle.italic,
+                    color: StatusPalette.secondaryText,
+                  ),
+                ),
+                Text(
+                  '${related['where'] ?? 'Resume'} · not counted as shown',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: StatusPalette.mutedText,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
 
 const jobLabels = {
   'id': 'Record reference',

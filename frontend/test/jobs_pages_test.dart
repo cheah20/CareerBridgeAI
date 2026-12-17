@@ -101,6 +101,7 @@ class ContractServer {
   List<int> resumeBytes = utf8.encode('Sample resume text');
   bool resumeFails = false;
   bool unscored = false;
+  Map<String, dynamic>? closeMatch;
   String description = 'Build accessible tools.';
   Map<String, dynamic> resumeText = {
     'text': 'Sample resume text',
@@ -321,7 +322,12 @@ class ContractServer {
           if (status == 'interview') 'interview_at': '2026-12-01T09:00:00Z',
         },
         'skills': [
-          {'skill': 'Dart', 'evidence_level': 'missing', 'proof': null},
+          {
+            'skill': 'Dart',
+            'evidence_level': 'missing',
+            'proof': null,
+            'related': ?closeMatch,
+          },
         ],
       };
     } else if (path == '/recruiter/applications/$applicationId/history') {
@@ -1623,6 +1629,43 @@ void main() {
       ]),
     );
     expect(server.writes, isEmpty);
+  });
+  for (final (name, size) in [
+    ('desktop', const Size(1366, 1400)),
+    ('phone', const Size(390, 2400)),
+  ]) {
+    testWidgets('a close match stays missing and quotes the line on $name', (
+      tester,
+    ) async {
+      final server = ContractServer()
+        ..closeMatch = {
+          'where': 'Synthetic Studio',
+          'text': 'Built mobile screens in Flutter',
+          'similarity': 0.52,
+        };
+      await pumpPage(
+        tester,
+        recruiter('detail'),
+        server,
+        desktopLayout: size.width > 760,
+        viewport: size,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Missing'), findsOneWidget);
+      expect(find.text('Missing - close match'), findsOneWidget);
+      expect(find.text("'Built mobile screens in Flutter'"), findsOneWidget);
+      expect(find.text('Synthetic Studio · not counted as shown'), findsOneWidget);
+      expect(find.text('Not in the resume or profile'), findsNothing);
+      expect(
+        find.byTooltip('Worded differently in the resume. Check it yourself.'),
+        findsOneWidget,
+      );
+    });
+  }
+  testWidgets('without a close match the row reads as before', (tester) async {
+    await pumpPage(tester, recruiter('detail'), ContractServer());
+    expect(find.text('Not in the resume or profile'), findsOneWidget);
+    expect(find.text('Missing - close match'), findsNothing);
   });
   testWidgets('resume stacks above the evidence on a narrow screen', (
     tester,

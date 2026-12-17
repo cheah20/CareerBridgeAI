@@ -7,6 +7,7 @@ from pydantic import Field
 from app.agents.tools import Args, NoArgs, Tool, ToolError, _entry, read_resume
 from app.catalog.skillnames import _VENDORS, is_requirement, skill_aliases, skill_key, text_ngrams
 from app.llm.profile_extract import from_dict
+from app.matching import semantic
 from app.matching.assess import _evidence, _work_text
 from app.matching.roles import load_roles
 
@@ -33,7 +34,12 @@ _POINTS = {"documented": 1, "verified": 1, "self_reported": 0.5}
 
 def match_percent(rows: list[dict]) -> int | None:
     # a listed-only skill counts half, a skill shown at work counts in full
-    return round(100 * sum(_POINTS.get(r["evidence_level"], 0) for r in rows) / len(rows)) if rows else None
+    if not rows:
+        return None
+    # a close match counts only when an admin set a credit for it
+    extra = semantic.credit() if any(r.get("related") for r in rows) else 0
+    return round(100 * sum(_POINTS.get(r["evidence_level"], 0) or (extra if r.get("related") else 0)
+                           for r in rows) / len(rows))
 
 
 def strict_aliases(name: str) -> set[str]:
@@ -90,6 +96,10 @@ def check_evidence(ctx: dict, a: SkillList) -> tuple[dict, str]:
         level = "documented" if aliases & at_work else ("self_reported" if proof else "missing")
         rows.append({"skill": skill, "evidence_level": level, "proof": proof["text"] if proof else None,
                      "source": proof["where"] if proof else None})
+    close = semantic.close_matches([r["skill"] for r in rows if r["evidence_level"] == "missing"], profile, md)
+    for row in rows:
+        if row["skill"] in close:
+            row["related"] = close[row["skill"]]
     counts = {k: sum(r["evidence_level"] == k for r in rows) for k in ("documented", "self_reported", "missing")}
     # merge with earlier checks instead of replacing them
     merged = {r["skill"]: r for r in (ctx.get("evidence") or {}).get("skills", [])} | {r["skill"]: r for r in rows}

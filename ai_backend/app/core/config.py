@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # ai_backend/, so .env is found no matter which folder the server starts from.
@@ -48,6 +49,11 @@ class Settings(BaseSettings):
 
     # outside job listings from Jooble, fetched once a day; empty turns it off
     jooble_api_key: str = ""
+
+    # close skill matches from a small sentence model in models/skill_encoder; shown only, off by default
+    skill_close_match: bool = False
+    # share of a skill's points a close match earns; 0 keeps every score as it is
+    skill_close_match_credit: float = Field(default=0.0, ge=0.0, le=0.5)
 
     # Browser origins allowed to call the API (Flutter web dev server by default).
     cors_origins: list[str] = ["http://localhost:8080"]

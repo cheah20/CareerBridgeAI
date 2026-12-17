@@ -1,0 +1,319 @@
+{"skill": "Microsoft Excel", "text": "Advanced Excel: VLOOKUP, pivot tables and charts", "label": 1, "type": "positive"}
+{"skill": "Microsoft Excel", "text": "Prepared monthly sales reports using spreadsheets", "label": 1, "type": "positive"}
+{"skill": "Microsoft Excel", "text": "Built formulas and pivot tables to track stock", "label": 1, "type": "positive"}
+{"skill": "Microsoft Excel", "text": "MS Excel", "label": 1, "type": "positive"}
+{"skill": "Microsoft Excel", "text": "Kept the club budget in a spreadsheet with formulas", "label": 1, "type": "positive"}
+{"skill": "Microsoft Excel", "text": "Built Power BI dashboards for the sales team", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Excel", "text": "Microsoft Word and Outlook", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Excel", "text": "Wrote Python scripts to clean survey data", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Power BI", "text": "Microsoft Power BI", "label": 1, "type": "positive"}
+{"skill": "Microsoft Power BI", "text": "Designed interactive Power BI reports with DAX measures", "label": 1, "type": "positive"}
+{"skill": "Microsoft Power BI", "text": "Created dashboards in PowerBI for weekly KPIs", "label": 1, "type": "positive"}
+{"skill": "Microsoft Power BI", "text": "Advanced Excel pivot tables", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Power BI", "text": "Tableau dashboards for marketing KPIs", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Power BI", "text": "Gathered business requirements from users", "label": 0, "type": "hard_negative"}
+{"skill": "Java", "text": "Java", "label": 1, "type": "positive"}
+{"skill": "Java", "text": "Developed an Android app in Java for the final year project", "label": 1, "type": "positive"}
+{"skill": "Java", "text": "Built REST services with Spring Boot", "label": 1, "type": "positive"}
+{"skill": "Java", "text": "Object-oriented programming in Java SE", "label": 1, "type": "positive"}
+{"skill": "Java", "text": "JavaScript", "label": 0, "type": "hard_negative"}
+{"skill": "Java", "text": "Built web pages with JavaScript and jQuery", "label": 0, "type": "hard_negative"}
+{"skill": "Java", "text": "TypeScript and React front end", "label": 0, "type": "hard_negative"}
+{"skill": "Java", "text": "Java Jive cafe barista (part-time)", "label": 0, "type": "hard_negative"}
+{"skill": "JavaScript", "text": "JavaScript ES6", "label": 1, "type": "positive"}
+{"skill": "JavaScript", "text": "Added interactive form checks with JS and DOM events", "label": 1, "type": "positive"}
+{"skill": "JavaScript", "text": "Built a React and Node.js web app", "label": 1, "type": "positive"}
+{"skill": "JavaScript", "text": "jQuery form validation for the registration page", "label": 1, "type": "positive"}
+{"skill": "JavaScript", "text": "Java Spring Boot backend", "label": 0, "type": "hard_negative"}
+{"skill": "JavaScript", "text": "Java Swing desktop application", "label": 0, "type": "hard_negative"}
+{"skill": "JavaScript", "text": "Landing pages with HTML and CSS only", "label": 0, "type": "hard_negative"}
+{"skill": "Backend development", "text": "backend development", "label": 1, "type": "positive"}
+{"skill": "Backend development", "text": "Built REST APIs with FastAPI", "label": 1, "type": "positive"}
+{"skill": "Backend development", "text": "Developed server-side logic in Node.js and Express", "label": 1, "type": "positive"}
+{"skill": "Backend development", "text": "Designed backend services with Spring Boot and MySQL", "label": 1, "type": "positive"}
+{"skill": "Backend development", "text": "Wrote Laravel controllers and database migrations for the booking system", "label": 1, "type": "positive"}
+{"skill": "Backend development", "text": "Designed mobile UI mockups in Figma", "label": 0, "type": "hard_negative"}
+{"skill": "Backend development", "text": "Front-end pages with HTML, CSS and Bootstrap", "label": 0, "type": "hard_negative"}
+{"skill": "Backend development", "text": "Configured office network switches", "label": 0, "type": "hard_negative"}
+{"skill": "Customer service", "text": "customer support", "label": 1, "type": "positive"}
+{"skill": "Customer service", "text": "Handled customer enquiries and complaints at the counter", "label": 1, "type": "positive"}
+{"skill": "Customer service", "text": "Served walk-in customers at a retail outlet", "label": 1, "type": "positive"}
+{"skill": "Customer service", "text": "Answered client calls and resolved their issues politely", "label": 1, "type": "positive"}
+{"skill": "Customer service", "text": "client service", "label": 1, "type": "positive"}
+{"skill": "Customer service", "text": "Customer data analysis using SQL", "label": 0, "type": "hard_negative"}
+{"skill": "Customer service", "text": "Sales target of RM50,000 per month achieved", "label": 0, "type": "hard_negative"}
+{"skill": "Customer service", "text": "Technical support for staff laptops", "label": 0, "type": "hard_negative"}
+{"skill": "Data analysis", "text": "data analytics", "label": 1, "type": "positive"}
+{"skill": "Data analysis", "text": "Analysed survey data in SPSS", "label": 1, "type": "positive"}
+{"skill": "Data analysis", "text": "Cleaned and analysed sales data with pandas to find trends", "label": 1, "type": "positive"}
+{"skill": "Data analysis", "text": "Performed exploratory data analysis on student results", "label": 1, "type": "positive"}
+{"skill": "Data analysis", "text": "Data entry of invoices into the accounting system", "label": 0, "type": "hard_negative"}
+{"skill": "Data analysis", "text": "Collected questionnaires from respondents", "label": 0, "type": "hard_negative"}
+{"skill": "Data analysis", "text": "Database backup and restore", "label": 0, "type": "hard_negative"}
+{"skill": "SQL", "text": "Structured Query Language", "label": 1, "type": "positive"}
+{"skill": "SQL", "text": "Wrote MySQL queries to generate reports", "label": 1, "type": "positive"}
+{"skill": "SQL", "text": "PostgreSQL joins and stored procedures", "label": 1, "type": "positive"}
+{"skill": "SQL", "text": "Queried database tables for monthly reports", "label": 1, "type": "positive"}
+{"skill": "SQL", "text": "NoSQL MongoDB collections", "label": 0, "type": "hard_negative"}
+{"skill": "SQL", "text": "Excel VLOOKUP to merge tables", "label": 0, "type": "hard_negative"}
+{"skill": "SQL", "text": "Data entry into Google Forms", "label": 0, "type": "hard_negative"}
+{"skill": "Python", "text": "Python 3", "label": 1, "type": "positive"}
+{"skill": "Python", "text": "Automated reports with Python scripts", "label": 1, "type": "positive"}
+{"skill": "Python", "text": "Pandas and NumPy for data cleaning", "label": 1, "type": "positive"}
+{"skill": "Python", "text": "Django web application for the faculty", "label": 1, "type": "positive"}
+{"skill": "Python", "text": "R programming for statistics", "label": 0, "type": "hard_negative"}
+{"skill": "Python", "text": "MATLAB simulation of control systems", "label": 0, "type": "hard_negative"}
+{"skill": "Python", "text": "Shell scripts in Bash", "label": 0, "type": "hard_negative"}
+{"skill": "Project management", "text": "managed projects", "label": 1, "type": "positive"}
+{"skill": "Project management", "text": "Led a team of five to deliver the final year project on schedule", "label": 1, "type": "positive"}
+{"skill": "Project management", "text": "Planned timelines and milestones using Gantt charts", "label": 1, "type": "positive"}
+{"skill": "Project management", "text": "Coordinated tasks, budget and deadlines for the faculty event project", "label": 1, "type": "positive"}
+{"skill": "Project management", "text": "Wrote the final year project report", "label": 0, "type": "hard_negative"}
+{"skill": "Project management", "text": "Product photography for an online store", "label": 0, "type": "hard_negative"}
+{"skill": "Project management", "text": "Joined the project as a junior tester", "label": 0, "type": "hard_negative"}
+{"skill": "Social media marketing", "text": "SMM", "label": 1, "type": "positive"}
+{"skill": "Social media marketing", "text": "Managed Instagram and TikTok accounts for a cafe", "label": 1, "type": "positive"}
+{"skill": "Social media marketing", "text": "Grew the Facebook page by 40% with paid ads", "label": 1, "type": "positive"}
+{"skill": "Social media marketing", "text": "Planned a monthly social media content calendar", "label": 1, "type": "positive"}
+{"skill": "Social media marketing", "text": "Social work volunteer at an orphanage", "label": 0, "type": "hard_negative"}
+{"skill": "Social media marketing", "text": "Wrote press releases for media relations", "label": 0, "type": "hard_negative"}
+{"skill": "Social media marketing", "text": "Market survey of shoppers at the mall", "label": 0, "type": "hard_negative"}
+{"skill": "Graphic design", "text": "Designed posters and banners using Adobe Illustrator", "label": 1, "type": "positive"}
+{"skill": "Graphic design", "text": "Created event flyers in Canva", "label": 1, "type": "positive"}
+{"skill": "Graphic design", "text": "Photoshop and Illustrator for brand assets", "label": 1, "type": "positive"}
+{"skill": "Graphic design", "text": "Web development with HTML", "label": 0, "type": "hard_negative"}
+{"skill": "Graphic design", "text": "Edited videos with Premiere Pro", "label": 0, "type": "hard_negative"}
+{"skill": "Graphic design", "text": "Interior design site visits", "label": 0, "type": "hard_negative"}
+{"skill": "Video editing", "text": "Edited YouTube videos with Adobe Premiere Pro", "label": 1, "type": "positive"}
+{"skill": "Video editing", "text": "Cut and colour graded short films in DaVinci Resolve", "label": 1, "type": "positive"}
+{"skill": "Video editing", "text": "Made TikTok reels in CapCut", "label": 1, "type": "positive"}
+{"skill": "Video editing", "text": "Set up video conferencing for meetings", "label": 0, "type": "hard_negative"}
+{"skill": "Video editing", "text": "Photography for campus events", "label": 0, "type": "hard_negative"}
+{"skill": "Video editing", "text": "Designed posters in Canva", "label": 0, "type": "hard_negative"}
+{"skill": "Accounting", "text": "bookkeeping", "label": 1, "type": "positive"}
+{"skill": "Accounting", "text": "Prepared journal entries and bank reconciliations", "label": 1, "type": "positive"}
+{"skill": "Accounting", "text": "Accounts payable and receivable using AutoCount", "label": 1, "type": "positive"}
+{"skill": "Accounting", "text": "Prepared financial statements for a small business", "label": 1, "type": "positive"}
+{"skill": "Accounting", "text": "Account manager for key clients", "label": 0, "type": "hard_negative"}
+{"skill": "Accounting", "text": "Calculated discounts for sales customers", "label": 0, "type": "hard_negative"}
+{"skill": "Accounting", "text": "Assisted in statutory audit fieldwork", "label": 0, "type": "hard_negative"}
+{"skill": "Audit", "text": "Assisted in statutory audit fieldwork", "label": 1, "type": "positive"}
+{"skill": "Audit", "text": "Vouching and testing of internal controls", "label": 1, "type": "positive"}
+{"skill": "Audit", "text": "Internal audit of the procurement process", "label": 1, "type": "positive"}
+{"skill": "Audit", "text": "Prepared journal entries", "label": 0, "type": "hard_negative"}
+{"skill": "Audit", "text": "Audio mixing for campus events", "label": 0, "type": "hard_negative"}
+{"skill": "Audit", "text": "Prepared tax computation for clients", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft PowerPoint", "text": "PowerPoint", "label": 1, "type": "positive"}
+{"skill": "Microsoft PowerPoint", "text": "Prepared slides for management presentations", "label": 1, "type": "positive"}
+{"skill": "Microsoft PowerPoint", "text": "Designed pitch deck slides", "label": 1, "type": "positive"}
+{"skill": "Microsoft PowerPoint", "text": "MS Office (Word, Excel, PowerPoint)", "label": 1, "type": "positive"}
+{"skill": "Microsoft PowerPoint", "text": "Public speaking at seminars", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft PowerPoint", "text": "Microsoft Excel pivot tables", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft PowerPoint", "text": "Power BI dashboards", "label": 0, "type": "hard_negative"}
+{"skill": "Public speaking", "text": "Presented project findings to 100 students", "label": 1, "type": "positive"}
+{"skill": "Public speaking", "text": "Emcee for the faculty dinner", "label": 1, "type": "positive"}
+{"skill": "Public speaking", "text": "Member of the university debate team", "label": 1, "type": "positive"}
+{"skill": "Public speaking", "text": "Prepared PowerPoint slides", "label": 0, "type": "hard_negative"}
+{"skill": "Public speaking", "text": "Wrote meeting minutes", "label": 0, "type": "hard_negative"}
+{"skill": "Public speaking", "text": "Speaks English, Malay and Mandarin", "label": 0, "type": "hard_negative"}
+{"skill": "Machine learning", "text": "ML", "label": 1, "type": "positive"}
+{"skill": "Machine learning", "text": "Trained a random forest model to predict customer churn", "label": 1, "type": "positive"}
+{"skill": "Machine learning", "text": "Built a CNN for image classification with TensorFlow", "label": 1, "type": "positive"}
+{"skill": "Machine learning", "text": "scikit-learn classification models", "label": 1, "type": "positive"}
+{"skill": "Machine learning", "text": "Machine operator on a factory production line", "label": 0, "type": "hard_negative"}
+{"skill": "Machine learning", "text": "Data entry of student records", "label": 0, "type": "hard_negative"}
+{"skill": "Machine learning", "text": "Hypothesis testing in SPSS", "label": 0, "type": "hard_negative"}
+{"skill": "Computer networking", "text": "Configured Cisco routers and VLANs", "label": 1, "type": "positive"}
+{"skill": "Computer networking", "text": "Set up LAN and Wi-Fi for a small office", "label": 1, "type": "positive"}
+{"skill": "Computer networking", "text": "CCNA certified", "label": 1, "type": "positive"}
+{"skill": "Computer networking", "text": "Networking at career fairs", "label": 0, "type": "hard_negative"}
+{"skill": "Computer networking", "text": "Network marketing distributor", "label": 0, "type": "hard_negative"}
+{"skill": "Computer networking", "text": "Installed Windows and Microsoft Office on PCs", "label": 0, "type": "hard_negative"}
+{"skill": "Technical support", "text": "IT support", "label": 1, "type": "positive"}
+{"skill": "Technical support", "text": "Helpdesk support for staff laptop issues", "label": 1, "type": "positive"}
+{"skill": "Technical support", "text": "Resolved printer and PC problems for users", "label": 1, "type": "positive"}
+{"skill": "Technical support", "text": "Customer support for an online shop", "label": 0, "type": "hard_negative"}
+{"skill": "Technical support", "text": "Software development in Java", "label": 0, "type": "hard_negative"}
+{"skill": "Technical support", "text": "Technical writing for user manuals", "label": 0, "type": "hard_negative"}
+{"skill": "Inventory management", "text": "Monitored stock levels and reordering", "label": 1, "type": "positive"}
+{"skill": "Inventory management", "text": "Conducted monthly stock take in the warehouse", "label": 1, "type": "positive"}
+{"skill": "Inventory management", "text": "Recorded stock in and out using SAP MM", "label": 1, "type": "positive"}
+{"skill": "Inventory management", "text": "Received customer orders online", "label": 0, "type": "hard_negative"}
+{"skill": "Inventory management", "text": "Planned delivery routes for lorries", "label": 0, "type": "hard_negative"}
+{"skill": "Inventory management", "text": "Managed the cash register", "label": 0, "type": "hard_negative"}
+{"skill": "Recruiting", "text": "talent acquisition", "label": 1, "type": "positive"}
+{"skill": "Recruiting", "text": "Screened resumes and scheduled interviews", "label": 1, "type": "positive"}
+{"skill": "Recruiting", "text": "Sourced candidates through JobStreet and LinkedIn", "label": 1, "type": "positive"}
+{"skill": "Recruiting", "text": "Payroll processing using SQL Payroll", "label": 0, "type": "hard_negative"}
+{"skill": "Recruiting", "text": "Trained new staff on SOP", "label": 0, "type": "hard_negative"}
+{"skill": "Recruiting", "text": "Recruited into the university hockey team", "label": 0, "type": "hard_negative"}
+{"skill": "Payroll", "text": "payroll processing", "label": 1, "type": "positive"}
+{"skill": "Payroll", "text": "Processed monthly salary, EPF, SOCSO and PCB", "label": 1, "type": "positive"}
+{"skill": "Payroll", "text": "Calculated overtime and wages for 200 workers", "label": 1, "type": "positive"}
+{"skill": "Payroll", "text": "Scheduled recruitment interviews", "label": 0, "type": "hard_negative"}
+{"skill": "Payroll", "text": "Processed supplier invoices for payment", "label": 0, "type": "hard_negative"}
+{"skill": "Payroll", "text": "Prepared the department budget", "label": 0, "type": "hard_negative"}
+{"skill": "Autodesk AutoCAD", "text": "AutoCAD", "label": 1, "type": "positive"}
+{"skill": "Autodesk AutoCAD", "text": "Drafted 2D floor plans in AutoCAD", "label": 1, "type": "positive"}
+{"skill": "Autodesk AutoCAD", "text": "Prepared technical drawings using CAD software", "label": 1, "type": "positive"}
+{"skill": "Autodesk AutoCAD", "text": "SolidWorks 3D modelling", "label": 0, "type": "hard_negative"}
+{"skill": "Autodesk AutoCAD", "text": "Revit BIM model for the hostel block", "label": 0, "type": "hard_negative"}
+{"skill": "Autodesk AutoCAD", "text": "Hand sketching for art class", "label": 0, "type": "hard_negative"}
+{"skill": "Docker", "text": "Containerised a FastAPI app with Docker", "label": 1, "type": "positive"}
+{"skill": "Docker", "text": "Wrote Dockerfiles and docker-compose files", "label": 1, "type": "positive"}
+{"skill": "Docker", "text": "Docker", "label": 1, "type": "positive"}
+{"skill": "Docker", "text": "Dock operations at Port Klang", "label": 0, "type": "hard_negative"}
+{"skill": "Docker", "text": "Virtual machines in VirtualBox", "label": 0, "type": "hard_negative"}
+{"skill": "Docker", "text": "Deployed a website to shared hosting with cPanel", "label": 0, "type": "hard_negative"}
+{"skill": "Amazon Web Services AWS", "text": "Deployed the app on EC2 and S3", "label": 1, "type": "positive"}
+{"skill": "Amazon Web Services AWS", "text": "AWS Certified Cloud Practitioner", "label": 1, "type": "positive"}
+{"skill": "Amazon Web Services AWS", "text": "Serverless functions with AWS Lambda", "label": 1, "type": "positive"}
+{"skill": "Amazon Web Services AWS", "text": "Microsoft Azure virtual machines", "label": 0, "type": "hard_negative"}
+{"skill": "Amazon Web Services AWS", "text": "Google Cloud BigQuery", "label": 0, "type": "hard_negative"}
+{"skill": "Amazon Web Services AWS", "text": "Cloud kitchen operations", "label": 0, "type": "hard_negative"}
+{"skill": "Git", "text": "Version control with GitHub", "label": 1, "type": "positive"}
+{"skill": "Git", "text": "git branching and pull requests", "label": 1, "type": "positive"}
+{"skill": "Git", "text": "GitLab merge requests for the team project", "label": 1, "type": "positive"}
+{"skill": "Git", "text": "Tracked tasks in Jira", "label": 0, "type": "hard_negative"}
+{"skill": "Git", "text": "Shared files using Google Drive", "label": 0, "type": "hard_negative"}
+{"skill": "Git", "text": "Version 2 of the faculty handbook", "label": 0, "type": "hard_negative"}
+{"skill": "User experience design", "text": "Conducted user interviews and usability testing", "label": 1, "type": "positive"}
+{"skill": "User experience design", "text": "Created wireframes and user flows for a mobile app", "label": 1, "type": "positive"}
+{"skill": "User experience design", "text": "UX design", "label": 1, "type": "positive"}
+{"skill": "User experience design", "text": "Prototyped app screens in Figma and tested them with users", "label": 1, "type": "positive"}
+{"skill": "User experience design", "text": "Designed posters for campus events", "label": 0, "type": "hard_negative"}
+{"skill": "User experience design", "text": "Front-end coding in React", "label": 0, "type": "hard_negative"}
+{"skill": "User experience design", "text": "User acceptance testing sign-off", "label": 0, "type": "hard_negative"}
+{"skill": "Sales", "text": "Achieved monthly sales target of RM30,000", "label": 1, "type": "positive"}
+{"skill": "Sales", "text": "Promoted products to walk-in customers and closed deals", "label": 1, "type": "positive"}
+{"skill": "Sales", "text": "Retail sales assistant", "label": 1, "type": "positive"}
+{"skill": "Sales", "text": "Sales data analysis in Excel", "label": 0, "type": "hard_negative"}
+{"skill": "Sales", "text": "Designed marketing posters", "label": 0, "type": "hard_negative"}
+{"skill": "Sales", "text": "Salesforce administrator", "label": 0, "type": "hard_negative"}
+{"skill": "Food safety", "text": "Food handler certificate (Sijil Pengendali Makanan)", "label": 1, "type": "positive"}
+{"skill": "Food safety", "text": "Followed HACCP hygiene procedures in the kitchen", "label": 1, "type": "positive"}
+{"skill": "Food safety", "text": "Kept the kitchen clean according to food safety rules", "label": 1, "type": "positive"}
+{"skill": "Food safety", "text": "Food delivery rider", "label": 0, "type": "hard_negative"}
+{"skill": "Food safety", "text": "Food photography for Instagram", "label": 0, "type": "hard_negative"}
+{"skill": "Food safety", "text": "Fire safety drill participant", "label": 0, "type": "hard_negative"}
+{"skill": "Lesson planning", "text": "Prepared weekly lesson plans for Form 4 Mathematics", "label": 1, "type": "positive"}
+{"skill": "Lesson planning", "text": "Planned tuition lessons and worksheets", "label": 1, "type": "positive"}
+{"skill": "Lesson planning", "text": "Lesson plans", "label": 1, "type": "positive"}
+{"skill": "Lesson planning", "text": "Event planning for the faculty dinner", "label": 0, "type": "hard_negative"}
+{"skill": "Lesson planning", "text": "Taught myself Python online", "label": 0, "type": "hard_negative"}
+{"skill": "Lesson planning", "text": "Attended a teaching seminar", "label": 0, "type": "hard_negative"}
+{"skill": "Patient care", "text": "Assisted nurses with patient care in the ward during practicum", "label": 1, "type": "positive"}
+{"skill": "Patient care", "text": "Monitored vital signs of patients", "label": 1, "type": "positive"}
+{"skill": "Patient care", "text": "Helped elderly patients with daily activities", "label": 1, "type": "positive"}
+{"skill": "Patient care", "text": "Pet care at an animal shelter", "label": 0, "type": "hard_negative"}
+{"skill": "Patient care", "text": "Customer care hotline agent", "label": 0, "type": "hard_negative"}
+{"skill": "Patient care", "text": "Pharmacy stock counting", "label": 0, "type": "hard_negative"}
+{"skill": "Statistics", "text": "statistical analysis", "label": 1, "type": "positive"}
+{"skill": "Statistics", "text": "Hypothesis testing and regression in SPSS", "label": 1, "type": "positive"}
+{"skill": "Statistics", "text": "Descriptive statistics for survey results", "label": 1, "type": "positive"}
+{"skill": "Statistics", "text": "Built a TensorFlow image model", "label": 0, "type": "hard_negative"}
+{"skill": "Statistics", "text": "Kept accounting ledgers", "label": 0, "type": "hard_negative"}
+{"skill": "Statistics", "text": "Statistics Department open day usher", "label": 0, "type": "hard_negative"}
+{"skill": "Malay language", "text": "Fluent in Bahasa Melayu", "label": 1, "type": "positive"}
+{"skill": "Malay language", "text": "Bahasa Malaysia (fluent)", "label": 1, "type": "positive"}
+{"skill": "Malay language", "text": "Malay (spoken and written)", "label": 1, "type": "positive"}
+{"skill": "Malay language", "text": "Mandarin (native)", "label": 0, "type": "hard_negative"}
+{"skill": "Malay language", "text": "English (fluent)", "label": 0, "type": "hard_negative"}
+{"skill": "Malay language", "text": "Malaysian citizen", "label": 0, "type": "hard_negative"}
+{"skill": "Event management", "text": "Organised a faculty career fair for 500 students", "label": 1, "type": "positive"}
+{"skill": "Event management", "text": "Event coordinator for a charity run", "label": 1, "type": "positive"}
+{"skill": "Event management", "text": "Managed logistics and vendors for the annual dinner", "label": 1, "type": "positive"}
+{"skill": "Event management", "text": "Attended a career fair", "label": 0, "type": "hard_negative"}
+{"skill": "Event management", "text": "Event photography", "label": 0, "type": "hard_negative"}
+{"skill": "Event management", "text": "Managed the faculty Instagram page", "label": 0, "type": "hard_negative"}
+{"skill": "Salesforce", "text": "Updated leads and opportunities in Salesforce", "label": 1, "type": "positive"}
+{"skill": "Salesforce", "text": "Salesforce CRM", "label": 1, "type": "positive"}
+{"skill": "Salesforce", "text": "Built Salesforce reports for the sales team", "label": 1, "type": "positive"}
+{"skill": "Salesforce", "text": "Maintained client records in HubSpot", "label": 0, "type": "hard_negative"}
+{"skill": "Salesforce", "text": "Customer service counter", "label": 0, "type": "hard_negative"}
+{"skill": "Salesforce", "text": "Sales assistant at a retail shop", "label": 0, "type": "hard_negative"}
+{"skill": "Search engine optimization", "text": "SEO", "label": 1, "type": "positive"}
+{"skill": "Search engine optimization", "text": "Improved Google search ranking of the blog with keyword research", "label": 1, "type": "positive"}
+{"skill": "Search engine optimization", "text": "On-page SEO for a WordPress site", "label": 1, "type": "positive"}
+{"skill": "Search engine optimization", "text": "Google Ads campaigns", "label": 0, "type": "hard_negative"}
+{"skill": "Search engine optimization", "text": "Copywriting for brochures", "label": 0, "type": "hard_negative"}
+{"skill": "Search engine optimization", "text": "Search and rescue volunteer", "label": 0, "type": "hard_negative"}
+{"skill": "Linux", "text": "Ubuntu server administration", "label": 1, "type": "positive"}
+{"skill": "Linux", "text": "Bash scripting on Linux", "label": 1, "type": "positive"}
+{"skill": "Linux", "text": "Managed CentOS servers", "label": 1, "type": "positive"}
+{"skill": "Linux", "text": "Windows Server Active Directory", "label": 0, "type": "hard_negative"}
+{"skill": "Linux", "text": "macOS and iPad support", "label": 0, "type": "hard_negative"}
+{"skill": "Linux", "text": "Unix timestamp conversion in Excel", "label": 0, "type": "hard_negative"}
+{"skill": "C++", "text": "C++", "label": 1, "type": "positive"}
+{"skill": "C++", "text": "Object-oriented programming in C++", "label": 1, "type": "positive"}
+{"skill": "C++", "text": "Arduino robot coded in C++", "label": 1, "type": "positive"}
+{"skill": "C++", "text": "C# games in Unity", "label": 0, "type": "hard_negative"}
+{"skill": "C++", "text": "C programming for a microcontroller", "label": 0, "type": "hard_negative"}
+{"skill": "C++", "text": "C++ (basic)", "label": 1, "type": "positive"}
+{"skill": "Content writing", "text": "Wrote blog articles for the company website", "label": 1, "type": "positive"}
+{"skill": "Content writing", "text": "Copywriting for Facebook ads", "label": 1, "type": "positive"}
+{"skill": "Content writing", "text": "Wrote product descriptions for a Shopee store", "label": 1, "type": "positive"}
+{"skill": "Content writing", "text": "Wrote Python code for a chatbot", "label": 0, "type": "hard_negative"}
+{"skill": "Content writing", "text": "Proofread lab reports", "label": 0, "type": "hard_negative"}
+{"skill": "Content writing", "text": "Content moderator for comments", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Office", "text": "MS Office", "label": 1, "type": "positive"}
+{"skill": "Microsoft Office", "text": "Word, Excel and PowerPoint", "label": 1, "type": "positive"}
+{"skill": "Microsoft Office", "text": "Microsoft Word, Excel and Outlook", "label": 1, "type": "positive"}
+{"skill": "Microsoft Office", "text": "Office administration and filing", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Office", "text": "Google Docs", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Office", "text": "Office boy (part-time)", "label": 0, "type": "hard_negative"}
+{"skill": "Financial reporting", "text": "Prepared monthly management accounts", "label": 1, "type": "positive"}
+{"skill": "Financial reporting", "text": "Prepared financial statements under MFRS", "label": 1, "type": "positive"}
+{"skill": "Financial reporting", "text": "Monthly profit and loss reports for management", "label": 1, "type": "positive"}
+{"skill": "Financial reporting", "text": "Financial planning advice for clients", "label": 0, "type": "hard_negative"}
+{"skill": "Financial reporting", "text": "Petty cash handling", "label": 0, "type": "hard_negative"}
+{"skill": "Financial reporting", "text": "Read the financial news daily", "label": 0, "type": "hard_negative"}
+{"skill": "Quality assurance", "text": "QA", "label": 1, "type": "positive"}
+{"skill": "Quality assurance", "text": "Inspected products against quality standards", "label": 1, "type": "positive"}
+{"skill": "Quality assurance", "text": "Wrote test cases and logged defects for the web app", "label": 1, "type": "positive"}
+{"skill": "Quality assurance", "text": "Quality time with family", "label": 0, "type": "hard_negative"}
+{"skill": "Quality assurance", "text": "Assured customers of delivery dates", "label": 0, "type": "hard_negative"}
+{"skill": "Quality assurance", "text": "Production line operator", "label": 0, "type": "hard_negative"}
+{"skill": "Microsoft Excel", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}
+{"skill": "Microsoft Power BI", "text": "Treasurer of the hiking club", "label": 0, "type": "negative"}
+{"skill": "Java", "text": "Volunteered at a beach clean-up", "label": 0, "type": "negative"}
+{"skill": "JavaScript", "text": "Dean's list for two semesters", "label": 0, "type": "negative"}
+{"skill": "Backend development", "text": "Played futsal for the residential college", "label": 0, "type": "negative"}
+{"skill": "Customer service", "text": "Won second place in a cooking contest", "label": 0, "type": "negative"}
+{"skill": "Data analysis", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}
+{"skill": "SQL", "text": "Treasurer of the hiking club", "label": 0, "type": "negative"}
+{"skill": "Python", "text": "Volunteered at a beach clean-up", "label": 0, "type": "negative"}
+{"skill": "Project management", "text": "Dean's list for two semesters", "label": 0, "type": "negative"}
+{"skill": "Social media marketing", "text": "Played futsal for the residential college", "label": 0, "type": "negative"}
+{"skill": "Graphic design", "text": "Won second place in a cooking contest", "label": 0, "type": "negative"}
+{"skill": "Video editing", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}
+{"skill": "Accounting", "text": "Treasurer of the hiking club", "label": 0, "type": "negative"}
+{"skill": "Audit", "text": "Volunteered at a beach clean-up", "label": 0, "type": "negative"}
+{"skill": "Microsoft PowerPoint", "text": "Dean's list for two semesters", "label": 0, "type": "negative"}
+{"skill": "Public speaking", "text": "Played futsal for the residential college", "label": 0, "type": "negative"}
+{"skill": "Machine learning", "text": "Won second place in a cooking contest", "label": 0, "type": "negative"}
+{"skill": "Computer networking", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}
+{"skill": "Technical support", "text": "Treasurer of the hiking club", "label": 0, "type": "negative"}
+{"skill": "Inventory management", "text": "Volunteered at a beach clean-up", "label": 0, "type": "negative"}
+{"skill": "Recruiting", "text": "Dean's list for two semesters", "label": 0, "type": "negative"}
+{"skill": "Payroll", "text": "Played futsal for the residential college", "label": 0, "type": "negative"}
+{"skill": "Autodesk AutoCAD", "text": "Won second place in a cooking contest", "label": 0, "type": "negative"}
+{"skill": "Docker", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}
+{"skill": "Amazon Web Services AWS", "text": "Treasurer of the hiking club", "label": 0, "type": "negative"}
+{"skill": "Git", "text": "Volunteered at a beach clean-up", "label": 0, "type": "negative"}
+{"skill": "User experience design", "text": "Dean's list for two semesters", "label": 0, "type": "negative"}
+{"skill": "Sales", "text": "Played futsal for the residential college", "label": 0, "type": "negative"}
+{"skill": "Food safety", "text": "Won second place in a cooking contest", "label": 0, "type": "negative"}
+{"skill": "Lesson planning", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}
+{"skill": "Patient care", "text": "Treasurer of the hiking club", "label": 0, "type": "negative"}
+{"skill": "Statistics", "text": "Volunteered at a beach clean-up", "label": 0, "type": "negative"}
+{"skill": "Malay language", "text": "Dean's list for two semesters", "label": 0, "type": "negative"}
+{"skill": "Event management", "text": "Played futsal for the residential college", "label": 0, "type": "negative"}
+{"skill": "Salesforce", "text": "Won second place in a cooking contest", "label": 0, "type": "negative"}
+{"skill": "Search engine optimization", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}
+{"skill": "Linux", "text": "Treasurer of the hiking club", "label": 0, "type": "negative"}
+{"skill": "C++", "text": "Volunteered at a beach clean-up", "label": 0, "type": "negative"}
+{"skill": "Content writing", "text": "Dean's list for two semesters", "label": 0, "type": "negative"}
+{"skill": "Microsoft Office", "text": "Played futsal for the residential college", "label": 0, "type": "negative"}
+{"skill": "Financial reporting", "text": "Won second place in a cooking contest", "label": 0, "type": "negative"}
+{"skill": "Quality assurance", "text": "Hobbies: badminton and reading novels", "label": 0, "type": "negative"}

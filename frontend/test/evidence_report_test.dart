@@ -1,6 +1,7 @@
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/features/jobs/evidence_report.dart';
+import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -107,6 +108,62 @@ void main() {
     expect(background('Documented'), isNot(background('Self-reported')));
     expect(background('Missing'), isNot(background('Documented')));
     expect(background('Missing'), isNot(background('Self-reported')));
+  });
+
+  testWidgets('a close match is shown with its line but still counted as missing', (
+    tester,
+  ) async {
+    final data = {
+      ...report(),
+      'skills': [
+        ...(report()['skills'] as List).take(3),
+        {
+          'skill': 'Rust',
+          'evidence_level': 'missing',
+          'proof': null,
+          'related': {
+            'where': 'Synthetic Co',
+            'text': 'Wrote systems code for a robot',
+            'similarity': 0.5,
+          },
+        },
+      ],
+    };
+    await show(tester, data);
+    expect(find.text('Missing - close match'), findsOneWidget);
+    expect(find.text("'Wrote systems code for a robot'"), findsOneWidget);
+    expect(find.text('No proof found'), findsNothing);
+    expect(find.byKey(const ValueKey('legend-close')), findsOneWidget);
+    expect(
+      find.byTooltip('Worded differently in the resume. Check it yourself.'),
+      findsOneWidget,
+    );
+    final missing = find.ancestor(
+      of: find.text('Missing').first,
+      matching: find.byType(Column),
+    ).first;
+    expect(find.descendant(of: missing, matching: find.text('1')), findsOneWidget);
+  });
+
+  testWidgets('the short close match chip keeps the line in its tooltip', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: CloseMatchNote(
+            related: {'where': 'Skills', 'text': 'Kept stock records'},
+            short: true,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Missing - close match'), findsOneWidget);
+    expect(find.text("'Kept stock records'"), findsNothing);
+    expect(find.byTooltip("$closeMatchHint\n'Kept stock records'"), findsOneWidget);
+  });
+
+  testWidgets('without a close match there is no close match legend', (tester) async {
+    await show(tester, report());
+    expect(find.byKey(const ValueKey('legend-close')), findsNothing);
   });
 
   testWidgets('without a match the bar is left out', (tester) async {

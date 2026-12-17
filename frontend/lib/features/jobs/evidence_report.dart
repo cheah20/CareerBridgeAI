@@ -92,7 +92,9 @@ class EvidenceReport extends StatelessWidget {
                   StatusChip(label: levelLabel('${s['evidence_level']}')),
                   SizedBox(
                     width: 240,
-                    child: Text('${s['proof'] ?? 'No proof found'}'),
+                    child: s['proof'] == null && s['related'] is Map
+                        ? CloseMatchNote(related: s['related'])
+                        : Text('${s['proof'] ?? 'No proof found'}'),
                   ),
                   SizedBox(
                     width: 160,
@@ -118,6 +120,20 @@ class EvidenceReport extends StatelessWidget {
                     StatusChip(label: label),
                     const SizedBox(width: 6),
                     Flexible(child: Text(note, key: ValueKey('legend-$key'))),
+                  ],
+                ),
+              if (skills.any((s) => s['related'] is Map))
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Missing - close match:'),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'A line that may show the skill in other words. Not counted.',
+                        key: ValueKey('legend-close'),
+                      ),
+                    ),
                   ],
                 ),
             ],

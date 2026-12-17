@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from app.catalog.skillnames import skill_aliases, text_ngrams
 from app.llm.profile_extract import Profile
+from app.matching import semantic
 from app.matching.fit import LEVEL_LABELS, LEVEL_YEARS, MATCH_LEVELS, requirements_for
 from app.matching.roles import load_roles
 
@@ -138,9 +139,12 @@ def _skills(profile: Profile, markdown: str, role: dict, level: str) -> tuple[Pa
             return 1.0
         return LISTED_ONLY_CREDIT if aliases & everything else 0.0
 
+    close = semantic.close_matches([n for n, _, _ in reqs if not credit(n)], profile, markdown)
+    extra = semantic.credit() if close else 0.0
+
     def coverage(group):
         total = sum(w for _, w, _ in group) or 1
-        return sum(w * credit(n) for n, w, _ in group) / total
+        return sum(w * (credit(n) or (extra if n in close else 0.0)) for n, w, _ in group) / total
 
     score = 0.7 * coverage(core) + 0.3 * (coverage(bonus) if bonus else coverage(core))
     core_found = [n for n, _, _ in core if credit(n)]
@@ -155,6 +159,8 @@ def _skills(profile: Profile, markdown: str, role: dict, level: str) -> tuple[Pa
                        "share": round(100 * weight) if source == "market" else None,  # % of job ads asking for it
                        "found": None if not c else ("work" if c == 1.0 else "listed"),
                        "evidence": _evidence(skill_aliases(name), profile, markdown) if c else None})
+        if name in close:
+            detail[-1]["related"] = close[name]
     return Part(score, WEIGHTS["skills"], reasons), core_found, core_missing, bonus_found, bonus_missing, detail
 
 

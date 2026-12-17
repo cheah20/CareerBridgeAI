@@ -268,6 +268,13 @@ extension _RecruiterApplicants on _RecruiterState {
             onOpen: (a) => context.go('/recruiter/applicants/${a['id']}'),
             onMove: (a, next) => moveApplication('${a['id']}', next),
           )
+        // an empty table next to an empty preview reads as broken
+        else if (!busy && applicants.isEmpty && error == null)
+          const JobEmptyState(
+            title: 'No applicants for this selection.',
+            message:
+                'Choose another job, status or filter, or return when someone applies.',
+          )
         else
           TwoPane(
             mainFlex: ranked ? 8 : 7,
@@ -372,8 +379,20 @@ extension _RecruiterApplicants on _RecruiterState {
                         for (final skill in selected['skills'] as List? ?? [])
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Text(
-                              '• ${skill['skill']}: ${fieldLabel('${skill['evidence_level']}')}',
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  '• ${skill['skill']}: ${fieldLabel('${skill['evidence_level']}')}',
+                                ),
+                                if (skill['related'] is Map)
+                                  CloseMatchNote(
+                                    related: skill['related'],
+                                    short: true,
+                                  ),
+                              ],
                             ),
                           ),
                         Text('Applied ${displayDate(selected['applied_at'])}'),
@@ -398,7 +417,7 @@ extension _RecruiterApplicants on _RecruiterState {
                     ),
                   ),
           ),
-        if (!busy && applicants.isEmpty && error == null)
+        if (boardView && ranked && !busy && applicants.isEmpty && error == null)
           const JobEmptyState(
             title: 'No applicants for this selection.',
             message:

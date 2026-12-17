@@ -409,11 +409,14 @@ extension _RecruiterApplication on _RecruiterState {
                         ),
                         SizedBox(
                           width: 200,
-                          child: Text(
-                            evidenceSource(skill) == null
-                                ? 'Not in the resume or profile'
-                                : '${evidenceSource(skill)}: ${skill['proof']}',
-                          ),
+                          child: evidenceSource(skill) == null &&
+                                  skill['related'] is Map
+                              ? CloseMatchNote(related: skill['related'])
+                              : Text(
+                                  evidenceSource(skill) == null
+                                      ? 'Not in the resume or profile'
+                                      : '${evidenceSource(skill)}: ${skill['proof']}',
+                                ),
                         ),
                       ],
                   ],

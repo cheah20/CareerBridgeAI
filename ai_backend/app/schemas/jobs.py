@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
 from app.services.rejection import RejectionReason
 
@@ -300,11 +300,26 @@ class CompanyReview(Input):
         return self
 
 
+class CloseMatch(BaseModel):
+    where: str
+    text: str
+    similarity: float
+
+
 class SkillEvidence(BaseModel):
     skill: str
     evidence_level: Literal["documented", "self_reported", "missing", "hypothetical", "verified"]
     proof: str | None = None
     source: str | None = None
+    # a resume line that may show a missing skill in other words; the recruiter judges it
+    related: CloseMatch | None = None
+
+    @model_serializer(mode="wrap")
+    def _skip_empty_related(self, handler):
+        out = handler(self)
+        if out.get("related") is None:
+            out.pop("related", None)  # same shape as before while close matches are off
+        return out
 
 
 class ApplicantDetail(BaseModel):
