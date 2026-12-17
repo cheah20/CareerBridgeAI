@@ -5,53 +5,132 @@
 <meta name="robots" content="noindex">
 <title>CareerBridge system brain</title>
 <style nonce="__NONCE__">
-:root { color-scheme:dark; font:15px/1.5 'Segoe UI',sans-serif; color:#e9edf6; background:#0b1224; }
+:root { color-scheme:dark; font:14px/1.45 ui-monospace,'Cascadia Mono',Consolas,'DejaVu Sans Mono',monospace; color:#e3e5f5; background:radial-gradient(28% 30% at 10% 42%,rgba(255,107,142,.26),transparent 70%),radial-gradient(30% 32% at 40% 40%,rgba(184,156,255,.24),transparent 70%),radial-gradient(30% 30% at 22% 75%,rgba(127,168,255,.22),transparent 70%),radial-gradient(26% 32% at 62% 55%,rgba(111,227,165,.18),transparent 70%),radial-gradient(22% 25% at 70% 20%,rgba(255,143,177,.14),transparent 70%),#090b17; background-attachment:fixed; font-variant-numeric:tabular-nums;
+  --card:rgba(17,20,42,.78); --edge:#272c4d; --dim:#8c91b8; --done:#6fe3a5; --wait:#f2c879; --fail:#ff6b8e; --block:#ff9f7a; --review:#b89cff; --run:#7fa8ff; --idle:#4c5280; --line:#b89cff; }
 * { box-sizing:border-box; }
 body { margin:0; }
-header { min-height:64px; display:flex; align-items:center; justify-content:space-between; padding:10px 24px; border-bottom:1px solid #24324f; gap:16px; flex-wrap:wrap; }
+header { min-height:60px; display:flex; align-items:center; justify-content:space-between; padding:10px 24px; border-bottom:1px solid var(--edge); gap:16px; flex-wrap:wrap; }
 .brand { display:flex; align-items:center; gap:12px; }
-.logo { width:30px; height:30px; border-radius:9px; background:conic-gradient(#c9a3ff,#46c79a,#8aa8ff,#c9a3ff); }
+.logo { width:24px; height:24px; border-radius:6px; background:conic-gradient(var(--fail),var(--review),var(--run),var(--done),var(--fail)); box-shadow:0 0 12px -2px var(--review); }
 nav,.tools { display:flex; gap:6px; flex-wrap:wrap; }
-nav { padding:4px; background:#121c33; border:1px solid #24324f; border-radius:12px; }
-button,input { font:inherit; color:inherit; background:#18243b; border:1px solid #293955; border-radius:8px; padding:8px 12px; }
+nav { padding:4px; background:var(--card); border:1px solid var(--edge); border-radius:10px; }
+button,input { font:inherit; color:inherit; background:#151935; border:1px solid #2e3460; border-radius:6px; padding:7px 12px; }
 button { cursor:pointer; }
-button:hover,button[aria-selected=true] { background:#2c3d63; }
-button:focus-visible,input:focus-visible,svg [tabindex]:focus-visible { outline:2px solid #c9a3ff; outline-offset:3px; }
+button:hover,button[aria-selected=true] { background:#232a52; }
+button:focus-visible,input:focus-visible { outline:2px solid var(--review); outline-offset:2px; }
 nav button { border:0; }
-.muted,small { color:#94a5c3; }
-main { display:grid; grid-template-columns:minmax(0,1fr) 360px; min-height:calc(100vh - 64px); }
-.stage { overflow:auto; background:radial-gradient(ellipse at 20% 50%,#172752,transparent 68%); }
-.legend { padding:10px 24px 0; display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:#a9b4cc; }
-.done { color:#46c79a; } .running { color:#8aa8ff; } .waiting { color:#c9a3ff; } .blocked { color:#e6ae4f; } .failed { color:#ef7d7d; }
-svg { display:block; }
-svg text { fill:#e9edf6; font-family:inherit; font-size:13px; }
-svg .sub { fill:#94a5c3; font-size:11px; }
-svg [tabindex] { cursor:pointer; }
-.edge { fill:none; stroke:#8aa8ff; stroke-opacity:.45; stroke-width:1.5; }
-.chain { stroke-width:2; stroke-opacity:.5; }
-.fresh { animation:glow 1.6s ease-out 3; }
-@keyframes glow { 50% { filter:drop-shadow(0 0 9px #f0d58a); } }
-@media(prefers-reduced-motion:reduce) { .fresh { animation:none; } }
-aside { border-left:1px solid #24324f; padding:16px; background:#0e1629; overflow-wrap:anywhere; }
-.panel,.tile { background:#121c33; border:1px solid #24324f; border-radius:13px; padding:14px; margin-bottom:12px; }
-.stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
-.tile { margin:0; }
-.tile b { display:block; font-size:24px; }
-.online { color:#46c79a; border:1px solid #46c79a; border-radius:6px; padding:3px 10px; display:inline-block; margin-bottom:12px; }
-.offline { color:#ef7d7d; border-color:#ef7d7d; }
-.review button { display:block; width:100%; text-align:left; margin:6px 0; font-size:13px; }
+.muted,small { color:var(--dim); }
+small { font-size:.85em; }
+
+.k-done { --c:var(--done); } .k-running { --c:var(--run); } .k-waiting { --c:var(--wait); } .k-blocked { --c:var(--block); }
+.k-failed { --c:var(--fail); } .k-review { --c:var(--review); } .k-idle { --c:var(--idle); }
+
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; padding:16px 24px 0; }
+/* 10 tiles, the sparkline spans 2: 11 equal columns keep them on one row */
+@media(min-width:1280px) {
+  .kpis { grid-template-columns:repeat(11,minmax(0,1fr)); gap:8px; }
+  .tile { padding:8px 10px; }
+  .tile b { font-size:1.7em; }
+  .tile:not(.wide) small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+}
+.tile { backdrop-filter:blur(6px); background:var(--card); border:1px solid var(--edge); border-top:2px solid var(--c,var(--edge)); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.tile b { font-size:2.2em; line-height:1.1; color:#f1f2fb; font-weight:600; }
+.tile.wide { grid-column:span 2; }
+.spark { width:100%; height:34px; }
+.spark polyline { fill:none; stroke:var(--run); stroke-width:1.5; vector-effect:non-scaling-stroke; }
+.online { color:var(--done); display:inline-block; font-size:1.1em; }
+.offline { color:var(--fail); }
+
+.body { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; padding:16px 24px 0; align-items:start; }
+.stage { overflow:auto; background:radial-gradient(22% 30% at 8% 30%,rgba(255,107,142,.28),transparent 75%),radial-gradient(26% 34% at 46% 35%,rgba(184,156,255,.30),transparent 75%),radial-gradient(24% 30% at 30% 85%,rgba(127,168,255,.26),transparent 75%),radial-gradient(22% 34% at 86% 60%,rgba(111,227,165,.22),transparent 75%),rgba(10,12,28,.5); border:1px solid var(--edge); border-radius:8px; padding:12px 16px 16px; min-width:0; }
+.z4 { --s:.4; } .z6 { --s:.6; } .z8 { --s:.8; } .z10 { --s:1; } .z12 { --s:1.2; } .z14 { --s:1.4; } .z16 { --s:1.6; } .z18 { --s:1.8; } .z20 { --s:2; }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--dim); align-items:center; margin-bottom:12px; }
+.legend i { font-style:normal; color:var(--c); }
+.pipe { position:relative; display:flex; gap:3em; font-size:calc(12px * var(--s,1)); }
+.lines { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+/* every line is gold: dim while idle, lit while its run moves */
+.link { fill:none; stroke:var(--line); stroke-opacity:.28; stroke-width:1.2; transition:stroke-opacity .6s,stroke-width .6s; }
+.link.k-waiting { stroke-dasharray:4 5; stroke-opacity:.3; }
+.link.lit { stroke-opacity:.95; stroke-width:1.8; filter:drop-shadow(0 0 3px var(--line)) drop-shadow(0 0 8px #ff8fb1); }
+.pulse { fill:none; stroke:#fff; filter:drop-shadow(0 0 4px var(--line)); stroke-width:2.6; stroke-linecap:round; stroke-dasharray:1 22; animation:flow 1.4s linear infinite; }
+@keyframes flow { to { stroke-dashoffset:-23; } }
+.col { display:flex; flex-direction:column; gap:.8em; width:12em; flex:none; position:relative; }
+.col.mid { flex:1; width:auto; min-width:0; }
+.col h3 { font-size:.95em; text-transform:uppercase; letter-spacing:.12em; color:var(--dim); margin:0; font-weight:600; }
+.col h3 small { text-transform:none; letter-spacing:0; }
+.roles { display:flex; flex-direction:column; gap:.8em; justify-content:space-around; flex:1; }
+.card { display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--edge); border-left:3px solid var(--c,var(--edge)); border-radius:.5em; padding:.7em .9em; min-width:0; overflow-wrap:anywhere; }
+.card b { display:block; font-weight:600; }
+.card small { display:block; }
+.card:hover { background:#1a1f3d; }
+.out b { font-size:2em; }
+.k-failed.card b,.k-failed .run b { color:var(--fail); }
+.row { display:grid; grid-template-columns:minmax(13em,17em) minmax(0,1fr); gap:2.2em; align-items:center; margin-bottom:.6em; }
+.hint { font-style:italic; }
+.pipe .card b,.pipe .card small,.issue b,dd { font-family:ui-monospace,'Cascadia Mono',Consolas,monospace; }
+.head { margin-bottom:.4em; }
+.run b { color:#f1f2fb; }
+.chain { display:flex; flex-direction:column; gap:.4em; align-items:flex-start; justify-content:center; min-height:2.8em; max-width:100%; }
+.dots { display:flex; flex-wrap:wrap; gap:.35em; align-items:center; }
+.step { width:1.3em; height:1.3em; padding:0; border-radius:50%; background:var(--c); border:2px solid #000; box-shadow:0 0 .5em -.15em var(--c); }
+.step:hover { background:var(--c); transform:scale(1.2); }
+.steplist { display:flex; flex-direction:column; gap:.2em; }
+.steplist button { text-align:left; border:0; background:none; padding:.1em .3em; color:var(--c); font-size:.95em; }
+.steplist button:hover { background:#1a1f3d; }
+.fresh .run { animation:fresh .8s ease-out 1; }
+@keyframes fresh { from { opacity:.4; } }
+
+aside { background:var(--card); border:1px solid var(--edge); border-radius:8px; padding:14px; overflow-wrap:anywhere; min-width:0; }
+.panel { background:var(--card); border:1px solid var(--edge); border-radius:8px; padding:14px; min-width:0; }
+.panel h3 small { font-weight:400; }
+.panel > .note { margin:-6px 0 10px; font-size:12px; color:var(--dim); }
+.panel p { margin:6px 0; }
 dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; }
-dt { color:#94a5c3; }
+dt { color:var(--dim); }
 dd { margin:0; }
-h2,h3 { margin:0 0 10px; font-size:16px; }
+h2,h3 { margin:0 0 10px; font-size:15px; }
+
+.panels { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding:16px 24px 24px; }
+.bar { display:grid; grid-template-columns:minmax(0,9em) 1fr 3em; gap:8px; align-items:center; margin:5px 0; font-size:12px; }
+.bar span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bar b { text-align:right; font-weight:600; }
+.bar svg { width:100%; height:6px; background:#1c2142; border-radius:3px; }
+.bar rect,.seg { fill:var(--c); }
+.chart { width:100%; height:110px; display:block; }
+.key { display:flex; gap:12px; font-size:12px; margin-top:6px; color:var(--dim); }
+.key i { font-style:normal; color:var(--c); }
+.lanes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.lane { border:1px solid var(--edge); border-radius:10px; padding:8px 10px; }
+.lane b { font-size:1.8em; line-height:1.1; display:block; }
+.lane small { display:block; }
+.lane { border-left:3px solid var(--c); }
+.logline { display:grid; grid-template-columns:5.5em minmax(0,1fr); gap:8px; width:100%; text-align:left; border:0; border-left:2px solid var(--c); border-radius:0; background:none; padding:4px 8px; font-size:12px; }
+.logline:hover { background:#1a1f3d; }
+.logline span { color:var(--dim); }
+
+.issues { padding:16px 24px 0; }
+.issues .panel { border-top:2px solid var(--c,var(--edge)); }
+.issue { border:1px solid var(--edge); border-left:3px solid var(--c); border-radius:8px; padding:8px 12px; margin-top:8px; display:grid; gap:2px; font-size:12px; }
+.issue b { color:var(--c); font-size:13px; }
+.issue .acts { display:flex; gap:6px; margin-top:4px; }
+.issue .acts button { padding:3px 10px; font-size:12px; }
 #login { max-width:380px; margin:12vh auto; }
 #login label { display:block; margin:12px 0; }
 #login input { display:block; width:100%; margin-top:4px; }
-.error { color:#ffb9b9; }
+.error { color:#ff9b9b; }
 [hidden] { display:none !important; }
-@media(max-width:1000px) { main { grid-template-columns:1fr; } aside { border-left:0; border-top:1px solid #24324f; } }
+@media(max-width:1100px) { .panels { grid-template-columns:1fr 1fr; } }
+@media(max-width:900px) {
+  .body { grid-template-columns:1fr; }
+  .pipe { flex-direction:column; gap:1.4em; }
+  .col { width:auto; }
+  .lines { display:none; }
+  .row { gap:.6em; }
+}
+@media(max-width:600px) { .row { grid-template-columns:1fr; } .panels { grid-template-columns:1fr; } .tile.wide { grid-column:auto; } .kpis,.body,.panels { padding-left:12px; padding-right:12px; } }
+@media(prefers-reduced-motion:reduce) { .fresh .run { animation:none; } .pulse { animation:none; display:none; } .step:hover { transform:none; } }
 </style>
-<script id="config" type="application/json">__CONFIG__</script>
+<script id="config" nonce="__NONCE__" type="application/json">__CONFIG__</script>
 <header><div class="brand"><span class="logo"></span><span class="muted">Admin /</span><b>System brain</b></div>
 <nav id="tabs" aria-label="Filter" hidden></nav>
 <div class="tools" id="tools" hidden><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="sign-out">Sign out</button></div></header>
@@ -65,22 +144,51 @@ h2,h3 { margin:0 0 10px; font-size:16px; }
 <p id="login-error" class="error" role="alert"></p>
 </form>
 <main id="app" hidden>
-<div class="stage" id="stage"><div class="legend"><span class="done">● done</span><span class="running">● running</span><span class="waiting">● waiting</span><span class="blocked">● blocked</span><span class="failed">● failed</span><span class="muted">click a run to unfold, click any dot for details</span></div><svg id="graph" role="group" aria-label="System brain graph"></svg></div>
-<aside><span id="online" class="online">● Online</span><div class="stats" id="stats"></div><section class="panel" id="detail"><h3>Details</h3><p class="muted">Select a node or dot.</p></section><section class="panel review" id="review"></section><p class="muted" id="error" role="alert"></p></aside>
+<section class="kpis" id="kpis" aria-label="Summary numbers">
+<div class="tile wide k-running"><small id="spark-note">Run time</small><svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline id="spark" points=""></polyline></svg></div>
+<div class="tile k-running"><small>Tokens</small><b id="tokens">—</b><small id="tokens-note"></small></div>
+<div class="tile"><small>Backend</small><span id="online" class="online">● Online</span></div>
+</section>
+<div class="body">
+<div class="stage z10" id="stage">
+<div class="legend"><i class="k-done">● done</i><i class="k-running">● running</i><i class="k-waiting">● waiting</i><i class="k-blocked">● blocked</i><i class="k-failed">● failed</i><i class="k-review">● needs review</i><button id="summary">Summary</button><span>click a run to unfold, click any dot for details</span></div>
+<div class="pipe" id="pipe">
+<svg id="lines" class="lines" aria-hidden="true"></svg>
+<div class="col"><h3 class="head">Roles</h3><div class="roles" id="roles"></div></div>
+<div class="col mid"><div class="row head"><h3>Runs <small id="runs-note"></small></h3><h3>Steps</h3></div><div id="runs"></div><p class="muted" id="more"></p></div>
+<div class="col"><h3 class="head">Outcome <small>of runs shown</small></h3><div class="roles" id="outcomes"></div></div>
+</div>
+</div>
+<aside><section id="detail"><h3>Details</h3><p class="muted">Select a node or dot.</p></section><p class="muted" id="error" role="alert"></p></aside>
+</div>
+<section class="issues"><section class="panel" id="issues-box"><h3>Issues <small class="muted">for admins and developers</small></h3><p class="note" id="issues-note"></p><div id="issues"></div></section></section>
+<section class="panels" id="panels">
+<section class="panel"><h3>Tool calls</h3><p class="note" id="tools-note"></p><div id="tool-bars"></div></section>
+<section class="panel"><h3>Status by minute</h3><p class="note" id="minutes-note"></p><div id="minute-chart"></div><div class="key"><i class="k-done">● done</i><i class="k-waiting">● waiting</i><i class="k-failed">● failed</i></div></section>
+<section class="panel"><h3>Lanes</h3><p class="note" id="lanes-note"></p><div class="lanes" id="lane-grid"></div></section>
+<section class="panel"><h3>Log</h3><p class="note">latest events and items to review</p><div id="log"></div></section>
+</section>
 </main>
 <script nonce="__NONCE__">
 'use strict';
 const config = JSON.parse(document.getElementById('config').textContent);
 const $ = id => document.getElementById(id);
-const NS = 'http://www.w3.org/2000/svg';
-const COLORS = {ok:'#46c79a', done:'#46c79a', completed:'#46c79a', running:'#8aa8ff', preparing:'#8aa8ff', waiting:'#c9a3ff',
-  pending:'#c9a3ff', paused_for_user:'#c9a3ff', paused_for_approval:'#c9a3ff', scheduled:'#c9a3ff', retry:'#e6ae4f',
-  blocked:'#e6ae4f', recovered:'#e6ae4f', failed:'#ef7d7d'};
-const color = s => COLORS[s] || '#75819c';
+// the svg element in the markup knows its own namespace
+const NS = $('lines').namespaceURI;
+const KEY = {ok:'done', done:'done', completed:'done', running:'running', preparing:'running', waiting:'waiting', pending:'waiting',
+  paused_for_user:'waiting', paused_for_approval:'waiting', scheduled:'waiting', retry:'blocked', blocked:'blocked', recovered:'blocked', failed:'failed'};
+const statusKey = s => KEY[s] || 'idle';
 const TABS = {All: () => true, Coach: r => r.lane === 'coach', Recruitment: r => r.lane === 'recruitment', Events: () => false};
+const KPIS = [['Runs today', 'runs_today', 'done'], ['Model calls', 'model_calls_today', 'running'], ['Waiting', 'waiting', 'waiting'],
+  ['Failed today', 'failed_today', 'failed'], ['Needs review', null, 'review'], ['Analyses', 'analyses_today', 'done'], ['Applications', 'applications_today', 'done']];
+const OUT = [['done', 'Done'], ['running', 'Running'], ['waiting', 'Waiting'], ['blocked', 'Blocked'], ['failed', 'Failed'], ['review', 'Needs review']];
+const CAP = 30, STEPS = 14;
 let token = null, refresh = null, expires = 0, since = null, timer = null, tab = 'All', zoom = 1;
 let data = {roles: [], runs: new Map(), events: new Map(), stats: {}, needs_review: []};
 const unfolded = new Set(), fresh = new Map();
+const rows = new Map(), roleCards = new Map(), outCards = new Map(), links = new Map(), tiles = new Map();
+let shown = [], reviewIds = new Set(), laying = false;
+const narrow = matchMedia('(max-width: 900px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ENDED = 'Your session ended. Sign in again.';
 // bumped on every sign out, so work started for an older session is dropped
 let renewing = null, polling = false, epoch = 0;
@@ -92,16 +200,17 @@ function node(tag, attrs, parent, text) {
   parent.append(el);
   return el;
 }
-function clickable(el, label, action) {
-  el.setAttribute('tabindex', '0');
-  el.setAttribute('role', 'button');
-  el.setAttribute('aria-label', label);
-  el.addEventListener('click', event => { event.stopPropagation(); action(); });
-  el.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); action(); } });
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
 }
+const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 const words = value => String(value ?? '').replaceAll('_', ' ');
 const when = value => value ? new Date(value).toLocaleString() : '—';
 const ms = value => value == null ? '—' : value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`;
+const newest = (a, b) => String(b.updated_at || b.at).localeCompare(String(a.updated_at || a.at));
 
 async function signIn(body, grant) {
   const response = await fetch(`${config.supabase}/auth/v1/token?grant_type=${grant}`, {method: 'POST',
@@ -124,13 +233,14 @@ function renew() {
   ).finally(() => { if (renewing === job) renewing = null; });
   return renewing = job;
 }
-// end the session on the server too, so the refresh token stops working
-async function logout() {
-  // a failed refresh has already ended the session
-  if (refresh && Date.now() > expires) await renew().catch(() => {});
-  if (!token) return;
-  const response = await fetch(`${config.supabase}/auth/v1/logout`, {method: 'POST',
-    headers: {apikey: config.key, Authorization: `Bearer ${token}`}}).catch(() => null);
+// end the session on the server too, so the refresh token stops working.
+// runs after signOut() with the old tokens, so a slow network cannot keep the page signed in
+async function logout(old) {
+  let jwt = old.token;
+  if (old.refresh && Date.now() > old.expires) jwt = (await signIn({refresh_token: old.refresh}, 'refresh_token').catch(() => null))?.access_token;
+  if (!jwt) return;
+  const response = await fetch(`${config.supabase}/auth/v1/logout`, {method: 'POST', signal: AbortSignal.timeout(5000),
+    headers: {apikey: config.key, Authorization: `Bearer ${jwt}`}}).catch(() => null);
   if (!response?.ok) console.warn('Server sign-out failed; the session ends when its token expires.');
 }
 async function api(path) {
@@ -141,9 +251,9 @@ async function api(path) {
   if (mine !== epoch) throw Error(ENDED);
   if (response.status === 401) { signOut(ENDED); throw Error(ENDED); }
   if (response.status === 403) {
-    await logout();
-    if (mine !== epoch) throw Error(ENDED);
+    const old = {token, refresh, expires};
     signOut('Super admins only. This account cannot open the system brain.');
+    logout(old);
     throw Error('Super admins only.');
   }
   if (!response.ok) throw Error(`Request failed (${response.status}).`);
@@ -159,12 +269,34 @@ function signOut(message) {
   $('login').hidden = false;
   $('error').textContent = '';
   $('login-error').textContent = typeof message === 'string' ? message : '';
+  clearView();
+}
+// nothing from one session may stay on screen for the next one
+function clearView() {
+  for (const id of ['issues', 'runs', 'roles', 'outcomes', 'tool-bars', 'minute-chart', 'lane-grid', 'log', 'lines']) {
+    $(id).replaceChildren();
+    delete $(id).dataset.sig;
+  }
+  for (const map of [rows, roleCards, outCards, links, fresh]) map.clear();
+  unfolded.clear();
+  shown = [];
+  reviewIds = new Set();
+  for (const value of tiles.values()) put(value, '—');
+  $('spark').setAttribute('points', '');
+  for (const id of ['spark-note', 'tokens-note', 'runs-note', 'more', 'tools-note', 'minutes-note', 'lanes-note', 'issues-note']) $(id).textContent = '';
+  put($('tokens'), '—');
+  const h = el('h3', '', 'Details');
+  $('detail').replaceChildren(h, el('p', 'muted', 'Select a node or dot.'));
 }
 async function start() {
+  clearView();
   await poll();
   if (!token) return;
+  // a failed first poll leaves nothing to show, so go back to the form with the reason
+  if (since === null) return signOut($('error').textContent || 'Could not load the system brain.');
   $('login').hidden = true;
   $('app').hidden = $('tabs').hidden = $('tools').hidden = false;
+  schedule();
 }
 $('login').addEventListener('submit', async event => {
   event.preventDefault();
@@ -193,14 +325,14 @@ function fromGoogle() {
   return true;
 }
 $('sign-out').addEventListener('click', async () => {
-  const mine = epoch;
   $('sign-out').disabled = true;
-  await logout();
-  $('sign-out').disabled = false;
-  if (mine === epoch) signOut();
+  const old = {token, refresh, expires};
+  signOut();
+  try { await logout(old); } finally { $('sign-out').disabled = false; }
 });
 $('zoom-in').addEventListener('click', () => { zoom = Math.min(2, zoom + 0.2); draw(); });
 $('zoom-out').addEventListener('click', () => { zoom = Math.max(0.4, zoom - 0.2); draw(); });
+$('summary').addEventListener('click', () => showSummary());
 for (const name of Object.keys(TABS)) {
   const button = document.createElement('button');
   button.textContent = name;
@@ -251,86 +383,324 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && token) poll();
 });
 
-function rows() {
-  // each role owns a block of rows; an unfolded run adds a row per step
-  const blocks = [];
-  for (const role of data.roles) {
-    const items = tab === 'Events'
-      ? [...data.events.values()].filter(e => e.role === role.id).map(e => ({...e, steps: [], event: true}))
-      : [...data.runs.values()].filter(r => r.role === role.id && TABS[tab](r));
-    items.sort((a, b) => String(b.updated_at || b.at).localeCompare(String(a.updated_at || a.at)));
-    if (items.length) blocks.push({role, items: items.slice(0, 120)});
-  }
-  return blocks;
-}
+// every element below is created once and kept by id; a poll only changes text and classes
 function draw() {
-  const svg = $('graph');
-  svg.replaceChildren();
-  const blocks = rows(), rowH = 30, stepH = 22, top = 30;
-  let y = top;
-  const placed = [];
-  for (const block of blocks) {
-    const start = y;
-    const items = block.items.map(item => {
-      const at = y;
-      y += rowH + (unfolded.has(item.id) ? item.steps.length * stepH : 0);
-      return {item, y: at};
-    });
-    placed.push({...block, items, y: (start + y - rowH) / 2});
-    y += 24;
-  }
-  const height = Math.max(420, y + 20), width = 1000, mid = height / 2;
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('width', width * zoom);
-  svg.setAttribute('height', height * zoom);
+  $('stage').className = `stage z${Math.round(zoom * 10)}`;
+  const order = id => data.roles.findIndex(r => r.id === id);
+  const all = (tab === 'Events' ? [...data.events.values()].map(e => ({...e, steps: [], event: true}))
+    : [...data.runs.values()].filter(TABS[tab])).filter(i => order(i.role) >= 0).sort(newest);
+  // newest first for the cap, then grouped by role so the lines cross less
+  shown = all.slice(0, CAP).sort((a, b) => order(a.role) - order(b.role));
+  reviewIds = new Set(data.needs_review.map(r => r.id));
   const now = Date.now();
-  const brain = node('g', {}, svg);
-  node('circle', {cx: 90, cy: mid, r: 22, fill: '#c9a3ff'}, brain);
-  node('text', {x: 90, y: mid + 44, 'text-anchor': 'middle', 'font-weight': 700}, brain, 'CareerBridge brain');
-  node('text', {x: 90, y: mid + 62, 'text-anchor': 'middle', class: 'sub'}, brain, `${data.stats.runs_today ?? 0} runs today`);
-  clickable(brain, 'System summary', () => showSummary());
-  if (!placed.length) node('text', {x: 330, y: mid, class: 'sub'}, svg, tab === 'Events' ? 'No recent events.' : 'No runs yet.');
-  for (const block of placed) {
-    node('path', {class: 'edge', d: `M112 ${mid} C200 ${mid},200 ${block.y},280 ${block.y}`}, svg);
-    const role = node('g', {}, svg);
-    node('circle', {cx: 290, cy: block.y, r: 11, fill: '#0b1224', stroke: '#8aa8ff', 'stroke-width': 2}, role);
-    node('text', {x: 290, y: block.y - 18, 'text-anchor': 'middle', 'font-weight': 700}, role, block.role.title);
-    clickable(role, block.role.title, () => showRole(block));
-    for (const {item, y: rowY} of block.items) {
-      const cy = rowY + 10;
-      node('path', {class: 'edge', d: `M301 ${block.y} C360 ${block.y},360 ${cy},420 ${cy}`}, svg);
-      const label = node('g', {}, svg);
-      const isFresh = now - (fresh.get(item.id) || 0) < 6000;
-      if (isFresh) label.setAttribute('class', 'fresh');
-      node('circle', {cx: 426, cy, r: 6, fill: color(item.status)}, label);
-      node('text', {x: 440, y: cy + 4}, label, item.event ? `${words(item.type || item.kind)} ${item.short}` : `${words(item.agent)} ${item.short}`);
-      clickable(label, `${words(item.agent || item.kind)} ${item.short}`, () => item.event ? showEvent(item) : toggle(item));
-      const steps = item.steps.slice(0, 24);
-      if (steps.length > 1) node('line', {class: 'chain', x1: 640, y1: cy, x2: 640 + (steps.length - 1) * 18, y2: cy, stroke: color(item.status)}, svg);
-      steps.forEach((s, i) => {
-        const dot = node('circle', {cx: 640 + i * 18, cy, r: 6, fill: color(s.status), stroke: '#0b1224', 'stroke-width': 2}, svg);
-        if (isFresh) dot.setAttribute('class', 'fresh');
-        clickable(dot, `${words(s.tool)} ${s.status}`, () => showStep(item, s));
-      });
-      if (item.steps.length > 24) node('text', {x: 640 + 24 * 18, y: cy + 4, class: 'sub'}, svg, `+${item.steps.length - 24}`);
-      if (unfolded.has(item.id)) item.steps.forEach((s, i) => {
-        const sy = cy + rowH - 6 + i * stepH;
-        const g = node('g', {}, svg);
-        node('circle', {cx: 456, cy: sy, r: 4, fill: color(s.status)}, g);
-        node('text', {x: 468, y: sy + 4, class: 'sub'}, g, `${s.n}. ${words(s.tool)} · ${s.status} · ${ms(s.ms)}`);
-        clickable(g, `${words(s.tool)} ${s.status}`, () => showStep(item, s));
-      });
+  for (const [id, t] of fresh) if (now - t > 12000) fresh.delete(id);
+  for (const id of unfolded) if (!data.runs.has(id)) unfolded.delete(id);
+  put($('runs-note'), `latest ${shown.length}`);
+  put($('more'), all.length > CAP ? `+${all.length - CAP} more not shown` : (all.length ? '' : tab === 'Events' ? 'No recent events.' : 'No runs yet.'));
+
+  const seen = new Set(shown.map(i => i.id));
+  for (const [id, row] of rows) if (!seen.has(id)) { row.box.remove(); rows.delete(id); }
+  const list = $('runs');
+  shown.forEach((item, i) => {
+    const row = rows.get(item.id) || makeRow(item.id);
+    fill(row, item);
+    if (list.children[i] !== row.box) list.insertBefore(row.box, list.children[i] || null);
+  });
+
+  const counts = {done: 0, running: 0, waiting: 0, blocked: 0, failed: 0, review: data.needs_review.length};
+  for (const item of shown) if (item.status && statusKey(item.status) in counts) counts[statusKey(item.status)]++;
+  for (const [key, label] of OUT) {
+    let card = outCards.get(key);
+    if (!card) {
+      card = {box: el('div', `card out k-${key}`), n: el('b')};
+      card.box.append(el('small', '', label), card.n);
+      outCards.set(key, card);
+      $('outcomes').append(card.box);
+    }
+    put(card.n, String(counts[key]));
+  }
+  for (const role of data.roles) {
+    let card = roleCards.get(role.id);
+    if (!card) {
+      card = {box: el('button', 'card'), name: el('b', '', role.title), sub: el('small')};
+      card.box.append(card.name, card.sub);
+      card.box.addEventListener('click', () => showRole(role, shown.filter(i => i.role === role.id)));
+      roleCards.set(role.id, card);
+      $('roles').append(card.box);
+    }
+    const mine = shown.filter(i => i.role === role.id);
+    const keys = mine.map(i => statusKey(i.status));
+    const failed = keys.filter(k => k === 'failed').length, waiting = keys.filter(k => k === 'waiting').length;
+    const cls = `card k-${failed ? 'failed' : waiting ? 'waiting' : mine.length ? 'done' : 'idle'}`;
+    if (card.box.className !== cls) card.box.className = cls;
+    put(card.sub, `${mine.length} shown · ${waiting} waiting · ${failed} failed`);
+  }
+  drawKpis();
+  drawIssues();
+  drawPanels();
+  schedule();
+}
+function makeRow(id) {
+  const row = {box: el('div', 'row'), btn: el('button', 'card run'), t1: el('b'), t2: el('small'), chain: el('div', 'chain'),
+    dots: el('div', 'dots'), list: el('div', 'steplist'), sig: '', item: null};
+  row.btn.append(row.t1, row.t2);
+  row.chain.append(row.dots, row.list);
+  row.box.append(row.btn, row.chain);
+  row.btn.addEventListener('click', () => row.item.event ? showEvent(row.item) : toggle(row.item));
+  rows.set(id, row);
+  return row;
+}
+function fill(row, item) {
+  row.item = item;
+  const key = statusKey(item.status), open = unfolded.has(item.id);
+  const isFresh = !calm.matches && Date.now() - (fresh.get(item.id) || 0) < 6000;
+  const cls = `row k-${key}${isFresh ? ' fresh' : ''}`;
+  if (row.box.className !== cls) row.box.className = cls;
+  const sig = JSON.stringify([item.status, item.ms, item.model_calls, item.waiting_for, open, item.steps.map(s => [s.status, s.ms, s.tries])]);
+  if (sig === row.sig) return;
+  row.sig = sig;
+  put(row.t1, item.event ? `${words(item.type || item.kind)} ${item.short}` : `${words(item.agent)} ${item.short}`);
+  put(row.t2, [words(item.status), item.event ? null : ms(item.ms), item.model_calls != null ? `${item.model_calls} calls` : null,
+    item.waiting_for ? `waits for ${item.waiting_for}` : null].filter(Boolean).join(' · '));
+  const dots = item.steps.slice(0, STEPS).map((s, i) => {
+    const dot = el('button', `step k-${statusKey(s.status)}`);
+    const label = `${words(s.tool)} · ${s.status} · ${ms(s.ms)} · tries ${s.tries ?? '—'}`;
+    dot.title = label;
+    dot.setAttribute('aria-label', label);
+    dot.addEventListener('click', () => showStep(row.item, row.item.steps[i]));
+    return dot;
+  });
+  if (item.steps.length > STEPS) dots.push(el('small', '', `+${item.steps.length - STEPS}`));
+  if (!item.steps.length) dots.push(el('small', 'hint', 'no steps recorded'));
+  row.dots.replaceChildren(...dots);
+  row.list.replaceChildren(...(open ? item.steps.map((s, i) => {
+    const line = el('button', `k-${statusKey(s.status)}`, `${s.n}. ${words(s.tool)} · ${s.status} · ${ms(s.ms)}`);
+    line.addEventListener('click', () => showStep(row.item, row.item.steps[i]));
+    return line;
+  }) : []));
+}
+
+// lines are measured after the rows settle; only changed paths are touched
+function schedule() {
+  if (laying) return;
+  laying = true;
+  requestAnimationFrame(lay);
+}
+function lay() {
+  laying = false;
+  const svg = $('lines');
+  const want = new Map();
+  if (!narrow.matches && !$('app').hidden) {
+    const box = $('pipe').getBoundingClientRect();
+    const pt = (card, right) => {
+      const r = card.getBoundingClientRect();
+      return [(right ? r.right : r.left) - box.left, r.top + r.height / 2 - box.top];
+    };
+    const add = (id, from, to, key, live, lit) => {
+      if (!from || !to) return;
+      const [x1, y1] = pt(from, true), [x2, y2] = pt(to, false), mid = (x1 + x2) / 2;
+      want.set(id, {d: `M${x1.toFixed(1)} ${y1.toFixed(1)}C${mid.toFixed(1)} ${y1.toFixed(1)},${mid.toFixed(1)} ${y2.toFixed(1)},${x2.toFixed(1)} ${y2.toFixed(1)}`, key, live, lit});
+    };
+    for (const item of shown) {
+      const row = rows.get(item.id);
+      if (!row) continue;
+      const key = statusKey(item.status), live = key === 'running' && !calm.matches;
+      // lit while running or just changed, then it fades back to dim gold
+      const lit = key === 'running' || fresh.has(item.id);
+      add(`r${item.id}`, roleCards.get(item.role)?.box, row.btn, key, live, lit);
+      // the chain always holds a dot or a hint, so these are never null
+      const last = row.dots.lastElementChild;
+      add(`s${item.id}`, row.btn, row.dots.firstElementChild, key, live, lit);
+      add(`o${item.id}`, last, outCards.get(key)?.box, key, live, lit);
+      if (reviewIds.has(item.id)) add(`v${item.id}`, last, outCards.get('review').box, 'review', false);
     }
   }
-  drawSide();
+  for (const [id, link] of links) {
+    if (want.has(id)) continue;
+    link.base.remove();
+    link.pulse?.remove();
+    links.delete(id);
+  }
+  for (const [id, {d, key, live, lit}] of want) {
+    let link = links.get(id);
+    if (!link) { link = {base: node('path', {}, svg), pulse: null}; links.set(id, link); }
+    const cls = `link k-${key}${lit ? ' lit' : ''}`;
+    if (link.base.getAttribute('class') !== cls) link.base.setAttribute('class', cls);
+    if (link.base.getAttribute('d') !== d) link.base.setAttribute('d', d);
+    if (live && !link.pulse) link.pulse = node('path', {}, svg);
+    if (!live && link.pulse) { link.pulse.remove(); link.pulse = null; }
+    if (link.pulse) {
+      const pulse = `pulse k-${key}`;
+      if (link.pulse.getAttribute('class') !== pulse) link.pulse.setAttribute('class', pulse);
+      if (link.pulse.getAttribute('d') !== d) link.pulse.setAttribute('d', d);
+    }
+  }
 }
+new ResizeObserver(schedule).observe($('pipe'));
+addEventListener('resize', schedule);
+$('stage').addEventListener('scroll', schedule, {passive: true});
+narrow.addEventListener('change', schedule);
+calm.addEventListener('change', () => { draw(); });
+
+function drawKpis() {
+  const s = data.stats;
+  for (const [label, field] of KPIS) put(tiles.get(label), String(field ? s[field] ?? '—' : data.needs_review.length));
+  const loaded = [...data.runs.values()];
+  const times = loaded.filter(r => typeof r.ms === 'number').sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at))).slice(-40).map(r => r.ms);
+  const top = Math.max(...times, 1);
+  $('spark').setAttribute('points', times.length < 2 ? '' : times.map((v, i) => `${(i / (times.length - 1) * 100).toFixed(1)},${(22 - v / top * 20).toFixed(1)}`).join(' '));
+  put($('spark-note'), times.length ? `Run time · last ${times.length} runs loaded · max ${ms(top)}` : 'Run time · no durations loaded');
+  put($('tokens'), String(loaded.reduce((n, r) => n + (Number(r.tokens) || 0), 0)));
+  put($('tokens-note'), `${loaded.length} runs loaded`);
+}
+
+// plain English for every code the server sends, so a developer knows where to start
+const ISSUES = {
+  model_failed: ['Model call failed', 'The language model did not answer, so the run stopped.', 'Model provider key, monthly AI budget and timeouts, then the backend log for this run id.'],
+  step_failed: ['A step failed', 'One tool step could not finish, so the run stopped there.', 'The tool named in the failed step and the backend log for this run id.'],
+  run_failed: ['Run failed', 'The run stopped before any step was recorded.', 'Backend log for this run id around the start time; the agent may have crashed on start.'],
+  failed: ['Run failed', 'The run ended as failed.', 'Unfold the run for the failed step, then the backend log for this run id.'],
+  approval: ['Waiting for approval', 'The agent paused until an admin approves its next action.', 'Approvals in the admin console; nothing is broken.'],
+  unavailable: ['Service unavailable', 'A background task could not reach a service it needs.', 'Model provider and database status, then retry the task.'],
+  invalid_output: ['Bad model output', 'The model answered in a shape the task could not read.', 'The prompt and output check for this task action.'],
+  stale_source: ['Source changed', 'The resume or job changed while the task was running, so its result was dropped.', 'Usually nothing; the task runs again on the new data.'],
+  inactive_owner: ['Owner inactive', 'The account that owns this task is suspended or gone.', 'The account status in admin accounts.'],
+  exhausted: ['Out of retries', 'The task failed on every retry and gave up.', 'The backend log for this task id; fix the cause, then queue it again.'],
+  stuck: ['Run stuck', 'A run has not moved for over 10 minutes.', 'Whether the worker tick is running (Summary > Last tick) and the backend log.'],
+  candidate: ['Candidate waiting', 'A recruitment run is waiting on a candidate reply for too long.', 'The application and its messages.'],
+  role_guard: ['Role guard blocked', 'An agent tried a tool its role may not use and was stopped.', 'The agent tool list and role guard rules.'],
+  request_errors: ['Request errors', 'The API returned server errors in the last 10 minutes.', 'The backend log for 5xx responses at this time.'],
+  data_size: ['Data too large', 'A record is bigger than the agents may load.', 'The record size and the size limits.'],
+  prep_late: ['Interview prep late', 'Interview prep did not finish before its deadline.', 'The prep task and the worker tick.'],
+};
+const ISSUE_CAP = 8;
+function issueList() {
+  const seen = new Set(), out = [];
+  const add = (id, code, run, at) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const [title, what, check] = ISSUES[code] || [`Issue: ${words(code)}`, 'The system flagged this item.', 'The backend log for this id.'];
+    const bad = run?.steps.find(s => s.status === 'failed' || s.status === 'blocked');
+    const where = [run ? `${words(run.agent)} ${run.kind}` : null, bad ? `step ${bad.n} ${words(bad.tool)} (${bad.status}, tries ${bad.tries})` : null]
+      .filter(Boolean).join(' · ') || 'not loaded';
+    out.push({id, code, title, what, check, where, at, run, key: code === 'approval' || code === 'candidate' ? 'waiting' : 'failed'});
+  };
+  // a run's own error code says more than the review reason, so it goes first
+  for (const run of data.runs.values()) if (run.status === 'failed') add(run.id, run.error || 'failed', run, run.updated_at);
+  for (const r of data.needs_review) add(r.id, r.reason, data.runs.get(r.id), r.at);
+  return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+}
+function issueText(i) {
+  return `[CareerBridge] ${i.title}\nId: ${i.id}\nCode: ${i.code}\nWhere: ${i.where}\nWhen: ${i.at || 'unknown'}\nWhat: ${i.what}\nCheck: ${i.check}`;
+}
+function drawIssues() {
+  const list = issueList(), top = list.slice(0, ISSUE_CAP);
+  $('issues-box').className = `panel k-${list.some(i => i.key === 'failed') ? 'failed' : list.length ? 'waiting' : 'done'}`;
+  put($('issues-note'), list.length ? `${list.length} open${list.length > ISSUE_CAP ? `, newest ${ISSUE_CAP} shown` : ''}` : 'No issues. Everything loaded ran fine.');
+  sync($('issues'), JSON.stringify(top.map(i => [i.id, i.code, i.where, i.at])), () => {
+    $('issues').replaceChildren(...top.map(i => {
+      const box = el('div', `issue k-${i.key}`), acts = el('div', 'acts');
+      box.append(el('b', '', `${i.title} · ${String(i.id).slice(0, 8)}`), el('span', '', `What: ${i.what}`),
+        el('span', 'muted', `Where: ${i.where} · ${when(i.at)} · code ${i.code}`), el('span', '', `Check: ${i.check}`), acts);
+      if (i.run) {
+        const open = el('button', '', 'Open run');
+        open.addEventListener('click', () => toggle(i.run));
+        acts.append(open);
+      }
+      const copy = el('button', '', 'Copy for developer');
+      copy.addEventListener('click', () => navigator.clipboard.writeText(issueText(i))
+        .then(() => put(copy, 'Copied'), () => put(copy, 'Copy failed')).finally(() => setTimeout(() => put(copy, 'Copy for developer'), 1500)));
+      acts.append(copy);
+      return box;
+    }));
+  });
+}
+
+function sync(box, sig, build) {
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  build();
+}
+function drawPanels() {
+  const latest = [...data.runs.values()].sort(newest).slice(0, 30);
+  const note = `from the latest ${latest.length} runs loaded`;
+
+  const tools = new Map();
+  for (const run of latest) for (const s of run.steps) tools.set(s.tool, (tools.get(s.tool) || 0) + 1);
+  const top = [...tools].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  put($('tools-note'), note);
+  sync($('tool-bars'), JSON.stringify(top), () => {
+    const max = top[0]?.[1] || 1;
+    $('tool-bars').replaceChildren(...(top.length ? top.map(([tool, n]) => {
+      const bar = el('div', 'bar k-done');
+      bar.append(el('span', '', words(tool)));
+      const svg = node('svg', {viewBox: '0 0 100 6', preserveAspectRatio: 'none', 'aria-hidden': 'true'}, bar);
+      node('rect', {width: n / max * 100, height: 6}, svg);
+      bar.append(el('b', '', String(n)));
+      return bar;
+    }) : [el('p', 'muted', 'No steps loaded.')]));
+  });
+
+  // the server clock decides what "now" is, so a wrong laptop clock does not empty the chart
+  const now = Date.parse(since), mins = Array.from({length: 30}, () => ({done: 0, waiting: 0, failed: 0}));
+  for (const run of data.runs.values()) {
+    const slot = 29 - Math.floor((now - Date.parse(run.updated_at)) / 60000), key = statusKey(run.status);
+    if (slot >= 0 && slot < 30 && key in mins[slot]) mins[slot][key]++;
+  }
+  put($('minutes-note'), 'last update of every run loaded, last 30 minutes');
+  sync($('minute-chart'), JSON.stringify(mins), () => {
+    const peak = Math.max(...mins.map(m => m.done + m.waiting + m.failed));
+    if (!peak) return $('minute-chart').replaceChildren(el('p', 'muted', 'No run updated in the last 30 minutes.'));
+    const svg = el('div');
+    const chart = node('svg', {class: 'chart', viewBox: '0 0 300 80', preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Runs by minute'}, svg);
+    mins.forEach((m, i) => {
+      let y = 80;
+      for (const key of ['done', 'waiting', 'failed']) {
+        const h = m[key] / peak * 76;
+        if (h) node('rect', {class: `seg k-${key}`, x: i * 10 + 1, y: y -= h, width: 8, height: h}, chart);
+      }
+    });
+    $('minute-chart').replaceChildren(svg);
+  });
+
+  const lanes = new Map();
+  for (const run of latest) {
+    const lane = lanes.get(run.lane || 'other') || {done: 0, waiting: 0, failed: 0, all: 0};
+    lane.all++;
+    const key = statusKey(run.status);
+    if (key in lane) lane[key]++;
+    lanes.set(run.lane || 'other', lane);
+  }
+  put($('lanes-note'), note);
+  sync($('lane-grid'), JSON.stringify([...lanes]), () => {
+    $('lane-grid').replaceChildren(...(lanes.size ? [...lanes].map(([name, l]) => {
+      const card = el('div', `lane k-${l.failed ? 'failed' : l.waiting ? 'waiting' : 'done'}`);
+      card.append(el('small', '', words(name)), el('b', '', String(l.all)), el('small', '', `${l.done} done · ${l.waiting} waiting · ${l.failed} failed`));
+      return card;
+    }) : [el('p', 'muted', 'No runs loaded.')]));
+  });
+
+  const log = [...data.events.values()].map(e => ({id: e.id, at: e.at, key: statusKey(e.status), text: `${words(e.type || e.kind)} ${e.short}`, go: () => showEvent(e)}))
+    .concat(data.needs_review.map((r, i) => ({id: `v${i}${r.id}`, at: r.at, key: 'review',
+      text: `review · ${words(r.agent)} ${r.short} · ${words(r.reason)}`, go: () => showReview(r)})))
+    .sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 14);
+  sync($('log'), JSON.stringify(log.map(l => [l.id, l.at, l.key, l.text])), () => {
+    $('log').replaceChildren(...(log.length ? log.map(l => {
+      const line = el('button', `logline k-${l.key}`);
+      line.append(el('span', '', l.at ? new Date(l.at).toLocaleTimeString() : '—'), el('div', '', l.text));
+      line.addEventListener('click', l.go);
+      return line;
+    }) : [el('p', 'muted', 'Nothing to show.')]));
+  });
+}
+
 function toggle(run) {
   unfolded.has(run.id) ? unfolded.delete(run.id) : unfolded.add(run.id);
   showRun(run);
   draw();
   if (run.kind !== 'run') return;
   const mine = epoch;
-  api(`/admin/brain/runs/${run.id}`).then(full => {
+  api(`/admin/brain/runs/${encodeURIComponent(run.id)}`).then(full => {
     const latest = data.runs.get(full.id);
     // a poll may have brought a newer copy while this was loading
     if (mine !== epoch) return;
@@ -372,10 +742,13 @@ function showStep(run, s) {
 function showEvent(e) {
   facts(`${words(e.type || e.kind)}`, [['Reference', e.short], ['Kind', e.kind], ['Status', words(e.status)], ['At', when(e.at)]]);
 }
-function showRole(block) {
-  const items = block.items.map(x => x.item);
-  facts(block.role.title, [['Shown', String(items.length)], ['Waiting', String(items.filter(i => /wait|paused|pending/.test(i.status)).length)],
+function showRole(role, items) {
+  facts(role.title, [['Shown', String(items.length)], ['Waiting', String(items.filter(i => statusKey(i.status) === 'waiting').length)],
     ['Failed', String(items.filter(i => i.status === 'failed').length)]]);
+}
+function showReview(item) {
+  const run = data.runs.get(item.id);
+  run ? toggle(run) : facts(words(item.agent), [['Reference', item.short], ['Reason', words(item.reason)], ['At', when(item.at)]]);
 }
 function showSummary() {
   const s = data.stats;
@@ -383,29 +756,12 @@ function showSummary() {
     ['Analyses today', String(s.analyses_today ?? 0)], ['Applications today', String(s.applications_today ?? 0)],
     ['Last tick', when(s.last_tick)], ['Last patrol', when(s.last_patrol)]]);
 }
-function drawSide() {
-  const s = data.stats;
-  $('stats').replaceChildren(...[['Runs today', s.runs_today], ['Waiting', s.waiting], ['Failed today', s.failed_today],
-    ['Needs review', data.needs_review.length]].map(([label, value]) => {
-    const tile = document.createElement('div'); tile.className = 'tile';
-    const b = document.createElement('b'); b.textContent = value ?? 0;
-    tile.append(b, label);
-    return tile;
-  }));
-  const review = $('review');
-  review.replaceChildren();
-  const h = document.createElement('h3'); h.textContent = 'Needs your review'; review.append(h);
-  if (!data.needs_review.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nothing waiting.'; review.append(p); }
-  for (const item of data.needs_review.slice(0, 30)) {
-    const button = document.createElement('button');
-    button.textContent = `${words(item.agent)} ${item.short} · ${words(item.reason)}`;
-    button.addEventListener('click', () => {
-      const run = data.runs.get(item.id);
-      run ? toggle(run) : facts(words(item.agent), [['Reference', item.short], ['Reason', words(item.reason)], ['At', when(item.at)]]);
-    });
-    review.append(button);
-  }
-}
+$('kpis').prepend(...KPIS.map(([label, , key]) => {
+  const tile = el('div', `tile k-${key}`), value = el('b', '', '—');
+  tile.append(el('small', '', label), value);
+  tiles.set(label, value);
+  return tile;
+}));
 signOut();
 if (location.hash) fromGoogle();
 </script>
