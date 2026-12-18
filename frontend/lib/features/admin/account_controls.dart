@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 
+import '../../core/widgets/confirm.dart';
+import '../../core/widgets/faq.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/record_widgets.dart';
+import '../../core/widgets/theme_picker.dart';
+import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
@@ -24,6 +29,7 @@ class AccountControls extends ConsumerStatefulWidget {
 
 class _AccountControlsState extends ConsumerState<AccountControls> {
   final _description = TextEditingController();
+  final _subject = TextEditingController();
   String _severity = 'low';
   List<dynamic> _rows = [];
   String? _message;
@@ -37,7 +43,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
     Future.microtask(widget.page == 'settings' ? _loadSettings : _load);
   }
 
-  // only seekers receive application emails, so only they get the switch
+  // Only seekers get application emails, so only they see this switch.
   bool get _seekerSettings =>
       widget.page == 'settings' &&
       ref.read(sessionProvider).role == UserRole.jobSeeker &&
@@ -109,6 +115,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
   @override
   void dispose() {
     _description.dispose();
+    _subject.dispose();
     super.dispose();
   }
 
@@ -169,6 +176,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         setState(() {
           _message = 'Your request was received.';
           _description.clear();
+          _subject.clear();
         });
       }
     } catch (e) {
@@ -180,28 +188,12 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
 
   Future<void> _deletion(bool cancel) async {
     final session = ref.read(sessionProvider);
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          cancel ? 'Cancel deletion request?' : 'Request account deletion?',
-        ),
-        content: Text(
-          'Selected account: ${session.displayName}\n${cancel ? 'Keep your account.' : 'Your account is scheduled for disabling after 30 days. You can cancel the request.'}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Back'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
+    final yes = await confirmAction(
+      context,
+      title: cancel ? 'Cancel deletion request?' : 'Request account deletion?',
+      detail: 'Selected account: ${session.displayName}\n${cancel ? 'Keep your account.' : 'Your account is scheduled for disabling after 30 days. You can cancel the request.'}',
     );
-    if (yes == true && mounted) {
+    if (yes && mounted) {
       await _send(
         '/account/deletion-request',
         method: cancel ? 'DELETE' : 'POST',
@@ -309,6 +301,50 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
     );
   }
 
+  Widget _reportsTable() {
+    final t = GlassTokens.of(context);
+    final head = TextStyle(color: t.textSub, fontWeight: FontWeight.w600);
+    TableRow line(List<Widget> cells) => TableRow(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.cardEdge)),
+      ),
+      children: [
+        for (final cell in cells)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Align(alignment: Alignment.centerLeft, child: cell),
+          ),
+      ],
+    );
+    return GlassCard(
+      padding: const EdgeInsets.all(12),
+      child: Table(
+        columnWidths: const {
+          0: FixedColumnWidth(120),
+          2: IntrinsicColumnWidth(),
+        },
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        children: [
+          line([
+            Text('Date', style: head),
+            Text('Subject', style: head),
+            Text('Status', style: head),
+          ]),
+          for (final row in _rows)
+            line([
+              Text(displayDate(row['created_at'])),
+              Text(
+                '${row['subject'] ?? '${row['description'] ?? 'Reported problem'}'.split('\n').first}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              statusChip(row['status']),
+            ]),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final recruiter = ref.watch(sessionProvider).role == UserRole.recruiter;
@@ -356,6 +392,16 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Text(_message!),
         if (widget.page == 'settings') ...[
+          const GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardHeader(title: 'Theme'),
+                ThemePicker(),
+              ],
+            ),
+          ),
+          const SizedBox(height: Gaps.card),
           if (_seekerSettings) const JobHelperSettings(),
           if (_applicationEmails != null) ...[
             if (_seekerSettings) const SizedBox(height: Gaps.card),
@@ -380,6 +426,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
           ],
           if (_seekerSettings || _applicationEmails != null)
             const SizedBox(height: Gaps.card),
+          const _GoogleLink(),
+          const SizedBox(height: Gaps.card),
           GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,6 +476,14 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                     'Describe what happened and what you expected. Leave out private information.',
                   ),
                   const SizedBox(height: 12),
+                  if (recruiter)
+                    TextField(
+                      controller: _subject,
+                      maxLength: 160,
+                      decoration: const InputDecoration(
+                        labelText: 'Subject (optional)',
+                      ),
+                    ),
                   TextField(
                     controller: _description,
                     maxLength: 4000,
@@ -469,6 +525,8 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                                 body: {
                                   'severity': _severity,
                                   'description': _description.text.trim(),
+                                  if (_subject.text.trim().isNotEmpty)
+                                    'subject': _subject.text.trim(),
                                 },
                               );
                             },
@@ -478,6 +536,20 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                 ],
               ),
             ),
+            if (recruiter) ...[
+              const SizedBox(height: Gaps.card),
+              const GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CardHeader(title: 'Support hours'),
+                    Text(
+                      'Monday to Friday, 9 am to 6 pm.\nWe usually reply within 2 working days.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             CardHeader(title: recruiter ? 'Previous reports' : 'Your reports'),
           ],
@@ -491,7 +563,9 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                   : 'Reports you send appear here with their current status.',
             ),
           if (widget.page == 'notifications') _notifications(),
-          if (widget.page == 'support')
+          if (widget.page == 'support' && recruiter && _rows.isNotEmpty)
+            _reportsTable(),
+          if (widget.page == 'support' && !recruiter)
             for (final (index, row) in _rows.indexed) ...[
               if (index > 0) const SizedBox(height: Gaps.card),
               Card(
@@ -503,6 +577,10 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
                 ),
               ),
             ],
+          if (widget.page == 'support' && recruiter) ...[
+            const SizedBox(height: Gaps.section),
+            const Faq(recruiterFaq),
+          ],
         ],
       ],
     );
@@ -510,13 +588,63 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
 }
 
 class NotificationsBell extends StatelessWidget {
-  const NotificationsBell({super.key, required this.onPressed});
+  const NotificationsBell({super.key, required this.onPressed, this.unread});
   final VoidCallback onPressed;
+  final int? unread;
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Notifications',
     onPressed: onPressed,
-    icon: const Icon(Icons.notifications_outlined),
+    icon: Badge(
+      isLabelVisible: (unread ?? 0) > 0,
+      label: Text('$unread'),
+      child: const Icon(Icons.notifications_outlined),
+    ),
   );
+}
+
+class _GoogleLink extends ConsumerStatefulWidget {
+  const _GoogleLink();
+
+  @override
+  ConsumerState<_GoogleLink> createState() => _GoogleLinkState();
+}
+
+class _GoogleLinkState extends ConsumerState<_GoogleLink> {
+  String? _error;
+
+  Future<void> _link() async {
+    setState(() => _error = null);
+    try {
+      await ref.read(authBackendProvider).linkGoogle();
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final linked = ref.watch(authBackendProvider).googleLinked;
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CardHeader(title: 'Google account'),
+          Text(
+            linked
+                ? 'Your Google account is linked. You can log in with Google or your password.'
+                : 'Link Google to log in without typing your password.',
+          ),
+          if (_error != null) Text(_error!),
+          if (!linked)
+            OutlinedButton(
+              key: const Key('link-google'),
+              onPressed: _link,
+              child: const Text('Link Google account'),
+            ),
+        ],
+      ),
+    );
+  }
 }

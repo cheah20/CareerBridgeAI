@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves job applications enforce review, status order, sharing and member access rules.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table job_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

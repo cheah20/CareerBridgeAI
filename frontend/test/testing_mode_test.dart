@@ -4,6 +4,7 @@ import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
 import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
+import 'package:careerbridge_ai/core/widgets/motion.dart';
 import 'package:careerbridge_ai/features/testing/analysis_result_view.dart';
 import 'package:careerbridge_ai/features/testing/resume_analysis_page.dart';
 import 'package:careerbridge_ai/features/testing/testing_api.dart';
@@ -128,15 +129,17 @@ void main() {
     await tester.tap(find.byKey(const Key('testing-mode')));
     await tester.pumpAndSettle();
 
+    // The title and menu item both show this text.
     expect(
       find.text('Resume analysis'),
       findsWidgets,
-    ); // page title and menu item
-    expect(find.text('Choose resume (PDF, DOCX, JPG, PNG)'), findsOneWidget);
+    );
+    expect(find.text('Choose a resume'), findsOneWidget);
+    // This sidebar item sits under the Developer group.
     expect(
       find.text('Test logbook (dev)'),
       findsOneWidget,
-    ); // sidebar item, Developer group
+    );
   });
 
   testWidgets('an analysis shows the score, skills and directions', (
@@ -229,20 +232,62 @@ void main() {
       await pumpResult(tester, onTips: () => asked = true);
 
       expect(find.text('You are a good match'), findsOneWidget);
+      // Unreadable experience dates are shown as not counted.
       expect(
         find.textContaining('Not counted'),
         findsOneWidget,
-      ); // experience dates unreadable
+      );
+      // The biggest gain improvement tip is shown first.
       expect(
         find.text('Show Tableau on your resume'),
         findsOneWidget,
-      ); // biggest gain first
+      );
       expect(find.text('Business Analyst'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('get-tips')));
       await tester.tap(find.byKey(const Key('get-tips')));
       expect(asked, isTrue);
     },
   );
+
+  testWidgets('a single related role gets no glow', (tester) async {
+    await pumpResult(tester);
+    await tester.tap(find.byKey(const Key('tab-jobs')));
+    await tester.pumpAndSettle();
+    expect(find.text('Business Analyst'), findsOneWidget);
+    expect(find.byType(GlowBorder), findsNothing);
+  });
+
+  testWidgets('only the best related role gets the glow', (tester) async {
+    final entry = sampleEntryV2()
+      ..['related_roles'] = [
+        {
+          'id': 'ba',
+          'title': 'Business Analyst',
+          'score': 68,
+          'label': 'Good match',
+          'to_add': [],
+        },
+        {
+          'id': 'de',
+          'title': 'Data Engineer',
+          'score': 77,
+          'label': 'Strong match',
+          'to_add': [],
+        },
+      ];
+    await pumpResult(tester, entry: entry);
+    await tester.tap(find.byKey(const Key('tab-jobs')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GlowBorder), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Data Engineer'),
+        matching: find.byType(GlowBorder),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('77%'), findsOneWidget);
+  });
 
   testWidgets('ticking a missing skill previews the new score', (tester) async {
     final api = await pumpResult(tester);
@@ -891,8 +936,10 @@ void main() {
       'status': 'processing',
       'step': 'Reading the details with AI',
     });
-    expect(find.text('Reading the details with AI…'), findsOneWidget);
-    expect(find.text('Processing'), findsOneWidget);
+    expect(find.text('Reading the details with AI'), findsOneWidget);
+    expect(find.text('Reading the file'), findsOneWidget);
+    expect(find.text('Scoring the fit'), findsOneWidget);
+    expect(find.text('Working'), findsOneWidget);
     expect(find.text('Failed'), findsNothing);
   });
 

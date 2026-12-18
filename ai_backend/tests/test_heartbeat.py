@@ -56,7 +56,6 @@ def test_a_failed_cycle_is_recorded_and_raised(monkeypatch):
     with pytest.raises(ZeroDivisionError):
         heartbeat.tick(NOW)
     assert heartbeat.status()["last_error"] == "ZeroDivisionError"
-    # the lock is free again
     monkeypatch.setattr(events, "process", lambda now, expire=True: {})
     assert heartbeat.tick(NOW) is not None
 
@@ -65,7 +64,7 @@ def test_the_timer_keeps_going_after_an_error(monkeypatch):
     seen = []
     monkeypatch.setattr(events, "process", lambda now, expire=True: seen.append(1) or 1 / 0)
     heartbeat.start(0.05)
-    # wait for three failing cycles instead of a fixed sleep
+    # Polling beats a fixed sleep, which could be too short or too slow.
     deadline = time.monotonic() + 3
     while len(seen) < 3 and time.monotonic() < deadline:
         time.sleep(0.02)
@@ -113,7 +112,7 @@ def test_stop_then_start_during_a_cycle_keeps_a_timer(monkeypatch):
 def test_only_admin_switches_are_recorded_for_the_digest():
     from app.api.agents import heartbeat_switch
 
-    # a server start and stop is not an admin action
+    # Starting and stopping the server is not an admin action.
     heartbeat.start(3600)
     heartbeat.stop()
     assert "heartbeat_changes" not in events._load()

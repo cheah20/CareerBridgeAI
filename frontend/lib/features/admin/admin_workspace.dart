@@ -9,23 +9,32 @@ import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
 
+import '../../core/layout/bento.dart';
+import '../../core/layout/breakpoints.dart';
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/record_widgets.dart';
+import '../../core/widgets/skeleton.dart';
 import '../auth/session.dart';
 import '../jobs/jobs_api.dart';
 import '../jobs/job_widgets.dart';
 import '../jobs/resume_viewer.dart';
 import 'helper_oversight_card.dart';
 import 'admin_table_footer.dart';
+import 'admin_accounts_page.dart';
 import 'admin_users_page.dart';
 import 'admin_overview_page.dart';
+import 'critical_alerts.dart';
 import 'ong_palette.dart';
 import 'trends_export.dart'
     if (dart.library.js_interop) 'trends_export_web.dart';
 
 part 'admin_trace.dart';
+part 'admin_accounts.dart';
 part 'admin_users.dart';
 part 'admin_bug_reports.dart';
 part 'admin_standing_rules.dart';
@@ -57,6 +66,13 @@ class AdminWorkspace extends ConsumerStatefulWidget {
 
 class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   static const _recordPageSize = 50;
+  static const _superPages = {
+    'trace',
+    'models',
+    'standing-rules',
+    'monitoring',
+    'admin-accounts',
+  };
 
   final _queueScroll = ScrollController();
   Timer? _userSearchTimer;
@@ -140,6 +156,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   String get _path => switch (widget.page) {
     'overview' || 'monitoring' => '/admin/dashboard',
     'trace' => '/admin/agent-traces',
+    'admin-accounts' => '/admin/admin-accounts',
     _ => '/admin/${widget.page}',
   };
 
@@ -190,8 +207,11 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         mounted &&
         generation == _generation &&
         ref.read(sessionProvider) == session;
-    if (ref.read(sessionProvider).role != UserRole.admin) return;
-    if (ref.read(sessionProvider).isPreview) {
+    final read = ref.read(sessionProvider);
+    if (read.role != UserRole.admin || read.adminState != 'active') return;
+    final superAdmin = read.isSuperAdmin;
+    if (!superAdmin && _superPages.contains(widget.page)) return;
+    if (read.isPreview) {
       setState(
         () => _data = switch (widget.page) {
           'overview' || 'monitoring' => {
@@ -254,15 +274,15 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       for (final entry
           in {
             'reviews': '/admin/dashboard',
-            'patrol': '/admin/patrol',
-            'trace': '/admin/agent-traces?limit=5&offset=0',
-            'rules': '/admin/standing-rules?limit=50&offset=0',
-            'models': '/admin/models',
+            if (superAdmin) 'patrol': '/admin/patrol',
+            if (superAdmin) 'trace': '/admin/agent-traces?limit=5&offset=0',
+            if (superAdmin) 'rules': '/admin/standing-rules?limit=50&offset=0',
+            if (superAdmin) 'models': '/admin/models',
             'usage': '/admin/dashboard',
-            'alerts': '/admin/alerts',
+            if (superAdmin) 'alerts': '/admin/alerts',
           }.entries.where(
             (entry) => widget.page == 'overview'
-                ? !['usage', 'alerts'].contains(entry.key)
+                ? entry.key != 'usage'
                 : ['alerts', 'usage'].contains(entry.key),
           )) {
         try {
@@ -366,12 +386,10 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         row['full_name'] ??
         row['version'] ??
         'Selected record';
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('$label?'),
-        content: Text(
-          'Selected: $selected\n${body.entries.map((e) => '${_sentence(e.key)}: ${e.key == 'expires_at'
+    final yes = await confirmAction(
+      context,
+      title: '$label?',
+      detail: 'Selected: $selected\n${body.entries.map((e) => '${_sentence(e.key)}: ${e.key == 'expires_at'
               ? displayDate(e.value)
               : e.value is bool
               ? (e.value == true ? 'Yes' : 'No')
@@ -380,20 +398,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               : e.key == 'duty'
               ? _ruleLabel(e.value)
               : fieldLabel(e.value)}').join('\n')}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
     );
-    if (yes != true || !mounted) return;
+    if (!yes || !mounted) return;
     await _write(path, method, body);
   }
 
@@ -409,7 +415,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(title),
+        title: ModalTitle(title),
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
@@ -549,82 +555,90 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
     ),
   );
 
-  Widget _kpis(Map<String, (String, String)> cards) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final entry in cards.entries) ...[
-          if (entry.key != cards.keys.first) const SizedBox(width: 12),
-          Expanded(
-            child: Card(
+  Widget _kpis(Map<String, (String, String)> cards) {
+    final tiles = [
+      for (final entry in cards.entries)
+        Card(
+          color: _companyStatus == entry.key
+              ? GlassTokens.of(context).selected
+              : GlassTokens.of(context).card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              width: _companyStatus == entry.key ? 2 : 1,
               color: _companyStatus == entry.key
-                  ? StatusPalette.selectedCard
-                  : Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  width: _companyStatus == entry.key ? 2 : 1,
-                  color: _companyStatus == entry.key
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).dividerColor,
-                ),
-              ),
-              child: InkWell(
-                onTap: () => setState(() {
-                  _companyStatus = entry.key;
-                  _page = 0;
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).dividerColor,
+            ),
+          ),
+          child: InkWell(
+            onTap: () => setState(() {
+              _companyStatus = entry.key;
+              _page = 0;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Half-width tiles on a phone put the chip under the label.
+                  Flex(
+                    direction: ScreenSize.of(context).isCompact ? Axis.vertical : Axis.horizontal,
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: Text(entry.value.$1)),
-                          if (_companyStatus == entry.key)
-                            const Chip(
-                              backgroundColor: StatusPalette.infoBackground,
-                              side: BorderSide.none,
-                              label: Text(
-                                'Viewing',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: StatusPalette.infoText,
-                                ),
-                              ),
-                              visualDensity: VisualDensity.compact,
+                      if (ScreenSize.of(context).isCompact)
+                        Text(entry.value.$1)
+                      else
+                        Expanded(child: Text(entry.value.$1)),
+                      if (_companyStatus == entry.key)
+                        const Chip(
+                          backgroundColor: StatusPalette.infoBackground,
+                          side: BorderSide.none,
+                          label: Text(
+                            'Viewing',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: StatusPalette.infoText,
                             ),
-                        ],
-                      ),
-                      Text(
-                        entry.value.$2,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      Text(switch (entry.key) {
-                        'all' => 'Click to view all',
-                        'pending' => 'Needs admin action',
-                        'verified' => 'Verified employers',
-                        'rejected' => 'Failed verification',
-                        'findings' => 'Checks to review',
-                        'active' => 'Currently in use',
-                        'pipeline' => 'Live version',
-                        _ => 'Available for deploy or rollback',
-                      }, style: Theme.of(context).textTheme.bodySmall),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
                     ],
                   ),
-                ),
+                  Text(
+                    entry.value.$2,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Text(switch (entry.key) {
+                    'all' => 'Click to view all',
+                    'pending' => 'Needs admin action',
+                    'verified' => 'Verified employers',
+                    'rejected' => 'Failed verification',
+                    'findings' => 'Checks to review',
+                    'active' => 'Currently in use',
+                    'pipeline' => 'Live version',
+                    _ => 'Available for deploy or rollback',
+                  }, style: Theme.of(context).textTheme.bodySmall),
+                ],
               ),
             ),
           ),
-        ],
-      ],
-    ),
-  );
+        ),
+    ];
+    if (ScreenSize.of(context).isCompact) return _pairs(tiles);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [for (final tile in tiles) Expanded(child: tile)],
+      ),
+    );
+  }
 
   bool get _pagedRecords => const [
     'users',
+    'admin-accounts',
     'trace',
     'standing-rules',
     'deletion-requests',
@@ -653,7 +667,54 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
   List<T> _pageRows<T>(List<T> rows) => _slice(rows, _page, _pageSize);
 
-  Widget _recordTable(List<String> headings, List<DataRow> rows) => Card(
+  Widget _recordTable(List<String> headings, List<DataRow> rows) {
+    // A phone gets one block per row, so the action button stays on screen.
+    if (ScreenSize.of(context).isCompact) {
+      return Card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, row) in rows.indexed)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  border: i == 0
+                      ? null
+                      : Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    row.cells.first.child,
+                    Wrap(
+                      spacing: 20,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      children: [
+                        for (final (j, cell) in row.cells.indexed.skip(1))
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                headings[j],
+                                style: TextStyle(fontSize: 12, color: GlassTokens.of(context).textFaint),
+                              ),
+                              const SizedBox(height: 4),
+                              cell.child,
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return Card(
     child: LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -673,6 +734,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
       ),
     ),
   );
+  }
 
   DataCell _dateCell(dynamic timestamp) =>
       DataCell(Text(displayDate(timestamp), maxLines: 1, softWrap: false));
@@ -702,6 +764,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   Widget _value(dynamic value) {
     if (value is List) {
       if (widget.page == 'users') return _users(value);
+      if (widget.page == 'admin-accounts') return _adminAccounts(value);
       if (widget.page == 'bug-reports') {
         if (value.isEmpty) {
           return const JobEmptyState(
@@ -791,9 +854,13 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
-    if (session.role != UserRole.admin) {
+    if (session.role != UserRole.admin || session.adminState != 'active') {
       return const Text('You do not have access to this page.');
     }
+    if (!session.isSuperAdmin && _superPages.contains(widget.page)) {
+      return const Text('You do not have access to this page.');
+    }
+    final superAdmin = session.isSuperAdmin;
     if (session.isPreview && widget.preview != null) return widget.preview!;
     final refreshed = _sourceTimes.values.fold<DateTime?>(
       _refreshed,
@@ -828,7 +895,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               : Wrap(
                   spacing: 8,
                   children: [
-                    if (widget.page == 'reviews')
+                    if (widget.page == 'reviews' && superAdmin)
                       OutlinedButton(
                         onPressed: () => context.go('/admin/trace'),
                         child: const Text('View agent traces'),
@@ -846,6 +913,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'models' => 'AI models & datasets',
             'overview' => 'Admin dashboard',
             'users' => 'Users and roles',
+            'admin-accounts' => 'Admin accounts',
             'monitoring' => 'Alerts & API usage',
             'standing-rules' => 'Standing rules',
             'bug-reports' => 'Bug reports',
@@ -876,6 +944,8 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             'rejection-trends' =>
               'Counts are aggregated and small groups are hidden.',
             'users' => 'Find an account and review its role and access.',
+            'admin-accounts' =>
+              'Create admin accounts, reset a temporary password or unlock an expired one.',
             _ => 'Review the records for this admin area.',
           },
         ),
@@ -908,10 +978,15 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
         if (widget.page == 'overview') ...[
           if (_failedSources.contains('reviews'))
             const Text('Not refreshed. Dashboard source unavailable.'),
+          if (superAdmin)
+            CriticalAlerts(
+              (_sources['alerts'] as List? ?? const []).cast<Map>(),
+            ),
           AdminOverviewPage(
             dashboard: (_sources['reviews'] ?? _data) as Map?,
-            models: _sources['models'] as Map?,
+            models: superAdmin ? _sources['models'] as Map? : null,
             live: true,
+            showAi: superAdmin,
           ),
           const SizedBox(height: Gaps.card),
           Align(
@@ -923,10 +998,9 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
           const SizedBox(height: Gaps.card),
         ],
-        if (widget.page == 'overview') _connected(),
+        if (widget.page == 'overview' && superAdmin) _connected(),
         if (widget.page == 'monitoring') _monitoring(),
-        if (widget.page == 'overview' &&
-            !ref.watch(sessionProvider).isPreview) ...[
+        if (widget.page == 'overview' && superAdmin && !session.isPreview) ...[
           const SizedBox(height: Gaps.card),
           const HelperOversightCard(),
         ],
@@ -952,6 +1026,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
             total: (_data as List).length,
             noun: switch (widget.page) {
               'users' => 'account',
+              'admin-accounts' => 'admin account',
               'trace' => 'preparation run',
               'standing-rules' => 'standing rule',
               _ => 'deletion request',
@@ -1011,14 +1086,14 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
           ),
         ),
         dataTableTheme: theme.dataTableTheme.copyWith(
-          headingRowColor: const WidgetStatePropertyAll(
-            StatusPalette.tableHeading,
+          headingRowColor: WidgetStatePropertyAll(
+            GlassTokens.of(context).row,
           ),
-          headingTextStyle: const TextStyle(
+          headingTextStyle: TextStyle(
             fontFamily: appFont,
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: StatusPalette.secondaryText,
+            color: GlassTokens.of(context).textSub,
           ),
         ),
       ),
@@ -1028,6 +1103,24 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 }
 
 int _lastPage(int total, int size) => total == 0 ? 0 : (total - 1) ~/ size;
+
+// Keep two tiles per row on a phone.
+Widget _pairs(List<Widget> tiles) => Column(
+  spacing: 12,
+  children: [
+    for (var i = 0; i < tiles.length; i += 2)
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Expanded(child: tiles[i]),
+            Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
+          ],
+        ),
+      ),
+  ],
+);
 
 List<T> _slice<T>(List<T> rows, int page, int size) => rows
     .skip(page.clamp(0, _lastPage(rows.length, size)) * size)

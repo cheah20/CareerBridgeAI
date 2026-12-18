@@ -1,3 +1,5 @@
+-- Proves alert state changes are backend-only, audited and safe from stale replays.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table alert_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

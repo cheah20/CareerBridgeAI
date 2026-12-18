@@ -6,7 +6,7 @@ import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
 
-/// Recruiter home with sample data (real data arrives in Phases 4–5).
+// Recruiter home with sample data until real data is wired in.
 class RecruiterOverviewPage extends StatelessWidget {
   const RecruiterOverviewPage({super.key});
 

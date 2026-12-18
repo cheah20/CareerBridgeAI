@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/pill_tabs.dart';
 import '../public/public_frame.dart';
 import 'auth_backend.dart';
 import 'auth_widgets.dart';
 import 'session.dart';
 
-/// Create an account as a Job Seeker or Recruiter.
+// Create an account as a Job Seeker or Recruiter.
 class SignUpPage extends StatelessWidget {
   const SignUpPage({super.key});
 
@@ -44,7 +46,7 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
   bool _hidePassword = true;
   String? _error;
 
-  /// Set after sign-up when the email must be confirmed.
+  // Set after sign-up when the email must be confirmed.
   String? _sentTo;
 
   @override
@@ -86,30 +88,7 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
     final title = Theme.of(context).textTheme.titleLarge
         ?.copyWith(color: t.text, fontWeight: FontWeight.w600);
 
-    if (_sentTo != null) {
-      return GlassCard(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Icon(Icons.mark_email_read_outlined, size: 32, color: t.text),
-            const SizedBox(height: 12),
-            Text('Check your inbox', style: title),
-            const SizedBox(height: 8),
-            Text(
-              'We sent a confirmation link to $_sentTo. Open it to activate your account, then log in. '
-              'If you cannot find it, check your spam folder.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => context.go('/login'),
-              child: const Text('Go to log in'),
-            ),
-          ],
-        ),
-      );
-    }
+    if (_sentTo != null) return _CheckEmail(email: _sentTo!);
 
     return GlassCard(
       padding: const EdgeInsets.all(24),
@@ -126,24 +105,14 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
                 style: TextStyle(fontSize: 12.5, color: t.textSub),
               ),
               const SizedBox(height: 8),
-              SegmentedButton<UserRole>(
+              PillTabs<UserRole>(
                 key: const Key('signup-role'),
-                segments: const [
-                  ButtonSegment(
-                    value: UserRole.jobSeeker,
-                    label: Text('Job seeker'),
-                    icon: Icon(Icons.person_search_outlined),
-                  ),
-                  ButtonSegment(
-                    value: UserRole.recruiter,
-                    label: Text('Recruiter'),
-                    icon: Icon(Icons.apartment_outlined),
-                  ),
-                ],
-                selected: {_role},
-                onSelectionChanged: _busy
-                    ? null
-                    : (s) => setState(() => _role = s.first),
+                tabs: const {
+                  UserRole.jobSeeker: 'Job seeker',
+                  UserRole.recruiter: 'Recruiter',
+                },
+                value: _role,
+                onChanged: _busy ? null : (role) => setState(() => _role = role),
               ),
               const SizedBox(height: 18),
               if (_error != null) ...[
@@ -194,9 +163,7 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
                         setState(() => _hidePassword = !_hidePassword),
                   ),
                 ),
-                validator: (v) => (v == null || v.length < 8)
-                    ? 'Use at least 8 characters.'
-                    : null,
+                validator: validateNewPassword,
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -225,6 +192,127 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Takes the 6-digit code from the sign-up email; the link works too.
+class _CheckEmail extends ConsumerStatefulWidget {
+  const _CheckEmail({required this.email});
+
+  final String email;
+
+  @override
+  ConsumerState<_CheckEmail> createState() => _CheckEmailState();
+}
+
+class _CheckEmailState extends ConsumerState<_CheckEmail> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  String? _note;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _note = null;
+    });
+    try {
+      await action();
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _verify() {
+    final code = _code.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = 'Enter the 6-digit code from the email.');
+      return;
+    }
+    // On success the login stream fires and the router moves on.
+    _run(
+      () => ref.read(authBackendProvider).verifySignupCode(widget.email, code),
+    );
+  }
+
+  void _resend() => _run(() async {
+    await ref.read(authBackendProvider).resendSignupCode(widget.email);
+    if (mounted) setState(() => _note = 'A new code is on its way.');
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    return GlassCard(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(Icons.mark_email_read_outlined, size: 32, color: t.text),
+          const SizedBox(height: 12),
+          Text(
+            'Check your inbox',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: t.text, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'We sent a 6-digit code to ${widget.email}. It works for 10 minutes. '
+            'You can also open the link in the same email. '
+            'If you cannot find it, check your spam folder.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          if (_error != null) ...[
+            FormMessage(text: _error!),
+            const SizedBox(height: 16),
+          ],
+          if (_note != null) ...[
+            FormMessage(text: _note!, isError: false),
+            const SizedBox(height: 16),
+          ],
+          TextField(
+            key: const Key('signup-code'),
+            controller: _code,
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onSubmitted: (_) => _verify(),
+            decoration: const InputDecoration(
+              labelText: '6-digit code',
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            key: const Key('signup-verify'),
+            onPressed: _busy ? null : _verify,
+            child: BusyLabel(busy: _busy, label: 'Verify email'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            key: const Key('signup-resend'),
+            onPressed: _busy ? null : _resend,
+            child: const Text('Send a new code'),
+          ),
+          TextButton(
+            onPressed: _busy ? null : () => context.go('/login'),
+            child: const Text('Go to log in'),
+          ),
+        ],
       ),
     );
   }

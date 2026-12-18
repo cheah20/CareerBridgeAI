@@ -1,3 +1,5 @@
+-- Proves admin dashboard counts, user search paging and role refusals work.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table dashboard_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

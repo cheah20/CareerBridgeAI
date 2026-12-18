@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 
-/// Shown briefly after login while the user's role is loaded from the backend.
+// Shown briefly after login while the user's role loads from the backend.
 class LoadingPage extends StatelessWidget {
   const LoadingPage({super.key});
 

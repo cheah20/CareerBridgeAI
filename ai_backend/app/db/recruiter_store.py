@@ -24,6 +24,12 @@ def membership(company):
     return str(company)
 
 
+def require_verified(company):
+    status = required(db.one("companies", id=eq(company), select="verification_status"))["verification_status"]
+    if status != "verified":
+        raise HTTPException(403, "Your company must be verified before you can submit a job for review.")
+
+
 def companies():
     rows = db.select("company_members", user_id=eq(uid()),
                      select="companies(id,name,verification_status)", order="company_id.asc")
@@ -107,6 +113,50 @@ def applicants(job_id, company, status, limit, offset):
     return applicant_names(db.select("applications", **filters), company)
 
 
+def skill_evidence(application_id, company, required):
+    from app.agents.recruit_tools import SkillList, check_evidence
+
+    ctx = {"application_id": str(application_id), "company_id": str(company)}
+    rows = []
+    for start in range(0, len(required), 15):
+        evidence, _ = check_evidence(ctx, SkillList(skills=required[start:start + 15], why="Review submitted skill evidence."))
+        rows.extend(evidence["skills"])
+    return rows
+
+
+def scored_applicants(job_id, company, status, limit, offset):
+    required = job(job_id, company)["required_skills"]
+    return [dict(row, **_match(row, company, required)) for row in applicants(job_id, company, status, limit, offset)]
+
+
+def _match(row, company, required):
+    from app.agents.recruit_tools import match_percent
+    from app.agents.tools import ToolError, _entry
+    from app.llm.profile_extract import _parse, from_dict
+    from app.matching.assess import EDUCATION_RANK, _merged_years
+
+    empty = {"match": None, "education": None, "years_experience": None, "profile_skills": [], "skills": []}
+    # Nothing to score without a resume, or when it was read without a model.
+    if row.get("resume_id") is None:
+        return empty
+    try:
+        skills = skill_evidence(row["id"], company, required)
+        profile = from_dict(_entry({"application_id": str(row["id"]), "company_id": str(company)})["profile"])
+    except ToolError:
+        return empty
+    match = match_percent(skills)
+    rank = max((EDUCATION_RANK.get(str(e.get("level") or "").lower(), 1) for e in profile.education), default=0)
+    education = None if rank == 0 else "diploma" if rank <= 3 else "bachelor" if rank <= 4 else "postgraduate"
+    spans = []
+    for work in profile.experience:
+        months = work.months()
+        if months is not None:
+            year, month = _parse(work.start)
+            spans.append((year * 12 + month, months))
+    return {"match": match, "education": education, "profile_skills": profile.skills, "skills": skills,
+            "years_experience": round(_merged_years(spans), 1) if spans else None}
+
+
 def request(request_id, application_id, company=None):
     application(application_id, company)
     filters = {"id": eq(request_id), "application_id": eq(application_id), "select": "*"}
@@ -125,9 +175,18 @@ def requests(application_id, company, limit, offset):
 
 
 def history(application_id, limit, offset, company=None):
-    application(application_id, company)
-    return db.select("application_status_history", application_id=eq(application_id),
-                     select="id,application_id,from_status,to_status,changed_at", order="changed_at.asc,id.asc", limit=str(limit), offset=str(offset))
+    row = application(application_id, company)
+    rows = db.select("application_status_history", application_id=eq(application_id),
+                     select="id,application_id,from_status,to_status,changed_at,changed_by",
+                     order="changed_at.asc,id.asc", limit=str(limit), offset=str(offset))
+    people = {r["changed_by"] for r in rows if r.get("changed_by") and r["changed_by"] != row.get("seeker_id")}
+    roles = {p["id"]: p["role"] for p in db.select("profiles", id=f"in.({','.join(sorted(people))})",
+                                                    select="id,role")} if people else {}
+    for r in rows:
+        who = r.pop("changed_by", None)
+        r["changed_by"] = ("system" if who is None else "candidate" if who == row.get("seeker_id")
+                           else "admin" if roles.get(who) == "admin" else "recruiter")
+    return rows
 
 
 def download(application_id, company):
@@ -140,6 +199,16 @@ def download(application_id, company):
     if (resume.get("parsed_data") or {}).get("file_removed"):
         raise HTTPException(404, "Resume file was removed after analysis.")
     return db.download(resume["storage_path"]), resume["mime_type"]
+
+
+def resume_text(application_id, company):
+    row = application(application_id, company)
+    if row.get("resume_id") is None:
+        return {"text": "", "mime_type": None, "file_removed": True}
+    resume = required(db.one("resumes", id=eq(row["resume_id"]), owner_id=eq(row["seeker_id"]),
+                             upload_state="eq.completed", select="mime_type,parsed_markdown,parsed_data"))
+    return {"text": resume.get("parsed_markdown") or "", "mime_type": resume["mime_type"],
+            "file_removed": bool((resume.get("parsed_data") or {}).get("file_removed"))}
 
 
 def email_draft(application_id, company):
@@ -163,7 +232,7 @@ def email_draft(application_id, company):
 
 def entry_for_application(application_id, company):
     row = application(application_id, company)
-    # the resume can be deleted after applying; the application stays with no evidence
+    # The resume can be deleted after applying. The application stays, with no evidence.
     if row.get("resume_id") is None:
         entry = {"markdown": ""}
     else:
@@ -236,11 +305,11 @@ def prepare_rules_report(application_id, company, allowed=lambda: True, setting_
     from app.agents import recruitment, store
 
     run, new = _reserve_run(application_id, company)
-    # a finished report stays; one left half done by a crash is picked up again
+    # A finished report stays. One left half done by a crash is picked up again.
     if not new and run["status"] not in ("preparing", "running"):
         return run
     run["context"].setdefault("auto_report_version", setting_version)
-    # the report is prepared in a fixed order without a model
+    # Prepare the report in a fixed order, without a model
     if not run["context"].get("report"):
         store.save_run(run)
         recruitment._rules_report(run)
@@ -273,8 +342,14 @@ def start_preparation(application_id, company, **kw):
 
 
 def public_report(run):
+    from app.agents.recruit_tools import match_percent
+
+    report = run["context"].get("report")
+    # The percentage is worked out when read, so older reports get one too.
+    if report:
+        report = dict(report, match=match_percent(report.get("skills", [])))
     return {"id": run["id"], "status": run["status"], "version": run["version"],
-            "report": run["context"].get("report"), "draft": run["checkpoint"].get("draft"),
+            "report": report, "draft": run["checkpoint"].get("draft"),
             "marker": "AI-assisted preparation" if any(t.get("ok") for t in run.get("turns", [])) else "Prepared automatically"}
 
 

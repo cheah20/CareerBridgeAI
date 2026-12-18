@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
@@ -19,10 +21,10 @@ String _count(Map? count) => count?['hidden'] == true
     ? 'Fewer than 5'
     : '${count?['count'] ?? 'Not available'}';
 
-// big stat figure; the long hidden wording goes in the note
+// Big stat figure; the long hidden wording goes in the note.
 String _figure(Map? count) => count?['hidden'] == true ? '< 5' : _count(count);
 
-// her row wording, e.g. -245 profiles
+// Show the count with a minus sign, as in -245 profiles.
 String _shutOut(Map? count) => switch (count?['count']) {
   0 => '0 profiles',
   final num value => '-$value profiles',
@@ -53,6 +55,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
   List<_Requirement> requirements = [];
   Set<_Requirement> enabled = {};
   Map<_Requirement, Map> excluded = {};
+  Map<_Requirement, Map> unlocked = {};
   Map? pool;
   Map? matching;
   bool loading = true;
@@ -63,6 +66,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
   int revision = 0;
 
   JobsApi get api => ref.read(jobsApiProvider);
+  GlassTokens get t => GlassTokens.of(context);
 
   @override
   void initState() {
@@ -178,6 +182,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
     setState(() {
       enabled = next;
       matching = null;
+      unlocked = {};
       counting = skills.length <= 30;
       countError = counting
           ? null
@@ -218,6 +223,11 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
             ), row),
           ),
         );
+        unlocked = {
+          for (final row in (result['breakdown'] as List? ?? []).cast<Map>())
+            (kind: row['kind'] as String, value: row['value'] as String):
+                row['unlocked'] as Map,
+        };
       });
     } catch (_) {
       if (mounted && request == revision) {
@@ -234,13 +244,13 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
     String title,
     String value, {
     String? note,
-    Color color = Fiqz.text,
+    Color? color,
     double size = 34,
   }) => FiqzCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: fiqzText(13, color: Fiqz.muted)),
+        Text(title, style: fiqzText(13, color: t.textSub)),
         const SizedBox(height: 6),
         Text(
           value,
@@ -253,7 +263,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
         ),
         if (note != null) ...[
           const SizedBox(height: 4),
-          Text(note, style: fiqzText(12, color: Fiqz.muted)),
+          Text(note, style: fiqzText(12, color: t.textSub)),
         ],
       ],
     ),
@@ -261,6 +271,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = ScreenSize.of(context).isCompact;
     final ranked = requirements.indexed.toList()
       ..sort((a, b) {
         int order(_Requirement term) =>
@@ -287,7 +298,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
       stat(
         'Matching Seekers',
         _figure(matching),
-        color: Fiqz.green,
+        color: t.success,
         note: matching?['hidden'] == true
             ? 'Fewer than 5, hidden for privacy'
             : fit == null
@@ -297,7 +308,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
       stat(
         'Biggest Bottleneck',
         top == null ? 'None' : _label(top),
-        color: Fiqz.red,
+        color: t.danger,
         size: 16,
         note: top == null
             ? null
@@ -306,7 +317,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
       stat(
         'Active Requirements',
         '${enabled.length}',
-        note: 'Toggle rules on the left',
+        note: compact ? 'Toggle rules below' : 'Toggle rules on the left',
       ),
     ];
     return JobDataView(
@@ -323,7 +334,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
           const SizedBox(height: 4),
           Text(
             'Preview how many candidates fit your job post while drafting, and see which requirement shuts out the most talent.',
-            style: fiqzText(16, color: Fiqz.muted),
+            style: fiqzText(16, color: t.textSub),
           ),
           const SizedBox(height: 24),
         ],
@@ -362,9 +373,9 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
             ),
           if (job != null) ...[
             const SizedBox(height: Fiqz.gutter),
-            if (counting) const LinearProgressIndicator(color: Fiqz.accent),
+            if (counting) LinearProgressIndicator(color: t.link),
             if (countError != null) ...[
-              Text(countError!, style: fiqzText(13, color: Fiqz.red)),
+              Text(countError!, style: fiqzText(13, color: t.danger)),
               if (enabled.where((term) => term.kind == 'skill').length <= 30)
                 FiqzButton(
                   'Try again',
@@ -429,49 +440,58 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
     );
   }
 
+  Widget draftHeading() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'Job Draft Requirements',
+        style: fiqzText(18, weight: FontWeight.w700),
+      ),
+      Text.rich(
+        TextSpan(
+          text: 'Draft Role: ',
+          children: [
+            TextSpan(
+              text: '${jobs.firstWhere((row) => row['id'] == job)['title']}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        style: fiqzText(13, color: t.textSub),
+      ),
+    ],
+  );
+
+  Widget resetDefaults() => FiqzButton(
+    'Reset Defaults',
+    onPressed: () => change(requirements.toSet(), delay: Duration.zero),
+    padding: EdgeInsets.symmetric(
+      horizontal: 16,
+      vertical: ScreenSize.of(context).isCompact ? 13 : 9,
+    ),
+  );
+
   Widget requirementCard() => FiqzCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Job Draft Requirements',
-                    style: fiqzText(18, weight: FontWeight.w700),
-                  ),
-                  Text.rich(
-                    TextSpan(
-                      text: 'Draft Role: ',
-                      children: [
-                        TextSpan(
-                          text:
-                              '${jobs.firstWhere((row) => row['id'] == job)['title']}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                    style: fiqzText(13, color: Fiqz.muted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: Fiqz.inputGap),
-            FiqzButton(
-              'Reset Defaults',
-              onPressed: () =>
-                  change(requirements.toSet(), delay: Duration.zero),
-            ),
-          ],
-        ),
+        if (ScreenSize.of(context).isCompact) ...[
+          draftHeading(),
+          const SizedBox(height: 10),
+          resetDefaults(),
+        ] else
+          Row(
+            children: [
+              Expanded(child: draftHeading()),
+              const SizedBox(width: Fiqz.inputGap),
+              resetDefaults(),
+            ],
+          ),
         const SizedBox(height: 14),
         for (final (index, term) in requirements.indexed) ...[
           if (index > 0) const SizedBox(height: 10),
           Container(
-            decoration: fiqzBox(),
+            decoration: fiqzBox(t),
             child: InkWell(
               onTap: () => toggle(term, !enabled.contains(term)),
               child: Padding(
@@ -487,7 +507,8 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
                       child: Checkbox(
                         value: enabled.contains(term),
                         onChanged: (checked) => toggle(term, checked == true),
-                        activeColor: Fiqz.accent,
+                        activeColor: t.link,
+                        checkColor: t.inkText,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                     ),
@@ -503,7 +524,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
                       _shutOut(excluded[term]),
                       style: fiqzText(
                         12,
-                        color: Fiqz.muted,
+                        color: t.textSub,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -517,12 +538,12 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: Fiqz.soft,
+            color: t.row,
             borderRadius: BorderRadius.circular(Fiqz.controlRadius),
           ),
           child: Text(
             'Counts come from job seekers on CareerBridge. Small groups are hidden.\nEducation is recorded as free text and is excluded from these counts.',
-            style: fiqzText(13, color: Fiqz.muted),
+            style: fiqzText(13, color: t.textSub),
           ),
         ),
       ],
@@ -551,13 +572,22 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
             const SizedBox(height: 6),
             Text(
               'Shows how many seekers are excluded if that requirement is enforced alone.',
-              style: fiqzText(Fiqz.small, color: Fiqz.muted),
+              style: fiqzText(Fiqz.small, color: t.textSub),
             ),
             const SizedBox(height: 16),
             for (final (index, term) in ordered.indexed) ...[
               if (index > 0) const SizedBox(height: 14),
               requirementBar(term, highlighted: term == top),
             ],
+            for (final term in ordered)
+              if (unlocked[term]?['count'] case final num count)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Text(
+                    '$count more people fit without ${term.kind == 'skill' ? term.value : _label(term)}',
+                    style: fiqzText(Fiqz.small, color: t.textSub),
+                  ),
+                ),
           ],
         ),
       );
@@ -600,7 +630,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
           Container(
             height: Fiqz.inputGap,
             clipBehavior: Clip.antiAlias,
-            decoration: fiqzBox(color: Fiqz.soft, radius: Fiqz.pillRadius),
+            decoration: fiqzBox(t, color: t.row, radius: Fiqz.pillRadius),
             child: TweenAnimationBuilder<double>(
               key: ValueKey((term, share != null)),
               duration: const Duration(milliseconds: 250),
@@ -608,7 +638,7 @@ class _TalentPoolState extends ConsumerState<TalentPoolPage> {
               tween: Tween(begin: 0, end: share ?? 0),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: highlighted ? Fiqz.dangerBar : Fiqz.bar,
+                  color: highlighted ? Fiqz.dangerBar : t.accent,
                   borderRadius: BorderRadius.circular(Fiqz.pillRadius),
                 ),
               ),

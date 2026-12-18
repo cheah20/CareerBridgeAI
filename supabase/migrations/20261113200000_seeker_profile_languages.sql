@@ -1,3 +1,5 @@
+-- Add languages to seeker profiles and save them through the profile mutation.
+-- Apply after 20261110100000_seeker_pages.sql.
 alter table public.seeker_profiles
   add column languages text[] not null default '{}';
 

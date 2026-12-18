@@ -14,7 +14,7 @@ extension _AdminCompanyVerification on _AdminWorkspaceState {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Company profile and proof'),
+          title: const ModalTitle('Company profile and proof'),
           content: SizedBox(
             width: 1000,
             height: 600,

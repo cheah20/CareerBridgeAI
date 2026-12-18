@@ -12,7 +12,7 @@ import '../jobs/job_widgets.dart';
 import '../jobs/jobs_api.dart';
 import 'recruiter_sample.dart';
 
-// post a job, or edit one when jobId is set
+// Post a job, or edit one when jobId is set.
 class JobFormPage extends StatefulWidget {
   const JobFormPage({
     super.key,
@@ -52,7 +52,6 @@ class _JobFormPageState extends State<JobFormPage> {
   late String _workType = _job?.workType ?? workTypes.first;
   late DateTime? _closing = _job?.closing;
 
-  // drafts need only a title
   bool _submitting = false;
   bool _checking = false;
   bool _saving = false;
@@ -62,6 +61,54 @@ class _JobFormPageState extends State<JobFormPage> {
   String? _checkError;
   bool _details = false;
   int _revision = 0;
+  bool _extracting = false;
+  List<String> _nice = [];
+
+  // Suggestions only: the recruiter edits the skills field and saves as usual.
+  Future<void> _extractSkills() async {
+    final text = _description.text.trim();
+    if (text.isEmpty || text.length > 20000) {
+      showDone(
+        context,
+        text.isEmpty ? 'Write the job description first.' : 'The description is too long to scan. Shorten it to 20,000 characters.',
+      );
+      return;
+    }
+    setState(() => _extracting = true);
+    try {
+      final out = await widget.jobsApi!.call(
+        '/recruiter/jobs/extract-skills',
+        company: widget.companyId,
+        method: 'POST',
+        body: {'text': text},
+      ) as Map;
+      if (!mounted) return;
+      final have = _skills.text
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+      final seen = have.map((s) => s.toLowerCase()).toSet();
+      final added = [
+        for (final s in (out['required'] as List).cast<String>())
+          if (seen.add(s.toLowerCase())) s,
+      ];
+      setState(() {
+        _skills.text = [...have, ...added].join(', ');
+        _nice = (out['nice_to_have'] as List).cast<String>();
+      });
+      showDone(
+        context,
+        added.isEmpty && _nice.isEmpty
+            ? 'No skills found in the description.'
+            : 'Suggested skills added. Check them before you save.',
+      );
+    } catch (error) {
+      if (mounted) showDone(context, errorText(error));
+    } finally {
+      if (mounted) setState(() => _extracting = false);
+    }
+  }
 
   Future<void> _checkDraft() async {
     final revision = _revision;
@@ -159,6 +206,7 @@ class _JobFormPageState extends State<JobFormPage> {
     super.dispose();
   }
 
+  // Drafts need only a title; other fields are required before submitting.
   String? _required(String? v) => _submitting && (v ?? '').trim().isEmpty
       ? 'Fill this in before submitting.'
       : null;
@@ -298,7 +346,7 @@ class _JobFormPageState extends State<JobFormPage> {
         if (_revision == revision) await _checkDraft();
       }
     } catch (error) {
-      if (mounted) showDone(context, '$error');
+      if (mounted) showDone(context, errorText(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -386,6 +434,18 @@ class _JobFormPageState extends State<JobFormPage> {
                   ),
                   validator: _required,
                 ),
+                if (widget.jobsApi != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                      onPressed: _extracting || _saving ? null : _extractSkills,
+                      child: Text(
+                        _extracting ? 'Extracting skills...' : 'Extract skills',
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 TextFormField(
                   key: const Key('job-skills'),
@@ -396,6 +456,13 @@ class _JobFormPageState extends State<JobFormPage> {
                   ),
                   validator: _required,
                 ),
+                if (_nice.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Nice to have, not saved with the job: ${_nice.join(', ')}',
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 FieldPair(
                   _dropdown(

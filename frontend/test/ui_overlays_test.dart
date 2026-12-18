@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
     final context = tester.element(tooltip);
     final theme = Theme.of(context).tooltipTheme;
-    final surface = (theme.decoration! as BoxDecoration).color!;
+    final surface = (theme.decoration! as ShapeDecoration).color!;
     expect(
       contrast(theme.textStyle!.color!, surface),
       greaterThanOrEqualTo(4.5),

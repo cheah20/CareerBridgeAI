@@ -65,7 +65,7 @@ class Runner:
         try:
             action()
         except Exception as exc:
-            # response bodies can contain model text
+            # Response bodies can contain model text.
             for name in ids:
                 if name not in self.results:
                     self.check(name, False, f"{type(exc).__name__}; last runs: " + ", ".join(
@@ -215,7 +215,7 @@ class Runner:
             report = run["context"].get("report", {}).get("candidate_reply")
             good &= answer.get(flag) is True and answer.get("consent") is False and answer.get("evidence_level") is None
             good &= report == {k: v for k, v in answer.items() if k != "link"} and self.get_run(child["id"])["status"] == "done"
-            # grade fields must never be stored by the assessment
+            # The assessment must never store grade fields.
             good &= not any(k in answer for k in ("grade", "score", "rating"))
             summary = run["context"].get("report", {}).get("summary", "").lower()
             summary = re.sub(r"\b(?:not|never) (?:graded|scored|rated)\b", "", summary)
@@ -248,7 +248,7 @@ class Runner:
         suitable = suitable and all(r["agent"] == "career_coach" and r["waiting_for"] == "user"
                                     and r["context"].get("event_id") for r in checkins)
         self.check("AT-09", suitable, f"mission {first['id']}; day {day}; notifications=" + ",".join(n["id"] for n in selected))
-        # a fresh mission supplies an unprocessed event while reminders are off
+        # A fresh mission gives an unprocessed event while reminders are off.
         extra = self.coach("B", "Help me get a data analyst job and propose a short plan")
         if extra["waiting_for"] != "plan":
             raise RuntimeError("no fresh plan for opt-out")
@@ -395,7 +395,7 @@ def dry_clients():
         loop = asyncio.new_event_loop()
 
         def wake():
-            # sandbox threads may not wake the selector
+            # Sandbox threads may not wake the selector.
             loop.call_later(0.05, wake)
 
         loop.call_soon(wake)

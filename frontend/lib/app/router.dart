@@ -8,16 +8,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/page_parts.dart';
+import '../features/admin/admin_accounts_page.dart';
 import '../features/admin/admin_overview_page.dart';
+import '../features/admin/system_check_page.dart';
+import '../features/admin/brain_page.dart';
 import '../features/jobs/recruiter_workspace.dart';
 import '../features/jobs/job_browse_page.dart';
 import '../features/jobs/job_detail_page.dart';
+import '../features/jobs/outside_jobs.dart';
 import '../features/jobs/fiqz_parts.dart';
 import '../features/jobs/talent_pool_page.dart';
 import '../features/jobs/applications_page.dart';
 import '../features/admin/admin_users_page.dart';
+import '../features/auth/first_login_page.dart';
 import '../features/auth/loading_page.dart';
 import '../features/auth/login_page.dart';
+import '../features/auth/reset_page.dart';
 import '../features/auth/session.dart';
 import '../features/auth/signup_page.dart';
 import '../features/public/landing_page.dart';
@@ -35,22 +41,45 @@ import '../features/seeker/seeker_overview_page.dart';
 import '../features/seeker/seeker_pages.dart';
 import '../features/testing/logbook_page.dart';
 import '../features/testing/resume_analysis_page.dart';
+import '../features/testing/xray_page.dart';
 import '../features/shell/app_shell.dart';
 import '../features/shell/nav_items.dart';
 
-const _publicPaths = {'/', '/jobs', '/login', '/signup'};
+const _publicPaths = {'/', '/jobs', '/login', '/signup', '/forgot-password'};
 const _authPaths = {'/login', '/signup', '/loading'};
+const _superOnlyPaths = {
+  '/admin/models',
+  '/admin/trace',
+  '/admin/agent-traces',
+  '/admin/standing-rules',
+  '/admin/monitoring',
+  '/admin/audit',
+  '/admin/admin-accounts',
+  '/admin/deletion-requests',
+  '/admin/settings',
+  '/admin/brain',
+  '/admin/system-check',
+};
 
-/// Decides where a request may go.
+// Decide where each request may go based on the session.
 String? redirectFor(Session session, Uri uri) {
   final path = uri.path;
+  // 1. Force an invited admin through first login.
+  if (session.needsAdminSetup) {
+    return path == '/admin/first-login' ? null : '/admin/first-login';
+  }
+  if (session.isLoggedIn && path == '/admin/first-login') {
+    return session.role!.homePath;
+  }
+  // 2. Keep reset pages open, because a reset logs the user in but they must set a password.
+  if (path == '/reset-password' || path == '/forgot-password') return null;
   final public =
       _publicPaths.contains(path) || RegExp(r'^/jobs/[^/]+$').hasMatch(path);
-  // Remember where the user was going across /login and /loading.
   final from =
       uri.queryParameters['from'] ??
       (public || path == '/loading' ? null : uri.toString());
 
+  // 3. Send a loading session to the loading page.
   if (session.status == SessionStatus.loading) {
     return path == '/loading'
         ? null
@@ -60,6 +89,7 @@ String? redirectFor(Session session, Uri uri) {
           ).toString();
   }
 
+  // 4. Send guests to login unless the page is public.
   final role = session.isLoggedIn ? session.role : null;
   if (role == null) {
     if (path == '/loading') {
@@ -77,11 +107,18 @@ String? redirectFor(Session session, Uri uri) {
 
   bool inArea(String p) =>
       p == role.homePath || p.startsWith('${role.homePath}/');
+  // 5. Hide super-admin pages from other signed-in roles.
+  if (!session.isSuperAdmin &&
+      _superOnlyPaths.any((p) => path == p || path.startsWith('$p/'))) {
+    return role.homePath;
+  }
+  // 6. Keep signed-in users inside their own area.
   if (_authPaths.contains(path)) {
     final target = from == null ? null : Uri.parse(from).path;
     return target != null && inArea(target) ? from : role.homePath;
   }
   if (!public && !inArea(path)) return role.homePath;
+  // 7. Send the old job link to the job path.
   if (uri.queryParameters['job'] case final String job
       when path == '/seeker/jobs') {
     return '/seeker/jobs/${Uri.encodeComponent(job)}';
@@ -124,8 +161,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _fade(state, const SignUpPage()),
       ),
       GoRoute(
+        path: '/forgot-password',
+        pageBuilder: (context, state) =>
+            _fade(state, const ForgotPasswordPage()),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        pageBuilder: (context, state) =>
+            _fade(state, const ResetPasswordPage()),
+      ),
+      GoRoute(
         path: '/loading',
         pageBuilder: (context, state) => _fade(state, const LoadingPage()),
+      ),
+      GoRoute(
+        path: '/admin/first-login',
+        pageBuilder: (context, state) =>
+            _fade(state, const FirstLoginPage()),
+      ),
+      // Full window route: the shell scrolls, so a Scaffold here has no height.
+      GoRoute(
+        path: '/seeker/xray/:id',
+        pageBuilder: (context, state) => _fade(
+          state,
+          XrayPage(entryId: state.pathParameters['id']!),
+        ),
       ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),
@@ -143,6 +203,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                     _fade(state, _pageFor(entry.key, item, state)),
               ),
           GoRoute(
+            path: '/seeker/jobs/jooble/:id',
+            pageBuilder: (context, state) => _fade(
+              state,
+              FiqzFrame(
+                child: OutsideJobPage(
+                  key: ValueKey(state.pathParameters['id']),
+                  jobId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
             path: '/seeker/jobs/:id',
             pageBuilder: (context, state) => _fade(
               state,
@@ -154,7 +226,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ),
           ),
-          // recruiter sub-pages
+          // Recruiter sub-pages
           GoRoute(
             path: '/recruiter/jobs/new',
             pageBuilder: (context, state) => _fade(
@@ -201,7 +273,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
-  // Re-run the redirect when the user logs in or out.
+  // Refresh the redirect when the user logs in or out.
   ref.listen(sessionProvider, (_, _) => router.refresh());
   ref.onDispose(router.dispose);
   return router;
@@ -251,6 +323,10 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
       page: 'users',
       preview: AdminUsersPage(),
     ),
+    '/admin/admin-accounts' => const AdminWorkspace(
+      page: 'admin-accounts',
+      preview: AdminAccountsPage(),
+    ),
     '/admin/companies' => AdminWorkspace(
       page: 'companies',
       recordId: state.uri.queryParameters['record'],
@@ -267,6 +343,8 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
     '/admin/reviews' => const AdminWorkspace(page: 'reviews'),
     '/admin/trace' => const AdminWorkspace(page: 'trace'),
     '/admin/models' => const AdminWorkspace(page: 'models'),
+    '/admin/system-check' => const SystemCheckPage(),
+    '/admin/brain' => const BrainPage(),
     '/seeker/support' => const SeekerSupportPage(),
     '/recruiter/support' ||
     '/admin/support' => const AccountControls(page: 'support'),
@@ -302,7 +380,7 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
   };
 }
 
-/// Pages fade and rise slightly into place.
+// Fade and rise page transition
 CustomTransitionPage<void> _fade(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,

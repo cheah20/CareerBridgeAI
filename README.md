@@ -180,6 +180,7 @@ PYTHONPATH=ai_backend python -B -m app.demo.run start --root .
 | `DEEPSEEK_API_KEY` | Turns on resume reading and advice |
 | `LLM_MONTHLY_BUDGET_USD` | Monthly AI limit. It starts at 0, and 0 blocks every new request, so set it together with the key. |
 | `MAIL_PROVIDER` | Leave it out and no email is sent |
+| `JOOBLE_API_KEY` | Turns on the daily outside job listings from Jooble |
 
 Anyone can read the frontend settings in the browser. Keep secrets out of them.
 

@@ -213,7 +213,7 @@ def test_every_duty_has_plain_words():
     for duty in patrol.DUTIES:
         words = patrol.plain({"duty": duty, "target_id": "runs", "version": 0, "count": 2, "source_type": "directory"})
         assert all(words[key] for key in ("title", "summary", "detail", "next"))
-        # no code names like role_guard on screen
+        # Code names like role_guard must not show on screen.
         assert "_" not in words["title"] + words["summary"]
 
 
@@ -223,7 +223,7 @@ def test_an_old_record_reads_the_run_for_its_reason(local):
 
     run = _failed_run("You have used today's AI requests. They reset tomorrow.")
     store._write(store._path(store.RUNS_DIR, run["id"]), run)
-    # saved before findings carried agent, time and reason
+    # Old finding format, saved before agent, time and reason were added.
     finding = {"duty": "failed", "target_id": run["id"], "version": run["version"], "fact": "Run failed.", "count": 1,
                "source_type": "run"}
     receipt = {"finished_at": "2026-11-08T10:40:24+00:00"}
@@ -340,7 +340,7 @@ def test_a_late_application_report_is_found(local, minutes, state, found):
     assert bool(late) is found
     if found:
         assert patrol.plain(late[0])["title"] == "Application report is late"
-        # a retry does not count as a new finding
+        # A retry must not count as a new finding.
         event["prep"]["tries"] = 2
         events._save({"domain_events": [event]})
         assert patrol.run(now + timedelta(seconds=30)) is None
@@ -359,3 +359,20 @@ def test_inbox_provides_only_known_source_types(local, source, expected):
     assert item["source_type"] == expected
     assert item["record_id"] == record_id
     assert item["target_id"] == record_id
+
+
+def test_every_patrol_duty_can_ask_for_a_rule():
+    # The newest database check must accept every duty that patrol reports.
+    import re
+    from pathlib import Path
+    sql = ""
+    for path in sorted((Path(__file__).resolve().parents[2] / "supabase" / "migrations").glob("*.sql")):
+        text = path.read_text(encoding="utf-8")
+        if "function public.notify_patrol_rule_required" in text:
+            sql = text
+    allowed = re.search(r"duty not in \(([^)]*)\)", sql).group(1)
+    code = (Path(__file__).resolve().parents[1] / "app" / "agents" / "admin_patrol.py").read_text(encoding="utf-8")
+    duties = set(re.findall(r'"duty": "(\w+)"', code)) | set(re.findall(r'\("\w+", "(\w+)"\)', code))
+    assert duties == {"failed", "stuck", "approval", "prep_late", "request_errors"}
+    for duty in duties:
+        assert f"'{duty}'" in allowed

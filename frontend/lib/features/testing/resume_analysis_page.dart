@@ -13,10 +13,12 @@ import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../auth/session.dart';
 import 'analysis_result_view.dart';
+import 'analysis_steps.dart';
 import 'testing_api.dart';
+import '../../core/widgets/file_drop.dart';
 import 'photo_picker.dart';
 
-/// Testing mode: upload a resume, choose a job title and level, see the analysis.
+// Testing mode: upload a resume, pick a title and level, see the analysis.
 class ResumeAnalysisPage extends ConsumerStatefulWidget {
   const ResumeAnalysisPage({
     super.key,
@@ -40,13 +42,13 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   String? _roleId;
   bool _initialRoleApplied = false;
   String _level = 'junior';
-  bool _useLlm = false;
+  bool _useLlm = true;
   bool _busy = false;
   bool _adviceLoading = false;
   String? _error;
   Map<String, dynamic>? _result;
 
-  /// The running analysis: status pending / processing / completed / failed.
+  // The running analysis: pending, processing, completed or failed.
   Map<String, dynamic>? _task;
 
   static const _maxBytes = 10 * 1024 * 1024;
@@ -126,7 +128,8 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
       setState(() => _result = task['entry'] as Map<String, dynamic>);
       ref.invalidate(logbookProvider);
       ref.invalidate(usageProvider);
-      if (_useLlm) _requestAdvice(); // the score shows first; tips follow
+      // The score shows first, then the advice arrives.
+      if (_useLlm) _requestAdvice();
     } on TestingFailure catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -213,14 +216,14 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                   child: Text(_fileName ?? 'Choose a photo'),
                 ),
               ] else
-                OutlinedButton.icon(
+                FileDrop(
                   key: const Key('pick-resume'),
-                  onPressed: _busy ? null : _pickFile,
-                  icon: const Icon(Icons.upload_file_outlined),
-                  label: Text(
-                    _fileName ?? 'Choose resume (PDF, DOCX, JPG, PNG)',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  onPick: _pickFile,
+                  enabled: !_busy,
+                  name: _fileName,
+                  bytes: _bytes?.length,
+                  // Only a file-size problem belongs on the drop zone.
+                  error: _bytes == null && _fileName != null ? _error : null,
                 ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
@@ -285,7 +288,8 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 8),
               if (!widget.scan)
                 Material(
-                  type: MaterialType.transparency, // list tiles draw on the nearest Material, not on glass
+                  // List tiles draw on the nearest Material, not on glass.
+                  type: MaterialType.transparency,
                   child: OwnerFocusRing(
                     child: CheckboxListTile(
                       key: const Key('use-llm'),
@@ -340,25 +344,26 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
             onRequestAdvice: _requestAdvice,
             onEntryChanged: (e) => setState(() => _result = e),
           )
-        : _task != null
-        ? TaskStatusCard(task: _task!, onRetry: _busy ? null : _analyse)
+        : _busy || _task != null
+        ? TaskStatusCard(
+            task:
+                _task ??
+                const {'status': 'pending', 'step': 'Waiting to start'},
+            onRetry: _busy ? null : _analyse,
+          )
         : GlassCard(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 40),
               child: Column(
                 children: [
                   Icon(
-                    _busy
-                        ? Icons.hourglass_top_outlined
-                        : Icons.insights_outlined,
+                    Icons.insights_outlined,
                     size: 36,
                     color: t.textSub,
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    _busy
-                        ? 'Reading the resume and scoring it…'
-                        : 'Results appear here after you analyse a resume.',
+                    'Results appear here after you analyse a resume.',
                     style: TextStyle(color: t.textSub),
                   ),
                 ],
@@ -416,147 +421,19 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   }
 }
 
-/// Shows where a background analysis is: Pending, Processing, Completed or Failed.
+// Shows where a background analysis is, step by step.
 class TaskStatusCard extends StatelessWidget {
   const TaskStatusCard({super.key, required this.task, this.onRetry});
 
   final Map<String, dynamic> task;
   final VoidCallback? onRetry;
 
-  static const _steps = ['Pending', 'Processing', 'Completed'];
-
   @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    final status = task['status'] as String? ?? 'pending';
-    final failed = status == 'failed';
-    final reached = switch (status) {
-      'pending' => 0,
-      'processing' => 1,
-      _ => 2,
-    };
-    return GlassCard(
-      key: const Key('task-status'),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            failed
-                ? 'We could not finish this analysis'
-                : 'Analysing your resume',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: t.text,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              for (final (i, name) in _steps.indexed) ...[
-                if (i > 0)
-                  Expanded(
-                    child: Divider(
-                      thickness: 2,
-                      color: !failed && i <= reached ? t.accent : t.cardEdge,
-                    ),
-                  ),
-                _StepDot(
-                  label: failed && i == 2 ? 'Failed' : name,
-                  done: !failed && i < reached || status == 'completed',
-                  active: !failed && i == reached && status != 'completed',
-                  failed: failed && i == 2,
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (failed) ...[
-            Text(
-              '${task['error'] ?? 'Something went wrong.'}',
-              key: const Key('task-error'),
-              style: TextStyle(fontSize: 15, color: t.danger),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                onPressed: onRetry,
-                child: const Text('Try again'),
-              ),
-            ),
-          ] else
-            Row(
-              children: [
-                if (status != 'completed') ...[
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Text(
-                    status == 'completed'
-                        ? 'Done. Opening your result…'
-                        : '${task['step'] ?? 'Waiting to start'}…',
-                    key: const Key('task-step'),
-                    style: TextStyle(fontSize: 15, color: t.textSub),
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AnalysisSteps(task: task, onRetry: onRetry);
 }
 
-class _StepDot extends StatelessWidget {
-  const _StepDot({
-    required this.label,
-    required this.done,
-    required this.active,
-    required this.failed,
-  });
-
-  final String label;
-  final bool done, active, failed;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = GlassTokens.of(context);
-    final color = failed ? t.danger : (done || active ? t.accent : t.textFaint);
-    return Column(
-      children: [
-        Icon(
-          failed
-              ? Icons.error_outline
-              : done
-              ? Icons.check_circle
-              : active
-              ? Icons.radio_button_checked
-              : Icons.radio_button_unchecked,
-          color: color,
-          size: 26,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: active || failed ? FontWeight.w600 : FontWeight.w400,
-            color: failed ? t.danger : (active || done ? t.text : t.textSub),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// daily usage under the ai tips box
+// Daily usage line under the AI tips box.
 class _UsageLine extends ConsumerWidget {
   const _UsageLine();
 

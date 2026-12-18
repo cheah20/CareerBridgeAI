@@ -266,7 +266,7 @@ class _CoachSectionState extends ConsumerState<CoachSection> {
   }
 }
 
-// who did this, why, and what waits for the person
+// Who did this, why, and what waits for the person.
 class _Receipt extends StatefulWidget {
   const _Receipt({required this.run, required this.saved});
 
@@ -291,7 +291,7 @@ class _ReceiptState extends State<_Receipt> {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    // only a model answer that came back counts, not a failed attempt
+    // Only a model answer that came back counts, not a failed attempt.
     final turns = run['turns'] as List?;
     final usedAi = turns == null
         ? (run['model_calls'] as num? ?? 0) > 0
@@ -505,7 +505,7 @@ class _AwayDigestState extends ConsumerState<_AwayDigest> {
       final result = await ref.read(testingApiProvider).digest();
       if (mounted) setState(() => _digest = result);
     } catch (_) {
-      // a quiet card can be loaded on the next visit
+      // A failed load stays quiet; the card can load on the next visit.
     }
   }
 

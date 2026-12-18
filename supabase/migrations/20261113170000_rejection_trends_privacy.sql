@@ -1,3 +1,5 @@
+-- Hide small rejection counts by showing a label when the total is below five.
+-- Apply after 20261110230000_rejection_reasons.sql.
 create or replace function public.rejection_trends(actor uuid)
 returns table(month text, reason public.application_rejection_reason, count text)
 language plpgsql security definer set search_path = '' as $$

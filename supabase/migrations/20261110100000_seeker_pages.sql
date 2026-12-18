@@ -1,3 +1,6 @@
+-- Add profile saving and mission step completion mutations.
+-- Track mission step versions so finished steps cannot be overwritten.
+-- Apply after 20261109110000_seeker_mutations.sql.
 alter table public.missions add column steps_version integer not null default 1 check (steps_version > 0);
 
 create function public.save_seeker_profile(actor uuid, changes jsonb)

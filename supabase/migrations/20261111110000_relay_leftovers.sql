@@ -1,3 +1,5 @@
+-- Add recruiter notifications, a delivery worker and admin agent trace reads.
+-- Apply after 20261110200000_jobs_applications.sql.
 create function public.read_recruiter_notifications(actor uuid, notification uuid default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare result jsonb;

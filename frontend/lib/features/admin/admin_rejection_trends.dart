@@ -6,7 +6,19 @@ const _reasons = {
   'availability': 'Availability',
   'role_closed': 'Role closed',
   'other_candidate': 'Other candidate',
+  'missing_certificate': 'Missing certificate',
 };
+
+String _recordsKey(List<Map> records) =>
+    records.map((r) => '${r['month']}:${r['reason']}:${r['count']}').join('|');
+
+double _barScale(int i, int total, double t) {
+  final start = total < 2 ? 0.0 : i * .5 / (total - 1);
+  final end = total < 2 ? 1.0 : start + .5;
+  return Curves.easeOutBack
+      .transform(Interval(start, end).transform(t))
+      .clamp(0, 1.2);
+}
 
 void _exportTrends(List<Map> records) {
   final csv = StringBuffer('Month,Reason,Count\r\n');
@@ -34,8 +46,50 @@ class _RejectionTrends extends StatefulWidget {
   State<_RejectionTrends> createState() => _RejectionTrendsState();
 }
 
-class _RejectionTrendsState extends State<_RejectionTrends> {
+class _RejectionTrendsState extends State<_RejectionTrends>
+    with SingleTickerProviderStateMixin {
   final _selected = _reasons.keys.toSet();
+  late final _grow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+  late String _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = _recordsKey(widget.records);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_grow.isAnimating || _grow.isCompleted) return;
+    _replay();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RejectionTrends old) {
+    super.didUpdateWidget(old);
+    final records = _recordsKey(widget.records);
+    if (records == _seen) return;
+    _seen = records;
+    _replay();
+  }
+
+  @override
+  void dispose() {
+    _grow.dispose();
+    super.dispose();
+  }
+
+  void _replay() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _grow.value = 1;
+    } else {
+      _grow.forward(from: 0);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +104,12 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
             : null;
       }
     }
-    if (grid.isEmpty) return const Text('No rejection reasons recorded yet.');
+    if (grid.isEmpty) {
+      return const JobEmptyState(
+        title: 'No rejection reasons recorded yet.',
+        message: 'Monthly counts appear here once recruiters record reasons.',
+      );
+    }
 
     final months = grid.keys.toList()..sort();
     final reasons = _reasons.keys.toList();
@@ -95,71 +154,119 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
     );
     const needsTwoMonths = 'Needs two months of data';
     final theme = Theme.of(context).textTheme;
+    final trends = OngPalette.trends(GlassTokens.of(context));
     String share(String reason) =>
         total == 0 ? '0%' : '${(100 * totals[reason]! / total).round()}%';
+
+    final compact = ScreenSize.of(context).isCompact;
+    final tiles = [
+      for (final (label, value, detail) in [
+        ('Total visible rejections', '$total', 'Across recorded months'),
+        (
+          'Top visible reason',
+          total == 0 ? 'Unavailable' : _reasons[ranked.first]!,
+          total == 0 ? null : '${share(ranked.first)} of visible rejections',
+        ),
+        (
+          'Latest month change',
+          months.first.compareTo(previous) <= 0
+              ? '${latest - prior}'
+              : needsTwoMonths,
+          'Change in visible rejections',
+        ),
+        (
+          'Fastest improving issue',
+          months.length < 2
+              ? needsTwoMonths
+              : improving == null
+              ? 'Unavailable'
+              : _reasons[improving]!,
+          improving == null ? null : '$biggestDrop fewer across the period',
+        ),
+      ])
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label),
+              Text(
+                value,
+                style: theme.titleLarge?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (detail != null) Text(detail, style: theme.bodySmall),
+            ],
+          ),
+        ),
+    ];
+    final breakdown = GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Gaps.card,
+        children: [
+          Text('Reason share breakdown', style: theme.titleLarge),
+          for (final reason in ranked) ...[
+            Text('${_reasons[reason]} · ${share(reason)} (${totals[reason]})'),
+            LinearProgressIndicator(
+              value: total == 0 ? 0 : totals[reason]! / total,
+              color: trends[reasons.indexOf(reason)],
+            ),
+          ],
+        ],
+      ),
+    );
+    final matrix = GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Monthly count matrix', style: theme.titleLarge),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              horizontalMargin: 8,
+              columnSpacing: 12,
+              columns: [
+                const DataColumn(label: Text('Month')),
+                for (final label in _reasons.values)
+                  DataColumn(label: Text(label)),
+              ],
+              rows: [
+                for (final month in months.reversed)
+                  DataRow(
+                    cells: [
+                      DataCell(Text(month)),
+                      for (final reason in reasons)
+                        DataCell(
+                          Text(
+                            grid[month]!.containsKey(reason)
+                                ? '${grid[month]![reason] ?? 'Fewer than 5'}'
+                                : '0',
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: Gaps.card,
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: Gaps.card,
-            children: [
-              for (final (label, value, detail) in [
-                (
-                  'Total visible rejections',
-                  '$total',
-                  'Across recorded months',
-                ),
-                (
-                  'Top visible reason',
-                  total == 0 ? 'Unavailable' : _reasons[ranked.first]!,
-                  total == 0
-                      ? null
-                      : '${share(ranked.first)} of visible rejections',
-                ),
-                (
-                  'Latest month change',
-                  months.first.compareTo(previous) <= 0
-                      ? '${latest - prior}'
-                      : needsTwoMonths,
-                  'Change in visible rejections',
-                ),
-                (
-                  'Fastest improving issue',
-                  months.length < 2
-                      ? needsTwoMonths
-                      : improving == null
-                      ? 'Unavailable'
-                      : _reasons[improving]!,
-                  improving == null
-                      ? null
-                      : '$biggestDrop fewer across the period',
-                ),
-              ])
-                Expanded(
-                  child: GlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label),
-                        Text(
-                          value,
-                          style: theme.titleLarge?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        if (detail != null)
-                          Text(detail, style: theme.bodySmall),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+        if (compact)
+          _pairs(tiles)
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Gaps.card,
+              children: [for (final tile in tiles) Expanded(child: tile)],
+            ),
           ),
-        ),
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,7 +284,7 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
                       avatar: Icon(
                         Icons.circle,
                         size: OngPalette.dotSize,
-                        color: OngPalette.trends[index],
+                        color: trends[index],
                       ),
                       label: Text(_reasons[reason]!),
                       selected: _selected.contains(reason),
@@ -187,6 +294,7 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
                         } else {
                           _selected.remove(reason);
                         }
+                        _replay();
                       }),
                     ),
                 ],
@@ -194,114 +302,80 @@ class _RejectionTrendsState extends State<_RejectionTrends> {
               if (peak == 0)
                 const Text('No visible counts for the selected reasons.')
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    spacing: Gaps.card,
-                    children: [
-                      for (final month in months)
-                        Column(
-                          children: [
-                            SizedBox(
-                              height: OngPalette.chartHeight,
-                              width: 68,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  for (final (index, reason) in reasons.indexed)
-                                    if (_selected.contains(reason) &&
-                                        count(month, reason) > 0)
-                                      Tooltip(
-                                        message:
-                                            '${_reasons[reason]}: ${count(month, reason)}',
-                                        child: ColoredBox(
-                                          color: OngPalette.trends[index],
-                                          child: SizedBox(
-                                            width: 48,
-                                            height:
-                                                OngPalette.chartHeight *
-                                                count(month, reason) /
-                                                peak,
-                                          ),
-                                        ),
+                RepaintBoundary(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: AnimatedBuilder(
+                      animation: _grow,
+                      builder: (context, _) => Row(
+                        spacing: Gaps.card,
+                        children: [
+                          for (final (i, month) in months.indexed)
+                            Column(
+                              children: [
+                                SizedBox(
+                                  height: OngPalette.chartHeight,
+                                  width: 68,
+                                  child: ClipRect(
+                                    // Min height 0 so bars sit on the baseline, not the top.
+                                    child: OverflowBox(
+                                      alignment: Alignment.bottomCenter,
+                                      minHeight: 0,
+                                      maxHeight: double.infinity,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          for (final (index, reason)
+                                              in reasons.indexed)
+                                            if (_selected.contains(reason) &&
+                                                count(month, reason) > 0)
+                                              Tooltip(
+                                                message:
+                                                    '${_reasons[reason]}: ${count(month, reason)}',
+                                                child: ColoredBox(
+                                                  color: trends[index],
+                                                  child: SizedBox(
+                                                    width: 48,
+                                                    height:
+                                                        OngPalette.chartHeight *
+                                                        count(month, reason) /
+                                                        peak *
+                                                        _barScale(
+                                                          i,
+                                                          months.length,
+                                                          _grow.value,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                        ],
                                       ),
-                                ],
-                              ),
-                            ),
-                            Text(month),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: Gaps.card,
-          children: [
-            Expanded(
-              child: GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: Gaps.card,
-                  children: [
-                    Text('Reason share breakdown', style: theme.titleLarge),
-                    for (final reason in ranked) ...[
-                      Text(
-                        '${_reasons[reason]} · ${share(reason)} (${totals[reason]})',
-                      ),
-                      LinearProgressIndicator(
-                        value: total == 0 ? 0 : totals[reason]! / total,
-                        color: OngPalette.trends[reasons.indexOf(reason)],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Monthly count matrix', style: theme.titleLarge),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        horizontalMargin: 8,
-                        columnSpacing: 12,
-                        columns: [
-                          const DataColumn(label: Text('Month')),
-                          for (final label in _reasons.values)
-                            DataColumn(label: Text(label)),
-                        ],
-                        rows: [
-                          for (final month in months.reversed)
-                            DataRow(
-                              cells: [
-                                DataCell(Text(month)),
-                                for (final reason in reasons)
-                                  DataCell(
-                                    Text(
-                                      grid[month]!.containsKey(reason)
-                                          ? '${grid[month]![reason] ?? 'Fewer than 5'}'
-                                          : '0',
                                     ),
                                   ),
+                                ),
+                                Text(month),
                               ],
                             ),
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
+        if (compact) ...[
+          breakdown,
+          matrix,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Gaps.card,
+            children: [
+              Expanded(child: breakdown),
+              Expanded(flex: 2, child: matrix),
+            ],
+          ),
       ],
     );
   }

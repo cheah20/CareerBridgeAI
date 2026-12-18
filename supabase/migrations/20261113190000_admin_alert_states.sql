@@ -1,3 +1,5 @@
+-- Add stored admin alert states and the mutation that changes them.
+-- Apply after 20261110220000_admin_backend.sql.
 create table public.admin_alert_states (
   id uuid primary key,
   kind text not null check (kind in ('failed', 'stuck', 'approval', 'prep_late', 'request_errors',

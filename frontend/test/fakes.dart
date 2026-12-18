@@ -6,7 +6,7 @@ import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/shell/server_status.dart';
 import 'package:careerbridge_ai/features/testing/testing_api.dart';
 
-/// In-memory stand-in for Supabase Auth.
+// In-memory stand-in for the Supabase Auth backend in tests.
 class FakeAuthBackend implements AuthBackend {
   FakeAuthBackend({
     Map<String, String>? accounts,
@@ -15,10 +15,16 @@ class FakeAuthBackend implements AuthBackend {
   }) : accounts = accounts ?? {},
        _token = savedToken;
 
-  /// email -> password of confirmed accounts.
+  // Maps each confirmed account email to its stored password.
   final Map<String, String> accounts;
   final bool needsConfirmation;
   final signUps = <Map<String, String>>[];
+  final resets = <String>[];
+  final codes = <String>[];
+  int googleSignIns = 0;
+  bool google = false;
+  String? newPassword;
+  bool recovering = false;
 
   final _changes = StreamController<String?>.broadcast();
   String? _token;
@@ -28,6 +34,51 @@ class FakeAuthBackend implements AuthBackend {
 
   @override
   Stream<String?> get tokenChanges => _changes.stream;
+
+  @override
+  Future<void> sendPasswordReset(String email) async => resets.add(email);
+
+  @override
+  Future<void> updatePassword(String password) async {
+    if (!recovering) {
+      throw const AuthFailure(
+        'This reset link has expired. Ask for a new one.',
+      );
+    }
+    newPassword = password;
+  }
+
+  @override
+  Future<void> resetWithCode(String email, String code, String password) async {
+    if (code != '123456') {
+      throw const AuthFailure('This code is wrong or has expired.');
+    }
+    recovering = true;
+    await updatePassword(password);
+  }
+
+  @override
+  Future<void> verifySignupCode(String email, String code) async {
+    if (code != '123456') {
+      throw const AuthFailure('This code is wrong or has expired.');
+    }
+    codes.add(email);
+    _token = 'token:$email';
+    _changes.add(_token);
+  }
+
+  @override
+  Future<void> resendSignupCode(String email) async =>
+      resets.add('code:$email');
+
+  @override
+  Future<void> signInWithGoogle() async => googleSignIns++;
+
+  @override
+  bool get googleLinked => google;
+
+  @override
+  Future<void> linkGoogle() async => google = true;
 
   @override
   Future<void> signIn({required String email, required String password}) async {
@@ -56,12 +107,22 @@ class FakeAuthBackend implements AuthBackend {
   }
 }
 
-/// Stand-in for `GET /me`: token `token:<email>` -> role.
+// Stand-in for GET /me, mapping token:<email> to a role.
 class FakeProfileApi implements ProfileApi {
-  FakeProfileApi(this.rolesByEmail, {this.failWith});
+  FakeProfileApi(
+    this.rolesByEmail, {
+    this.failWith,
+    this.superAdmins = const {},
+    this.adminStates = const {},
+    this.fullNames = const {},
+  });
 
   final Map<String, String> rolesByEmail;
   final String? failWith;
+  final Set<String> superAdmins;
+  final Map<String, String> adminStates;
+  final Map<String, String> fullNames;
+  final onboarding = <Map<String, String>>[];
 
   @override
   Future<Me> fetchMe(String accessToken) async {
@@ -69,11 +130,33 @@ class FakeProfileApi implements ProfileApi {
     final email = accessToken.replaceFirst('token:', '');
     final role = rolesByEmail[email];
     if (role == null) throw const AuthFailure('User profile not found.');
-    return Me(id: 'id-$email', email: email, role: role);
+    return Me(
+      id: 'id-$email',
+      email: email,
+      role: role,
+      isSuperAdmin: superAdmins.contains(email) || role == 'super_admin',
+      adminState: adminStates[email] ?? 'active',
+      fullName: fullNames[email],
+    );
+  }
+
+  @override
+  Future<void> completeAdminOnboarding(
+    String accessToken, {
+    required String fullName,
+    required String notificationEmail,
+    required String newPassword,
+  }) async {
+    onboarding.add({
+      'token': accessToken,
+      'full_name': fullName,
+      'notification_email': notificationEmail,
+      'new_password': newPassword,
+    });
   }
 }
 
-/// Stand-in for the role home endpoints (`GET /<role>/home`).
+// Stand-in for the role home endpoints at GET /<role>/home.
 class FakeHomeApi implements HomeApi {
   FakeHomeApi({this.failWith});
 
@@ -88,7 +171,7 @@ class FakeHomeApi implements HomeApi {
   }
 }
 
-/// Stand-in for the testing-mode API.
+// In-memory stand-in for the testing-mode API used by tests.
 class FakeTestingApi implements TestingApi {
   Map<String, dynamic> writingResult = {
     'draft': 'A draft to edit',
@@ -221,7 +304,7 @@ class FakeTestingApi implements TestingApi {
     {'entry': 'Internship / Fresh Graduate', 'junior': 'Junior'},
   );
 
-  /// What the fake task reports on each poll, then 'completed'.
+  // What the fake task reports on each poll, then 'completed'.
   List<Map<String, dynamic>> taskSteps = [];
   final List<Map<String, dynamic>> savedProfiles = [];
   int taskPolls = 0;

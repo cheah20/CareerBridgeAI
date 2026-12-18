@@ -18,7 +18,7 @@ from app.api.testing import local_only
 router = APIRouter(prefix="/testing/agents", tags=["agents"], dependencies=[Depends(local_only)])
 PAGE = Path(__file__).resolve().parent.parent / "agents" / "demo.html"
 
-# interface -> agents it runs and the ai functions it owns
+# Each screen, the agents it runs and the AI parts it owns
 INTERFACES = [
     {"id": "job_seeker", "title": "Job Seeker", "agents": ["career_coach"], "power": "acts for the user, L0 to L2",
      "tools": list(dict.fromkeys([t.name for t in COACH_TOOLS] +
@@ -99,7 +99,7 @@ def trail(after: datetime | None = None) -> list[dict]:
             continue
         rows.append({**row, "flow_id": row.get("flow_id"),
                      "flow_kind": "analysis" if row.get("flow_id") else "request"})
-    # each saved patrol pass becomes one admin lane, one bead per finding
+    # Each saved patrol pass becomes one admin lane with one bead per finding.
     for record in patrol_store.records():
         receipt = record["receipt"]
         for n, finding in enumerate(record["findings"], 1):

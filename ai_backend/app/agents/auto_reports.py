@@ -17,7 +17,7 @@ def run(batch: int = 5) -> int:
             return bool(db.rpc("auto_report_allowed", actor=row["actor"], company=row["company_id"], version=row["version"]))
 
         try:
-            # acts as the member who turned it on; membership and the setting version are checked again
+            # Act as the member who turned it on, after rechecking membership and setting version.
             with scope.use(scope.Scope(row["actor"], "recruiter")):
                 if not allowed():
                     continue

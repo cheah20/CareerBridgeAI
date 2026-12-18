@@ -10,7 +10,7 @@ import '../../core/widgets/record_widgets.dart';
 import 'recruiter_parts.dart';
 import 'recruiter_sample.dart';
 
-// one applicant: resume, skill evidence and status history
+// One applicant: resume, skill evidence and status history.
 class ApplicantDetailPage extends StatelessWidget {
   const ApplicantDetailPage({super.key, required this.applicantId, this.store});
 
@@ -323,7 +323,7 @@ class _HistoryCard extends StatelessWidget {
   }
 }
 
-// shown when the link points to an applicant that does not exist
+// Shown when the link points to an applicant that does not exist.
 class MissingApplicant extends StatelessWidget {
   const MissingApplicant({super.key});
 

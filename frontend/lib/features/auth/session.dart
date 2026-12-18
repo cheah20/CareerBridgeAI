@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth_backend.dart';
 
-/// The three roles in CareerBridge AI (matches `user_role` in the database).
+// The three roles in CareerBridge, matching the database user_role.
 enum UserRole {
   jobSeeker('Job seeker', 'seeker', 'job_seeker'),
   recruiter('Recruiter', 'recruiter', 'recruiter'),
@@ -15,31 +15,48 @@ enum UserRole {
 
   final String label;
 
-  /// URL area for this role, e.g. `/seeker`.
+  // URL area for this role, such as /seeker.
   final String pathSegment;
 
-  /// Value used by the database and the API.
+  // Value used by the database and the API.
   final String apiValue;
 
   String get homePath => '/$pathSegment';
 
-  static UserRole fromApi(String value) => UserRole.values.firstWhere((r) => r.apiValue == value);
+  // Unknown values fall back instead of crashing older builds.
+  static UserRole fromApi(String value) => switch (value) {
+    'job_seeker' => jobSeeker,
+    'recruiter' => recruiter,
+    'admin' || 'super_admin' => admin,
+    _ => jobSeeker,
+  };
 }
 
+// True when the signed-in admin may open super-admin pages.
+bool isSuperAdmin(Session session) => session.isSuperAdmin;
+
 enum SessionStatus {
-  /// Not logged in.
   guest,
 
-  /// Logged in with Supabase; loading the role from the backend.
+  // Logged in with Supabase while the role loads from the backend.
   loading,
 
-  /// Logged in and the role is known.
   signedIn,
 }
 
-/// Who is using the app.
+// Current login state and profile for the signed-in person.
 class Session {
-  const Session({this.status = SessionStatus.guest, this.role, this.email, this.isPreview = false, this.error});
+  const Session({
+    this.status = SessionStatus.guest,
+    this.role,
+    this.email,
+    this.isPreview = false,
+    this.error,
+    this.superAdmin = false,
+    this.adminState = 'active',
+    this.fullName,
+    this.notificationEmail,
+  });
 
   const Session.guest({String? error}) : this(error: error);
 
@@ -47,13 +64,27 @@ class Session {
   final UserRole? role;
   final String? email;
 
-  /// Why the last login could not be completed (shown on the login page).
+  // Why the last login could not be completed, shown on the login page.
   final String? error;
 
-  /// Developer preview (debug builds only): a role without a real login.
+  // Developer preview, debug builds only: a role without a real login.
   final bool isPreview;
 
+  // Set from is_super_admin in the GET /me profile.
+  final bool superAdmin;
+
+  // Active, pending for first login, or locked for admin accounts.
+  final String adminState;
+  final String? fullName;
+  final String? notificationEmail;
+
   bool get isLoggedIn => status == SessionStatus.signedIn && role != null;
+
+  // True for super-admin pages and the extra admin routes.
+  bool get isSuperAdmin => role == UserRole.admin && superAdmin;
+
+  // The invited admin must finish the first-login form.
+  bool get needsAdminSetup => isLoggedIn && adminState == 'pending';
 
   String get displayName => isPreview ? 'Preview ${role?.label ?? ''}' : (email ?? role?.label ?? '');
 }
@@ -86,14 +117,22 @@ class SessionNotifier extends Notifier<Session> {
   Future<void> _loadRole(String token) async {
     try {
       final me = await ref.read(profileApiProvider).fetchMe(token);
-      state = Session(status: SessionStatus.signedIn, role: UserRole.fromApi(me.role), email: me.email);
+      state = Session(
+        status: SessionStatus.signedIn,
+        role: UserRole.fromApi(me.role),
+        email: me.email,
+        superAdmin: me.isSuperAdmin,
+        adminState: me.adminState,
+        fullName: me.fullName,
+        notificationEmail: me.notificationEmail,
+      );
     } on AuthFailure catch (e) {
       state = Session.guest(error: e.message);
       await ref.read(authBackendProvider).signOut();
     }
   }
 
-  /// Logs in; throws [AuthFailure] with a user-friendly message.
+  // Logs in and throws AuthFailure with a user-friendly message.
   Future<void> signIn(String email, String password) async {
     await ref.read(authBackendProvider).signIn(email: email, password: password);
   }
@@ -119,9 +158,35 @@ class SessionNotifier extends Notifier<Session> {
     if (!wasPreview) await ref.read(authBackendProvider).signOut();
   }
 
-  /// Developer preview: open a role's layout without logging in (debug only).
+  // Finishes the invited-admin screen: new password first, then the profile.
+  Future<void> completeAdminOnboarding({
+    required String fullName,
+    required String notificationEmail,
+    required String password,
+  }) async {
+    final token = ref.read(authBackendProvider).currentAccessToken;
+    if (token == null) throw const AuthFailure('Your login expired. Please log in again.');
+    await ref.read(profileApiProvider).completeAdminOnboarding(
+      token,
+      fullName: fullName,
+      notificationEmail: notificationEmail,
+      newPassword: password,
+    );
+    state = Session(
+      status: SessionStatus.signedIn,
+      role: state.role,
+      email: state.email,
+      superAdmin: state.superAdmin,
+      adminState: 'active',
+      fullName: fullName,
+      notificationEmail: notificationEmail,
+    );
+  }
+
+  // Developer preview: open a role's layout without logging in, debug only.
   void previewAs(UserRole role) {
     assert(kDebugMode, 'Developer preview is only available in debug builds.');
-    state = Session(status: SessionStatus.signedIn, role: role, isPreview: true);
+    state = Session(status: SessionStatus.signedIn, role: role, isPreview: true,
+        superAdmin: role == UserRole.admin);
   }
 }

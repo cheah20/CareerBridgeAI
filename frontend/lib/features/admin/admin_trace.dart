@@ -12,7 +12,7 @@ extension _AdminTrace on _AdminWorkspaceState {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Run steps'),
+          title: const ModalTitle('Run steps'),
           content: SizedBox(
             width: 600,
             child: SingleChildScrollView(

@@ -42,6 +42,7 @@ def unsupported_wording(draft, skills):
 
 
 def validate(data, skills, missing, names, role_title="", job_text="", proven=None):
+    # 1. Check the shape and length
     if not isinstance(data, dict) or set(data) != {"draft", "skills_used"}:
         raise ValueError("Invalid draft.")
     draft, used = data["draft"], data["skills_used"]
@@ -49,9 +50,11 @@ def validate(data, skills, missing, names, role_title="", job_text="", proven=No
         raise ValueError("Invalid length.")
     if not isinstance(used, list) or len(used) > len(skills) or any(s not in skills for s in used):
         raise ValueError("Invalid skills.")
+    # 2. Reject made-up experience
     if unsupported_experience(draft):
         raise ValueError("Unsupported experience.")
-    # accept only neutral sentences or exact skill clauses with verified evidence
+    # 3. Match every sentence against the allowed ones
+    # Accept only neutral sentences or exact skill clauses with verified evidence.
     split = r"(?<=[.!?])\s+|\n+"
     neutral = re.split(split, fallback([], [], [])[0]) + [
         "I would like to apply for this role.",
@@ -68,6 +71,7 @@ def validate(data, skills, missing, names, role_title="", job_text="", proven=No
     safe.update(clause.lower() + suffix for clause in clauses for suffix in ("", ending))
     if any(line.strip().rstrip(".!?").lower() not in safe for line in re.split(split, draft) if line.strip()):
         raise ValueError("Unsupported claim.")
+    # 4. Check skill claims against the profile
     grams = text_ngrams(draft)
     if any(strict_aliases(s) & grams for s in missing):
         raise ValueError("Missing skill claimed.")
@@ -75,11 +79,12 @@ def validate(data, skills, missing, names, role_title="", job_text="", proven=No
         raise ValueError("Unrecorded claim.")
     if any(not strict_aliases(s) & grams for s in used):
         raise ValueError("Unused skill.")
+    # 5. Block contact details, names and unsafe text
     if (_CONTACT.search(draft) or clean_profile(draft, names) != draft
             or re.search(r"\b(certified|guaranteed|expert in)\b|\b(?:my name is|i am called)\b", draft, re.I)
             or re.search(r"\b(?:Dear|Sincerely|Regards)[, ]+(?!(?:Hiring|Recruitment|Team|Sir|Madam)\b)[A-Z][a-z]+", draft)):
         raise ValueError("Unsafe draft.")
-    # greetings may name the hiring team; source text does not verify an employer
+    # Allow greetings to name the hiring team, since source text cannot verify an employer.
     allowed = text_ngrams(" ".join(skills) + " hiring manager hiring team")
     for name in re.findall(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+)+\b", draft):
         name = re.sub(r"^(?:Dear|Hi|Hello) ", "", name)
@@ -114,6 +119,7 @@ def fallback(skills, proven, missing):
 
 
 def prepare(entry_id, job_title="", job_notes="", user_id=None, chat=None):
+    # 1. Load the entry and remove personal details
     entry = logbook.get_entry(entry_id)
     if entry is None:
         raise KeyError(entry_id)
@@ -126,8 +132,9 @@ def prepare(entry_id, job_title="", job_notes="", user_id=None, chat=None):
     evidence = [{"name": r["name"], "level": r.get("found") or "missing"} for r in rows]
     proven = [s for s in skills if any(r.get("found") == "work" and
               s.strip().lower() == str(r["name"]).strip().lower() for r in rows)]
+    # 2. Work out required and missing skills
     known = set().union(*(strict_aliases(s) for s in skills)) if skills else set()
-    # a job title like Data Analyst is not the skill Data Analysis, so only the notes name skills
+    # Treat a title like Data Analyst as no skill, so only the notes name skills.
     titles = text_ngrams(entry["role"]["title"] + " " + job_title)
     job_words = text_ngrams(job_notes)
     required = list(dict.fromkeys([r["name"] for r in rows] + [
@@ -136,6 +143,7 @@ def prepare(entry_id, job_title="", job_notes="", user_id=None, chat=None):
     context = clean_profile({"profile": profile, "role_title": entry["role"]["title"], "level": entry["level"],
                              "evidence_levels": evidence, "job_title": job_title, "job_notes": job_notes,
                              "skills_not_shown": missing}, names)
+    # 3. Ask the model, or use the template
     used_model = False
     try:
         reply = (chat or chat_json)([{"role": "system", "content": SYSTEM},
@@ -146,6 +154,7 @@ def prepare(entry_id, job_title="", job_notes="", user_id=None, chat=None):
         used_model = True
     except (LLMUnavailable, ValueError, TypeError, KeyError, AttributeError):
         draft, used = fallback(skills, proven, missing)
+    # 4. Return the draft with a receipt
     return {"draft": draft, "skills_used": used, "missing_skills": missing, "receipt": {
         "kind": "automatic", "actor": "Writing helper", "trigger": "you asked for a draft",
         "started_at": started, "finished_at": store.now(), "checked": {"skills": len(used)},

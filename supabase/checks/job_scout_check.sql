@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves job scout opt-in, bounded fanout, claim leases and consent checks work.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table scout_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$
@@ -108,7 +109,7 @@ begin
   perform pg_temp.record('remote overrides preferred locations', private.scout_result(a, first_job.id)->'suggested' = 'true'::jsonb);
   insert into public.applications(job_id, seeker_id) values (first_job.id, a);
   perform pg_temp.record('already applied jobs not suggested', private.scout_result(a, first_job.id)->'suggested' = 'false'::jsonb);
-  -- history rows are immutable, so the test row goes away with triggers off
+  -- History rows are immutable, so disable triggers to remove the test row.
   set local session_replication_role = replica;
   delete from public.applications where job_id = first_job.id and seeker_id = a;
   set local session_replication_role = origin;
@@ -266,6 +267,7 @@ begin
     and not has_table_privilege('service_role', 'public.helper_receipts', 'delete'));
 end;
 $$;
+-- Check notice recipient fairness
 do $$
 declare
   first_owner uuid := gen_random_uuid(); later_owner uuid := gen_random_uuid();

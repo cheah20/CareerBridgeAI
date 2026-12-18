@@ -212,7 +212,7 @@ def write_query(catalog, table, method, params, body):
             raise Refused("inconsistent_columns")
         for name in names:
             column(name, columns)
-        # json conversion preserves arrays and native json without driver-specific adapters
+        # Send JSON as text so arrays and JSON values keep their shape.
         payload = json.dumps(rows)
         fields = ",".join(identifier(name) for name in names)
         sql = (f"insert into public.{identifier(table)} ({fields}) select {fields} "
@@ -275,7 +275,7 @@ class RpcCatalog:
         for arg, typ in arguments:
             if arg not in body:
                 continue
-            # catalog type text is trusted; all caller values use driver parameters
+            # Type names come from the catalog. Every caller value goes in as a parameter.
             parts.append(identifier(arg) + " => %s::" + typ)
             value = body[arg]
             values.append(json.dumps(value) if typ in {"json", "jsonb"} and value is not None else value)

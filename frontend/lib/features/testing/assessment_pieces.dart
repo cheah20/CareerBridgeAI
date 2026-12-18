@@ -13,7 +13,7 @@ extension _AssessmentPieces on _AssessmentViewState {
   }
 }
 
-// small parts
+// Build shared result pieces
 
 class _Band {
   const _Band(this.name, this.headline, this.color);
@@ -46,7 +46,7 @@ const _partLabels = {
   'education': 'Education',
 };
 
-/// Points each part adds to the score.
+// Points each part adds to the total score.
 int _points(Map<String, dynamic> part) {
   final s = part['score'] as num?;
   return s == null ? 0 : (s * (part['weight'] as num) * 100).round();
@@ -339,7 +339,7 @@ class _TimelineItem extends StatelessWidget {
   }
 }
 
-/// Side-by-side columns on wide screens, stacked on narrow ones.
+// Side-by-side columns on wide screens, stacked on narrow ones.
 class _Columns extends StatelessWidget {
   const _Columns({required this.wide, required this.children, this.gap = 20});
   final bool wide;
@@ -371,7 +371,7 @@ class _Columns extends StatelessWidget {
   }
 }
 
-/// Two cards in a row with equal height (stacked on narrow screens).
+// Two cards in a row with equal height, stacked on narrow screens.
 class _PairRow extends StatelessWidget {
   const _PairRow({
     required this.wide,

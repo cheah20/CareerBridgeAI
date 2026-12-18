@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme/status_palette.dart';
-
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
@@ -85,11 +83,11 @@ class _ApplicantsPageState extends State<ApplicantsPage> {
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     backgroundColor: _status == stage
-                        ? StatusPalette.strongText
-                        : Colors.white,
+                        ? GlassTokens.of(context).focusCard
+                        : GlassTokens.of(context).card,
                     foregroundColor: _status == stage
-                        ? Colors.white
-                        : StatusPalette.strongText,
+                        ? GlassTokens.of(context).focusText
+                        : GlassTokens.of(context).text,
                   ),
                   onPressed: () => setState(() {
                     _status = stage;

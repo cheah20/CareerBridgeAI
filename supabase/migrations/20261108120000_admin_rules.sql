@@ -1,4 +1,6 @@
--- standing rules are written by the backend with an audit event
+-- Add standing rule and rule event tables with admin read policies.
+-- Backend writes rules and records an audit event for each change.
+-- Apply after 20261108100000_active_accounts_only.sql.
 create table public.admin_standing_rules (
   id uuid primary key default gen_random_uuid(),
   version integer not null default 1 check (version > 0),

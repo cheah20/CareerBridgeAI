@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-// opens one recruiter page with its own fresh sample data
+// Opens one recruiter page with its own fresh sample data.
 Future<RecruiterSample> pumpAt(
   WidgetTester tester,
   String path, {

@@ -43,7 +43,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
         content: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: needsNote ? StatusPalette.warningBackground : null,
+            color: needsNote ? GlassTokens.of(context).warningSoft : null,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
@@ -78,7 +78,7 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('What needs to change?'),
+          title: const ModalTitle('What needs to change?'),
           content: Form(
             key: form,
             child: Column(
@@ -218,11 +218,11 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: approve
-                    ? StatusPalette.successText
+                    ? GlassTokens.of(context).success
                     : Theme.of(context).colorScheme.error,
                 side: BorderSide(
                   color: approve
-                      ? StatusPalette.successText
+                      ? GlassTokens.of(context).success
                       : Theme.of(context).colorScheme.error,
                 ),
                 padding: const EdgeInsets.symmetric(
@@ -247,6 +247,43 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
             ),
       ],
     );
+    final compact = ScreenSize.of(context).isCompact;
+    final head = Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          companies ? 'Verification queue' : 'Job review queue',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        Chip(
+          label: Text(
+            'Displaying: ${cards[_companyStatus]?.$1 ?? 'All'} (${rows.length})',
+          ),
+        ),
+      ],
+    );
+    final findingsBox = DropdownButtonFormField<String>(
+      initialValue: _findingsFilter,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Check findings'),
+      items: const [
+        DropdownMenuItem(value: 'all', child: Text('All')),
+        DropdownMenuItem(value: 'has', child: Text('Has findings')),
+        DropdownMenuItem(value: 'none', child: Text('No findings')),
+      ],
+      onChanged: _filterFindings,
+    );
+    final searchBox = TextField(
+      key: ValueKey(widget.page),
+      decoration: InputDecoration(
+        labelText: companies
+            ? 'Search company or registration number'
+            : 'Search title or company',
+      ),
+      onChanged: _searchRecords,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -258,91 +295,39 @@ extension _AdminReviewQueue on _AdminWorkspaceState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            companies
-                                ? 'Verification queue'
-                                : 'Job review queue',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Chip(
-                            label: Text(
-                              'Displaying: ${cards[_companyStatus]?.$1 ?? 'All'} (${rows.length})',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    if (!companies)
-                      SizedBox(
-                        width: 160,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _findingsFilter,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Check findings',
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: 'all', child: Text('All')),
-                            DropdownMenuItem(
-                              value: 'has',
-                              child: Text('Has findings'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'none',
-                              child: Text('No findings'),
-                            ),
-                          ],
-                          onChanged: _filterFindings,
-                        ),
-                      ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 280,
-                      child: TextField(
-                        key: ValueKey(widget.page),
-                        decoration: InputDecoration(
-                          labelText: companies
-                              ? 'Search company or registration number'
-                              : 'Search title or company',
-                        ),
-                        onChanged: _searchRecords,
-                      ),
-                    ),
-                  ],
-                ),
+                if (compact)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [head, if (!companies) findingsBox, searchBox],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(child: head),
+                      const SizedBox(width: 16),
+                      if (!companies) SizedBox(width: 160, child: findingsBox),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 280, child: searchBox),
+                    ],
+                  ),
                 if (!companies) ...[
                   const SizedBox(height: 12),
                   Text(
                     'Prepared automatically · Zero findings means no implemented check triggered.',
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: StatusPalette.mutedText),
+                        ?.copyWith(color: GlassTokens.of(context).textFaint),
                   ),
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(
-                          value: true,
-                          label: Text('Sort by check findings'),
-                        ),
-                        ButtonSegment(
-                          value: false,
-                          label: Text('Reset to arrival order'),
-                        ),
-                      ],
-                      selected: {_sortFindings},
-                      onSelectionChanged: (value) =>
-                          _sortByFindings(value.single),
+                    child: PillTabs<bool>(
+                      tabs: const {
+                        true: 'Sort by check findings',
+                        false: 'Reset to arrival order',
+                      },
+                      value: _sortFindings,
+                      onChanged: _sortByFindings,
                     ),
                   ),
                 ],

@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
@@ -9,7 +10,7 @@ import '../../core/widgets/record_widgets.dart';
 import 'recruiter_parts.dart';
 import 'recruiter_sample.dart';
 
-// company details, verification status and edit form
+// Show company details, verification status and an edit form.
 class CompanyProfilePage extends StatefulWidget {
   const CompanyProfilePage({super.key, this.store});
 
@@ -63,6 +64,7 @@ class _CompanyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
+    final compact = ScreenSize.of(context).isCompact;
     final c = company;
     final rows = [
       ('Industry', c.industry),
@@ -73,38 +75,52 @@ class _CompanyView extends StatelessWidget {
       ('Work arrangement', c.workArrangement),
       ('Benefits', c.benefits.isEmpty ? 'None listed' : c.benefits.join(', ')),
     ];
+    final avatar = InitialsAvatar(name: c.name, size: 80, tile: true);
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          c.name,
+          style: Theme.of(context).textTheme.displaySmall
+              ?.copyWith(fontSize: 30),
+        ),
+        StatusChip(label: c.verified ? 'Verified' : 'Waiting review'),
+        Text('${c.industry} · ${c.website}'),
+      ],
+    );
+    final edit = FilledButton(
+      onPressed: onEdit,
+      child: const Text('Edit company'),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GlassCard(
           radius: 20,
-          padding: const EdgeInsets.all(28),
-          child: Row(
-            children: [
-              InitialsAvatar(name: c.name, size: 80, tile: true),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          padding: EdgeInsets.all(compact ? 16 : 28),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      c.name,
-                      style: Theme.of(context).textTheme.displaySmall
-                          ?.copyWith(fontSize: 30),
+                    Row(
+                      children: [
+                        avatar,
+                        const SizedBox(width: 16),
+                        Expanded(child: info),
+                      ],
                     ),
-                    StatusChip(
-                      label: c.verified ? 'Verified' : 'Waiting review',
-                    ),
-                    Text('${c.industry} · ${c.website}'),
+                    const SizedBox(height: 16),
+                    edit,
+                  ],
+                )
+              : Row(
+                  children: [
+                    avatar,
+                    const SizedBox(width: 20),
+                    Expanded(child: info),
+                    edit,
                   ],
                 ),
-              ),
-              FilledButton(
-                onPressed: onEdit,
-                child: const Text('Edit company'),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 24),
         TwoPane(
@@ -364,7 +380,7 @@ class _CompanyFormState extends State<_CompanyForm> {
             ),
             const SizedBox(height: 20),
             SizedBox(
-              width: 320,
+              width: ScreenSize.of(context).isCompact ? double.infinity : 320,
               child: DropdownButtonFormField<String>(
                 isExpanded: true,
                 initialValue: _arrangement,

@@ -31,10 +31,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('Summary emails with an unknown outcome for over an hour: 2'),
-        findsOneWidget,
-      );
+      expect(find.text('Unknown mail'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Usage counts are unavailable.'), findsOneWidget);
       expect(find.text('Resend'), findsNothing);
     },
   );

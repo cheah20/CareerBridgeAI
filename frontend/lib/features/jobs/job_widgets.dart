@@ -1,33 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../../core/widgets/confirm.dart';
+import '../../core/widgets/skeleton.dart';
 import '../../core/widgets/record_widgets.dart';
 
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/glass.dart';
 
 Future<bool> confirmJobAction(
   BuildContext context,
   String title,
-  String detail,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(detail),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+  String detail, {
+  bool delete = false,
+}) => confirmAction(
+  context,
+  title: title,
+  detail: detail,
+  action: delete ? 'Delete' : 'Confirm',
+  delete: delete,
+);
 
 class JobDataView extends StatefulWidget {
   const JobDataView({
@@ -37,12 +29,19 @@ class JobDataView extends StatefulWidget {
     this.header,
     required this.retry,
     required this.child,
+    this.skeleton = false,
+    this.bones = const ListBones(),
   });
   final bool loading;
   final String? error;
   final Widget? header;
   final VoidCallback retry;
   final Widget child;
+
+  // The page draws its own bones on first load, so skip the bar then.
+  final bool skeleton;
+
+  final Widget bones;
   @override
   State<JobDataView> createState() => _JobDataViewState();
 }
@@ -63,7 +62,11 @@ class _JobDataViewState extends State<JobDataView> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (widget.header != null) widget.header!,
-      if (widget.loading) const LinearProgressIndicator(),
+      // First load shows nothing for 1s, then bones or the page's own bones.
+      if (widget.loading && _loadedAt != null)
+        const LinearProgressIndicator()
+      else if (widget.loading && !widget.skeleton)
+        Skeleton(widget.bones),
       if (widget.error != null) ...[
         Text(widget.error!),
         const Text('Not refreshed.'),
@@ -89,6 +92,63 @@ class _JobDataViewState extends State<JobDataView> {
 }
 
 String words(dynamic value) => '${value ?? ''}'.replaceAll('_', ' ');
+
+// Where a skill's proof came from; older reports did not store it.
+String? evidenceSource(Map skill) => skill['proof'] == null
+    ? null
+    : '${skill['source'] ?? (skill['proof_source'] == 'candidate_reply' ? 'Candidate reply' : 'Resume')}';
+
+const closeMatchHint = 'Worded differently in the resume. Check it yourself.';
+
+// A resume line that may show a missing skill in other words; it stays missing.
+class CloseMatchNote extends StatelessWidget {
+  const CloseMatchNote({super.key, required this.related, this.short = false});
+  final Map related;
+  final bool short;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = "'${related['text'] ?? ''}'";
+    final t = GlassTokens.of(context);
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: t.textFaint.withValues(alpha: .4)),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        'Missing - close match',
+        style: TextStyle(fontSize: 12, color: t.textFaint),
+      ),
+    );
+    return Tooltip(
+      message: short ? '$closeMatchHint\n$line' : closeMatchHint,
+      child: short
+          ? chip
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                chip,
+                const SizedBox(height: 4),
+                Text(
+                  line,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontStyle: FontStyle.italic,
+                    color: t.textSub,
+                  ),
+                ),
+                Text(
+                  '${related['where'] ?? 'Resume'} · not counted as shown',
+                  style: TextStyle(fontSize: 12, color: t.textFaint),
+                ),
+              ],
+            ),
+    );
+  }
+}
 
 const jobLabels = {
   'id': 'Record reference',
@@ -249,15 +309,11 @@ class JobEmptyState extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => GlassCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.sectionHeading),
-        const SizedBox(height: 6),
-        Text(message),
-        ?action,
-      ],
-    ),
+  Widget build(BuildContext context) => FirstRun(
+    title: title,
+    message: message,
+    action: action,
+    // Pages can show several of these, so they settle after two cycles.
+    loops: 2,
   );
 }

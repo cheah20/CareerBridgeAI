@@ -1,4 +1,5 @@
--- run on a disposable migration replay
+-- Proves error incidents need a live rule, stay immutable and hide from browsers and seekers.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table review_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

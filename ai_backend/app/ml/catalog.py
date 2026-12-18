@@ -30,7 +30,7 @@ RESUME_ATLAS_V1 = {
     "sha256_prefix": "d8061929a1905ad0",
 }
 
-# Kaggle categories -> ResumeAtlas names, so both datasets share one label set.
+# Map Kaggle categories to ResumeAtlas names so both datasets share one label set.
 KAGGLE_TO_ATLAS = {
     "ACCOUNTANT": "Accountant", "ADVOCATE": "Advocate", "AGRICULTURE": "Agriculture", "APPAREL": "Apparel",
     "ARTS": "Arts", "AUTOMOBILE": "Automobile", "AVIATION": "Aviation", "BANKING": "Banking", "BPO": "BPO",
@@ -41,7 +41,7 @@ KAGGLE_TO_ATLAS = {
     "PUBLIC-RELATIONS": "Public Relations", "SALES": "Sales", "TEACHER": "Education",
 }
 
-# Dataset labels -> names shown to users.
+# Names shown to users for each dataset label
 CAREER_LABELS = {
     "ACCOUNTANT": "Accountant",
     "ADVOCATE": "Advocate / Legal",
@@ -70,7 +70,8 @@ CAREER_LABELS = {
 }
 
 
-CAREER_LABELS.update({  # ResumeAtlas labels that need a clearer name
+# ResumeAtlas labels that need a clearer name
+CAREER_LABELS.update({
     "Advocate": "Advocate / Legal", "Apparel": "Apparel & Fashion", "Automobile": "Automotive",
     "BPO": "Business Process Outsourcing", "Designing": "Design", "Food and Beverages": "Chef / Food & Beverage",
     "DotNet Developer": ".NET Developer", "PMO": "Project Management Office", "Web Designing": "Web Design",
@@ -78,7 +79,7 @@ CAREER_LABELS.update({  # ResumeAtlas labels that need a clearer name
 })
 
 
-# Model labels -> CareerBridge fields.
+# CareerBridge field for each model label
 LABEL_TO_FIELD = {
     "Java Developer": "Information & Communication Technology", "Python Developer": "Information & Communication Technology",
     "DotNet Developer": "Information & Communication Technology", "React Developer": "Information & Communication Technology",
@@ -113,9 +114,13 @@ LABEL_TO_FIELD = {
 def friendly(label: str) -> str:
     if label in CAREER_LABELS:
         return CAREER_LABELS[label]
-    # Kaggle labels are upper case; ResumeAtlas labels are already readable.
+    # Kaggle labels are upper case. ResumeAtlas labels are already readable.
     return label.replace("-", " ").title() if label.isupper() else label
 
 
 def model_dir(version: str) -> Path:
     return MODELS_DIR / version
+
+
+# Labels the data cannot tell apart are scored as one class.
+LABEL_MERGES = {"SQL Developer": "Database"}

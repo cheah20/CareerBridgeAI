@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../jobs/job_widgets.dart' show displayDate;
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/faq.dart';
+import '../../app/theme/glass_tokens.dart';
 import '../jobs/jobs_api.dart';
 import 'fathiyah_parts.dart';
 
@@ -77,7 +79,11 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
       ),
       'resolved' ||
       'closed' => ('Resolved', SeekerColors.green, SeekerColors.greenFill),
-      _ => ('Status unavailable', SeekerColors.muted, SeekerColors.soft),
+      _ => (
+        'Status unavailable',
+        GlassTokens.of(context).textSub,
+        GlassTokens.of(context).row,
+      ),
     };
     final note = row['admin_note'] as String?;
     return Column(
@@ -101,7 +107,7 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
         if (note != null && note.trim().isNotEmpty)
           Container(
             width: double.infinity,
-            color: SeekerColors.soft,
+            color: GlassTokens.of(context).row,
             padding: const EdgeInsets.all(SeekerColors.inset),
             child: Text('Admin response\n$note'),
           ),
@@ -193,6 +199,12 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
                       : rows.cast<Map>().map(report).toList(),
                 ),
           ],
+        ),
+        // This page always uses the light Fathiyah palette, so the list does too.
+        // Faq reads only GlassTokens, so swapping the extensions is safe here.
+        Theme(
+          data: Theme.of(context).copyWith(extensions: [GlassTokens.paper]),
+          child: const Faq(seekerFaq),
         ),
       ],
     ),

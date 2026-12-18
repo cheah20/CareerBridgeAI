@@ -49,6 +49,10 @@ class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
             },
           ),
         ),
+        if (session.isLoggedIn && !session.isPreview) ...[
+          const SizedBox(height: Gaps.card),
+          const JobHelperSettings(),
+        ],
         const SizedBox(height: Gaps.card),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,10 +154,6 @@ class _SeekerOverviewState extends ConsumerState<SeekerOverviewPage> {
         ),
         const SizedBox(height: Gaps.card),
         HelperDraftsCard(key: _drafts),
-        if (session.isLoggedIn && !session.isPreview) ...[
-          const SizedBox(height: Gaps.card),
-          const JobHelperSettings(),
-        ],
         const SizedBox(height: Gaps.card),
         if (resumes.hasError)
           RetryMessage(

@@ -1,3 +1,6 @@
+-- Add recruiter workspace actions, preparation requests and recommended jobs.
+-- Extend standing rule actions to allow preparation contact drafts.
+-- Apply after 20261110200000_jobs_applications.sql.
 create function public.manage_company_job(actor uuid, company uuid, job uuid, action text)
 returns public.jobs language plpgsql security definer set search_path = '' as $$
 declare j public.jobs;

@@ -1,4 +1,6 @@
--- emails wait here until the worker sends them; the text is kept only until then
+-- Add the application email queue, send helpers and model change audit.
+-- Interview details always go out; other emails respect the seeker choice.
+-- Apply after 20261111120000_review_fixes.sql.
 create table public.application_emails (
   id uuid primary key default gen_random_uuid(),
   application_id uuid not null references public.applications(id) on delete cascade,
@@ -22,7 +24,6 @@ grant select, insert, update on public.application_emails to service_role;
 
 alter table public.user_agent_settings add column application_emails boolean not null default true;
 
--- a receipt for the seeker's own action needs no approval
 create function private.queue_receipt_email()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -34,7 +35,6 @@ $$;
 create trigger application_receipt_email after insert on public.applications
   for each row execute function private.queue_receipt_email();
 
--- the recruiter approved this exact text for the latest status change
 create function public.queue_application_email(actor uuid, application uuid, history bigint,
   exact_subject text, exact_body text)
 returns public.application_emails language plpgsql security definer set search_path = '' as $$
@@ -76,7 +76,6 @@ begin
         where id = e.id;
       continue;
     end if;
-    -- interview details always go out, the rest respects the seeker's choice
     if p.account_status is distinct from 'active' or nullif(trim(p.email), '') is null
       or (e.kind <> 'interview_arranged' and not wants) then
       update public.application_emails set state = 'skipped', subject = null, body = null, finished_at = clock_timestamp()
@@ -121,7 +120,6 @@ begin
 end;
 $$;
 
--- changing the live model is an admin action with an audit row
 alter table public.admin_audit_events add column note text check (length(note) <= 200);
 alter table public.admin_audit_events drop constraint admin_audit_events_event_check;
 alter table public.admin_audit_events add constraint admin_audit_events_event_check

@@ -2,8 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-/// All app colours in one place. [GlassTokens.paper] is the default.
-/// Use `GlassTokens.of(context)` to read them.
+// All app colours live here; read them through GlassTokens.of.
 @immutable
 class GlassTokens extends ThemeExtension<GlassTokens> {
   const GlassTokens({
@@ -32,90 +31,108 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     required this.danger,
     required this.sceneBase,
     required this.sceneBlobs,
+    required this.sceneBands,
     required this.sceneVeil,
     required this.blurSigma,
   });
 
   final Brightness brightness;
 
-  // Text.
   final Color text;
   final Color textSub;
   final Color textFaint;
 
-  // Side menu.
   final Color shell;
   final Color shellEdge;
 
-  // Frosted glass for the top bar and the open side menu (content scrolls under it).
   final Color bar;
 
-  // Cards.
   final Color card;
   final Color cardEdge;
   final Color highlight;
   final Color row;
   final Color selected;
 
-  // Links and small highlights.
   final Color accent;
 
-  // The one dark card per page (e.g. "Upcoming interview").
   final Color focusCard;
   final Color focusText;
   final Color focusTextSub;
   final Color focusGlow;
 
-  // Main button.
   final Color ink;
   final Color inkText;
 
-  // Green = you have it, amber = points you can add, red = problem.
+  // Green means the skill is present, amber means it can be added, red means a problem.
   final Color success;
   final Color successSoft;
   final Color warning;
   final Color danger;
 
-  // Background behind everything.
   final Color sceneBase;
   final List<SceneBlob> sceneBlobs;
+  final List<Color> sceneBands;
   final Color sceneVeil;
 
-  /// Blur used by the glass bars.
   final double blurSigma;
 
-  /// Light: paper white, navy text, green and amber. All text is 4.5:1 or more.
+  Color get shadow => brightness == Brightness.light
+      ? const Color(0x24281E50)
+      : const Color(0x73000000);
+  Color get shadowStrong => brightness == Brightness.light
+      ? const Color(0x4D281E50)
+      : const Color(0xB8000000);
+
+  // Orange ink can miss 4.5:1 on a card, so links shift toward body text.
+  Color get link {
+    final back = Color.alphaBlend(card, sceneBase);
+    double ratio(Color c) {
+      final a = c.computeLuminance(), b = back.computeLuminance();
+      return (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05);
+    }
+
+    for (var i = 0; i <= 20; i++) {
+      final c = Color.lerp(ink, text, i / 20)!;
+      if (ratio(c) >= 4.5) return c;
+    }
+    return text;
+  }
+
+  // Soft fill for warning notes; body text still uses the text colour.
+  Color get warningSoft =>
+      Color.alphaBlend(warning.withValues(alpha: .1), card);
+
   static const paper = GlassTokens(
     brightness: Brightness.light,
-    text: Color(0xFF111827),
-    textSub: Color(0xFF4B5563),
-    textFaint: Color(0xFF5F6B7A),
-    shell: Color(0xFFFFFFFF),
-    shellEdge: Color(0xFFE3E7EE),
-    bar: Color(0xA8FFFFFF),
-    card: Color(0xFFFFFFFF),
-    cardEdge: Color(0xFFE3E7EE),
+    text: Color(0xFF2A2118),
+    textSub: Color(0xFF5E5447),
+    textFaint: Color(0xFF6B6052),
+    shell: Color(0xFFF7F6EF),
+    shellEdge: Color(0xFFE0D4BC),
+    bar: Color(0xA8F7F6EF),
+    card: Color(0xFFF7F6EF),
+    cardEdge: Color(0xFFE0D4BC),
     highlight: Color(0x00FFFFFF),
-    row: Color(0xFFF4F6F9),
-    selected: Color(0xFFE7EEFB),
-    accent: Color(0xFF2F6FDB),
-    focusCard: Color(0xFF111827),
-    focusText: Color(0xFFF3F5F8),
-    focusTextSub: Color(0xFFC5CBD6),
-    focusGlow: Color(0xFF26355A),
-    ink: Color(0xFF2F6FDB),
-    inkText: Color(0xFFFFFFFF),
+    row: Color(0xFFEBEBDF),
+    selected: Color(0xFFFBE3D2),
+    accent: Color(0xFFE9631A),
+    focusCard: Color(0xFF2A2118),
+    focusText: Color(0xFFEBEBDF),
+    focusTextSub: Color(0xFFD3C8B6),
+    focusGlow: Color(0xFF5A2E12),
+    ink: Color(0xFFC24E12),
+    inkText: Color(0xFFFFFBF5),
     success: Color(0xFF04694B),
     successSoft: Color(0xFFE6F4EE),
     warning: Color(0xFF8A4B06),
     danger: Color(0xFFA3231B),
-    sceneBase: Color(0xFFF4F6F9),
+    sceneBase: Color(0xFFEDE5D3),
     sceneBlobs: [],
+    sceneBands: paperBands,
     sceneVeil: Color(0x00000000),
     blurSigma: 16,
   );
 
-  /// Dark: smoky glass over soft purple and teal light.
   static const night = GlassTokens(
     brightness: Brightness.dark,
     text: Color(0xFFF2F2F4),
@@ -129,7 +146,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     highlight: Color(0x2EFFFFFF),
     row: Color(0x0FFFFFFF),
     selected: Color(0x24FFFFFF),
-    accent: Color(0xFF60CDFF),
+    accent: Color(0xFFFF8A4C),
     focusCard: Color(0xE6070A14),
     focusText: Color(0xFFF2F2F4),
     focusTextSub: Color(0xFFB4B8C4),
@@ -142,14 +159,28 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     danger: Color(0xFFFF8A80),
     sceneBase: Color(0xFF0B1020),
     sceneBlobs: nightScene,
+    sceneBands: nightBands,
     sceneVeil: Color(0x00000000),
     blurSigma: 24,
   );
 
-  /// Soft purple and teal glow for dark mode.
   static const nightScene = <SceneBlob>[
     SceneBlob(Rect.fromLTWH(-0.15, -0.20, 0.75, 0.75), Color(0xB33B2A7A)),
     SceneBlob(Rect.fromLTWH(0.50, 0.40, 0.70, 0.80), Color(0xA60D4F6E)),
+  ];
+
+  static const paperBands = <Color>[
+    Color(0xB3FFD8A8),
+    Color(0x99F39C3C),
+    Color(0x8CE2541A),
+    Color(0x99F7C66B),
+  ];
+
+  static const nightBands = <Color>[
+    Color(0x998A3A12),
+    Color(0x80D9621F),
+    Color(0x66FF9A5A),
+    Color(0x80B8740F),
   ];
 
   static GlassTokens of(BuildContext context) {
@@ -191,18 +222,18 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
       danger: c(danger, other.danger),
       sceneBase: c(sceneBase, other.sceneBase),
       sceneBlobs: t < 0.5 ? sceneBlobs : other.sceneBlobs,
+      sceneBands: t < 0.5 ? sceneBands : other.sceneBands,
       sceneVeil: c(sceneVeil, other.sceneVeil),
       blurSigma: lerpDouble(blurSigma, other.blurSigma, t)!,
     );
   }
 }
 
-/// One soft colour shape in the background.
 @immutable
 class SceneBlob {
   const SceneBlob(this.bounds, this.color);
 
-  /// Position and size as fractions of the screen (0 to 1, may go past the edges).
+  // Position and size as screen fractions; values may pass the edges.
   final Rect bounds;
   final Color color;
 }

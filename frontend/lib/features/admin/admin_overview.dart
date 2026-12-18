@@ -3,86 +3,85 @@ part of 'admin_workspace.dart';
 extension _AdminOverview on _AdminWorkspaceState {
   Widget _source(String key, String title, Widget Function(dynamic) content) =>
       GlassCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.sectionHeading
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            if (_failedSources.contains(key))
+        child: BentoFill(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
               Text(
-                widget.page == 'monitoring'
-                    ? 'Could not refresh this information. Try Refresh again.'
-                    : 'Not refreshed. Source unavailable.',
+                title,
+                style: Theme.of(context).textTheme.sectionHeading
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
-            if (_sources.containsKey(key))
-              content(_sources[key])
-            else if (!_failedSources.contains(key) || widget.page == 'overview')
-              Text(
-                _busy && !_failedSources.contains(key)
-                    ? 'Loading source...'
-                    : 'Source unavailable.',
-              ),
-          ],
+              if (_failedSources.contains(key))
+                Text(
+                  widget.page == 'monitoring'
+                      ? 'Could not refresh this information. Try Refresh again.'
+                      : 'Not refreshed. Source unavailable.',
+                ),
+              if (_sources.containsKey(key))
+                content(_sources[key])
+              else if (_busy && !_failedSources.contains(key))
+                const Skeleton(ListBones())
+              else if (!_failedSources.contains(key) ||
+                  widget.page == 'overview')
+                const Text('Source unavailable.'),
+            ],
+          ),
         ),
       );
 
-  Widget _connected() => LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.maxWidth < 640
-          ? constraints.maxWidth
-          : (constraints.maxWidth - Gaps.card) / 2;
-      return Wrap(
-        spacing: Gaps.card,
-        runSpacing: Gaps.card,
+  Widget _connected() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: Gaps.card,
+    children: [
+      BentoRow(
+        // Leave room for five runs; with none the cards would look mostly empty.
+        height: (_sources['trace'] as List?)?.isNotEmpty == true ? 420 : null,
         children: [
-          for (final card in [
-            _source('trace', 'What was prepared?', _traceSummary),
-            _source('rules', 'What is allowed?', _ruleSummary),
-            _source('models', 'Which model is live?', _modelSummary),
-            _source('patrol', 'Last patrol check', _patrolSummary),
-          ])
-            SizedBox(width: width, child: card),
+          _source('trace', 'What was prepared?', _traceSummary),
+          _source('rules', 'What is allowed?', _ruleSummary),
         ],
-      );
-    },
+      ),
+      BentoRow(
+        height: 360,
+        flex: const [8, 4],
+        children: [
+          _source('models', 'Which model is live?', _modelSummary),
+          _source('patrol', 'Last patrol check', _patrolSummary),
+        ],
+      ),
+    ],
   );
 
+  // One dense line per run so five rows fit in the card.
   Widget _traceSummary(dynamic data) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: Gaps.card,
     children: [
       if ((data as List).isEmpty)
         const Text(
           'No records in this view. Preparation elsewhere is not covered.',
         ),
       for (final row in data.take(5))
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CardHeader(
-              title: _sentence(row['kind']),
-              status: statusChip(row['status']),
-            ),
-            KeyFactsGrid(
-              facts: {
-                'Recorded': displayDate(row['updated_at'] ?? row['started_at']),
-                'Preparation':
-                    row['receipt_marker'] == 'AI-assisted preparation'
-                    ? 'AI-assisted preparation'
-                    : 'Prepared automatically',
-              },
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _busy ? null : () => _trace(row),
-              child: const Text('View recorded steps'),
-            ),
-          ],
+        ListTile(
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            _sentence(row['kind']),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            '${displayDate(row['updated_at'] ?? row['started_at'])} · '
+            '${row['receipt_marker'] == 'AI-assisted preparation' ? 'AI-assisted preparation' : 'Prepared automatically'}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: statusChip(row['status']),
+          onTap: _busy ? null : () => _trace(row),
         ),
+      const SizedBox(height: 8),
       FilledButton(
         onPressed: () => context.go('/admin/trace'),
         child: const Text('View all traces'),
@@ -102,21 +101,18 @@ extension _AdminOverview on _AdminWorkspaceState {
       else
         for (final row in data as List)
           if (row['enabled'] == true && !_expired(row))
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CardHeader(
-                  title: _ruleLabel(row['scope']),
-                  status: const StatusChip(label: 'Enabled'),
-                ),
-                KeyFactsGrid(
-                  facts: {
-                    'Version': row['version'],
-                    'Configured actions': _ruleActions(row),
-                    'Expiry': displayDate(row['expires_at']),
-                  },
-                ),
-              ],
+            ListTile(
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              contentPadding: EdgeInsets.zero,
+              title: Text(_ruleLabel(row['scope'])),
+              subtitle: Text(
+                'Version ${row['version']} · ${_ruleActions(row)} · '
+                'Expires ${displayDate(row['expires_at'])}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const StatusChip(label: 'Enabled'),
             ),
       FilledButton(
         onPressed: () => context.go('/admin/standing-rules'),

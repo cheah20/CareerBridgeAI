@@ -25,9 +25,16 @@ void main() {
         '/jobs/example-job',
         '/login',
         '/signup',
+        '/forgot-password',
+        '/reset-password',
       ]) {
         expect(go(guest, path), isNull, reason: path);
       }
+    });
+
+    test('a reset keeps a logged-in user on the reset pages', () {
+      expect(go(admin, '/reset-password'), isNull);
+      expect(go(admin, '/forgot-password'), isNull);
     });
 
     test('are sent to login, remembering the requested page', () {

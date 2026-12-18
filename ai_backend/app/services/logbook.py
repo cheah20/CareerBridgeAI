@@ -21,7 +21,7 @@ def new_id() -> str:
 
 
 def save(entry: dict, file_bytes: bytes, file_name: str, folder: Path | None = None) -> None:
-    # signed-in users never touch the local files
+    # Signed-in users keep their entries in Supabase, never on local files.
     if scope.current():
         return remote.save_entry(entry, file_bytes, file_name)
     folder = folder or LOGBOOK_DIR
@@ -47,7 +47,8 @@ def list_entries(folder: Path | None = None, limit: int = 200) -> list[dict]:
     out = []
     for path in sorted(folder.glob("*.json"), reverse=True)[:limit]:
         e = json.loads(path.read_text(encoding="utf-8"))
-        result = e.get("assessment") or e.get("fit")  # format 1 entries used "fit"
+        # Older format 1 entries stored the result under "fit".
+        result = e.get("assessment") or e.get("fit")
         out.append({"id": e["id"], "created_at": e["created_at"], "file_name": e["file"]["name"],
                     "role": e["role"]["title"], "level": e["level"], "score": result["score"],
                     "label": result["label"], "top_direction": (e["directions"]["items"] or [{}])[0].get("name"),
@@ -58,7 +59,8 @@ def list_entries(folder: Path | None = None, limit: int = 200) -> list[dict]:
 def get_entry(entry_id: str, folder: Path | None = None) -> dict | None:
     if scope.current():
         return remote.get_entry(entry_id)
-    if not _ID.match(entry_id):  # only ids we created; no path tricks
+    # Only ids created here are accepted, which blocks path tricks.
+    if not _ID.match(entry_id):
         return None
     path = (folder or LOGBOOK_DIR) / f"{entry_id}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None

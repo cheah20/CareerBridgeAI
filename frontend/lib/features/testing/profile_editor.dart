@@ -4,8 +4,8 @@ import '../jobs/job_widgets.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
 
-/// "Your details" tab: what was read from the resume, which the Job Seeker can fix.
-/// Saving sends the details back and the score is worked out again.
+// Your details tab: what was read from the resume, which the seeker can fix.
+// Saving sends the details back and works out the score again.
 class ProfileEditor extends StatefulWidget {
   const ProfileEditor({
     super.key,
@@ -14,13 +14,13 @@ class ProfileEditor extends StatefulWidget {
     this.editedAt,
   });
 
-  /// The resume profile from the entry (null when the AI could not read it).
+  // The resume profile from the entry, or null when the AI could not read it.
   final Map<String, dynamic>? profile;
 
-  /// Saves the details; returns an error message, or null when it worked.
+  // Saves the details; returns an error message, or null when it worked.
   final Future<String?> Function(Map<String, dynamic> profile) onSave;
 
-  /// When the details were last corrected, if ever.
+  // When the details were last corrected, if ever.
   final String? editedAt;
 
   @override
@@ -62,7 +62,8 @@ class _Job {
 
   final TextEditingController title, organisation, start, end;
   String type;
-  final List<String> highlights; // kept as read, not edited here
+  // Highlights are kept as read and are not edited here.
+  final List<String> highlights;
 
   void dispose() {
     for (final c in [title, organisation, start, end]) {
@@ -170,7 +171,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
     _done = null;
   });
 
-  /// Checks the form; returns the first problem in plain words, or null.
+  // Checks the form; returns the first problem in plain words, or null.
   String? _problem() {
     for (final j in _jobs) {
       if (j.title.text.trim().isEmpty) return 'Each job needs a job title.';
@@ -506,7 +507,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
   }
 }
 
-/// A list of short items (skills, languages…) shown as chips, with a box to add more.
+// A list of short items shown as chips, with a box to add more.
 class _TagEditor extends StatefulWidget {
   const _TagEditor({
     required this.id,

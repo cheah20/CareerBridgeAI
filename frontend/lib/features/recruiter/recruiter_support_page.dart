@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import '../../app/theme/glass_tokens.dart';
@@ -18,7 +19,7 @@ const _categories = [
 ];
 const _severities = ['Low', 'Medium', 'High', 'Critical'];
 
-// report a problem or ask the admin, and see earlier reports
+// Report a problem or ask the admin, and see earlier reports.
 class RecruiterSupportPage extends StatefulWidget {
   const RecruiterSupportPage({super.key, this.store});
 
@@ -65,7 +66,7 @@ class _RecruiterSupportPageState extends State<RecruiterSupportPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Report sent'),
+        title: const ModalTitle('Report sent'),
         content: Text('Your reference is ${ticket.ref}. The Admin replies here, under Earlier reports.'),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
       ),
@@ -161,9 +162,9 @@ class _RecruiterSupportPageState extends State<RecruiterSupportPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const CardHeader(title: 'When to expect a reply'),
+                    const CardHeader(title: 'Support hours'),
                     Text(
-                      'High and critical reports: within 4 working hours.\nOther reports and verification: within 1 to 2 working days, Monday to Friday, 9 am to 6 pm.',
+                      'Monday to Friday, 9 am to 6 pm.\nWe reply within 1 working day.',
                       style: TextStyle(fontSize: 15, height: 1.5, color: t.textSub),
                     ),
                   ],

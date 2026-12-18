@@ -17,10 +17,12 @@ Extracts standardized technical and soft skills from pasted job descriptions usi
 ## Results
 | Method | Accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
-| Method A (Exact Matching) | N/A | `TBD` | `TBD` | `TBD` |
-| Method B (Fuzzy Matching) | N/A | `TBD` | `TBD` | `TBD` |
+| Method A (Exact Matching) | N/A | 0.909 | 0.976 | 0.941 |
+| Method B (Fuzzy Matching) | N/A | 0.876 | 0.976 | 0.923 |
 
-*(Run `python compare.py labelled_30_jobs.csv` after finishing your 30-job CSV in #75 and paste the printed Precision, Recall, and F1 numbers above.)*
+Numbers printed by `python compare.py labelled_30_jobs.csv` on the 30 clean job descriptions (all skills, required and nice to have together). `rapidfuzz` was not installed for this run, so Method B used the `difflib` fallback in `extractor.py`. With 88 as the cut-off it adds extra matches and lowers precision. On the stress test with typos in long skill names, B scores higher (F1 0.843 against 0.789 for A).
+
+The backend uses Method A (`ai_backend/app/services/skills.py`), because it scores better on clean text and `rapidfuzz` is not a backend dependency.
 
 ## Which is better and why
 **F1-score** (balancing Precision and Recall) matters most for skill extraction because missing real required skills lowers candidate match accuracy (low recall), while extracting unrelated words pollutes the job's skill tags (low precision). Method B (Fuzzy Matching) achieves higher recall on slight spelling variations and typos while keeping high precision through a strict `>= 88` similarity threshold and minimum 4-character length filter.

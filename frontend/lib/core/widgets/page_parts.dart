@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
+import '../layout/breakpoints.dart';
 import 'glass.dart';
+import 'motion.dart';
 
-/// Small context line, big title and one supporting sentence.
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
@@ -42,12 +43,20 @@ class PageHeader extends StatelessWidget {
             ),
             const SizedBox(height: 6),
           ],
-          Row(
-            children: [
-              Expanded(child: Text(title, style: theme.textTheme.displaySmall)),
-              if (trailing != null) ...[const SizedBox(width: 24), trailing!],
-            ],
-          ),
+          // On a phone the buttons go under the title so it is not squeezed.
+          if (trailing != null && ScreenSize.of(context).isCompact) ...[
+            Text(title, style: theme.textTheme.displaySmall),
+            const SizedBox(height: 12),
+            trailing!,
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(title, style: theme.textTheme.displaySmall),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 24), trailing!],
+              ],
+            ),
           if (subtitle != null) ...[
             const SizedBox(height: 6),
             Text(subtitle!, style: theme.textTheme.bodyMedium),
@@ -66,14 +75,15 @@ class PageHeader extends StatelessWidget {
 }
 
 class StatItem {
-  const StatItem(this.label, this.value, this.caption);
+  const StatItem(this.label, this.value, this.caption, {this.leading});
 
   final String label;
   final String value;
   final String caption;
+
+  final Widget? leading;
 }
 
-/// A row of big numbers inside one glass card; wraps to 2 columns on narrow screens.
 class StatStrip extends StatelessWidget {
   const StatStrip({super.key, required this.items});
 
@@ -96,7 +106,6 @@ class StatStrip extends StatelessWidget {
               for (final (index, item) in items.indexed)
                 Container(
                   width: width,
-                  // Thin dividers between columns and rows.
                   decoration: BoxDecoration(
                     border: Border(
                       left: index % columns == 0
@@ -109,32 +118,45 @@ class StatStrip extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
+                      spacing: 14,
                       children: [
-                        Text(
-                          item.label,
-                          style: TextStyle(fontSize: 14, color: t.textSub),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.value,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            color: t.text,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.5,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        ?item.leading,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.label,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: t.textSub,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              CountUp(
+                                item.value,
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  color: t.text,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.5,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                item.caption,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: t.textSub,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                        ),
-                        Text(
-                          item.caption,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: t.textSub,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -148,7 +170,6 @@ class StatStrip extends StatelessWidget {
   }
 }
 
-/// Title row of a card.
 class CardHeader extends StatelessWidget {
   const CardHeader({
     super.key,
@@ -192,7 +213,6 @@ class CardHeader extends StatelessWidget {
   }
 }
 
-/// Placeholder for a feature that a later phase will build.
 class ComingSoonPage extends StatelessWidget {
   const ComingSoonPage({
     super.key,

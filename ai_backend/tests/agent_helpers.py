@@ -45,7 +45,7 @@ def local(tmp_path, monkeypatch):
     monkeypatch.setattr(events, "EVENTS_DIR", tmp_path / "agents")
     monkeypatch.setattr(store, "RUNS_DIR", tmp_path / "runs")
     monkeypatch.setattr(store, "MISSIONS_DIR", tmp_path / "missions")
-    # never read the real patrol records or the real logbook folder
+    # Keep tests off the real patrol records and logbook folder.
     monkeypatch.setattr("app.agents.patrol_store.PATROL_DIR", tmp_path / "patrol")
     monkeypatch.setattr("app.services.logbook.LOGBOOK_DIR", tmp_path / "logbook")
     monkeypatch.setattr("app.services.logbook.get_entry", lambda entry_id, folder=None: ENTRY if entry_id == ENTRY["id"] else None)

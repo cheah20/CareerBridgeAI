@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../app/theme/glass_tokens.dart';
 import '../features/shell/nav_items.dart';
 
-/// Bottom navigation for narrow screens (phones).
-/// Parked: mobile layouts are scheduled after the web demo (see README.md in this folder).
+// Bottom navigation for narrow screens. Parked until mobile layouts after the web demo.
 class MobileBottomNav extends StatelessWidget {
   const MobileBottomNav({super.key, required this.items, required this.current});
 
@@ -21,12 +19,14 @@ class MobileBottomNav extends StatelessWidget {
     final moreSelected = !shown.contains(current);
     return Container(
       key: const Key('bottom-nav'),
-      margin: const EdgeInsets.only(top: 8),
+      // The shell already applies SafeArea, so the bottom inset is included.
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 14),
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: t.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: t.cardEdge),
+        boxShadow: [BoxShadow(color: t.shadow, blurRadius: 18, offset: const Offset(0, 6))],
       ),
       child: Row(
         children: [
@@ -34,9 +34,9 @@ class MobileBottomNav extends StatelessWidget {
             Expanded(
               child: _BottomTab(
                 icon: item.icon,
-                label: item.label.split(' ').first,
+                label: _short(item, shown),
                 selected: item == current,
-                onTap: () => context.go(item.path),
+                onTap: () => goNav(context, item.path),
               ),
             ),
           if (items.length > _visible)
@@ -67,7 +67,7 @@ class MobileBottomNav extends StatelessWidget {
                 title: Text(item.label, style: TextStyle(color: t.focusText)),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  context.go(item.path);
+                  goNav(context, item.path);
                 },
               ),
             const SizedBox(height: 8),
@@ -76,6 +76,14 @@ class MobileBottomNav extends StatelessWidget {
       ),
     );
   }
+}
+
+// Use the first word unless two tabs share it, then use the last.
+String _short(NavItem item, List<NavItem> shown) {
+  final words = item.label.split(' ');
+  final shared = shown.where((o) => o.label.split(' ').first == words.first).length > 1;
+  if (!shared || words.length == 1) return words.first;
+  return words.last[0].toUpperCase() + words.last.substring(1);
 }
 
 class _BottomTab extends StatelessWidget {
@@ -93,14 +101,14 @@ class _BottomTab extends StatelessWidget {
       selected: selected,
       button: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
             color: selected ? t.selected : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

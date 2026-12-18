@@ -1,14 +1,7 @@
--- CareerBridge AI database schema v1
--- Tables: profiles, seeker_profiles, companies, company_members, jobs,
---         resumes, applications, application_status_history
--- Access model (architecture B):
---   * Flutter reads directly through the Data API, limited by RLS.
---   * Writes with business rules (jobs, companies, uploads, applications)
---     go through FastAPI using the secret key (service_role bypasses RLS).
---   * Users may directly edit only their own basic profile fields.
---   * Guests (anon) may browse published jobs and verified companies only.
+-- Create the first tables, triggers, helper functions and policies.
+-- Sign-up cannot create admins, and users may edit only their own basic profile fields.
+-- Covers profiles, seeker details, companies, jobs, resumes and applications.
 
--- Enum types
 create type public.user_role as enum ('job_seeker', 'recruiter', 'admin');
 create type public.account_status as enum ('active', 'disabled', 'pending_deletion');
 create type public.verification_status as enum ('pending', 'verified', 'rejected', 're_review');
@@ -22,7 +15,6 @@ create type public.application_status as enum (
   'applied', 'under_review', 'shortlisted', 'interview', 'offer', 'hired', 'rejected', 'withdrawn'
 );
 
--- Shared trigger: keep updated_at current
 create function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -34,9 +26,7 @@ begin
 end;
 $$;
 
--- Tables
 
--- One row per user, created automatically on sign-up.
 create table public.profiles (
   id                     uuid primary key references auth.users (id) on delete cascade,
   role                   public.user_role not null default 'job_seeker',
@@ -51,7 +41,6 @@ create table public.profiles (
   updated_at             timestamptz not null default now()
 );
 
--- Job Seeker details used for matching. Lists are kept as arrays/JSON in v1.
 create table public.seeker_profiles (
   user_id              uuid primary key references public.profiles (id) on delete cascade,
   headline             text,
@@ -84,7 +73,6 @@ create table public.companies (
   updated_at           timestamptz not null default now()
 );
 
--- Which recruiters manage which companies (one recruiter may manage many).
 create table public.company_members (
   company_id   uuid not null references public.companies (id) on delete cascade,
   user_id      uuid not null references public.profiles (id) on delete cascade,
@@ -122,7 +110,6 @@ create table public.jobs (
   check (salary_min is null or salary_max is null or salary_min <= salary_max)
 );
 
--- Resume metadata. The original file lives in the private "resumes" bucket.
 create table public.resumes (
   id               uuid primary key default gen_random_uuid(),
   owner_id         uuid not null references public.profiles (id) on delete cascade,
@@ -168,7 +155,6 @@ create table public.application_status_history (
   changed_at      timestamptz not null default now()
 );
 
--- Indexes (foreign keys and common filters)
 create index on public.profiles (role);
 create index on public.company_members (user_id);
 create index on public.companies (verification_status);
@@ -180,7 +166,6 @@ create index on public.applications (resume_id);
 create index on public.applications (status);
 create index on public.application_status_history (application_id);
 
--- updated_at triggers
 create trigger set_updated_at before update on public.profiles
   for each row execute function public.set_updated_at();
 create trigger set_updated_at before update on public.seeker_profiles
@@ -194,10 +179,7 @@ create trigger set_updated_at before update on public.resumes
 create trigger set_updated_at before update on public.applications
   for each row execute function public.set_updated_at();
 
--- Business-rule triggers
 
--- Sign-up: create the profile. Only job_seeker / recruiter can be chosen;
--- admin is never accepted from sign-up data.
 create function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -227,7 +209,6 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Keep at most 5 resumes per user (storage budget on the free plan).
 create function public.enforce_resume_limit()
 returns trigger
 language plpgsql
@@ -245,7 +226,6 @@ $$;
 create trigger enforce_resume_limit before insert on public.resumes
   for each row execute function public.enforce_resume_limit();
 
--- Record every application status change.
 create function public.log_application_status()
 returns trigger
 language plpgsql
@@ -268,7 +248,6 @@ create trigger log_application_status
   after insert or update of status on public.applications
   for each row execute function public.log_application_status();
 
--- Helper functions for RLS (security definer avoids recursive policy checks)
 create function public.is_admin()
 returns boolean
 language sql
@@ -295,7 +274,6 @@ as $$
   );
 $$;
 
--- True when the job seeker has applied to a job of a company the caller manages.
 create function public.is_applicant_of_my_company(target_seeker uuid)
 returns boolean
 language sql
@@ -312,7 +290,6 @@ as $$
   );
 $$;
 
--- True when the resume was submitted to a job of a company the caller manages.
 create function public.is_resume_shared_with_me(target_resume uuid)
 returns boolean
 language sql
@@ -340,7 +317,6 @@ grant execute on function public.is_company_member(uuid) to authenticated;
 grant execute on function public.is_applicant_of_my_company(uuid) to authenticated;
 grant execute on function public.is_resume_shared_with_me(uuid) to authenticated;
 
--- Row Level Security
 alter table public.profiles enable row level security;
 alter table public.seeker_profiles enable row level security;
 alter table public.companies enable row level security;
@@ -350,7 +326,6 @@ alter table public.resumes enable row level security;
 alter table public.applications enable row level security;
 alter table public.application_status_history enable row level security;
 
--- profiles
 create policy "Users read own profile" on public.profiles
   for select to authenticated using (id = (select auth.uid()));
 create policy "Admins read all profiles" on public.profiles
@@ -361,7 +336,6 @@ create policy "Users update own profile" on public.profiles
   for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
--- seeker_profiles
 create policy "Seekers read own details" on public.seeker_profiles
   for select to authenticated using (user_id = (select auth.uid()));
 create policy "Recruiters read applicant details" on public.seeker_profiles
@@ -370,7 +344,6 @@ create policy "Seekers update own details" on public.seeker_profiles
   for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
--- companies
 create policy "Guests read verified companies" on public.companies
   for select to anon using (verification_status = 'verified');
 create policy "Users read verified or own companies" on public.companies
@@ -379,12 +352,10 @@ create policy "Users read verified or own companies" on public.companies
          or public.is_company_member(id)
          or (select public.is_admin()));
 
--- company_members
 create policy "Members read own memberships" on public.company_members
   for select to authenticated
   using (user_id = (select auth.uid()) or (select public.is_admin()));
 
--- jobs
 create policy "Guests read published jobs" on public.jobs
   for select to anon using (status = 'published');
 create policy "Users read published or own company jobs" on public.jobs
@@ -393,13 +364,11 @@ create policy "Users read published or own company jobs" on public.jobs
          or public.is_company_member(company_id)
          or (select public.is_admin()));
 
--- resumes (Admins access resumes only through the backend when necessary)
 create policy "Seekers read own resumes" on public.resumes
   for select to authenticated using (owner_id = (select auth.uid()));
 create policy "Recruiters read submitted resumes" on public.resumes
   for select to authenticated using (public.is_resume_shared_with_me(id));
 
--- applications
 create policy "Seekers read own applications" on public.applications
   for select to authenticated using (seeker_id = (select auth.uid()));
 create policy "Recruiters read applications to their jobs" on public.applications
@@ -409,12 +378,10 @@ create policy "Recruiters read applications to their jobs" on public.application
 create policy "Admins read all applications" on public.applications
   for select to authenticated using ((select public.is_admin()));
 
--- application_status_history: visible to whoever can see the application
 create policy "Read history of visible applications" on public.application_status_history
   for select to authenticated
   using (exists (select 1 from public.applications a where a.id = application_id));
 
--- Table privileges (new tables are not exposed automatically in this project)
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
@@ -422,12 +389,10 @@ grant select on public.profiles, public.seeker_profiles, public.companies,
   public.company_members, public.jobs, public.resumes, public.applications,
   public.application_status_history to authenticated;
 
--- Direct edits limited to safe columns (role / status cannot be changed by users).
 grant update (full_name, phone, location, avatar_path) on public.profiles to authenticated;
 grant update (headline, summary, skills, education, experience, years_experience, preferred_locations)
   on public.seeker_profiles to authenticated;
 
--- Guests: public columns only.
 grant select (id, name, industry, website, description, location, logo_path)
   on public.companies to anon;
 grant select (id, company_id, title, description, location, work_type, work_mode,
@@ -436,7 +401,6 @@ grant select (id, company_id, title, description, location, work_type, work_mode
   status, published_at)
   on public.jobs to anon;
 
--- Private storage buckets (uploads go through FastAPI)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('resumes', 'resumes', false, 10485760, array[
@@ -446,7 +410,6 @@ values
   ('company-documents', 'company-documents', false, 10485760, array[
     'application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
 
--- Files are stored as <user_id>/<file>; owners can read their own folder.
 create policy "Owners read own resume files" on storage.objects
   for select to authenticated
   using (bucket_id = 'resumes' and (storage.foldername(name))[1] = (select auth.uid())::text);

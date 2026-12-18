@@ -1,0 +1,7 @@
+set,method,pairs,positives,precision,recall,f1,false_matches,close_matches_shown,close_matches_right
+dev,rules only,319,147,0.932,0.279,0.429,3,0,0
+dev,rules + names model (first version),319,147,0.865,0.612,0.717,14,60,49
+dev,rules + close match (now),319,147,0.949,0.884,0.915,7,93,89
+held-out,rules only,156,73,0.375,0.041,0.074,5,0,0
+held-out,rules + names model (first version),156,73,0.800,0.438,0.566,8,32,29
+held-out,rules + close match (now),156,73,0.889,0.658,0.756,6,46,45

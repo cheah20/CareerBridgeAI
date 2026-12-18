@@ -1,3 +1,5 @@
+-- Proves bug report subjects store separately, reject blanks and stay private to reporters.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table report_subject_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

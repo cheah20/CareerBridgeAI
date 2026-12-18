@@ -1,3 +1,5 @@
+-- Add a backend function returning table and storage row counts for backups.
+-- Apply after 20261015220000_initial_schema.sql.
 create function public.backup_counts()
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare

@@ -51,7 +51,8 @@ def api(monkeypatch):
             raise HTTPException(403)
         return CurrentUser(id=ids[current[0]], email=None,
                            role="job_seeker" if current[0] == "other" else current[0],
-                           account_status="active", access_token="")
+                           account_status="active", access_token="",
+                           is_super_admin=current[0] == "admin")
 
     latest = {
         "id": str(uuid4()), "role": "Synthetic analyst",

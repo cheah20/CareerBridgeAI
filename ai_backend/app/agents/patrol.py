@@ -67,7 +67,7 @@ def revoke(rule_id):
 
 
 AGENTS = {"career_coach": "Career Coach", "recruitment": "Recruitment helper", "assessment": "Assessment helper"}
-# our own fixed error texts, matched by their start so no user text is kept
+# Keep fixed error texts and match their start, so no user text is stored.
 FAILURES = {"You have used today's AI requests": "daily_limit", "The monthly AI budget": "monthly_limit",
             "AI explanations are not configured": "not_set_up", "The AI service": "ai_down"}
 
@@ -89,17 +89,17 @@ def _day(value):
         return None
 
 
-# short and long wording for an admin who is not a developer
+# Return plain wording for an admin who is not a developer.
 def plain(finding):
     duty, count = finding["duty"], finding.get("count", 1)
     agent, reason, at = finding.get("agent"), finding.get("reason"), finding.get("at")
-    # records saved before these fields existed
+    # Fill gaps in records saved before these fields existed.
     if finding.get("source_type") == "run" and not (agent and at and (reason or duty != "failed")):
         try:
             run = store.get_run(finding["target_id"])
         except (ValueError, OSError):
             run = None
-        # a later version may have failed for another reason, so only trust the same version
+        # A newer version may have failed for another reason, so trust only the same version.
         if not isinstance(run, dict) or run.get("version") != finding.get("version"):
             run = {}
         agent, at = agent or run.get("agent"), at or run.get("updated_at")
@@ -177,6 +177,7 @@ def run(now: datetime) -> dict | None:
 
 
 def _scan(now, started):
+    # 1. Read the last status
     previous = storage.read("status.json", {})
     checked = {"runs": 0, "requests": 0, "malformed": 0}
     findings = []
@@ -185,6 +186,7 @@ def _scan(now, started):
         findings.append({"duty": duty, "target_id": target, "version": version,
                          "fact": fact, "count": count, "source_type": source_type, **extra})
 
+    # 2. Check every saved run
     for path in store.RUNS_DIR.glob("*.json"):
         checked["runs"] += 1
         try:
@@ -212,7 +214,7 @@ def _scan(now, started):
                 add("role_guard", path.stem, version, "Role guard blocked requests.", hits, **about)
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             checked["malformed"] += 1
-    # preparation still waiting
+    # 3. Find preparations that are still waiting
     for event in events._load().get("domain_events", []):
         try:
             prep = event.get("prep") or {}
@@ -227,6 +229,7 @@ def _scan(now, started):
                     agent=agent, at=event["occurred_at"])
         except (ValueError, KeyError, TypeError, AttributeError):
             checked["malformed"] += 1
+    # 4. Count recent request errors
     requests = activity.recent()
     checked["requests"] = len(requests)
     errors = []
@@ -238,6 +241,7 @@ def _scan(now, started):
             checked["malformed"] += 1
     if len(errors) >= ERROR_MINIMUM:
         add("request_errors", "requests", 0, "Recent requests returned server errors.", len(errors), "requests")
+    # 5. Measure the size of stored test data
     for name, folder in (("runs", store.RUNS_DIR), ("missions", store.MISSIONS_DIR), ("logbook", logbook.LOGBOOK_DIR)):
         count, size = 0, 0
         for path in folder.rglob("*"):
@@ -251,6 +255,7 @@ def _scan(now, started):
         checked[name + "_bytes"] = size
         if count > SIZE_COUNT or size > SIZE_BYTES:
             add("data_size", name, 0, "Test data exceeds the size threshold.", count, "directory")
+    # 6. Drop findings seen within the last hour
     storage.cleanup(now)
     seen = storage.read("dedupe.json", {})
     seen = {key: value for key, value in seen.items() if now - timestamp(value) < COOLDOWN}
@@ -260,6 +265,7 @@ def _scan(now, started):
         if key not in seen:
             fresh.append(finding)
             seen[key] = now.isoformat()
+    # 7. Save the record and status
     record = None
     if fresh:
         actions = []

@@ -4,7 +4,7 @@ Use Python 3.14 and Flutter 3.47.7 for desktop web. From `ai_backend/`, run `pyt
 
 Copy the backend environment template to a private environment file and supply settings through the environment or that file. Empty template entries must be filled or removed to use typed defaults. Never commit credentials. Supply Supabase URL and publishable key. Local testing uses `TESTING_MODE=true`, `AGENT_HEARTBEAT_SECONDS=0` and `LLM_DAILY_REQUESTS_PER_USER=0`. Leave the monthly model limit at the owner's approved setting; do not raise it. Model advice needs a backend provider key. No key means advice is unavailable.
 
-Frontend configuration contains only `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `API_BASE_URL`. Use a private `frontend/config/dev.json`. Allow the exact web origin in backend `CORS_ORIGINS` as a JSON array. Start and stop commands are in the root README.
+Frontend configuration contains only `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `API_BASE_URL`. Use a private `frontend/config/dev.json`. Allow the exact web origin in backend `CORS_ORIGINS` as a JSON array. Start and stop commands are in the root README. For Google sign-in on the System brain site, also allow `<API_BASE_URL>/brain` (for example `http://localhost:8000/brain`) as a Supabase redirect URL.
 
 Signed-in use needs the additive migrations in filename order and private Storage buckets. Follow [database.md](database.md). Local analysis uses local files; signed-in analysis uses Supabase and must fail closed when storage is unavailable. Clean exports omit datasets, catalogs and model weights. Provision reviewed public catalogs and model artifacts separately before analysing resumes; this export is not a complete model distribution.
 

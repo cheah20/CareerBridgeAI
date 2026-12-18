@@ -11,7 +11,7 @@ from app.llm.client import LLMUnavailable
 from tests.agent_helpers import ENTRY, JOB, Script, call, due_mission, local, plan_args, start_recruit  # noqa: F401  keeps tests off real data
 
 
-# recruitment workflow (a1) and the light assessment step (a2)
+# Check the recruitment and assessment steps
 
 def to_approval():
     return start_recruit([call("read_application")], [call("check_evidence", skills=["Python", "SQL"])],
@@ -78,7 +78,7 @@ def test_evidence_levels_from_the_resume():
     assert levels == {"Python": "self_reported", "Kotlin": "missing"}
 
 
-# dispatch by agent, clean job text, full reports, checked answers, deadlines
+# Check dispatch, reports and deadlines
 
 def test_a_recruitment_run_cannot_be_resumed_by_the_coach():
     run = start_recruit("A note for the recruiter.")
@@ -123,7 +123,8 @@ def test_an_overdue_question_finishes_the_report_once():
     from datetime import UTC, datetime, timedelta
 
     run = recruitment.decide(to_approval(), True, "recruiter")
-    assert recruitment.expire(run)["checkpoint"]["waiting_for"] == "candidate"  # not due yet
+    # Not due yet, so the run keeps waiting for the candidate.
+    assert recruitment.expire(run)["checkpoint"]["waiting_for"] == "candidate"
     later = datetime.now(UTC) + timedelta(days=recruitment.ANSWER_DAYS + 1)
     run = recruitment.expire(run, later, chat=Script([call("build_report", summary="No answer.")]))
     assert run["status"] == "done" and run["context"]["candidate_reply"]["expired"] is True

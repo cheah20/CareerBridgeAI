@@ -1,4 +1,6 @@
--- separate private preparation from seeker output
+-- Separate pending resume uploads from completed files and add analysis tasks.
+-- Tighten resume and evidence read policies for owners and recruiters.
+-- Apply after 20261106100000_agents.sql and 20261108100000_active_accounts_only.sql.
 create or replace function private.can_read_run(run uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select private.is_active() and exists (
@@ -39,7 +41,6 @@ for select to authenticated using (
 
 alter type public.run_status add value if not exists 'preparing';
 
--- old files remain completed; new reservations start pending
 alter table public.resumes add column upload_state text not null default 'completed'
   check (upload_state in ('pending', 'completed'));
 alter table public.resumes alter column upload_state set default 'pending';
@@ -54,7 +55,6 @@ alter table public.resumes add constraint resume_slot_range check (upload_slot b
 alter table public.resumes add constraint resume_owner_slot unique (owner_id, upload_slot);
 alter table public.resumes add constraint resume_identity_owner unique (id, owner_id);
 
--- profile lock serializes inserts; unique slots also fence old snapshots
 create or replace function public.enforce_resume_limit()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -92,7 +92,6 @@ for each row execute function private.guard_resume_identity();
 revoke execute on function private.guard_resume_identity() from public, anon, authenticated;
 grant execute on function private.guard_resume_identity() to service_role;
 
--- pending files cannot be downloaded even through the owner folder policy
 create policy "Completed resume files only" on storage.objects as restrictive
 for select to authenticated using (bucket_id <> 'resumes' or exists (
   select 1 from public.resumes r where r.owner_id = auth.uid()
@@ -158,7 +157,6 @@ alter table public.agent_runs
   add column source_version integer check (source_version > 0),
   add foreign key (source_analysis_id, owner_id) references public.resume_analyses(id, owner_id);
 
--- context and checkpoint history stay backend-only
 revoke select on public.agent_runs from authenticated;
 grant select (id, agent, owner_id, goal, event_id, application_id, status, steps_used,
   tokens_used, started_at, updated_at, finished_at, version, model_calls, reply, receipt,

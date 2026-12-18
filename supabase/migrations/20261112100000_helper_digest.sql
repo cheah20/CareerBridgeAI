@@ -1,3 +1,6 @@
+-- Add helper digest tables, digest preparation and email claiming functions.
+-- Add today view, preference edits and helper oversight reads.
+-- Apply after 20261112090000_helper_preparation.sql.
 alter table public.seeker_profiles add column ignored_skill_gaps text[] not null default '{}';
 create table public.helper_digests (
   id uuid primary key default gen_random_uuid(),

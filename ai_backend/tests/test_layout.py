@@ -24,7 +24,7 @@ def test_header_above_columns_comes_first():
 
 
 def test_tightly_spaced_lines_stay_in_order():
-    # OCR boxes of neighbouring lines overlap a little when the line spacing is tight.
+    # OCR boxes of neighbouring lines overlap a little when spacing is tight.
     boxes = [Box(20, 100 + i * 10, 300 - i * 30, 112 + i * 10, f"line {i}") for i in range(5)]
 
     assert to_text(order_boxes(boxes)).split("\n") == [f"line {i}" for i in range(5)]

@@ -66,20 +66,23 @@ def revise(run: dict, text: str, **kw) -> dict:
 
 def check_in(event: dict) -> dict:
     run_id = uuid.uuid5(uuid.NAMESPACE_URL, f"check-in:{event['id']}").hex
+    # Return the saved run if this event was already handled.
     existing = store.get_run(run_id)
     if existing:
         return existing
     mission = store.get_mission(event["payload"]["mission_id"])
-    # events saved before step numbers were added only carry the task
+    # Older events only carry the task, not the step number.
     step = next((s for s in (mission or {}).get("steps", [])
                  if s["n"] == event["payload"].get("step_n") or s["task"] == event["payload"].get("task")), None)
     if step is None:
         return None
     question = f"Your step '{step['task']}' is due today. How did it go?"
+    # 1. Start the check-in run
     run = store.new_run("career_coach", "Check in on a due mission step", event["user_id"],
                         {"event_id": event["id"], "mission": mission, "due_step": step, "check_in": True,
                          "note": "Ask about progress only. Do not create or change a plan."})
     run["id"] = run_id
+    # 2. Log the steps and wait for the user
     orchestrator._step(run, "event", event["id"], event["type"], "ok", "A due step started this check-in.")
     orchestrator._step(run, "read_mission", mission["id"], step["task"], "ok", "Read the mission and due step.")
     orchestrator._step(run, "ask_user", "progress", question, "waiting", "Ask one question about progress.")

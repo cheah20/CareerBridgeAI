@@ -1,3 +1,5 @@
+-- Add job fit scoring to recommended jobs and a recruiter talent pool search.
+-- Apply after 20261110210000_recruiter_backend.sql.
 create or replace function public.save_company_job(actor uuid, company uuid, job uuid, fields jsonb)
 returns public.jobs language plpgsql security definer set search_path = '' as $$
 declare j public.jobs;

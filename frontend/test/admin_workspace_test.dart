@@ -5,7 +5,10 @@ import 'package:careerbridge_ai/app/router.dart';
 import 'package:careerbridge_ai/app/theme/glass_tokens.dart';
 import 'package:careerbridge_ai/app/theme/app_theme.dart';
 import 'package:careerbridge_ai/core/widgets/page_parts.dart';
+import 'package:careerbridge_ai/core/widgets/confirm.dart';
 import 'package:careerbridge_ai/core/widgets/glass.dart';
+import 'package:careerbridge_ai/core/widgets/list_parts.dart';
+import 'package:careerbridge_ai/core/widgets/motion.dart';
 import 'package:careerbridge_ai/core/widgets/record_widgets.dart';
 import 'package:careerbridge_ai/features/admin/admin_workspace.dart';
 import 'package:careerbridge_ai/features/admin/account_controls.dart';
@@ -20,13 +23,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:leak_tracker_flutter_testing/leak_tracker_flutter_testing.dart';
 
 class SignedIn extends SessionNotifier {
-  SignedIn(this.role);
+  SignedIn(this.role, {this.superAdmin = false});
   final UserRole role;
+  final bool superAdmin;
 
   @override
-  Session build() => Session(status: SessionStatus.signedIn, role: role);
+  Session build() =>
+      Session(status: SessionStatus.signedIn, role: role, superAdmin: superAdmin);
 }
 
 Future<void> showPage(
@@ -34,9 +40,12 @@ Future<void> showPage(
   Widget page,
   MockClient client, {
   UserRole role = UserRole.admin,
+  bool superAdmin = true,
   double textScale = 1,
   bool desktopLayout = false,
   double? width,
+  bool still = false,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = Size(width ?? (desktopLayout ? 1280 : 1440), 1400);
   tester.view.devicePixelRatio = 1;
@@ -52,7 +61,7 @@ Future<void> showPage(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(() => SignedIn(role)),
+        sessionProvider.overrideWith(() => SignedIn(role, superAdmin: superAdmin)),
         seekerApiProvider.overrideWithValue(
           SeekerApi(
             client,
@@ -63,8 +72,10 @@ Future<void> showPage(
       child: MaterialApp(
         theme: buildAppTheme(GlassTokens.paper),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: still,
+          ),
           child: child!,
         ),
         home: Scaffold(
@@ -80,11 +91,54 @@ Future<void> showPage(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 Finder kpi(String hint) =>
     find.ancestor(of: find.text(hint), matching: find.byType(InkWell));
+
+// Fails the test if a controller is never disposed.
+final _leaks = LeakTesting.settings.withTrackedAll().withIgnored(
+  createdByTestHelpers: true,
+);
+
+MockClient trendsClient() => MockClient((request) async {
+  expectSync(request.url.path, '/admin/rejection-trends');
+  return http.Response(
+    jsonEncode([
+      {'month': '2026-10', 'reason': 'skills', 'count': '12'},
+      {'month': '2026-11', 'reason': 'skills', 'count': '6'},
+      {'month': '2026-11', 'reason': 'experience', 'count': '8'},
+    ]),
+    200,
+  );
+});
+
+Future<void> showTrends(
+  WidgetTester tester, {
+  bool still = false,
+}) async {
+  await showPage(
+    tester,
+    const AdminWorkspace(page: 'rejection-trends'),
+    trendsClient(),
+    still: still,
+    settle: false,
+  );
+  for (var i = 0; i < 30 && find.byTooltip('Skills: 12').evaluate().isEmpty; i++) {
+    await tester.pump();
+  }
+  expect(find.byTooltip('Skills: 12'), findsOneWidget);
+}
+
+double barHeight(WidgetTester tester, String tooltip) => tester
+    .getSize(
+      find.descendant(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(ColoredBox),
+      ),
+    )
+    .height;
 
 void main() {
   for (final page in [
@@ -268,7 +322,7 @@ void main() {
             .style
             ?.backgroundColor
             ?.resolve({}),
-        GlassTokens.paper.accent,
+        GlassTokens.paper.ink,
       );
       await tester.ensureVisible(next);
       await tester.tap(next);
@@ -731,6 +785,28 @@ void main() {
     },
   );
 
+  testWidgets('recruiters see the support hours, admins do not', (tester) async {
+    final empty = MockClient((request) async => http.Response('[]', 200));
+    await showPage(
+      tester,
+      const AccountControls(page: 'support'),
+      empty,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Support hours'), findsOneWidget);
+    expect(
+      find.text(
+        'Monday to Friday, 9 am to 6 pm.\nWe usually reply within 2 working days.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Submit support ticket'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await showPage(tester, const AccountControls(page: 'support'), empty);
+    expect(find.text('Support hours'), findsNothing);
+    expect(find.text('Report a problem'), findsOneWidget);
+  });
+
   testWidgets('review navigation selects only the requested current record', (
     tester,
   ) async {
@@ -827,7 +903,8 @@ void main() {
         final dateColumn = table.columns.indexWhere(
           (column) => (column.label as Text).data == 'Submitted',
         );
-        final date = table.rows.single.cells[dateColumn].child as Text;
+        final cell = table.rows.single.cells[dateColumn].child as FadeSlideIn;
+        final date = cell.child as Text;
         expect(date.maxLines, 1);
         expect(date.softWrap, isFalse);
       }
@@ -875,18 +952,49 @@ void main() {
         '/admin/patrol' => {'last_pass': null},
         '/admin/agent-traces' || '/admin/standing-rules' => <Object>[],
         '/admin/models' => {'deployed': null, 'versions': <Object>[]},
+        '/admin/alerts' => [
+          {
+            'id': 'a1',
+            'summary': 'Model errors rising',
+            'severity': 'critical',
+            'status': 'open',
+            'service': 'api',
+          },
+          {
+            'id': 'a2',
+            'summary': 'Old',
+            'severity': 'critical',
+            'status': 'resolved',
+          },
+        ],
         _ => throw StateError('Unexpected read'),
       };
       return http.Response(jsonEncode(result), 200);
     });
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
     expect(reads, containsAll(['/admin/dashboard', '/admin/helper-oversight']));
-    expect(reads.length, 6);
-    expect(find.text('Scout: 4 waiting'), findsOneWidget);
-    expect(find.text('Failed in the last day: 1'), findsOneWidget);
-    expect(find.text('Drafts prepared in the last day: 2'), findsOneWidget);
-    expect(find.text('Summaries prepared in the last day: 3'), findsOneWidget);
-    expect(find.text('Input tokens: 60'), findsOneWidget);
+    expect(reads.length, 7);
+    // Open critical alerts sit inline on the dashboard, not in a popup.
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('Critical alert: Model errors rising'), findsOneWidget);
+    expect(find.textContaining('Old'), findsNothing);
+    await tester.tap(find.byTooltip('Hide this alert'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show alerts again (1)'), findsOneWidget);
+    expect(find.widgetWithText(LevelBar, '4 waiting'), findsOneWidget);
+    Finder tile(String label) =>
+        find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+    for (final (label, value) in [
+      ('Failed', '1'),
+      ('Drafts', '2'),
+      ('Summaries', '3'),
+      ('Input tokens', '60'),
+    ]) {
+      expect(
+        find.descendant(of: tile(label), matching: find.text(value)),
+        findsOneWidget,
+      );
+    }
     final reviewTotals = find.ancestor(
       of: find.text('Job reviews'),
       matching: find.byType(StatStrip),
@@ -1222,7 +1330,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Make recruiter'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(ConfirmDialog), findsOneWidget);
+      expect(find.byTooltip('Close'), findsOneWidget);
       expect(find.textContaining('Selected: Example User'), findsOneWidget);
       expect(writes, 0);
       await tester.tap(find.text(button));
@@ -1230,6 +1339,106 @@ void main() {
     }
     expect(writes, 1);
     expect(find.widgetWithText(StatusChip, 'Recruiter'), findsOneWidget);
+  });
+
+  testWidgets('admin account actions call the account routes', (tester) async {
+    final calls = <String>[];
+    final client = MockClient((request) async {
+      calls.add('${request.method} ${request.url.path}');
+      final path = request.url.path;
+      if (request.method == 'GET' && path == '/admin/admin-accounts') {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'pending-admin',
+              'full_name': 'Pending Person',
+              'email': 'pending@example.test',
+              'admin_state': 'pending',
+              'temp_password_expires_at': '2026-12-19T09:00:00Z',
+              'created_by_name': 'Owner',
+            },
+            {
+              'id': 'locked-admin',
+              'full_name': 'Locked Person',
+              'email': 'locked@example.test',
+              'admin_state': 'locked',
+              'created_by_name': 'Owner',
+            },
+            {
+              'id': 'super-admin',
+              'full_name': 'Owner Person',
+              'email': 'owner@example.test',
+              'admin_state': 'active',
+              'is_super_admin': true,
+              'created_by_name': 'Bootstrap',
+            },
+          ]),
+          200,
+        );
+      }
+      if (request.method == 'POST' && path == '/admin/admin-accounts') {
+        return http.Response(
+          jsonEncode({'id': 'new-admin', 'temporary_password': 'CreatePass123'}),
+          200,
+        );
+      }
+      if (request.method == 'POST' &&
+          path == '/admin/admin-accounts/pending-admin/reset') {
+        return http.Response(
+          jsonEncode({'temporary_password': 'ResetPass123'}),
+          200,
+        );
+      }
+      if (request.method == 'POST' &&
+          path == '/admin/admin-accounts/locked-admin/unlock') {
+        return http.Response(
+          jsonEncode({'temporary_password': 'UnlockPass123'}),
+          200,
+        );
+      }
+      throw StateError('Unexpected request: ${request.method} $path');
+    });
+    addTearDown(client.close);
+    await showPage(
+      tester,
+      const AdminWorkspace(page: 'admin-accounts'),
+      client,
+    );
+
+    expect(find.text('Pending Person'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Pending'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Locked'), findsOneWidget);
+    expect(find.text('Protected'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('add-admin')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('admin-email')),
+      'new.admin@example.test',
+    );
+    await tester.enterText(find.byKey(const Key('admin-name')), 'New Admin');
+    await tester.tap(find.byKey(const Key('admin-create')));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /admin/admin-accounts'));
+    expect(find.text('CreatePass123'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('admin-reset-pending-admin')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Reset password'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /admin/admin-accounts/pending-admin/reset'));
+    expect(find.text('ResetPass123'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('admin-unlock-locked-admin')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /admin/admin-accounts/locked-admin/unlock'));
+    expect(find.text('UnlockPass123'), findsOneWidget);
   });
 
   testWidgets('rule conflict reloads current version', (tester) async {
@@ -1412,7 +1621,10 @@ void main() {
     await tester.tap(find.text('Send bug report'));
     await tester.pumpAndSettle();
     expect(posts, isEmpty);
-    await tester.enterText(find.byType(TextField), 'The page did not load.');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Problem description'),
+      'The page did not load.',
+    );
     expect(posts, isEmpty);
     await tester.tap(find.text('Send bug report'));
     await tester.pumpAndSettle();
@@ -1421,6 +1633,56 @@ void main() {
       jsonDecode(posts.single.body)['description'],
       'The page did not load.',
     );
+    expect(jsonDecode(posts.single.body).containsKey('subject'), isFalse);
+  });
+
+  testWidgets('recruiter subject is sent when filled and reports are a table', (
+    tester,
+  ) async {
+    final posts = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'POST') {
+        posts.add(request);
+        return http.Response('{}', 200);
+      }
+      return http.Response(
+        jsonEncode([
+          {
+            'subject': 'Login problem',
+            'description': 'Cannot sign in',
+            'created_at': '2026-11-13T15:03:02+08:00',
+            'status': 'open',
+          },
+          {
+            'description': 'Page is slow\nafter filtering',
+            'created_at': '2026-11-12T10:00:00+08:00',
+            'status': 'resolved',
+          },
+        ]),
+        200,
+      );
+    });
+    await showPage(
+      tester,
+      const AccountControls(page: 'support'),
+      client,
+      role: UserRole.recruiter,
+    );
+    expect(find.text('Subject'), findsOneWidget);
+    expect(find.text('Login problem'), findsOneWidget);
+    expect(find.text('Page is slow'), findsOneWidget);
+    expect(find.text('Resolved'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Subject (optional)'),
+      'Cannot upload proof',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Problem description'),
+      'The upload button does nothing.',
+    );
+    await tester.tap(find.text('Send bug report'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(posts.single.body)['subject'], 'Cannot upload proof');
   });
   testWidgets('forbidden response stays visible without sample data', (
     tester,
@@ -1455,7 +1717,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(writes, isEmpty);
     expect(find.textContaining('Selected account:'), findsOneWidget);
-    await tester.tap(find.text('Back'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(writes, isEmpty);
     await tester.tap(find.text('Request account deletion'));
@@ -1833,6 +2095,75 @@ void main() {
     expect(values.first.style?.fontSize, values.last.style?.fontSize);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'trend bars grow a month at a time and replay on filter change',
+    experimentalLeakTesting: _leaks,
+    (tester) async {
+      await showTrends(tester);
+      expect(barHeight(tester, 'Skills: 12'), 0);
+      expect(barHeight(tester, 'Experience: 8'), 0);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184 * 12 / 14, .01));
+      expect(barHeight(tester, 'Experience: 8'), 0);
+      await tester.pumpAndSettle();
+      expect(barHeight(tester, 'Skills: 6'), closeTo(184 * 6 / 14, .01));
+      expect(barHeight(tester, 'Experience: 8'), closeTo(184 * 8 / 14, .01));
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Experience'));
+      await tester.pump();
+      expect(barHeight(tester, 'Skills: 12'), 0);
+      await tester.pumpAndSettle();
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184, .01));
+    },
+  );
+
+  testWidgets(
+    'trend bars keep going on an unrelated rebuild',
+    experimentalLeakTesting: _leaks,
+    (tester) async {
+      await showTrends(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final before = barHeight(tester, 'Skills: 12');
+      expect(before, greaterThan(0));
+      tester.element(find.byType(AdminWorkspace)).markNeedsBuild();
+      await tester.pump();
+      expect(barHeight(tester, 'Skills: 12'), before);
+      await tester.pumpAndSettle();
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184 * 12 / 14, .01));
+    },
+  );
+
+  testWidgets(
+    'trend bars show full heights at once with reduced motion',
+    experimentalLeakTesting: _leaks,
+    (tester) async {
+      await showTrends(tester, still: true);
+      expect(barHeight(tester, 'Skills: 12'), closeTo(184 * 12 / 14, .01));
+      expect(barHeight(tester, 'Experience: 8'), closeTo(184 * 8 / 14, .01));
+      expect(await tester.pumpAndSettle(), lessThan(30));
+      // Bars stand on the baseline instead of hanging from the top.
+      var checked = 0;
+      for (final clip in find.byType(ClipRect).evaluate()) {
+        final box = tester.getRect(find.byWidget(clip.widget));
+        if (box.height != 184) continue;
+        final bars = find.descendant(
+          of: find.byWidget(clip.widget),
+          matching: find.byType(Tooltip),
+        );
+        if (bars.evaluate().isEmpty) continue;
+        final lowest = bars
+            .evaluate()
+            .map((e) => tester.getRect(find.byWidget(e.widget)).bottom)
+            .reduce((a, b) => a > b ? a : b);
+        expect(lowest, closeTo(box.bottom, .5));
+        checked++;
+      }
+      expect(checked, greaterThan(0));
+    },
+  );
 
   testWidgets('recruiter cannot open admin traces', (tester) async {
     final client = MockClient(

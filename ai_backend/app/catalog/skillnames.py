@@ -2,19 +2,22 @@
 
 import re
 
-# Keep dots inside words like "node.js", drop them at the end.
+# Keep dots inside words like "node.js" but drop them at the end.
 TOKEN = r"(?u)[a-z0-9](?:[a-z0-9+#]|\.(?=[a-z0-9]))*"
 _TOKEN = re.compile(TOKEN)
 
-# "Microsoft Excel" is also written "Excel"; "Adobe Photoshop" as "Photoshop".
+# Vendor names are often left out, like "Excel" for "Microsoft Excel".
 _VENDORS = {"microsoft", "adobe", "autodesk", "atlassian", "apache", "ibm", "oracle", "google", "amazon", "intuit", "sap"}
-# Parts too vague to be a skill on their own.
+# Some leftovers are too common to mean the product on their own.
+_VENDOR_LEFTOVERS = {"analytics", "database", "office", "cloud", "web services", "ads", "teams", "sheets", "docs", "forms",
+                     "drive"}
+# Parts too vague to be a skill on their own
 _TOO_GENERIC = {"suite", "management", "preparation", "documentation", "maintenance", "control", "planning", "compliance",
                 "supervision", "systems", "principles", "practice", "practices", "skills", "knowledge", "work",
                 "evaluation", "coordination", "administration"}
 
 
-# Common abbreviations: a resume may write either form.
+# Common short forms. A resume may use either one.
 ACRONYMS = {
     "ai": "artificial intelligence", "ml": "machine learning", "nlp": "natural language processing",
     "bi": "business intelligence", "cv": "computer vision", "ui": "user interface", "ux": "user experience",
@@ -29,7 +32,7 @@ ACRONYMS = {
 }
 _FULL_TO_ACRONYM = {v: k for k, v in ACRONYMS.items()}
 
-# Wordings that show the same skill (a job ad's term -> other ways a resume may show it).
+# Other ways a resume may write the same skill as a job ad
 RELATED_TERMS = {
     "data analysis": ["data analytics", "analysing data", "analyzing data", "data analyst"],
     "data analytics": ["data analysis", "analysing data", "analyzing data"],
@@ -51,7 +54,7 @@ RELATED_TERMS = {
                         "opencv"],
 }
 
-# Job-ad words that are not real skills.
+# Job ad words that are not real skills
 _NOT_A_SKILL = {"developers", "developer", "insights", "analyze", "analyse", "analytical", "analysis skills", "implementation", "recommendations",
                 "methodologies", "methodology", "programming", "coding", "frameworks", "framework", "guidance",
                 "deadlines", "equity", "solutions", "detail oriented", "attention to detail", "self motivated",
@@ -59,7 +62,7 @@ _NOT_A_SKILL = {"developers", "developer", "insights", "analyze", "analyse", "an
                 "meetings", "execution", "deliverables", "efficiency", "business needs", "scalable", "scalability",
                 "programming languages", "computer science", "stakeholders", "requirements", "operations", "growth",
                 "performance", "quality", "innovation", "strategy", "planning", "results", "support", "teamwork",
-                # benefits, working conditions and personal traits copied from job ads
+                # Benefits, working conditions and personal traits from job ads
                 "paid time off", "401k", "life insurance", "health insurance", "dental", "vision", "benefits", "bonus",
                 "work environment", "onsite", "on site", "remote", "hybrid", "part time", "full time", "flexibility",
                 "flexible", "organized", "organised", "work independently", "independently", "excellence", "objectives",
@@ -83,7 +86,8 @@ def is_requirement(name: str) -> bool:
 def skill_key(text: str) -> str:
     """Normalise a skill name for matching: lowercase, no brackets, simple tokens."""
     text = re.sub(r"\([^)]*\)", " ", str(text).lower())
-    text = re.sub(r"\s+software$", "", text.strip())  # "Tableau software" -> "tableau" (only at the end)
+    # Drop "software" only at the end, like "Tableau software".
+    text = re.sub(r"\s+software$", "", text.strip())
     return " ".join(_TOKEN.findall(text))
 
 
@@ -92,10 +96,13 @@ def skill_aliases(name: str) -> set[str]:
     key = skill_key(name)
     aliases = {key}
     words = key.split()
-    if len(words) > 1 and words[0] in _VENDORS:
+    if len(words) > 1 and words[0] in _VENDORS and " ".join(words[1:]) not in _VENDOR_LEFTOVERS:
         aliases.add(" ".join(words[1:]))
-    # Acronym at the end of a name, e.g. "Amazon Web Services AWS" -> "aws"
+    # Short form at the end of a name, like "Amazon Web Services AWS".
     for word in re.findall(r"\b[A-Z][A-Z0-9+#]{1,5}\b", str(name)):
+        if len(words) > 1 and word.lower() in _VENDORS - {"sap"}:
+            # On its own "IBM" is usually the employer but "SAP" is the software.
+            continue
         aliases.add(word.lower())
     # Split names that hold a list, like "AGM / EGM"
     inner = " , ".join(re.findall(r"\(([^)]*)\)", str(name)))
@@ -107,10 +114,11 @@ def skill_aliases(name: str) -> set[str]:
                 aliases.add(part_key)
                 words = part_key.split()
                 if len(words) > 1 and words[-1] in _TOO_GENERIC:
-                    aliases.add(" ".join(words[:-1]))  # "bill of quantities preparation" -> "bill of quantities"
+                    # Drop a last word like "preparation" from a long name
+                    aliases.add(" ".join(words[:-1]))
     for a in list(aliases):
         aliases.update(RELATED_TERMS.get(a, []))
-    # Short and full names (AI = Artificial Intelligence), UK and US spelling.
+    # Short and full names, plus UK and US spelling
     for a in list(aliases):
         if a in ACRONYMS:
             aliases.add(ACRONYMS[a])
@@ -118,7 +126,8 @@ def skill_aliases(name: str) -> set[str]:
             aliases.add(_FULL_TO_ACRONYM[a])
         words = a.split()
         if len(words[-1]) > 4 and words[-1].endswith("s") and not words[-1].endswith("ss"):
-            aliases.add(" ".join(words[:-1] + [words[-1][:-1]]))  # "business processes" -> "business processe"/"process"
+            # Also try the singular form of the last word
+            aliases.add(" ".join(words[:-1] + [words[-1][:-1]]))
             if words[-1].endswith("es"):
                 aliases.add(" ".join(words[:-1] + [words[-1][:-2]]))
         if "isation" in a or "ization" in a:

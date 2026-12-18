@@ -49,7 +49,8 @@ def _row_layout(groups: list[list[Box]], h: float) -> bool:
     if len(groups) != 2:
         return False
     small, big = sorted(groups, key=len)
-    if len(small) > 0.7 * len(big):  # real columns hold similar amounts of text
+    # Real columns hold similar amounts of text, so a lopsided split is just a row.
+    if len(small) > 0.7 * len(big):
         return False
     centre = lambda b: (b.y0 + b.y1) / 2  # noqa: E731
     return all(any(abs(centre(a) - centre(b)) < 0.5 * h for b in big) for a in small)
@@ -59,32 +60,43 @@ def order_boxes(boxes: list[Box], line_height: float | None = None) -> list[list
     """Boxes in reading order, grouped into blocks (blocks become paragraphs in Markdown)."""
     if len(boxes) <= 1:
         return [boxes] if boxes else []
+    # 1. Measure line height and gaps
     h = line_height or median(b.y1 - b.y0 for b in boxes) or 1.0
     y_gaps = _gaps([(b.y0, b.y1) for b in boxes])
     x_gaps = _gaps([(b.x0, b.x1) for b in boxes])
-    big_y = [g for g in y_gaps if g[1] - g[0] >= 1.5 * h]       # a break between sections
-    gutters = [g for g in x_gaps if g[1] - g[0] >= 0.5 * h]     # a gap between columns (empty from top to bottom)
-    small_y = [g for g in y_gaps if g[1] - g[0] >= 0.2 * h]     # the gap between two lines
+    # A gap wider than 1.5 line heights marks a new section.
+    big_y = [g for g in y_gaps if g[1] - g[0] >= 1.5 * h]
+    # A column gutter is a wide gap empty from top to bottom.
+    gutters = [g for g in x_gaps if g[1] - g[0] >= 0.5 * h]
+    # The line gap is the small space between two lines.
+    small_y = [g for g in y_gaps if g[1] - g[0] >= 0.2 * h]
 
+    # 2. Drop gutters that split rows
+    # A job title on the left and dates on the right are rows, not columns.
     if gutters and _row_layout(_split(boxes, "x", [(a + b) / 2 for a, b in gutters]), h):
-        gutters = []  # e.g. job title on the left, dates on the right of the same rows: read row by row
+        gutters = []
 
+    # 3. Pick the split direction by priority
     if big_y:
         axis, gaps = "y", big_y
     elif gutters:
         axis, gaps = "x", gutters
     elif small_y:
         axis, gaps = "y", small_y
-    else:  # lines touch each other (tight spacing): group them into rows by their centres
+    else:
+        # Lines touch each other, so group boxes into rows by their centres.
         return [_rows(boxes, h)]
 
+    # 4. Split the boxes into groups
     groups = _split(boxes, axis, [(a + b) / 2 for a, b in gaps])
-    if len(groups) < 2:  # the cut did not separate anything
+    # The cut did not separate anything, so fall back to plain rows.
+    if len(groups) < 2:
         return [_rows(boxes, h)]
+    # 5. Join groups in reading order
     if gaps is small_y:
-        # Lines of one paragraph: keep them together in one block, top to bottom.
+        # Lines of one paragraph stay together in one block.
         return [[box for g in groups for block in order_boxes(g, h) for box in block]]
-    # Sections or columns: each becomes its own block(s), read one after another.
+    # Sections and columns each become separate blocks.
     return [block for g in groups for block in order_boxes(g, h)]
 
 

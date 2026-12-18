@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/record_widgets.dart';
 import '../../core/widgets/list_parts.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/confirm.dart';
 import 'admin_table_footer.dart';
 
 enum _Role {
@@ -28,7 +30,7 @@ class _User {
   final Map? record;
 }
 
-// Made-up people for the sample list (real accounts arrive in Phase 5).
+// Made-up people for the sample list until real accounts arrive.
 List<_User> _sampleUsers() {
   const first = [
     'Aina',
@@ -69,7 +71,7 @@ List<_User> _sampleUsers() {
   ];
 }
 
-/// Admin list of all accounts: search, filter by role, change role, turn access on or off.
+// Admin list of all accounts: search, filter, change role and turn access on or off.
 class AdminUsersPage extends StatefulWidget {
   const AdminUsersPage({
     super.key,
@@ -79,6 +81,8 @@ class AdminUsersPage extends StatefulWidget {
     this.onRoleFilter,
     this.onChange,
     this.busy = false,
+    this.canChangeRoles = true,
+    this.showAdmins = true,
   });
 
   final List<Map>? rows;
@@ -87,6 +91,10 @@ class AdminUsersPage extends StatefulWidget {
   final ValueChanged<String?>? onRoleFilter;
   final void Function(Map row, String action, String? role)? onChange;
   final bool busy;
+
+  // Only a super admin may change a role or see admin accounts.
+  final bool canChangeRoles;
+  final bool showAdmins;
 
   @override
   State<AdminUsersPage> createState() => _AdminUsersPageState();
@@ -138,24 +146,13 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     String done,
     VoidCallback onYes,
   ) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final yes = await confirmAction(
+      context,
+      title: title,
+      detail: message,
+      action: action,
     );
-    if (yes == true && mounted) {
+    if (yes && mounted) {
       setState(onYes);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
     }
@@ -213,6 +210,40 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     String count(String key, bool Function(_User) test) => sample
         ? '${_users.where(test).length}'
         : '${widget.totals?[key] ?? '…'}';
+    final compact = ScreenSize.of(context).isCompact;
+    final search = TextField(
+      key: const Key('user-search'),
+      maxLength: sample ? null : 160,
+      decoration: InputDecoration(
+        labelText: sample ? 'Search by name or email' : 'Search by name',
+        counterText: '',
+        prefixIcon: Icon(Icons.search),
+      ),
+      onChanged:
+          widget.onSearch ??
+          (v) => setState(() {
+            _query = v;
+            _page = 0;
+          }),
+    );
+    final roleBox = DropdownButtonFormField<_Role?>(
+      isExpanded: true,
+      initialValue: _roleFilter,
+      decoration: const InputDecoration(labelText: 'Role'),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('All roles')),
+        for (final r in _Role.values)
+          if (widget.showAdmins || r != _Role.admin)
+            DropdownMenuItem(value: r, child: Text(r.label)),
+      ],
+      onChanged: (v) {
+        setState(() {
+          _roleFilter = v;
+          _page = 0;
+        });
+        widget.onRoleFilter?.call(v?.value);
+      },
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,11 +272,12 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
               count('recruiters', (u) => u.role == _Role.recruiter),
               'Employer accounts',
             ),
-            StatItem(
-              'Admins',
-              count('admins', (u) => u.role == _Role.admin),
-              'Granted by the developer',
-            ),
+            if (widget.showAdmins)
+              StatItem(
+                'Admins',
+                count('admins', (u) => u.role == _Role.admin),
+                'Super admin only',
+              ),
           ],
         ),
         const SizedBox(height: Gaps.card),
@@ -254,55 +286,22 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const CardHeader(title: 'User management list'),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('user-search'),
-                      maxLength: sample ? null : 160,
-                      decoration: InputDecoration(
-                        labelText: sample
-                            ? 'Search by name or email'
-                            : 'Search by name',
-                        counterText: '',
-                        prefixIcon: Icon(Icons.search),
-                      ),
-                      onChanged:
-                          widget.onSearch ??
-                          (v) => setState(() {
-                            _query = v;
-                            _page = 0;
-                          }),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  SizedBox(
-                    width: 220,
-                    child: DropdownButtonFormField<_Role?>(
-                      isExpanded: true,
-                      initialValue: _roleFilter,
-                      decoration: const InputDecoration(labelText: 'Role'),
-                      items: [
-                        const DropdownMenuItem(
-                          value: null,
-                          child: Text('All roles'),
-                        ),
-                        for (final r in _Role.values)
-                          DropdownMenuItem(value: r, child: Text(r.label)),
-                      ],
-                      onChanged: (v) {
-                        setState(() {
-                          _roleFilter = v;
-                          _page = 0;
-                        });
-                        widget.onRoleFilter?.call(v?.value);
-                      },
-                    ),
-                  ),
-                ],
-              ),
+              if (compact)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [search, roleBox],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(child: search),
+                    const SizedBox(width: 16),
+                    SizedBox(width: 220, child: roleBox),
+                  ],
+                ),
               const SizedBox(height: 20),
-              const _HeaderRow(),
+              if (!compact) const _HeaderRow(),
               if (slice.isEmpty && !widget.busy)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
@@ -316,7 +315,9 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                 _UserRow(
                   user: u,
                   onToggle: widget.busy ? null : () => _toggle(u),
-                  onRole: widget.busy ? null : (r) => _changeRole(u, r),
+                  onRole: widget.busy || !widget.canChangeRoles
+                      ? null
+                      : (r) => _changeRole(u, r),
                 ),
               if (sample)
                 AdminTableFooter(
@@ -387,6 +388,98 @@ class _UserRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final isAdmin = user.role == _Role.admin;
+    final compact = ScreenSize.of(context).isCompact;
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          user.name,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: t.text,
+          ),
+        ),
+        if (user.email.isNotEmpty)
+          Text(
+            user.email,
+            style: TextStyle(fontSize: 14, color: t.textSub),
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+    );
+    final role = Align(
+      alignment: Alignment.centerLeft,
+      child: StatusChip(label: user.role.label),
+    );
+    final status = Align(
+      alignment: Alignment.centerLeft,
+      child: StatusChip(
+        label: user.active && user.record?['deletion_requested_at'] != null
+            ? 'Deletion requested'
+            : user.active
+            ? 'Active'
+            : 'Disabled',
+      ),
+    );
+    // Admin accounts are managed by the developer, so they cannot be changed here.
+    final actions = isAdmin
+        ? Text('Protected', style: TextStyle(fontSize: 14, color: t.textFaint))
+        : Wrap(
+            spacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              // Fixed width so "Change role" lines up on every row.
+              TextButton(
+                onPressed:
+                    !user.active &&
+                        user.record?['deletion_requested_at'] != null
+                    ? null
+                    : onToggle,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(84, 40),
+                  foregroundColor: user.active ? t.danger : t.success,
+                  textStyle: const TextStyle(
+                    fontFamily: appFont,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: Text(
+                  user.record == null
+                      ? (user.active ? 'Disable' : 'Enable')
+                      : (user.active ? 'Disable account' : 'Enable account'),
+                ),
+              ),
+              if (onRole != null)
+                PopupMenuButton<_Role>(
+                  tooltip: 'Change role',
+                  onSelected: onRole,
+                  itemBuilder: (context) => [
+                    for (final r in [_Role.seeker, _Role.recruiter])
+                      if (r != user.role)
+                        PopupMenuItem(
+                          value: r,
+                          child: Text('Make ${r.label.toLowerCase()}'),
+                        ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Text(
+                      'Change role',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: t.accent,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -394,119 +487,22 @@ class _UserRow extends StatelessWidget {
           bottom: BorderSide(color: t.cardEdge.withValues(alpha: 0.5)),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: _flex[0],
-            child: Column(
+      child: compact
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
               children: [
-                Text(
-                  user.name,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: t.text,
-                  ),
-                ),
-                if (user.email.isNotEmpty)
-                  Text(
-                    user.email,
-                    style: TextStyle(fontSize: 14, color: t.textSub),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                name,
+                Wrap(spacing: 8, children: [role, status]),
+                actions,
+              ],
+            )
+          : Row(
+              children: [
+                for (final (i, cell) in [name, role, status, actions].indexed)
+                  Expanded(flex: _flex[i], child: cell),
               ],
             ),
-          ),
-          Expanded(
-            flex: _flex[1],
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: StatusChip(label: user.role.label),
-            ),
-          ),
-          Expanded(
-            flex: _flex[2],
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: StatusChip(
-                label:
-                    user.active && user.record?['deletion_requested_at'] != null
-                    ? 'Deletion requested'
-                    : user.active
-                    ? 'Active'
-                    : 'Disabled',
-              ),
-            ),
-          ),
-          Expanded(
-            flex: _flex[3],
-            // Admin accounts are managed by the developer, so they cannot be changed here.
-            child: isAdmin
-                ? Text(
-                    'Protected',
-                    style: TextStyle(fontSize: 14, color: t.textFaint),
-                  )
-                : Wrap(
-                    spacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      // Fixed width so "Change role" lines up on every row.
-                      TextButton(
-                        onPressed:
-                            !user.active &&
-                                user.record?['deletion_requested_at'] != null
-                            ? null
-                            : onToggle,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(84, 40),
-                          foregroundColor: user.active ? t.danger : t.success,
-                          textStyle: const TextStyle(
-                            fontFamily: appFont,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        child: Text(
-                          user.record == null
-                              ? (user.active ? 'Disable' : 'Enable')
-                              : (user.active
-                                    ? 'Disable account'
-                                    : 'Enable account'),
-                        ),
-                      ),
-                      PopupMenuButton<_Role>(
-                        tooltip: 'Change role',
-                        enabled: onRole != null,
-                        onSelected: onRole,
-                        itemBuilder: (context) => [
-                          for (final r in [_Role.seeker, _Role.recruiter])
-                            if (r != user.role)
-                              PopupMenuItem(
-                                value: r,
-                                child: Text('Make ${r.label.toLowerCase()}'),
-                              ),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          child: Text(
-                            'Change role',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: t.accent,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
     );
   }
 }

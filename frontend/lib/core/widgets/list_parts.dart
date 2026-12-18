@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 
-/// Spacing scale for page layout: generous, so information can breathe.
 abstract final class Gaps {
   static const section = 28.0;
   static const block = 20.0;
   static const card = 16.0;
 }
 
-/// Main content with a side column; stacks into one column when narrow.
 class TwoPane extends StatelessWidget {
   const TwoPane({
     super.key,
@@ -51,8 +49,6 @@ class TwoPane extends StatelessWidget {
   }
 }
 
-/// A row inside a glass card: initials badge, title + subtitle, value on the right.
-/// Plain value text with a thin coloured line under it.
 class GlassListRow extends StatelessWidget {
   const GlassListRow({
     super.key,
@@ -71,10 +67,9 @@ class GlassListRow extends StatelessWidget {
   final String? value;
   final String? valueCaption;
 
-  /// 0–1; draws a thin line under the value (e.g. match percentage).
+  // Fraction from 0 to 1 shown as a thin line under the value.
   final double? progress;
 
-  /// Brighter glass for the highlighted row.
   final bool selected;
 
   @override
@@ -196,7 +191,6 @@ class _ThinLine extends StatelessWidget {
   }
 }
 
-/// Labelled thin progress line, e.g. a skill level.
 class LevelBar extends StatelessWidget {
   const LevelBar({
     super.key,
@@ -208,7 +202,7 @@ class LevelBar extends StatelessWidget {
 
   final String label;
 
-  /// 0–1.
+  // Fraction from 0 to 1 for the filled part.
   final double value;
   final Color color;
   final String caption;
@@ -246,7 +240,6 @@ class LevelBar extends StatelessWidget {
   }
 }
 
-/// One entry on the thin timeline inside the dark focus card.
 class FocusEntry extends StatelessWidget {
   const FocusEntry({
     super.key,
@@ -258,7 +251,7 @@ class FocusEntry extends StatelessWidget {
   final String title;
   final String subtitle;
 
-  /// The last entry has no line continuing below its dot.
+  // The last entry hides the line below its dot.
   final bool isLast;
 
   @override

@@ -117,7 +117,7 @@ extension _AdminModels on _AdminWorkspaceState {
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
+        title: ModalTitle(
           '${row['version']} · ${row['algorithm'] ?? 'Not recorded'}',
         ),
         content: SizedBox(
@@ -238,6 +238,43 @@ extension _AdminModels on _AdminWorkspaceState {
       }
     }
     Widget text(dynamic value) => Text('${value ?? 'Not recorded'}');
+    final compact = ScreenSize.of(context).isCompact;
+    final head = Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'AI Model Version Registry',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        Chip(
+          label: Text(
+            'Displaying: ${_companyStatus == 'all' ? 'All model versions' : _companyStatus} (${rows.length})',
+          ),
+        ),
+      ],
+    );
+    final pipelineBox = DropdownButtonFormField<String>(
+      initialValue: _pipeline,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Pipeline'),
+      items: [
+        const DropdownMenuItem(value: 'all', child: Text('All pipelines')),
+        for (final pipeline in pipelines)
+          DropdownMenuItem(
+            value: pipeline,
+            child: Text(pipeline, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: _filterPipeline,
+    );
+    final searchBox = TextField(
+      decoration: const InputDecoration(
+        labelText: 'Search versions, methods or datasets',
+      ),
+      onChanged: _searchRecords,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -263,64 +300,22 @@ extension _AdminModels on _AdminWorkspaceState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'AI Model Version Registry',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Chip(
-                            label: Text(
-                              'Displaying: ${_companyStatus == 'all' ? 'All model versions' : _companyStatus} (${rows.length})',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: 208,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _pipeline,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Pipeline',
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'all',
-                            child: Text('All pipelines'),
-                          ),
-                          for (final pipeline in pipelines)
-                            DropdownMenuItem(
-                              value: pipeline,
-                              child: Text(
-                                pipeline,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: _filterPipeline,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 260,
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          labelText: 'Search versions, methods or datasets',
-                        ),
-                        onChanged: _searchRecords,
-                      ),
-                    ),
-                  ],
-                ),
+                if (compact)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [head, pipelineBox, searchBox],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(child: head),
+                      const SizedBox(width: 16),
+                      SizedBox(width: 208, child: pipelineBox),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 260, child: searchBox),
+                    ],
+                  ),
                 if (rows.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(28),
@@ -357,8 +352,8 @@ extension _AdminModels on _AdminWorkspaceState {
                             for (final row in _pageRows(rows))
                               DataRow(
                                 color: row == live
-                                    ? const WidgetStatePropertyAll(
-                                        StatusPalette.activeModelRow,
+                                    ? WidgetStatePropertyAll(
+                                        GlassTokens.of(context).successSoft,
                                       )
                                     : null,
                                 cells: [

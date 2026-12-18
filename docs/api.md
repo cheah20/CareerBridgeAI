@@ -34,6 +34,7 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | GET | `/admin/reviews` | `admin.reviews` |
 | GET | `/admin/standing-rules` | `admin.rules` |
 | PUT | `/admin/standing-rules/{rule}` | `admin.edit_rule` |
+| GET | `/admin/system-check` | `admin.system_check` |
 | GET | `/admin/users` | `admin.users` |
 | POST | `/admin/users/{target}/change` | `admin.change_user` |
 | GET | `/bug-reports` | `admin.my_bugs` |
@@ -57,6 +58,7 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | POST | `/recruiter/applications/{application_id}/requests/{request_id}/approve` | `jobs.approve_request` |
 | POST | `/recruiter/applications/{application_id}/requests/{request_id}/share` | `jobs.share_request` |
 | GET | `/recruiter/applications/{application_id}/resume` | `jobs.resume` |
+| GET | `/recruiter/applications/{application_id}/resume/text` | `jobs.resume_text` |
 | PUT | `/recruiter/applications/{application_id}/status` | `jobs.change_status` |
 | GET | `/recruiter/company` | `jobs.company` |
 | GET | `/recruiter/company/auto-reports` | `jobs.auto_reports` |
@@ -68,6 +70,7 @@ Errors use HTTP 401 for missing or invalid authentication, 403 for refused roles
 | DELETE | `/recruiter/jobs/{job_id}` | `jobs.delete_job` |
 | GET | `/recruiter/jobs/{job_id}` | `jobs.company_job` |
 | PUT | `/recruiter/jobs/{job_id}` | `jobs.save_job` |
+| GET | `/recruiter/jobs/{job_id}/applicant-match` | `jobs.applicant_match` |
 | GET | `/recruiter/jobs/{job_id}/applicants` | `jobs.applicants` |
 | POST | `/recruiter/jobs/{job_id}/check` | `jobs.check_job` |
 | POST | `/recruiter/jobs/{job_id}/close` | `jobs.close_job` |

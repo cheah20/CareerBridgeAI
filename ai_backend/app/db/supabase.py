@@ -67,7 +67,7 @@ def insert(table: str, row: dict | list[dict]) -> list[dict]:
 
 
 def update(table: str, changes: dict, **filters) -> list[dict]:
-    # a change with no filter would touch every row
+    # A change with no filter would touch every row.
     if not filters:
         raise ValueError("update needs a filter")
     return _send("PATCH", f"/rest/v1/{table}", params=filters, json=changes,
@@ -84,6 +84,21 @@ def rpc(name: str, **args):
     return _send("POST", f"/rest/v1/rpc/{name}", json=args).json()
 
 
+def create_admin_user(email: str, password: str, full_name: str) -> dict:
+    return _send("POST", "/auth/v1/admin/users", json={
+        "email": email, "password": password, "email_confirm": True,
+        "user_metadata": {"full_name": full_name},
+    }).json()
+
+
+def set_auth_password(user_id: str, password: str) -> dict:
+    return _send("PUT", f"/auth/v1/admin/users/{user_id}", json={"password": password}).json()
+
+
+def delete_auth_user(user_id: str) -> None:
+    _send("DELETE", f"/auth/v1/admin/users/{user_id}")
+
+
 def upload(path: str, data: bytes, mime: str, bucket: str = BUCKET) -> None:
     _send("POST", f"/storage/v1/object/{bucket}/{path}", content=data,
           headers={"Content-Type": mime, "x-upsert": "true"})
@@ -94,7 +109,12 @@ def download(path: str, bucket: str = BUCKET) -> bytes:
 
 
 def remove(path: str, bucket: str = BUCKET) -> None:
-    _send("DELETE", f"/storage/v1/object/{bucket}/{path}")
+    try:
+        _send("DELETE", f"/storage/v1/object/{bucket}/{path}")
+    except Refused as exc:
+        # Photos are dropped after analysis, so the file may already be gone.
+        if "not found" not in exc.code.lower():
+            raise
 
 
 def eq(value) -> str:

@@ -46,7 +46,7 @@ extension _AdminBugReports on _AdminWorkspaceState {
     final status = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_bugTitle(row)),
+        title: ModalTitle(_bugTitle(row)),
         scrollable: true,
         content: SizedBox(
           width: 520,
@@ -181,14 +181,10 @@ class _BugReportsState extends State<_BugReports> {
       children: [
         Align(
           alignment: Alignment.centerRight,
-          child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('Kanban board')),
-              ButtonSegment(value: false, label: Text('Table')),
-            ],
-            selected: {_board},
-            onSelectionChanged: (value) =>
-                setState(() => _board = value.single),
+          child: PillTabs<bool>(
+            tabs: const {true: 'Kanban board', false: 'Table'},
+            value: _board,
+            onChanged: (value) => setState(() => _board = value),
           ),
         ),
         Wrap(
@@ -229,7 +225,17 @@ class _BugReportsState extends State<_BugReports> {
             ),
           ],
         ),
-        if (_board)
+        // Three lanes side by side are too narrow to read on a phone.
+        if (_board && ScreenSize.of(context).isCompact)
+          Column(
+            spacing: Gaps.card,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final status in _bugStatuses.keys.take(3))
+                _lane(status, visible),
+            ],
+          )
+        else if (_board)
           Row(
             spacing: Gaps.card,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,7 +320,23 @@ class _BugReportsState extends State<_BugReports> {
               ],
             ),
             if (candidates.isNotEmpty) const Text('Drop to move report'),
-            if (rows.isEmpty) const Text('No reports'),
+            if (rows.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  spacing: 6,
+                  children: [
+                    Icon(
+                      Icons.inbox_outlined,
+                      color: GlassTokens.of(context).textFaint,
+                    ),
+                    Text(
+                      'No reports',
+                      style: TextStyle(color: GlassTokens.of(context).textSub),
+                    ),
+                  ],
+                ),
+              ),
             for (final row in rows)
               Draggable<Map>(
                 data: row,
@@ -343,9 +365,10 @@ class _BugReportsState extends State<_BugReports> {
                           fieldLabel(row['severity']),
                           style: TextStyle(
                             color: switch (row['severity']) {
-                              'critical' || 'high' => OngPalette.red,
-                              'medium' => OngPalette.amber,
-                              _ => OngPalette.blue,
+                              'critical' ||
+                              'high' => GlassTokens.of(context).danger,
+                              'medium' => GlassTokens.of(context).warning,
+                              _ => GlassTokens.of(context).ink,
                             },
                           ),
                         ),
@@ -423,7 +446,7 @@ class _ResolutionConfirmationState extends State<_ResolutionConfirmation> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: ModalTitle(widget.title),
     scrollable: true,
     content: SizedBox(
       width: 480,

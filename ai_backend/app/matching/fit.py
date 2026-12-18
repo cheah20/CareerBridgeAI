@@ -6,7 +6,8 @@ from datetime import date
 
 from app.catalog.skillnames import is_requirement, skill_aliases, text_ngrams
 
-LEVEL_YEARS = {  # expected years of experience per level (min, max)
+# Expected years of experience per level, as (min, max).
+LEVEL_YEARS = {
     "entry": (0, 1),
     "junior": (1, 3),
     "mid": (3, 6),
@@ -26,14 +27,16 @@ WEIGHTS = {"skills": 0.7, "experience": 0.2, "education": 0.1}
 MATCH_LEVELS = [(80, "Strong match"), (65, "Good match"), (45, "Partial match"), (0, "Low match")]
 
 MAX_REQUIREMENTS = 15
-MIN_ADS_FOR_MARKET = 20   # below this, the role's skills come from ESCO / O*NET instead
+# Below this many ads, the role's skills come from ESCO and O*NET instead.
+MIN_ADS_FOR_MARKET = 20
 
 
 @dataclass(frozen=True)
 class Requirement:
     name: str
     weight: float
-    source: str           # market | tool | essential | optional | llm
+    # Source is market, tool, essential, optional or llm.
+    source: str
     present: bool
 
 
@@ -61,6 +64,7 @@ def requirements_for(role: dict, level: str) -> list[tuple[str, float, str]]:
     """(skill name, weight, source) for this role and level, strongest first."""
     skills = role["skills"]
     reqs: list[tuple[str, float, str]] = []
+    # 1. Use market skills when there are enough ads
     if role["postings"]["total"] >= MIN_ADS_FOR_MARKET:
         for s in skills["market_core"] + skills["market_common"]:
             reqs.append((s["name"], s["by_level"].get(level, s["share"]), "market"))
@@ -68,18 +72,22 @@ def requirements_for(role: dict, level: str) -> list[tuple[str, float, str]]:
         reqs += [(item["name"] if isinstance(item, dict) else item, 0.30, "essential")
                  for item in skills["essential"][:10]]
         reqs += [(name, 0.10, "optional") for name in skills["optional"][:5]]
+    # 2. Add drafted skills and tools
     reqs += [(s["name"], s["weight"], "llm") for s in skills.get("llm_drafted", [])]
     tool_weight = 0.12 if reqs else 0.25
     reqs += [(name, tool_weight, "tool") for name in skills["tools"][:8]]
 
+    # 3. Drop non-skills and repeated names
     seen: set[str] = set()
     unique = []
     for name, weight, source in sorted(reqs, key=lambda r: -r[1]):
         if not is_requirement(name):
-            continue  # "Insights", "Master's Degree", "3+ Years of Experience" are not skills
+            # Words like "Insights" or "3+ Years of Experience" are not skills.
+            continue
         aliases = skill_aliases(name)
         if aliases & seen:
-            continue  # "AI" when "Artificial Intelligence" is already listed
+            # Skip "AI" when "Artificial Intelligence" is already listed.
+            continue
         seen |= aliases
         unique.append((name, weight, source))
     return unique[:MAX_REQUIREMENTS]
@@ -175,6 +183,7 @@ def education_score(text: str) -> tuple[float, str | None]:
 def score_fit(resume_text: str, role: dict, level: str) -> FitResult:
     if level not in LEVEL_YEARS:
         raise ValueError(f"Unknown level: {level}")
+    # 1. Read the resume skills
     phrases = text_ngrams(resume_text)
     notes = []
 
@@ -183,6 +192,7 @@ def score_fit(resume_text: str, role: dict, level: str) -> FitResult:
     total_weight = sum(r.weight for r in checked) or 1
     skills = sum(r.weight for r in checked if r.present) / total_weight
 
+    # 2. Score experience and education
     years = estimate_years(resume_text)
     experience, note = experience_score(years, level)
     if note:
@@ -191,19 +201,21 @@ def score_fit(resume_text: str, role: dict, level: str) -> FitResult:
     if note:
         notes.append(note)
 
+    # 3. Warn about thin resumes and few ads
     if len(resume_text) < 300:
         notes.append("The resume has very little text, so the score may be unreliable. Add more detail about your skills and work.")
     if role["postings"]["total"] < MIN_ADS_FOR_MARKET:
         notes.append("Few job ads exist for this title, so requirements come from occupation databases.")
 
+    # 4. Combine the parts. Experience and education count only as far as skills match.
     parts = {"skills": round(skills, 3), "experience": round(experience, 3), "education": round(education, 3)}
-    # Experience and education only count as far as the skills match this role.
     relevance = min(1.0, skills / 0.5)
     overall = round(100 * (parts["skills"] * WEIGHTS["skills"]
                            + relevance * (parts["experience"] * WEIGHTS["experience"]
                                           + parts["education"] * WEIGHTS["education"])))
     if relevance < 1:
         notes.append("Experience and education count only partly because few of the role's key skills were found.")
+    # 5. Return the result
     soft_found = [s["name"] for s in role["skills"].get("soft", []) if has_skill(s["name"], phrases)]
     return FitResult(
         role=role["title"],

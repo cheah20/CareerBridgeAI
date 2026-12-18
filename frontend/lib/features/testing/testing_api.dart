@@ -8,7 +8,7 @@ import '../../app/config.dart';
 import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 
-/// Testing mode API (backend `/testing/...`, only on this computer, no login).
+// Testing mode API: backend /testing routes, local only and no login.
 
 class RoleOption {
   const RoleOption(this.id, this.title);
@@ -26,7 +26,7 @@ class Catalog {
   const Catalog(this.fields, this.levels);
   final List<FieldOption> fields;
 
-  /// level id -> label, in order (entry ... lead).
+  // Level id to label, in order from entry to lead.
   final Map<String, String> levels;
 }
 
@@ -60,7 +60,7 @@ abstract class TestingApi {
   Future<Map<String, dynamic>> practicePack(String id);
   Future<Map<String, dynamic>> practiseSkill(String id, String skill);
 
-  /// Start an analysis in the background; returns the task (id, status, step).
+  // Start an analysis in the background; returns the task id, status and step.
   Future<Map<String, dynamic>> startAnalysis({
     required Uint8List bytes,
     required String fileName,
@@ -69,33 +69,33 @@ abstract class TestingApi {
     required bool useLlm,
   });
 
-  /// Task status: pending, processing, completed (with `entry`) or failed (with `error`).
+  // Task status: pending, processing, completed with entry, or failed with error.
   Future<Map<String, dynamic>> task(String id);
 
-  /// Save corrected resume details; returns the entry scored again.
+  // Save corrected resume details; returns the entry scored again.
   Future<Map<String, dynamic>> saveProfile(
     String id,
     Map<String, dynamic> profile,
   );
 
-  /// AI requests left today for this tester.
+  // Number of AI requests left today for this tester.
   Future<Map<String, dynamic>> usage();
 
   Future<List<Map<String, dynamic>>> logbook();
 
   Future<Map<String, dynamic>> entry(String id);
 
-  /// Ask the AI coach for tips on a saved analysis; returns {advice, advice_error}.
+  // Ask the AI coach for tips on a saved analysis; returns advice and any error.
   Future<Map<String, dynamic>> advice(String id);
 
-  /// Preview the score at another level or with extra skills (nothing is saved).
+  // Preview the score at another level or with extra skills; nothing is saved.
   Future<Map<String, dynamic>> whatIf(
     String id, {
     required String level,
     List<String> skills = const [],
   });
 
-  /// A thumbs up or down on part of the result, kept in the logbook.
+  // A thumbs up or down on part of the result, kept in the logbook.
   Future<void> feedback(
     String id, {
     required String section,
@@ -105,7 +105,7 @@ abstract class TestingApi {
 
 final testingApiProvider = Provider<TestingApi>((ref) {
   final session = ref.watch(sessionProvider);
-  // a real login saves to the person's own account; otherwise local testing mode
+  // A real login saves to the person's own account; otherwise local testing mode.
   if (session.isLoggedIn && !session.isPreview) {
     final auth = ref.watch(authBackendProvider);
     return HttpTestingApi(
@@ -160,7 +160,7 @@ class HttpTestingApi implements TestingApi {
   Future<Map<String, dynamic>> checkJobDraft(Map<String, dynamic> draft) =>
       _coachPost('/jobs/check', draft);
 
-  // the away digest is local testing only for now
+  // The away digest is local testing only for now.
   @override
   Future<Map<String, dynamic>> digest() async => _local
       ? await _send(() => _client.get(_uri('/agents/digest?viewer=seeker')))

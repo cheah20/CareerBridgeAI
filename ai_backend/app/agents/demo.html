@@ -563,10 +563,10 @@ $('apply-sample').onclick = () => safely(async () => {
 const readyWords = {preparing:'Being prepared', ready:'Ready for review', 'needs your approval':'Needs your approval',
   'waiting for the candidate':'Waiting for the candidate', 'could not prepare':'Could not be prepared', decided:'Decided'};
 let readyTimer = null, readyRequest = 0;
-// applications in the order they arrived, never by score
+// Applications in the order they arrived, never by score
 async function loadReady() {
   clearTimeout(readyTimer);
-  // only the newest answer draws and schedules, so timers never pile up
+  // Only the newest answer draws and schedules, so timers never pile up.
   const request = ++readyRequest;
   const rows = await api(base + '/recruitment/ready'), panel = $('ready-list');
   if (request !== readyRequest) return;
@@ -581,7 +581,7 @@ async function loadReady() {
       <p>Applied ${escape((row.applied_at || '').slice(0, 16).replace('T', ' '))} · ${escape(readyWords[row.state] || row.state)}</p>
       ${label ? `<p class="muted">${escape(label)}</p>` : ''}`;
   }
-  // keep checking while a report is still being prepared
+  // Keep checking while a report is still being prepared
   if (rows.some(row => row.state === 'preparing') && !$('Recruitment').hidden) readyTimer = setTimeout(() => safely(loadReady), 3000);
 }
 async function loadNotifications() {
@@ -633,7 +633,7 @@ const trailRows = new Map(), trailSeen = new Set(), trailSections = new Map(), t
 const trailNames = {analysis:'Analysis', career_coach:'Coach', recruitment:'Recruitment', assessment:'Assessment', request:'Requests', admin_patrol:'Admin patrol'};
 function setBrainView(view) {
   brainView = view;
-  // a hidden trail never moves on its own
+  // A hidden trail never moves on its own.
   if (view !== 'trail') holdTrail();
   $('trail-wrap').hidden = view !== 'trail';
   $('explore-wrap').hidden = view !== 'explore';
@@ -651,7 +651,7 @@ function followTrail() {
 function holdTrail() {
   trailFollow = false;
 }
-// new activity waits behind the button while someone is reading
+// New activity waits behind the button while someone is reading.
 let trailNew = false;
 function markNewActivity(on) {
   if (on && !trailNew) $('trail-news').textContent = 'New activity is waiting. Choose New activity to see it.';
@@ -701,7 +701,7 @@ function drawTrailLines() {
   $('trail-lines').setAttribute('height', height);
 }
 window.addEventListener?.('resize', drawTrailLines);
-// same marker as the app: who did it, why, and what waits for a person
+// Same marker as the app: who did it, why, and what waits for a person
 function receiptHtml(receipt, reviewed = false) {
   if (!receipt) return '';
   const label = receipt.model_used ? 'AI-assisted preparation' : 'Prepared automatically';
@@ -717,7 +717,7 @@ function receiptHtml(receipt, reviewed = false) {
     <p>${receipt.policy ? escape(`Rule ${receipt.policy.id} (version ${receipt.policy.version}) acted on this.`) : 'No automatic rule acted. This is only shown to you.'}</p>
     <p>${receipt.model_used ? 'AI was used.' : 'No AI was used. This check follows fixed rules.'}</p></details></div>`;
 }
-// what an admin sees for a patrol finding
+// What an admin sees for a patrol finding
 function plainHtml(item) {
   const words = item.plain;
   return `<h3>${escape(words.title)}</h3><p>${escape(words.detail)}</p>
@@ -727,7 +727,7 @@ function trailDetails(item, label) {
   inspection++;
   const panel = $('details');
   if (item.plain) {
-    // seen is not the same as fixed, so say both
+    // Seen is not the same as fixed, so say both.
     const review = item.reviewed_at
       ? `<p>Reviewed on ${escape(item.reviewed_at.slice(0, 16).replace('T', ' '))}. This still happened; reviewing only records that you saw it.</p>`
       : `<button id="review-patrol">Mark as reviewed</button>
@@ -804,7 +804,7 @@ function renderLane(row, pop = false) {
 function drawDna(row, pop) {
   const svg = row.dna, n = row.items.length, width = n * 150 + 140;
   svg.setAttribute('width', width);
-  // the page sizes svgs to their box, the strip needs its real width to scroll
+  // The page sizes svgs to their box, but the strip needs its real width to scroll.
   svg.style.width = width + 'px';
   if (!row.strands) {
     row.strands = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -833,7 +833,7 @@ function drawDna(row, pop) {
   }
 }
 function stripScroll(strip) {
-  // wheel slides the strip sideways, the page scrolls again at either end
+  // The wheel slides the strip sideways, then the page scrolls again at either end.
   strip.onwheel = event => {
     const step = (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * (event.deltaMode === 1 ? 16 : 1);
     const max = strip.scrollWidth - strip.clientWidth;
@@ -841,7 +841,7 @@ function stripScroll(strip) {
     event.preventDefault();
     strip.scrollLeft += step;
   };
-  // drag to slide, a drag is not a card click
+  // Drag to slide. A drag does not count as a card click.
   let drag = null, dragged = false;
   strip.onpointerdown = event => { if (event.button === 0) { drag = [event.clientX, strip.scrollLeft]; dragged = false; } };
   strip.onpointermove = event => {
@@ -1040,7 +1040,7 @@ async function loadInbox() {
   const message = inbox.last_error === 'patrol_failed' ? 'The last check could not finish'
     : !inbox.heartbeat_on ? 'Automatic checks are off'
     : !inbox.last_pass ? 'No check has run yet.' : '';
-  // the time changes every pass, so only the rows decide a redraw and focus stays put
+  // The time changes every pass, so only the rows decide a redraw and focus stays put.
   const shown = JSON.stringify([message, inbox.open, inbox.groups]);
   if (shown !== inboxShown) {
     inboxShown = shown;
@@ -1058,7 +1058,7 @@ async function loadInbox() {
   refreshTrail();
   inboxTime.textContent = 'Last check: ' + (inbox.last_pass ? new Date(inbox.last_pass).toLocaleString() : 'No check yet');
 }
-// a review made in another tab
+// A review made in another tab
 function syncReviewed(inbox) {
   const reviewed = new Map(inbox.groups.flatMap(group => group.items).filter(item => item.reviewed_at)
     .map(item => [item.id, item.reviewed_at]));

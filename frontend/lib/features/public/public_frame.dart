@@ -8,7 +8,7 @@ import '../../app/theme/glass_tokens.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
 
-/// Layout for the guest pages (home, jobs, login).
+// Layout for the guest pages: home, jobs and login.
 class PublicFrame extends StatelessWidget {
   const PublicFrame({
     super.key,
@@ -22,13 +22,12 @@ class PublicFrame extends StatelessWidget {
   final Widget child;
   final double maxWidth;
 
-  /// Vertically centre short content (e.g. the login form).
   final bool centerContent;
 
-  /// Hidden on the login page itself.
+  // The login button is hidden on the login page itself.
   final bool showLoginButton;
 
-  /// Put the content on one glass panel. The landing page lays out its own panels.
+  // Put content on one glass panel; the landing page lays out its own.
   final bool panel;
 
   @override
@@ -42,7 +41,7 @@ class PublicFrame extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const PhotoBackground(),
+          const SceneBackground(aurora: true, photo: true),
           Column(
             children: [
               GlassBar(
@@ -168,7 +167,7 @@ class _NavRow extends StatelessWidget {
   }
 }
 
-/// Frosted panel that sits on the photo. Thick enough that text stays easy to read.
+// Frosted panel over the photo, thick enough to keep text readable.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,

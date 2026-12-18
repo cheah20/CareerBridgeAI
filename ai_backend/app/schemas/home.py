@@ -9,6 +9,7 @@ from app.schemas.user import UserRole
 
 class HomeResponse(BaseModel):
     role: UserRole
-    area: str          # e.g. "Job Seeker"
+    # For example "Job Seeker"
+    area: str
     email: str | None
     server_time: datetime

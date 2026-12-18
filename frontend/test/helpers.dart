@@ -13,7 +13,7 @@ import 'package:http/testing.dart';
 
 import 'fakes.dart';
 
-/// Starts the app with fake services at a given window size.
+// Starts the app with fake services at a given window size.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester,
   Size size, {

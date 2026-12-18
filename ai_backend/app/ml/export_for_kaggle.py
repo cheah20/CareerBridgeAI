@@ -11,7 +11,8 @@ from app.ml.text_prep import clean_resume_text
 from app.ml.train import MIN_CHARS, SEED, TEST_SIZE, load_dataset
 
 OUT = DATA_DIR / "kaggle_upload" / "careerbridge-resumes-v2"
-MAX_RAW_CHARS = 8000  # Transformers read ~512 tokens; keep enough for head + tail
+# The model reads about 512 tokens, so keep enough for the start and the end.
+MAX_RAW_CHARS = 8000
 
 
 def main() -> None:
@@ -21,7 +22,7 @@ def main() -> None:
     kaggle = kaggle.assign(label=kaggle["label"].map(KAGGLE_TO_ATLAS)).dropna(subset=["label"])
     df = pd.concat([atlas[["raw", "label"]], kaggle], ignore_index=True)
     df["raw"] = df["raw"].fillna("")
-    # Same filtering and de-duplication as app.ml.train.load_dataset, row for row.
+    # Filter and remove duplicates exactly like train.load_dataset does.
     df["text"] = df["raw"].map(clean_resume_text)
     df = df[df["text"].str.len() >= MIN_CHARS]
     df = df.drop_duplicates(subset="text")

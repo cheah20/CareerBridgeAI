@@ -140,11 +140,11 @@ def test_a_broken_report_stops_after_five_tries(monkeypatch):
     offline = lambda *a, **kw: (_ for _ in ()).throw(LLMUnavailable("offline"))
     for n in range(2):
         events.process(now + timedelta(minutes=n), chat=offline, expire=False)
-    # the third try uses the rules report, which breaks here
+    # The third try uses the rules report, which fails here.
     for n in (2, 3, 4):
         with pytest.raises(ZeroDivisionError):
             events.process(now + timedelta(minutes=n), chat=offline, expire=False)
-    # given up, so nothing is picked again
+    # After giving up, the run is not picked again.
     assert events.process(now + timedelta(minutes=10), chat=offline, expire=False)["prepared"] == 0
     assert store.get_run(first["run"]["id"])["status"] == "failed"
     assert events.ready("tester")[0]["state"] == "could not prepare"

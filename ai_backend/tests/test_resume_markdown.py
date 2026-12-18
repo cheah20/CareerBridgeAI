@@ -49,21 +49,24 @@ def test_personal_details_are_removed_but_work_stays():
 def test_names_with_qualifications_and_year_ranges():
     clean = without_personal_details(to_markdown("JOHN SIM, CA\nSenior Accountant\n\nEDUCATION\nBachelor of Accounting\n2012 - 2016"))
     assert "JOHN SIM" not in clean
-    assert "2012 - 2016" in clean  # a year range is not a phone number
+    # A year range is not a phone number.
+    assert "2012 - 2016" in clean
 
 
 def test_ocr_slips_are_cleaned():
     md = to_markdown("。SKILLS。\nAl / ML Technology\nNatural Language Processing\n(NLP)\no\nAl-Azhar University")
     assert "## Skills" in md
     assert "AI / ML Technology" in md and "Natural Language Processing (NLP)" in md
-    assert "\no\n" not in md and "Al-Azhar" in md  # a name starting with "Al-" is left alone
+    # A name starting with "Al-" is left alone.
+    assert "\no\n" not in md and "Al-Azhar" in md
 
 
 def test_details_section_and_home_city_are_removed():
     text = "JAKE WYATT\nAthens, GA\n\n。DETAILS。\nAthens, GA\n\nPROFILE\nAI engineer.\n\nEXPERIENCE\nEngineer at Siemens, Alpharetta, GA"
     clean = without_personal_details(to_markdown(text))
     assert "Athens" not in clean
-    assert "Siemens, Alpharetta, GA" in clean  # where someone worked is not personal
+    # A workplace is not personal data.
+    assert "Siemens, Alpharetta, GA" in clean
 
 
 def test_invisible_characters_do_not_hide_the_name():
@@ -72,7 +75,7 @@ def test_invisible_characters_do_not_hide_the_name():
     assert "Product Engineer" in clean and "HTML" in clean
 
 
-# referee sections
+# Check referee sections
 @pytest.mark.parametrize("heading", ["REFERENCE", "References", "REFEREE", "Referees"])
 def test_singular_and_plural_reference_headings_count(heading):
     assert is_heading(heading)

@@ -1,31 +1,76 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/widgets/tooltips.dart';
 import 'glass_tokens.dart';
+import 'theme_palettes.dart';
+import 'theme_storage_stub.dart'
+    if (dart.library.js_interop) 'theme_storage_web.dart'
+    as storage;
 
-enum GlassStyle { paper, night }
+class ThemeChoice {
+  const ThemeChoice({this.id = 'oat', this.dark = false});
 
-/// Light or dark (default: light).
-final glassStyleProvider = NotifierProvider<GlassStyleNotifier, GlassStyle>(
-  GlassStyleNotifier.new,
-);
+  final String id;
+  final bool dark;
 
-class GlassStyleNotifier extends Notifier<GlassStyle> {
-  @override
-  GlassStyle build() => GlassStyle.paper;
+  // Unknown or broken saved values fall back to oat light.
+  static ThemeChoice parse(String? raw) {
+    if (raw == null) return const ThemeChoice();
+    try {
+      if (jsonDecode(raw) case {'id': String id, 'dark': bool dark}
+          when themePalettes.any((p) => p.id == id)) {
+        return ThemeChoice(id: id, dark: dark);
+      }
+    } on FormatException {
+      // Not JSON, so use the default below.
+    }
+    return const ThemeChoice();
+  }
 
-  void toggle() =>
-      state = state == GlassStyle.paper ? GlassStyle.night : GlassStyle.paper;
+  String toJson() => jsonEncode({'id': id, 'dark': dark});
 }
 
-GlassTokens tokensFor(GlassStyle style) => switch (style) {
-  GlassStyle.paper => GlassTokens.paper,
-  GlassStyle.night => GlassTokens.night,
-};
+// Stores the theme choice between visits, using localStorage on web.
+class ThemeStore {
+  const ThemeStore();
+
+  String? read() => storage.readTheme();
+  void write(String value) => storage.saveTheme(value);
+}
+
+final themeStoreProvider = Provider<ThemeStore>((ref) => const ThemeStore());
+
+final themeChoiceProvider = NotifierProvider<ThemeNotifier, ThemeChoice>(
+  ThemeNotifier.new,
+);
+
+class ThemeNotifier extends Notifier<ThemeChoice> {
+  // Read synchronously so the first frame already has the saved theme.
+  @override
+  ThemeChoice build() => ThemeChoice.parse(ref.read(themeStoreProvider).read());
+
+  void choose(String id) => _save(ThemeChoice(id: id, dark: state.dark));
+
+  void setDark(bool dark) => _save(ThemeChoice(id: state.id, dark: dark));
+
+  void toggle() => setDark(!state.dark);
+
+  void _save(ThemeChoice choice) {
+    state = choice;
+    ref.read(themeStoreProvider).write(choice.toJson());
+  }
+}
+
+GlassTokens tokensFor(ThemeChoice choice) {
+  final palette = paletteById(choice.id);
+  return choice.dark ? palette.dark : palette.light;
+}
 
 const appFont = 'Inter';
 
-/// Material 3 theme with our colours and font.
 ThemeData buildAppTheme(GlassTokens t) {
   final scheme =
       ColorScheme.fromSeed(
@@ -142,7 +187,12 @@ ThemeData buildAppTheme(GlassTokens t) {
       style: OutlinedButton.styleFrom(
         foregroundColor: t.text,
         backgroundColor: t.card,
-        side: const BorderSide(color: Color(0xFFCBD2DC)),
+        // Oat keeps its original cool grey edge.
+        side: BorderSide(
+          color: t == GlassTokens.paper || t == GlassTokens.night
+              ? const Color(0xFFCBD2DC)
+              : t.textFaint.withValues(alpha: 0.4),
+        ),
         shape: pillShape,
         padding: buttonPadding,
         minimumSize: const Size(0, 44),
@@ -174,15 +224,34 @@ ThemeData buildAppTheme(GlassTokens t) {
         borderSide: BorderSide(color: t.accent, width: 1.5),
       ),
     ),
+    // Bubble from lucianlabs.dev/uxui-prompt/#437 sits above with an arrow
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(
-        color: t.focusCard,
-        borderRadius: BorderRadius.circular(10),
+      // Dark bubble by day; raised light bubble with a ring at night.
+      decoration: ShapeDecoration(
+        color: t.brightness == Brightness.light ? t.text : t.row,
+        shape: const ArrowBubble(),
+        shadows: [
+          if (t.brightness == Brightness.dark)
+            BoxShadow(color: t.cardEdge, spreadRadius: 1),
+          BoxShadow(
+            color: t.shadowStrong,
+            offset: const Offset(0, 8),
+            blurRadius: 20,
+            spreadRadius: -8,
+          ),
+        ],
       ),
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      verticalOffset: 30,
+      preferBelow: false,
+      waitDuration: const Duration(milliseconds: 400),
+      exitDuration: const Duration(milliseconds: 100),
       textStyle: TextStyle(
         inherit: false,
-        color: t.focusText,
+        color: t.brightness == Brightness.light ? t.card : t.text,
         fontSize: 13,
+        fontWeight: FontWeight.w600,
         fontFamily: appFont,
       ),
     ),
@@ -274,8 +343,20 @@ class OwnerPageTheme extends StatelessWidget {
             ),
           ),
         ),
+        // Selected segment is a raised card; the rest sit on the track.
         segmentedButtonTheme: SegmentedButtonThemeData(
-          style: focusStyle(base.segmentedButtonTheme.style),
+          style: focusStyle(base.segmentedButtonTheme.style).copyWith(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? tokens.card
+                  : tokens.row,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? tokens.text
+                  : tokens.textFaint,
+            ),
+          ),
         ),
         dataTableTheme: base.dataTableTheme.copyWith(
           headingRowColor: WidgetStatePropertyAll(tokens.row),

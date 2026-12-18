@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/status_palette.dart';
+import '../../core/layout/breakpoints.dart';
 
+import '../../core/widgets/confirm.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/first_run.dart';
 import '../../core/widgets/list_parts.dart';
+import '../../core/widgets/pill_tabs.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,8 +21,12 @@ import '../auth/session.dart';
 import '../shell/server_status.dart';
 import '../../core/widgets/page_parts.dart';
 import '../recruiter/job_form_page.dart';
+import '../recruiter/recruiter_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'applicant_board.dart';
+import 'evidence_report.dart';
+import 'match_breakdown.dart';
 import 'record_form.dart';
 import 'resume_viewer.dart';
 part 'recruiter_company.dart';
@@ -48,13 +56,25 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   List memberships = [];
   bool membershipsLoaded = false;
   Map? company;
+  bool companyEditTab = false;
   String? uploadedProofCompany;
   String? uploadedProofName;
   List jobs = [];
   List applicants = [];
   List arrivals = [];
   Map? selectedApplicant;
+  // Applicant list: arrival order unless the recruiter sorts by match.
+  String sort = 'arrival';
+  bool boardView = false;
+  String band = 'all';
+  String education = 'all';
+  String experience = 'all';
+  String skillWords = '';
+  final skillField = TextEditingController();
   Map? detail;
+  Map? resumeInfo;
+  http.Response? resumeFile;
+  String? resumeError;
   List history = [];
   Map? report;
   List requests = [];
@@ -74,6 +94,25 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
 
   void _selectApplicant(Map applicant) {
     setState(() => selectedApplicant = applicant);
+  }
+
+  void setBoardView(bool value) => setState(() => boardView = value);
+  void setCompanyEdit(bool value) => setState(() => companyEditTab = value);
+  void hideCheck() => setState(() => check = null);
+
+  // Filters and sorting work on loaded rows, so no new request is made.
+  void _refilter([void Function()? change]) {
+    change?.call();
+    setState(() {
+      applicants = shownApplicants().skip(offset).take(6).toList();
+      selectedApplicant = applicants.isEmpty ? null : applicants.first as Map;
+    });
+  }
+
+  @override
+  void dispose() {
+    skillField.dispose();
+    super.dispose();
   }
 
   String? get companyId => ref.read(companySelectionProvider);
@@ -106,6 +145,9 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
         oldWidget.id != widget.id ||
         oldWidget.jobId != widget.jobId) {
       detail = null;
+      resumeInfo = null;
+      resumeFile = null;
+      resumeError = null;
       report = null;
       check = null;
       requests = [];
@@ -116,7 +158,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     }
   }
 
-  Future<void> act(Future<void> Function() action) async {
+  Future<void> act(
+    Future<void> Function() action, {
+    bool showDetail = false,
+  }) async {
     if (busy) return;
     final session = ref.read(sessionProvider);
     setState(() {
@@ -125,10 +170,10 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     });
     try {
       await action();
-    } catch (_) {
+    } catch (err) {
       if (mounted && ref.read(sessionProvider) == session) {
         setState(() {
-          error = 'The service could not complete this action. Check your access and try again.';
+          error = showDetail ? errorText(err) : 'The service could not complete this action. Check your access and try again.';
           company = null;
           jobs = [];
           applicants = [];
@@ -180,12 +225,19 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
           ? null
           : await call('/applications/${widget.id}/report/${widget.reportId}')
                 as Map;
+      // The file does not change while the page is open, so reuse the loaded copy.
+      final (info, file, failed) = resumeInfo == null
+          ? await fetchResume()
+          : (resumeInfo, resumeFile, resumeError);
       if (current()) {
         setState(() {
           company = profile;
           detail = data;
           history = changes;
           requests = questions;
+          resumeInfo = info;
+          resumeFile = file;
+          resumeError = failed;
           if (restored != null) report = restored;
         });
       }
@@ -203,26 +255,11 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
     selectedJob ??= rows.isEmpty ? null : '${rows.first['id']}';
     if (['applicants', 'interviews'].contains(widget.page) &&
         selectedJob != null) {
-      final all = await api.all(
-        '/recruiter/jobs/$selectedJob/applicants',
+      arrivals = await api.all(
+        '/recruiter/jobs/$selectedJob/applicant-match',
         company: companyId,
       );
-      arrivals = all;
-      final page = all
-          .where((a) => status == null || a['status'] == status)
-          .skip(offset)
-          .take(6)
-          .toList();
-      people = await Future.wait(
-        page.map((a) async {
-          final evidence = await call('/applications/${a['id']}') as Map;
-          return {
-            ...a as Map,
-            'skills': evidence['skills'],
-            'interview': evidence['application'],
-          };
-        }),
-      );
+      people = shownApplicants().skip(offset).take(6).toList();
     }
     if (current()) {
       setState(() {
@@ -347,7 +384,8 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               trailing: selection == null || error != null
                   ? null
                   : switch (widget.page) {
-                      'home' || 'jobs' => button(
+                      // The empty list has its own Post a job button.
+                      'home' || 'jobs' when jobs.isNotEmpty => button(
                         'Post a job',
                         () => editJob(),
                         primary: true,
@@ -365,7 +403,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
                       _ => null,
                     },
               subtitle: switch (widget.page) {
-                'applicants' => 'Review applications in arrival order.',
+                'applicants' => 'Review applications in arrival order. The AI match helps you review; you make the decision.',
                 'home' => 'See your company details and open the jobs you are hiring for.',
                 'jobs' => 'Manage drafts, submitted posts and published jobs.',
                 'edit' => 'Review the posting before submitting it for review.',

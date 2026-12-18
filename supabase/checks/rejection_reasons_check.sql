@@ -1,3 +1,5 @@
+-- Proves rejection reasons are fixed, recruiter-only, private in trends and recorded once.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table rejection_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

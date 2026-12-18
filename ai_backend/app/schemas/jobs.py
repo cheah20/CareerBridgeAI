@@ -1,9 +1,10 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
 from app.services.rejection import RejectionReason
 
@@ -78,15 +79,53 @@ class Job(JobFields):
 
 
 class SeekerJob(Job):
+    source: Literal["careerbridge"] = "careerbridge"
     matched_skills: list[str] = Field(default_factory=list)
     missing_skills: list[str] = Field(default_factory=list)
     applied: bool = False
+
+
+def jooble_url(value) -> bool:
+    try:
+        url = urlsplit(str(value or ""))
+    except ValueError:
+        return False
+    host = (url.hostname or "").lower()
+    return url.scheme in ("http", "https") and (host == "jooble.org" or host.endswith(".jooble.org"))
+
+
+class ExternalJob(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: UUID
+    source: Literal["jooble"]
+    url: str | None
+    title: str
+    company: str | None = None
+    location: str | None = None
+    snippet: str | None = None
+    salary: str | None = None
+    posted_at: datetime | None = None
+
+    @field_validator("url", mode="before")
+    @classmethod
+    def jooble_only(cls, value):
+        # The seeker is sent to this link, so only Jooble pages are kept.
+        return value if jooble_url(value) else None
 
 
 class TalentRequirements(Input):
     skills: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(default_factory=list, max_length=30)
     experience_level: Experience | None = None
     location: str | None = Field(default=None, min_length=1, max_length=500)
+
+
+class ExtractSkills(Input):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class ExtractedSkills(BaseModel):
+    required: list[str]
+    nice_to_have: list[str]
 
 
 class PoolCount(BaseModel):
@@ -99,10 +138,19 @@ class RequirementCount(PoolCount):
     value: str
 
 
+class RequirementBreakdown(BaseModel):
+    kind: Literal["skill", "experience", "location"]
+    value: str
+    shut_out_alone: PoolCount
+    fit_without: PoolCount
+    unlocked: PoolCount
+
+
 class TalentPool(BaseModel):
     pool: PoolCount
     matching: PoolCount
     per_requirement: list[RequirementCount]
+    breakdown: list[RequirementBreakdown] = []
 
 
 class AdminJob(Job):
@@ -163,6 +211,8 @@ class History(BaseModel):
     from_status: ApplicationStatus | None = None
     to_status: ApplicationStatus
     changed_at: datetime
+    # A role only, never a name or id, because the seeker sees this too.
+    changed_by: Literal["candidate", "recruiter", "admin", "system"] = "system"
 
 
 class RequestDraft(Input):
@@ -252,15 +302,47 @@ class CompanyReview(Input):
         return self
 
 
+class CloseMatch(BaseModel):
+    where: str
+    text: str
+    similarity: float
+
+
 class SkillEvidence(BaseModel):
     skill: str
     evidence_level: Literal["documented", "self_reported", "missing", "hypothetical", "verified"]
     proof: str | None = None
+    source: str | None = None
+    # A resume line that may show a missing skill in other words. The recruiter judges it.
+    related: CloseMatch | None = None
+
+    @model_serializer(mode="wrap")
+    def _skip_empty_related(self, handler):
+        out = handler(self)
+        if out.get("related") is None:
+            # Keep the old shape while close matches are off.
+            out.pop("related", None)
+        return out
 
 
 class ApplicantDetail(BaseModel):
     application: Application
     skills: list[SkillEvidence]
+    match: int | None = Field(default=None, ge=0, le=100)
+
+
+class RankedApplication(Application):
+    match: int | None = Field(default=None, ge=0, le=100)
+    education: Literal["diploma", "bachelor", "postgraduate"] | None = None
+    years_experience: float | None = None
+    profile_skills: list[str] = Field(default_factory=list)
+    skills: list[SkillEvidence] = Field(default_factory=list)
+
+
+class ResumeText(BaseModel):
+    text: str
+    mime_type: str | None = None
+    file_removed: bool
 
 
 class Report(BaseModel):

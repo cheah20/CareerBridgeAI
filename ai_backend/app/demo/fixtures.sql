@@ -1,5 +1,5 @@
 begin;
--- owner-run synthetic history uses explicit timestamps without editing immutable rows
+-- Seed history with fixed timestamps, without editing locked rows.
 alter table public.applications disable trigger log_application_status;
 do $$
 declare

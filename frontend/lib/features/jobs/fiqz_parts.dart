@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/fiqz_palette.dart';
+import '../../app/theme/glass_tokens.dart';
+import '../../core/layout/breakpoints.dart';
 import 'job_widgets.dart';
 
 typedef Fiqz = FiqzPalette;
 
+// A null colour takes the text colour around it.
 TextStyle fiqzText(
   double size, {
-  Color color = Fiqz.text,
+  Color? color,
   FontWeight weight = FontWeight.w400,
   double height = 1.6,
 }) => Fiqz.textStyle.copyWith(
@@ -17,40 +20,51 @@ TextStyle fiqzText(
   height: height,
 );
 
-BoxDecoration fiqzBox({
-  Color color = Fiqz.card,
-  Color border = Fiqz.line,
+BoxDecoration fiqzBox(
+  GlassTokens t, {
+  Color? color,
+  Color? border,
   double radius = Fiqz.controlRadius,
 }) => BoxDecoration(
-  color: color,
-  border: Border.all(color: border),
+  color: color ?? t.card,
+  border: Border.all(color: border ?? t.cardEdge),
   borderRadius: BorderRadius.circular(radius),
 );
 
-// her page type; the app shell gives the sidebar and scrolling
+// Page text style; the app shell adds the sidebar and scrolling.
 class FiqzFrame extends StatelessWidget {
   const FiqzFrame({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      DefaultTextStyle(style: Fiqz.textStyle, child: child);
+  Widget build(BuildContext context) => DefaultTextStyle(
+    style: Fiqz.textStyle.copyWith(color: GlassTokens.of(context).text),
+    child: child,
+  );
 }
 
 class FiqzCard extends StatelessWidget {
-  const FiqzCard({super.key, required this.child, this.color = Fiqz.card});
+  const FiqzCard({super.key, required this.child, this.color});
   final Widget child;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(Fiqz.cardPadding),
-    decoration: fiqzBox(color: color, radius: Fiqz.cardRadius).copyWith(
-      boxShadow: const [
-        BoxShadow(color: Fiqz.shadow, offset: Offset(0, 1), blurRadius: 2),
-      ],
+    // Nested cards eat the width on a phone.
+    padding: EdgeInsets.all(
+      ScreenSize.of(context).isCompact ? 12 : Fiqz.cardPadding,
     ),
+    decoration:
+        fiqzBox(
+          GlassTokens.of(context),
+          color: color,
+          radius: Fiqz.cardRadius,
+        ).copyWith(
+          boxShadow: const [
+            BoxShadow(color: Fiqz.shadow, offset: Offset(0, 1), blurRadius: 2),
+          ],
+        ),
     child: child,
   );
 }
@@ -71,40 +85,43 @@ class FiqzButton extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      backgroundColor: primary ? Fiqz.text : Fiqz.card,
-      foregroundColor: primary ? Fiqz.card : Fiqz.text,
-      disabledBackgroundColor: Fiqz.soft,
-      side: BorderSide(color: primary ? Fiqz.text : Fiqz.line),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Fiqz.controlRadius),
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: primary ? t.ink : t.card,
+        foregroundColor: primary ? t.inkText : t.text,
+        disabledBackgroundColor: t.row,
+        side: BorderSide(color: primary ? t.ink : t.cardEdge),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Fiqz.controlRadius),
+        ),
+        minimumSize: Size.zero,
+        padding: padding,
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        // The reference button font rule is invalid CSS, so draw plain text.
+        textStyle: fiqzText(size, height: 1.15),
       ),
-      minimumSize: Size.zero,
-      padding: padding,
-      visualDensity: VisualDensity.standard,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      // her btn font rule is invalid css, so browsers draw it plain
-      textStyle: fiqzText(size, height: 1.15),
-    ),
-    child: Text(label),
-  );
+      child: Text(label),
+    );
+  }
 }
 
-InputDecoration fiqzInput({String? hint}) => InputDecoration(
+InputDecoration fiqzInput(GlassTokens t, {String? hint}) => InputDecoration(
   hintText: hint,
   isDense: true,
   filled: true,
-  fillColor: Fiqz.card,
+  fillColor: t.card,
   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(Fiqz.controlRadius),
-    borderSide: const BorderSide(color: Fiqz.line),
+    borderSide: BorderSide(color: t.cardEdge),
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(Fiqz.controlRadius),
-    borderSide: const BorderSide(color: Fiqz.accent, width: 2),
+    borderSide: BorderSide(color: t.link, width: 2),
   ),
 );
 
@@ -122,51 +139,55 @@ class FiqzSelect extends StatelessWidget {
   final ValueChanged<String?>? onChanged;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(label, style: fiqzText(14, weight: FontWeight.w600)),
-      const SizedBox(height: 6),
-      DropdownButtonFormField<String>(
-        key: ValueKey(value),
-        initialValue: value ?? '',
-        isExpanded: true,
-        // her select is 44 px tall
-        decoration: fiqzInput().copyWith(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 13,
-          ),
-        ),
-        dropdownColor: Fiqz.card,
-        style: Fiqz.textStyle,
-        items: [
-          for (final option in options.entries)
-            DropdownMenuItem(
-              value: option.key,
-              child: Text(option.value, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: fiqzText(14, weight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          key: ValueKey(value),
+          initialValue: value ?? '',
+          isExpanded: true,
+          // Match the 44 px select height from the design.
+          decoration: fiqzInput(t).copyWith(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 13,
             ),
-        ],
-        onChanged: onChanged,
-      ),
-    ],
-  );
+          ),
+          // The menu floats over the page, so it needs a solid fill.
+          dropdownColor: Color.alphaBlend(t.card, t.sceneBase),
+          style: Fiqz.textStyle.copyWith(color: t.text),
+          items: [
+            for (final option in options.entries)
+              DropdownMenuItem(
+                value: option.key,
+                child: Text(option.value, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
 }
 
 class FiqzPill extends StatelessWidget {
   const FiqzPill(
     this.label, {
     super.key,
-    this.color = Fiqz.text,
-    this.fill = Fiqz.soft,
+    this.color,
+    this.fill,
     this.border,
     this.size = Fiqz.small,
     this.weight = FontWeight.w600,
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
   });
   final String label;
-  final Color color;
-  final Color fill;
+  final Color? color;
+  final Color? fill;
   final Color? border;
   final double size;
   final FontWeight weight;
@@ -180,7 +201,7 @@ class FiqzPill extends StatelessWidget {
     child: Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: fill,
+        color: fill ?? GlassTokens.of(context).row,
         border: border == null ? null : Border.all(color: border!),
         borderRadius: BorderRadius.circular(Fiqz.pillRadius),
       ),
@@ -208,7 +229,8 @@ class JobFit {
       '${coverage.toStringAsFixed(coverage % 1 == 0 ? 0 : 1)}%';
   bool get strong => coverage >= 80;
 
-  Color get color => strong ? Fiqz.green : Fiqz.amber;
+  // Plain text on a card; the badge keeps its own fixed pair.
+  Color tone(GlassTokens t) => strong ? t.success : t.warning;
 
   FiqzPill badge({double size = Fiqz.small}) => FiqzPill(
     strong
@@ -217,7 +239,7 @@ class JobFit {
         ? 'Partial Fit'
         : 'Low Fit',
     size: size,
-    color: color,
+    color: strong ? Fiqz.green : Fiqz.amber,
     fill: strong ? Fiqz.greenBadge : Fiqz.amberBadge,
   );
 }
@@ -254,4 +276,28 @@ String jobSalary(Map job) {
   if (from == null) return 'Up to ${amount(to)}';
   if (to == null) return 'From ${amount(from)}';
   return '${amount(from)} – ${amount(to)}';
+}
+
+class JobFact extends StatelessWidget {
+  const JobFact(this.icon, this.text, {super.key, this.bold = false});
+  final IconData icon;
+  final String text;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 15, color: GlassTokens.of(context).textSub),
+      const SizedBox(width: 5),
+      Text(
+        text,
+        style: fiqzText(
+          13,
+          color: GlassTokens.of(context).textSub,
+          weight: bold ? FontWeight.w700 : FontWeight.w400,
+        ),
+      ),
+    ],
+  );
 }

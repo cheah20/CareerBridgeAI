@@ -22,8 +22,9 @@ Future<void> show(
   Widget page,
   http.Response Function(http.Request) respond, {
   TestingApi? catalog,
+  Size size = const Size(1366, 900),
 }) async {
-  tester.view.physicalSize = const Size(1366, 900);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -42,7 +43,9 @@ Future<void> show(
         home: Scaffold(
           body: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(272, 24, 40, 24),
+              padding: size.width < 760
+                  ? const EdgeInsets.all(16)
+                  : const EdgeInsets.fromLTRB(272, 24, 40, 24),
               child: page,
             ),
           ),
@@ -54,6 +57,8 @@ Future<void> show(
 }
 
 Future<void> press(WidgetTester tester, Finder finder) async {
+  // A focused field may still scroll into view, which blocks taps.
+  await tester.pumpAndSettle();
   await tester.ensureVisible(finder);
   await tester.tap(finder);
   await tester.pumpAndSettle();
@@ -61,7 +66,7 @@ Future<void> press(WidgetTester tester, Finder finder) async {
 
 void main() {
   testWidgets(
-    'withdrawal confirms once and rejected rows show stored feedback',
+    'withdrawal can be undone and rejected rows show stored feedback',
     (tester) async {
       var writes = 0;
       final application = {
@@ -120,7 +125,7 @@ void main() {
       expect(summary.first.left, tester.getRect(cards.at(4)).left);
       expect(summary.last.right, tester.getRect(cards.at(4)).right);
       final label = tester.widget<Text>(find.text('Total Applications'));
-      expect(label.style?.color, SeekerColors.muted);
+      expect(label.style?.color, GlassTokens.paper.textSub);
       final number = tester.widget<Text>(
         find.descendant(of: cards.first, matching: find.text('2')),
       );
@@ -143,12 +148,23 @@ void main() {
       );
       final withdraw = find.widgetWithText(OutlinedButton, 'Withdraw');
       expect(withdraw, findsOneWidget);
-      await press(tester, withdraw);
+      await tester.ensureVisible(withdraw);
+      await tester.tap(withdraw);
+      await tester.pump();
       expect(writes, 0);
-      await press(tester, find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(withdraw, findsNothing);
+      // Tapped straight away; settling first would let the countdown run out.
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
       expect(writes, 0);
-      await press(tester, withdraw);
-      await press(tester, find.text('Confirm'));
+      expect(withdraw, findsOneWidget);
+      await tester.tap(withdraw);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(writes, 0);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
       expect(writes, 1);
       expect(find.text('Withdrawn'), findsOneWidget);
       expect(find.text('Reporting analyst'), findsOneWidget);
@@ -387,4 +403,30 @@ void main() {
       }
     });
   }
+
+  testWidgets('application counts sit two by two on a phone', (tester) async {
+    await show(
+      tester,
+      const ApplicationsPage(),
+      (_) => payload([
+        {
+          'id': 'first',
+          'job_title': 'Reporting analyst',
+          'company_name': 'Example company',
+          'applied_at': '2026-11-18T12:34:00Z',
+          'status': 'under_review',
+        },
+      ]),
+      size: const Size(390, 844),
+    );
+    final total = tester.getRect(find.text('Total Applications'));
+    final review = tester.getRect(find.text('Under Review'));
+    final interview = tester.getRect(find.text('Interview'));
+    expect(review.top, total.top);
+    expect(interview.top, greaterThan(total.bottom));
+    // Each tile gets half the phone instead of a quarter.
+    final tile = tester.getRect(find.byType(FathiyahCard).first);
+    expect(tile.width, greaterThan(150));
+    expect(tester.takeException(), isNull);
+  });
 }

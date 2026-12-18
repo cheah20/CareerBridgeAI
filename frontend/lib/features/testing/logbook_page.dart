@@ -9,7 +9,7 @@ import '../jobs/job_widgets.dart';
 import 'analysis_result_view.dart';
 import 'testing_api.dart';
 
-/// Testing mode: every analysis saved in the backend's local logbook.
+// Testing mode: every analysis saved in the backend's local logbook.
 class LogbookPage extends ConsumerStatefulWidget {
   const LogbookPage({super.key, this.initialAnalysis});
 

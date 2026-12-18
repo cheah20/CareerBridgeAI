@@ -13,7 +13,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 from app.agents.activity import record
 from app.core import scope
-from app.db.seeker_store import ResumeLimit
+from app.db.seeker_store import ResumeLimit, clean_file_name
 from app.db.supabase import StoreUnavailable
 from app.llm.advice import coach
 from app.llm.client import LLMUnavailable, budget_status, user_status
@@ -116,11 +116,12 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
             record("job_seeker", "ocr", "ok", f"{extracted.ocr_pages} pages read", flow_id=flow_id)
     except UnsupportedFile as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+    file_name = clean_file_name(file_name, str(extracted.kind))
     markdown = to_markdown(extracted.text)
     clean = without_personal_details(markdown)
     timings["read_ms"] = round((time.perf_counter() - t0) * 1000)
 
-    # Read the resume with AI; use the simple rules if the AI is down.
+    # Read the resume with AI and fall back to simple rules if the AI is down.
     t0 = time.perf_counter()
     profile, profile_error = None, None
     step("Reading the details with AI")
@@ -155,7 +156,7 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
     try:
         version, suggestions = _observe("career_model", lambda: suggest_careers(extracted.text, top=3),
                                         lambda x: f"Top direction: {x[1][0].name}" if x[1] else "No directions found", flow_id)
-        # A direction under 5% is noise, not a suggestion ("Arts 1%" for an AI engineer).
+        # A direction under 5% is noise, not a real suggestion.
         suggestions = suggestions[:1] + [x for x in suggestions[1:] if x.probability >= MIN_DIRECTION]
         directions = {"model_version": version,
                       "items": [{"name": s.name, "label": str(s.label), "probability": s.probability} for s in suggestions]}
@@ -171,8 +172,10 @@ def _run(data: bytes, file_name: str, role: dict, level: str, use_llm: bool,
                  "pages": extracted.pages, "ocr_pages": extracted.ocr_pages, "warnings": extracted.warnings,
                  "page_details": extracted.page_details, "ocr_confidence": extracted.ocr_confidence,
                  "words": len(extracted.text.split())},
-        "markdown": markdown,             # full content, kept like the original file
-        "clean_markdown": clean,          # personal details removed; what scoring and the AI see
+        # Full content, kept like the original file.
+        "markdown": markdown,
+        # Personal details removed. Scoring and the AI only see this.
+        "clean_markdown": clean,
         "profile": profile.to_dict() if profile else None,
         "profile_error": profile_error,
         "role": {"id": role["id"], "title": role["title"], "field": role["field"]},
@@ -209,7 +212,8 @@ async def analyse(
 
 
 # Background tasks
-# Pending -> Processing -> Completed or Failed. Kept in memory: a server restart clears them.
+# Pending, then Processing, then Completed or Failed.
+# Kept in memory, so a server restart clears them.
 
 _TASKS: dict[str, dict] = {}
 _TASKS_LOCK = threading.Lock()
@@ -259,7 +263,8 @@ async def start_analysis(
     task = {"id": uuid.uuid4().hex, "status": "pending", "step": "Waiting to start", "error": None,
             "file_name": file.filename or "resume", "created_at": now, "updated_at": now, "owner": scope.owner()}
     with _TASKS_LOCK:
-        while len(_TASKS) >= MAX_TASKS:  # drop the oldest
+        # Drop the oldest task first
+        while len(_TASKS) >= MAX_TASKS:
             _TASKS.pop(next(iter(_TASKS)))
         _TASKS[task["id"]] = task
     background.add_task(_work, task["id"], data, task["file_name"], role, level, use_llm)
@@ -270,7 +275,7 @@ async def start_analysis(
 def task_status(task_id: str) -> dict:
     with _TASKS_LOCK:
         task = _TASKS.get(task_id)
-        # someone else's task looks the same as a missing one
+        # Another user's task looks the same as a missing one.
         if task is None or task["owner"] != scope.owner():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "This task was not found. Please analyse the resume again.")
         if task.get("service_unavailable"):
@@ -384,7 +389,8 @@ def edit_profile(entry_id: str, profile: Annotated[ProfileIn, Body(embed=True)])
     for key in ("skills", "soft_skills", "certifications", "languages"):
         data[key] = _unique(data[key])
     data["uncertain"] = (entry.get("profile") or {}).get("uncertain", [])
-    entry.setdefault("profile_original", entry.get("profile"))  # first version read from the file
+    # Keep the first version read from the file.
+    entry.setdefault("profile_original", entry.get("profile"))
     entry["profile"] = from_dict(data).to_dict()
     entry["profile_error"] = None
     entry["profile_edited_at"] = datetime.now(UTC).isoformat(timespec="seconds")
@@ -392,7 +398,8 @@ def edit_profile(entry_id: str, profile: Annotated[ProfileIn, Body(embed=True)])
                                  entry["level"]).to_dict()
     entry.pop("rescored_from", None)
     if entry.get("advice"):
-        entry["advice_stale"] = True  # tips were written for the old details
+        # The tips were written for the old details.
+        entry["advice_stale"] = True
     enrich(entry)
     logbook.update(entry)
     return entry
@@ -420,7 +427,7 @@ def logbook_entry(entry_id: str) -> dict:
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Logbook entry not found.")
     if entry.get("format") == 2 and "level_scores" not in entry:
-        # Older entries: re-score with the current rules to fill the newer views (not saved).
+        # Older entries are scored again with the current rules, but not saved.
         if entry.get("profile") and not entry["assessment"].get("basic_mode"):
             saved_score = entry["assessment"]["score"]
             entry["assessment"] = assess(from_dict(entry["profile"]), entry["clean_markdown"],

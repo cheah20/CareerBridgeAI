@@ -1,3 +1,6 @@
+-- Add job draft versions and tie helper drafts to job and profile versions.
+-- Refresh draft, digest and notice functions after the earlier changes.
+-- Apply after 20261112100000_helper_digest.sql.
 alter table public.jobs add column draft_version integer not null default 1;
 update public.jobs set draft_version = scout_version + 1;
 update public.helper_drafts set state = 'stale' where state = 'ready';
@@ -74,7 +77,7 @@ begin
       raise exception 'invalid_output' using errcode = '23514';
     end if;
   end loop;
-  -- at most three drafts a day, counted when they are saved
+  -- At most three drafts a day, counted when saved.
   if (select count(*) from public.helper_drafts where owner_id = t.owner_id
     and created_at >= date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC') >= 3 then
     raise exception 'stale_source' using errcode = '40001';

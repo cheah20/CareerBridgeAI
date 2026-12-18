@@ -37,6 +37,34 @@ class RefuseAutomaticLogin implements AuthBackend {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> updatePassword(String password) async {}
+
+  @override
+  Future<void> resetWithCode(
+    String email,
+    String code,
+    String password,
+  ) async {}
+
+  @override
+  Future<void> verifySignupCode(String email, String code) async {}
+
+  @override
+  Future<void> resendSignupCode(String email) async {}
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  bool get googleLinked => false;
+
+  @override
+  Future<void> linkGoogle() async {}
 }
 
 void main() {
@@ -194,7 +222,7 @@ void main() {
       await tester.tap(find.byKey(Key('demo-${account.role}')));
       await tester.pump();
       expect(selected, same(account));
-      // the button fills the password, the page never prints it
+      // The button fills the password, and the page never prints it.
       expect(find.textContaining(account.password), findsNothing);
     }
   });

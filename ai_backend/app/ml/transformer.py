@@ -15,13 +15,15 @@ from app.ml import registry
 from app.ml.catalog import KAGGLE_V1, MODELS_DIR, RESUME_ATLAS_V1
 from app.ml.text_prep import normalise_resume_text
 
-MAX_RAW_CHARS = 8000  # same cut as app.ml.export_for_kaggle
+# Same cut as export_for_kaggle
+MAX_RAW_CHARS = 8000
 
 
 class TransformerModel:
     """Same interface as the sklearn pipelines: classes_ and predict_proba(texts)."""
 
-    wants_raw_text = True  # trained on original wording, not on clean_resume_text output
+    # Trained on the original wording, not the cleaned text.
+    wants_raw_text = True
 
     def __init__(self, folder: Path):
         self.config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
@@ -31,17 +33,20 @@ class TransformerModel:
         self.tokenizer.no_padding()
         options = ort.SessionOptions()
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        options.enable_cpu_mem_arena = False  # resumes vary in length; an arena keeps every size and grows to many GB
+        # Resume lengths vary, and the memory pool would keep every size and grow huge.
+        options.enable_cpu_mem_arena = False
         self.session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
 
     def _ids(self, text: str) -> list[int]:
         c = self.config
         text = re.sub(r"\s+", " ", str(text)).strip()[:MAX_RAW_CHARS]
-        if c.get("text_form") == "normalised":  # v6+: same text form as in training
+        # Version 6 and up use the same text form as training.
+        if c.get("text_form") == "normalised":
             text = normalise_resume_text(text)
         ids = self.tokenizer.encode(text, add_special_tokens=False).ids
         if len(ids) > c["max_len"] - 2:
-            ids = ids[:c["head"]] + ids[-c["tail"]:]  # keep the start and the end of long resumes
+            # Keep the start and the end of long resumes
+            ids = ids[:c["head"]] + ids[-c["tail"]:]
         return [c["cls_id"]] + ids + [c["sep_id"]]
 
     def predict_proba(self, texts, batch_size: int = 4) -> np.ndarray:

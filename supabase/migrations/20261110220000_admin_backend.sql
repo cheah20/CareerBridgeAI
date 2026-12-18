@@ -1,3 +1,6 @@
+-- Add the admin audit log, bug reports and admin backend actions.
+-- Add reminder settings, notification keys and maintenance helpers.
+-- Apply after 20261110210000_recruiter_backend.sql.
 create table public.admin_audit_events (
   id uuid primary key default gen_random_uuid(),
   actor_id uuid,

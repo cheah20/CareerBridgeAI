@@ -1,7 +1,7 @@
 part of 'assessment_view.dart';
 
 extension _AssessmentOverview on _AssessmentViewState {
-  // Overview
+  // Build overview panel
 
   Widget _overview(bool wide) {
     return Column(

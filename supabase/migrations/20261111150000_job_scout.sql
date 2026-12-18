@@ -1,3 +1,5 @@
+-- Add job scout tasks, helper notice batches and scout task completion.
+-- Apply after 20261110220000_admin_backend.sql.
 alter table public.user_agent_settings
   add column job_helper boolean not null default false,
   add column helper_drafts boolean not null default false,

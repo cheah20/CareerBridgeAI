@@ -1,3 +1,5 @@
+-- Proves talent pool counts use active seekers and salary filters fall back correctly.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table job_fit_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$
@@ -52,7 +54,8 @@ begin
       {"count":null,"hidden":true,"kind":"location","value":"Kuala Lumpur"}
     ]');
   perform pg_temp.record('aggregates contain only expected keys', counts = jsonb_build_object(
-    'pool', counts->'pool', 'matching', counts->'matching', 'per_requirement', counts->'per_requirement'));
+    'pool', counts->'pool', 'matching', counts->'matching', 'per_requirement', counts->'per_requirement',
+    'breakdown', counts->'breakdown'));
   set local role service_role;
   counts := public.talent_pool(employer, company, array['No such skill']);
   reset role;

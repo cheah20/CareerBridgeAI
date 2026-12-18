@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/status_palette.dart';
+import '../layout/breakpoints.dart';
+import 'confirm.dart';
 
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.label});
@@ -34,6 +37,9 @@ class StatusChip extends StatelessWidget {
     'Done': StatusPalette.success,
     'Active': StatusPalette.success,
     'Enabled': StatusPalette.success,
+    'Pending': StatusPalette.warning,
+    'Locked': StatusPalette.danger,
+    'Super admin': StatusPalette.info,
     'Expired': StatusPalette.warning,
     'Running': StatusPalette.info,
     'Waiting for approval': StatusPalette.warning,
@@ -43,7 +49,13 @@ class StatusChip extends StatelessWidget {
     'Unverified': StatusPalette.warning,
     'Awaiting another review': StatusPalette.warning,
     'Failed': StatusPalette.danger,
+    'Passed': StatusPalette.success,
+    'Documented': StatusPalette.success,
+    'Missing': StatusPalette.danger,
+    'Hypothetical': StatusPalette.info,
     'Disabled': StatusPalette.danger,
+    'Answered': StatusPalette.success,
+    'Awaiting answer': StatusPalette.warning,
   };
 
   @override
@@ -86,6 +98,7 @@ class InitialsAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = GlassTokens.of(context);
     final words = name
         .trim()
         .split(RegExp(r'\s+'))
@@ -102,7 +115,7 @@ class InitialsAvatar extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: tile ? StatusPalette.strongText : StatusPalette.infoBackground,
+          color: tile ? t.focusCard : StatusPalette.infoBackground,
           shape: tile ? BoxShape.rectangle : BoxShape.circle,
           borderRadius: tile ? BorderRadius.circular(20) : null,
         ),
@@ -112,7 +125,7 @@ class InitialsAvatar extends StatelessWidget {
             style: TextStyle(
               fontSize: size / 3,
               fontWeight: FontWeight.bold,
-              color: tile ? Colors.white : StatusPalette.infoText,
+              color: tile ? t.focusText : StatusPalette.infoText,
             ),
           ),
         ),
@@ -144,9 +157,9 @@ class NameCell extends StatelessWidget {
             if (subtitle.isNotEmpty)
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: StatusPalette.mutedText,
+                  color: GlassTokens.of(context).textFaint,
                 ),
               ),
           ],
@@ -202,8 +215,8 @@ class KeyFactsGrid extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       color: inverse
-                          ? StatusPalette.onDarkMutedText
-                          : StatusPalette.mutedText,
+                          ? GlassTokens.of(context).focusTextSub
+                          : GlassTokens.of(context).textFaint,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -211,7 +224,9 @@ class KeyFactsGrid extends StatelessWidget {
                     '${entry.value}',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: inverse ? Colors.white : StatusPalette.strongText,
+                      color: inverse
+                          ? GlassTokens.of(context).focusText
+                          : GlassTokens.of(context).text,
                     ),
                   ),
                 ],
@@ -243,7 +258,7 @@ class AvailableAction extends StatelessWidget {
     return OutlinedButton(
       style: destructive
           ? OutlinedButton.styleFrom(
-              foregroundColor: StatusPalette.dangerText,
+              foregroundColor: GlassTokens.of(context).danger,
               side: const BorderSide(color: StatusPalette.dangerBorder),
             )
           : null,
@@ -271,9 +286,12 @@ class NextStepCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Next step',
-            style: TextStyle(fontSize: 13, color: StatusPalette.mutedText),
+            style: TextStyle(
+              fontSize: 13,
+              color: GlassTokens.of(context).textFaint,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -326,8 +344,8 @@ class StageStepper extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: stage == current
-                      ? StatusPalette.strongText
-                      : Colors.white,
+                      ? GlassTokens.of(context).focusCard
+                      : GlassTokens.of(context).card,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -336,8 +354,8 @@ class StageStepper extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: stage == current
-                        ? Colors.white
-                        : StatusPalette.mutedText,
+                        ? GlassTokens.of(context).focusText
+                        : GlassTokens.of(context).textFaint,
                   ),
                 ),
               )
@@ -345,37 +363,23 @@ class StageStepper extends StatelessWidget {
               TextButton(
                 style: TextButton.styleFrom(
                   backgroundColor: stage == current
-                      ? StatusPalette.strongText
+                      ? GlassTokens.of(context).focusCard
                       : stage == next
-                      ? StatusPalette.infoBackground
-                      : Colors.white,
+                      ? GlassTokens.of(context).selected
+                      : GlassTokens.of(context).card,
                   foregroundColor: stage == current
-                      ? Colors.white
-                      : StatusPalette.secondaryText,
+                      ? GlassTokens.of(context).focusText
+                      : GlassTokens.of(context).textSub,
                 ),
                 onPressed: !enabled || stage != next
                     ? null
                     : () async {
-                        final yes = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Change application status?'),
-                            content: Text(
-                              'Move to $stage? This change is recorded in the history.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Confirm'),
-                              ),
-                            ],
-                          ),
+                        final yes = await confirmAction(
+                          context,
+                          title: 'Change application status?',
+                          detail: 'Move to $stage? This change is recorded in the history.',
                         );
-                        if (yes == true && context.mounted) onMove(stage);
+                        if (yes && context.mounted) onMove(stage);
                       },
                 child: Text('${index + 1} · $stage'),
               ),
@@ -410,6 +414,49 @@ class ReviewDataTable extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Phones get one block per row instead of a squeezed table.
+        if (ScreenSize.of(context).isCompact)
+          for (final (i, row) in rows.indexed)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : Border(
+                        top: BorderSide(color: Theme.of(context).dividerColor),
+                      ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (row.isNotEmpty) row.first,
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 20,
+                    runSpacing: 10,
+                    children: [
+                      for (final (j, cell) in row.indexed.skip(1))
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              j < headings.length ? headings[j] : '',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: GlassTokens.of(context).textFaint,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            cell,
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            )
+        else
         LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -421,9 +468,9 @@ class ReviewDataTable extends StatelessWidget {
                 dataRowMaxHeight: double.infinity,
                 columnSpacing: columnSpacing,
                 horizontalMargin: 20,
-                headingTextStyle: const TextStyle(
+                headingTextStyle: TextStyle(
                   fontSize: 13,
-                  color: StatusPalette.mutedText,
+                  color: GlassTokens.of(context).textFaint,
                 ),
                 columns: [
                   for (final heading in headings)
@@ -434,7 +481,7 @@ class ReviewDataTable extends StatelessWidget {
                     DataRow(
                       color: WidgetStateProperty.resolveWith(
                         (states) => states.contains(WidgetState.hovered)
-                            ? StatusPalette.hoverSurface
+                            ? GlassTokens.of(context).row
                             : null,
                       ),
                       cells: [for (final cell in row) DataCell(cell)],
@@ -492,14 +539,21 @@ class NotificationListItem extends StatelessWidget {
       'JOB' => StatusPalette.warning,
       _ => StatusPalette.info,
     };
+    // The time column squeezes the title on phones, so it moves below.
+    final compact = ScreenSize.of(context).isCompact;
+    final t = GlassTokens.of(context);
+    final when = Text(
+      time,
+      style: TextStyle(fontSize: 13, color: t.textFaint),
+    );
     return OwnerFocusRing(
       child: Material(
-        color: Colors.white,
+        color: t.card,
         child: InkWell(
           onTap: onTap,
-          hoverColor: StatusPalette.hoverSurface,
+          hoverColor: t.row,
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(compact ? 16 : 20),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -531,6 +585,7 @@ class NotificationListItem extends StatelessWidget {
                               : FontWeight.normal,
                         ),
                       ),
+                      if (compact) ...[const SizedBox(height: 2), when],
                       if (marker != null)
                         Text(
                           marker!,
@@ -540,9 +595,9 @@ class NotificationListItem extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           body,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
-                            color: StatusPalette.secondaryText,
+                            color: t.textSub,
                           ),
                         ),
                       ],
@@ -553,25 +608,19 @@ class NotificationListItem extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      time,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: StatusPalette.mutedText,
-                      ),
-                    ),
+                    if (!compact) when,
                     if (unread)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        // its own node, so a screen reader hears it after the item
+                        // Give the unread dot its own node so screen readers hear it last.
                         child: Semantics(
                           label: 'Unread',
                           container: true,
                           child: Container(
                             width: 10,
                             height: 10,
-                            decoration: const BoxDecoration(
-                              color: StatusPalette.linkText,
+                            decoration: BoxDecoration(
+                              color: t.ink,
                               shape: BoxShape.circle,
                             ),
                           ),

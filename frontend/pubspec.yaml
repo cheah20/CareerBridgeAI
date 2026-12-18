@@ -17,11 +17,13 @@ dependencies:
   http: ^1.6.0
   file_picker: ^13.1.0
   web: ^1.1.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  leak_tracker_flutter_testing: ^3.0.10
 
 flutter:
   uses-material-design: true

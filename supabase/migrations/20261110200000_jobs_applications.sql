@@ -1,4 +1,6 @@
--- writes accept only identities verified by the backend
+-- Add recruiter and seeker mutations for company profiles, jobs and applications.
+-- Add request and approval tables with backend only writes.
+-- Apply after 20261109110000_seeker_mutations.sql.
 create function private.require_actor(actor uuid, required_role public.user_role)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -39,7 +41,6 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 create policy "Recruiters read submitted resumes" on public.resumes for select to authenticated
   using (private.is_resume_shared_with_me(id));
--- parsed content stays backend only
 revoke select on public.resumes from authenticated;
 grant select (id, owner_id, file_name, storage_path, mime_type, file_size_bytes, parse_status,
   parsed_at, created_at, updated_at, upload_state, upload_slot) on public.resumes to authenticated;
@@ -164,7 +165,6 @@ alter table public.applications
   add column interview_link text,
   add column interview_note text;
 
--- history records structural outcomes only
 create or replace function public.log_application_status()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -213,7 +213,6 @@ begin
   return a;
 end;
 $$;
--- this function is invoked only by an explicit recruiter action
 create function public.change_application_status(actor uuid, application uuid,
   next_status public.application_status, interview jsonb default '{}'::jsonb)
 returns public.applications language plpgsql security definer set search_path = '' as $$
@@ -272,7 +271,6 @@ begin
 end;
 $$;
 
--- these drafts are entered by a recruiter and never trigger automatic outreach
 create table public.application_requests (
   id uuid primary key default gen_random_uuid(),
   application_id uuid not null references public.applications(id),
@@ -377,7 +375,6 @@ begin
 end;
 $$;
 
--- only the backend may supply actor identities to mutations
 do $$
 declare f regprocedure;
 begin

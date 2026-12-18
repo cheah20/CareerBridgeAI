@@ -20,11 +20,13 @@ from sklearn.metrics import (
 from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import FeatureUnion, Pipeline
+from sklearn.preprocessing import FunctionTransformer
 from sklearn.svm import LinearSVC
 
 from app.ml import registry
-from app.ml.catalog import KAGGLE_TO_ATLAS, KAGGLE_V1, RESUME_ATLAS_V1, friendly, model_dir
-from app.ml.text_prep import clean_resume_text
+from app.ml.catalog import KAGGLE_TO_ATLAS, KAGGLE_V1, LABEL_MERGES, RESUME_ATLAS_V1, friendly, model_dir
+from app.ml.my_resumes import TRAIN_FILE as MY_TRAIN_FILE
+from app.ml.text_prep import clean_resume_text, drop_personal_details
 
 SEED = 42
 TEST_SIZE = 0.2
@@ -54,7 +56,7 @@ def load_dataset(name: str = "combined-v2") -> pd.DataFrame:
     df["text"] = df["text"].fillna("").map(clean_resume_text)
     df = df[df["text"].str.len() >= MIN_CHARS]
     df = df.drop_duplicates(subset="text")
-    # Near-duplicates (same opening) would leak between train and test sets.
+    # Resumes with the same opening would leak between the train and test sets.
     df = df[~df["text"].str[:400].duplicated()]
     return df.reset_index(drop=True)
 
@@ -67,12 +69,13 @@ def candidates() -> dict[str, object]:
         "Random Forest": RandomForestClassifier(
             n_estimators=400, class_weight="balanced_subsample", n_jobs=4, random_state=SEED
         ),
-        # LinearSVC has no probabilities; calibration adds them for top-3 suggestions.
+        # LinearSVC gives no probabilities, so calibration adds them for the top 3.
         "SVM (linear)": CalibratedClassifierCV(LinearSVC(C=0.5, class_weight="balanced"), cv=3),
     }
 
 
-FEATURES = "word"  # set from --features
+# Set from --features
+FEATURES = "word"
 
 
 def _word_tfidf() -> TfidfVectorizer:
@@ -82,7 +85,7 @@ def _word_tfidf() -> TfidfVectorizer:
 
 def pipeline(classifier) -> Pipeline:
     if FEATURES == "word+char":
-        # Character n-grams catch spelling variants like "Node.js" and "NodeJS".
+        # Character chunks catch spelling changes like "Node.js" and "NodeJS".
         features = FeatureUnion([
             ("word", _word_tfidf()),
             ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True,
@@ -90,7 +93,9 @@ def pipeline(classifier) -> Pipeline:
         ])
     else:
         features = _word_tfidf()
-    return Pipeline([("tfidf", features), ("clf", classifier)])
+    # Gender, race and religion fields must not sway the suggestion.
+    personal = FunctionTransformer(drop_personal_details)
+    return Pipeline([("personal", personal), ("tfidf", features), ("clf", classifier)])
 
 
 def scores(y_true, y_pred) -> dict[str, float]:
@@ -108,6 +113,8 @@ def main() -> None:
     parser.add_argument("--deploy", action="store_true", help="deploy the new version after training")
     parser.add_argument("--dataset", choices=sorted(DATASETS), default="combined-v2")
     parser.add_argument("--features", choices=["word", "word+char"], default="word")
+    parser.add_argument("--augment", action="store_true", help="add Malaysian template resumes to the training split")
+    parser.add_argument("--merge", action="store_true", help="train merged labels (catalog.LABEL_MERGES) as one")
     args = parser.parse_args()
 
     started_at = datetime.now(UTC)
@@ -118,7 +125,14 @@ def main() -> None:
     x_train, x_test, y_train, y_test = train_test_split(
         df["text"], df["label"], test_size=TEST_SIZE, stratify=df["label"], random_state=SEED
     )
-    print(f"Dataset {dataset['name']}: {len(df)} resumes, {df['label'].nunique()} categories "
+    if args.augment:
+        # Only the training split grows. The test split keeps the same rows as before.
+        extra = pd.read_json(MY_TRAIN_FILE, lines=True)
+        x_train = pd.concat([x_train, extra["text"].map(clean_resume_text)], ignore_index=True)
+        y_train = pd.concat([y_train, extra["label"]], ignore_index=True)
+    if args.merge:
+        y_train, y_test = y_train.replace(LABEL_MERGES), y_test.replace(LABEL_MERGES)
+    print(f"Dataset {dataset['name']}: {len(df)} resumes, {y_train.nunique()} categories "
           f"(train {len(x_train)}, test {len(x_test)})\n")
 
     folds = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=SEED)
@@ -143,7 +157,7 @@ def main() -> None:
         }
         fitted[name] = model
 
-    # Pick the winner on cross-validation (not the test set), then report test scores.
+    # Pick the winner on cross-validation, not the test set, then report test scores.
     best = max(results, key=lambda n: results[n]["cv_f1_macro_mean"])
     best_model = fitted[best]
 
@@ -157,7 +171,7 @@ def main() -> None:
     proba = best_model.predict_proba(x_test)
     top3_labels = best_model.classes_[proba.argsort(axis=1)[:, ::-1][:, :3]]
     top3 = float((top3_labels == y_test.to_numpy()[:, None]).any(axis=1).mean())
-    labels = sorted(df["label"].unique())
+    labels = sorted(y_test.unique())
     per_class = classification_report(y_test, y_pred, labels=labels, output_dict=True, zero_division=0)
     pd.DataFrame(confusion_matrix(y_test, y_pred, labels=labels), index=labels, columns=labels).to_csv(
         out / "confusion_matrix.csv"
@@ -170,6 +184,8 @@ def main() -> None:
         "algorithm": best,
         "dataset": dataset,
         "features": FEATURES,
+        "augmented_with": MY_TRAIN_FILE.name if args.augment else None,
+        "label_merges": LABEL_MERGES if args.merge else {},
         "dataset_size": {"train": len(x_train), "test": len(x_test), "categories": len(labels)},
         "metrics": {**results[best]["test"], "top3_accuracy": round(top3, 4)},
         "cv_f1_macro": results[best]["cv_f1_macro_mean"],

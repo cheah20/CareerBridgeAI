@@ -14,7 +14,7 @@ from app.ml.text_prep import clean_resume_text
 LABELS_FILE = DATA_DIR / "kaggle_upload" / "careerbridge-resumes-v2" / "labels.json"
 OUT = DATA_DIR / "eval" / "my_synthetic_v1.jsonl"
 
-# Categories whose names alone are ambiguous.
+# Categories whose names alone are unclear
 HINTS = {
     "Apparel": "fashion and apparel (merchandising, garment production, fashion design or retail)",
     "Arts": "arts (fine art, performing arts, art teaching or arts administration)",

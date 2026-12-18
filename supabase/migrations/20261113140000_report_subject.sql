@@ -1,3 +1,5 @@
+-- Add a subject to bug reports and a mutation that stores it.
+-- Apply after 20261110220000_admin_backend.sql.
 alter table public.bug_reports add column subject text check (char_length(trim(subject)) between 1 and 160);
 
 create function public.file_bug_report_with_subject(actor uuid, severity text, description text, subject text)

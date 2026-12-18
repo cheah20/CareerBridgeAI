@@ -1,23 +1,26 @@
+import 'dart:async';
+
 import '../admin/account_controls.dart';
-import '../../app/theme/status_palette.dart';
+import '../admin/brain_access.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/theme_picker.dart';
 import '../../mobile_ui/mobile_bottom_nav.dart';
 import '../auth/session.dart';
+import '../seeker/today_card.dart';
 import 'nav_items.dart';
 import 'notification_count.dart';
 
 const _railWide = 232.0;
 const _barHeight = 60.0;
 
-/// Layout around every signed-in page: side menu, glass top bar, scrolling content.
+// Layout around every signed-in page: side menu, glass top bar, scrolling content.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.child});
 
@@ -28,15 +31,33 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  // The menu opens while the mouse is on it, or stays open when pinned.
+  Timer? _poll;
 
   @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(const Duration(seconds: 45), (_) {
+      ref.invalidate(unreadNotificationCountProvider);
+      ref.invalidate(todayProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  // Build the signed-in frame for the current role.
+  @override
   Widget build(BuildContext context) {
-    final role = ref.watch(sessionProvider).role;
+    final session = ref.watch(sessionProvider);
+    final role = session.role;
     if (role == null) {
-      return const SizedBox.shrink(); // the router redirects guests away
+      // The router redirects guests away, so this page stays empty.
+      return const SizedBox.shrink();
     }
-    final items = navItemsFor(role);
+    final items = navItemsFor(role, superAdmin: session.isSuperAdmin);
     final location = GoRouterState.of(context).uri.path;
     final current = _currentItem(
       items,
@@ -94,16 +115,19 @@ class _AppShellState extends ConsumerState<AppShell> {
         fit: StackFit.expand,
         children: [
           const SceneBackground(),
-          // Content scrolls under the glass top bar.
+          // Content scrolls under the glass top bar, so the padding clears it.
           AnimatedPadding(
             duration: const Duration(milliseconds: 180),
             padding: EdgeInsets.only(left: inset),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(40, _barHeight + 28, 40, 48),
               child: Align(
-                alignment: Alignment.topLeft,
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1180),
+                  // Only the admin dashboard grid gets the wide layout; forms keep short lines.
+                  constraints: BoxConstraints(
+                    maxWidth: location == '/admin' ? 1360 : 1180,
+                  ),
                   child: SelectionArea(child: widget.child),
                 ),
               ),
@@ -158,7 +182,7 @@ class _Logo extends StatelessWidget {
       child: Text(
         'C',
         style: TextStyle(
-          color: t.inkText,
+          color: t.focusText,
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -227,7 +251,7 @@ class _Rail extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () => context.go(item.path),
+                  onTap: () => goNav(context, item.path),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -240,15 +264,15 @@ class _Rail extends ConsumerWidget {
                             item.label,
                             style: TextStyle(
                               fontSize: 15,
-                              color: item == current
-                                  ? StatusPalette.infoText
-                                  : t.textSub,
+                              color: item == current ? t.link : t.textSub,
                               fontWeight: item == current
                                   ? FontWeight.bold
                                   : FontWeight.normal,
                             ),
                           ),
                         ),
+                        if (item.path == brainPath)
+                          Icon(Icons.open_in_new, size: 15, color: t.textFaint),
                         if (item.label == 'Notifications' &&
                             unread != null &&
                             unread > 0)
@@ -296,7 +320,6 @@ class _TopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = GlassTokens.of(context);
-    final style = ref.watch(glassStyleProvider);
     return GlassBar(
       border: Border(bottom: BorderSide(color: t.shellEdge)),
       child: SizedBox(
@@ -329,24 +352,17 @@ class _TopBar extends ConsumerWidget {
                 ),
               ),
               NotificationsBell(
+                unread: ref
+                    .watch(unreadNotificationCountProvider)
+                    .asData
+                    ?.value,
                 onPressed: () => context.go(
                   role == UserRole.jobSeeker
                       ? '/seeker/notifications'
                       : '/${role.apiValue}/notifications',
                 ),
               ),
-              IconButton(
-                tooltip: style == GlassStyle.night
-                    ? 'Switch to light'
-                    : 'Switch to dark',
-                onPressed: () => ref.read(glassStyleProvider.notifier).toggle(),
-                icon: Icon(
-                  style == GlassStyle.night
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                  color: t.textSub,
-                ),
-              ),
+              const ThemeButton(),
               const SizedBox(width: 4),
               _AccountMenu(role: role, compact: compact),
             ],

@@ -18,7 +18,8 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"https?://\S+|www\.\S+|\b(?:linkedin|github|behance|facebook|instagram)(?:\.com)?/\S+", re.IGNORECASE)
 _PHONE = re.compile(r"(?<![\w/])\+?\(?\d[\d ().-]{6,}\d(?![\w/])")
 _YEAR_RANGE = re.compile(r"^(?:19|20)\d{2}\s*[-–]\s*(?:19|20)\d{2}$")
-_ID = re.compile(r"\b\d{6}-?\d{2}-?\d{4}\b|\b[STFGM]\d{7}[A-Z]\b")  # MyKad, Singapore NRIC/FIN
+# Malaysian MyKad and Singapore NRIC or FIN numbers.
+_ID = re.compile(r"\b\d{6}-?\d{2}-?\d{4}\b|\b[STFGM]\d{7}[A-Z]\b")
 _PERSONAL = re.compile(
     r"^\s*(?:date of birth|d\.o\.b|dob|birth ?date|age|gender|sex|religion|race|ethnicity|marital status|"
     r"nationality|citizenship|ic no|i/c|nric|passport|address|alamat|phone|mobile|tel|email|e-mail)\b",
@@ -38,7 +39,7 @@ _JOB_WORDS = re.compile(r"\b(engineer|manager|developer|executive|analyst|office
 _SMALL_WORDS = {"of", "and", "&", "the", "in", "for", "to", "/"}
 
 
-# referee headings, matched as the whole line so "Reference Data Management" stays a skill
+# Match referee headings on the whole line so "Reference Data Management" stays a skill.
 _REFEREE_HEADING = re.compile(r"(references?|referees?)(\s*(&|and)\s*(references?|referees?))?", re.IGNORECASE)
 
 
@@ -53,7 +54,7 @@ def is_heading(line: str) -> bool:
     if len(words) > 4:
         return False
     title_like = s.isupper() or all(w[0].isupper() or w.lower() in _SMALL_WORDS for w in words)
-    # "PERSONAL ASSISTANT" or "TRAINING MANAGER" is a job title, not a section.
+    # Job titles like "Personal Assistant" are not section headings.
     low = s.lower()
     clear_section = any(w in low for w in ("summary", "experience", "education", "skills", "objective", "references",
                                             "employment", "qualifications", "certifications", "languages"))
@@ -61,8 +62,10 @@ def is_heading(line: str) -> bool:
 
 
 _DECORATION = "。○◦●•·*|ㅡ—_"
-_INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad]")  # zero-width spaces and marks from Google Docs/Word
-_OCR_AI = re.compile(r"\bAl\b(?![-'’])")  # OCR reads "AI" as "Al" (lowercase L)
+# Zero-width spaces and marks that Google Docs or Word leave in text.
+_INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad]")
+# OCR often reads "AI" as "Al" with a lowercase L.
+_OCR_AI = re.compile(r"\bAl\b(?![-'’])")
 
 
 def _clean_ocr(text: str) -> str:
@@ -71,12 +74,15 @@ def _clean_ocr(text: str) -> str:
         s = line.strip()
         bare = s.strip(_DECORATION + " ")
         if s and bare != s and is_heading(bare):
-            s = bare  # "。DETAILS。" -> "DETAILS"
+            # Strip decoration around a heading, for example "。DETAILS。".
+            s = bare
+        # Skip a line that is only a bullet or decoration.
         if s in ("o", "O", "0") or (s and not s.strip(_DECORATION + " ")):
-            continue  # a bullet or decoration read as its own line
+            continue
         s = _OCR_AI.sub("AI", s)
         if re.fullmatch(r"\([^()]{1,20}\)", s) and out and out[-1].strip():
-            out[-1] = f"{out[-1].rstrip()} {s}"  # "Natural Language Processing" + "(NLP)"
+            # Join a trailing bracket like "(NLP)" onto the previous line.
+            out[-1] = f"{out[-1].rstrip()} {s}"
             continue
         out.append(s)
     return "\n".join(out)
@@ -172,6 +178,7 @@ def candidate_names(text: str) -> list[str]:
 
 
 def remove_names(text: str, names: list[str]) -> str:
+    # 1. Replace longest names first
     for name in sorted(set(names), key=len, reverse=True):
         words = name.split()
         given = []
@@ -182,11 +189,14 @@ def remove_names(text: str, names: list[str]) -> str:
         variants = {name}
         if len(given) >= 2:
             variants.add(" ".join(given))
+        # 2. Replace each variant, longest first
         for variant in sorted(variants, key=len, reverse=True):
             text = re.sub(r"(?<!\w)" + re.escape(variant) + r"(?!\w)", "[NAME]", text, flags=re.I)
+        # 3. Replace single name parts
         for word in given:
             if word.islower():
                 word = word.capitalize()
+            # Calendar words are skipped so month names stay intact.
             if len(word) > 1 and word[0].isupper() and word.casefold() not in _CALENDAR_WORDS:
                 for spelling in {word, word.capitalize(), word.upper()}:
                     text = re.sub(r"(?<!\w)" + re.escape(spelling) + r"(?!\w)(?!\s*\d)", "[NAME]", text)
@@ -194,12 +204,14 @@ def remove_names(text: str, names: list[str]) -> str:
 
 
 def without_personal_details(markdown: str) -> str:
+    # 1. Find names and first section
     lines = markdown.split("\n")
     names = candidate_names(markdown)
     name_lines = {i for i, line in enumerate(lines) if name_from_line(line) in names}
-    # Lines before the first real section (the header) may hold the home city.
+    # Lines before the first real section may hold the home city.
     first_section = next((i for i, l in enumerate(lines) if l.startswith("## ") and not _is_personal_section(l[3:])),
                          len(lines))
+    # 2. Skip personal sections while scanning lines
     out, in_references = [], False
     for i, line in enumerate(lines):
         s = line.strip()
@@ -209,13 +221,16 @@ def without_personal_details(markdown: str) -> str:
                 continue
         if in_references:
             continue
+        # 3. Drop contact, address and identity lines
         if _EMAIL.search(s) or _URL.search(s) or _ID.search(s) or _PERSONAL.match(s) or _ADDRESS.search(s):
             continue
         if any(_is_phone(m.group()) for m in _PHONE.finditer(s)):
             continue
         if i in name_lines:
             continue
+        # 4. Drop header home city lines
         if i < first_section and _LOCATION.match(s) and not _JOB_WORDS.search(s):
             continue
         out.append(line)
+    # 5. Remove names and tidy spacing
     return re.sub(r"\n{3,}", "\n\n", remove_names("\n".join(out), names)).strip() + "\n"

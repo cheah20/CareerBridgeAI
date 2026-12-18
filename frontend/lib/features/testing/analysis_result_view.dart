@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/record_widgets.dart';
 
 import '../auth/session.dart';
-import 'xray_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
@@ -14,7 +14,7 @@ import 'assessment_view.dart';
 import 'coach_section.dart';
 import 'writing_section.dart';
 
-/// Shows one analysis (a logbook entry from the testing API).
+// Shows one analysis from the testing API logbook entry.
 class AnalysisResultView extends StatefulWidget {
   const AnalysisResultView({
     super.key,
@@ -59,11 +59,9 @@ class _AnalysisResultViewState extends State<AnalysisResultView> {
                     session.role == UserRole.jobSeeker &&
                     !session.isPreview
                 ? TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            XrayPage(entryId: entry["id"] as String),
-                      ),
+                    // Its own route outside the shell, so browser Back closes it too.
+                    onPressed: () => context.push(
+                      '/seeker/xray/${Uri.encodeComponent(entry["id"] as String)}',
                     ),
                     child: const Text("Resume X-ray"),
                   )

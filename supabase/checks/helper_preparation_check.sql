@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves helper drafts rank jobs, validate claims and enforce daily limits.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table prep_results(test text, passed boolean) on commit drop;
 grant insert on pg_temp.prep_results to authenticated;
@@ -38,7 +39,7 @@ begin
   perform public.set_job_helper_settings(a, true, true, false);
   perform public.set_job_helper_settings(b, true, false, false);
 
-  -- five suggested jobs with different coverage; only the best three get drafts
+  -- Five jobs with different coverage; only the best three get drafts.
   for n in 1..5 loop
     insert into public.jobs(company_id, title, work_type, work_mode, experience_level, status, required_skills)
       values (company, 'Synthetic job ' || n, 'full_time', 'remote', 'entry', 'pending_review',
@@ -58,7 +59,7 @@ begin
     and (select count(*) from public.agent_tasks where action = 'draft' and owner_id = b) = 0);
   perform pg_temp.record('an applied job gets no draft',
     not exists (select 1 from public.agent_tasks where action = 'draft' and job_id = job_ids[1]));
-  -- 100 and 67 percent first, then the newer of the two 50 percent jobs
+  -- Expect 100 and 67 percent first, then the newer 50 percent job.
   perform pg_temp.record('best coverage first, then the newest', (select array_agg(job_id order by job_id)
     from public.agent_tasks where action = 'draft' and owner_id = a)
     = (select array_agg(x order by x) from unnest(array[job_ids[2], job_ids[3], job_ids[5]]) x));
@@ -144,7 +145,7 @@ begin
     and not has_function_privilege('authenticated', 'public.set_company_auto_reports(uuid,uuid,boolean)', 'execute')
     and not has_function_privilege('authenticated', 'public.pending_auto_reports(integer)', 'execute'));
 
-  -- closing the job while a draft is being written keeps no draft
+  -- Closing the job during draft writing saves no draft.
   select * into t from public.agent_tasks where action = 'draft' and owner_id = a and job_id = job_ids[3];
   select * into t from public.claim_agent_task(t.id);
   update public.jobs set status = 'closed' where id = job_ids[3];
@@ -160,21 +161,21 @@ begin
   update public.jobs set description = 'Changed duties' where id = job_ids[2];
   perform pg_temp.record('a draft is stale after its job is edited',
     (select state = 'stale' from public.helper_drafts where job_id = job_ids[2]));
-  -- a new profile version allows a new draft for the same job, inside the daily limit
+  -- A new profile version allows another draft for the same job within the limit.
   perform pg_temp.record('a new profile version is queued for the same job again',
     exists (select 1 from public.agent_tasks where action = 'draft' and owner_id = a) and true);
   update public.seeker_profiles set updated_at = now() where user_id = a;
   perform pg_temp.record('a change that is not the profile keeps the version',
     (select version = n + 1 from public.seeker_profiles where user_id = a));
 
-  -- tasks queued before the profile changed are stale now
+  -- Tasks queued before the profile change are stale now.
   for t in select * from public.agent_tasks where action = 'draft' and owner_id = a and state = 'pending' loop
     select * into t from public.claim_agent_task(t.id);
     good := jsonb_set(good, '{job_version}', to_jsonb(t.draft_job_version));
     perform pg_temp.record('a draft task from an older profile version is refused', pg_temp.refused(format(
       'select public.complete_agent_task(%L,%L,%L::jsonb)', t.id, t.claim_token, good)));
   end loop;
-  -- the daily limit holds even when more tasks arrive: two more saved drafts make three today
+  -- The daily limit holds when more tasks arrive; two drafts make three today.
   insert into public.helper_drafts(owner_id, job_id, analysis_id, profile_version, job_version, draft, claims, marker)
     select a, job_ids[i], analysis, 1, 1, 'Dear hiring team', '[{"skill":"Python","evidence":"work"}]'::jsonb, 'Prepared automatically'
     from generate_series(3, 4) i;
@@ -194,7 +195,7 @@ begin
   perform pg_temp.record('turning drafts off cancels pending drafts',
     not exists (select 1 from public.agent_tasks where action = 'draft' and owner_id = a and state in ('pending', 'running')));
 
-  -- company evidence reports
+  -- Test company evidence reports
   perform pg_temp.record('a non member cannot turn on reports', pg_temp.refused(format(
     'select public.set_company_auto_reports(%L,%L,true)', foreign_recruiter, company)));
   perform pg_temp.record('a seeker cannot turn on reports', pg_temp.refused(format(
@@ -218,11 +219,12 @@ begin
   delete from public.company_members where user_id = recruiter;
   perform pg_temp.record('a member who left stops the reports', jsonb_array_length(public.pending_auto_reports(20)) = 0);
 
-  -- coach question on due steps
+  -- Check coach question on due steps
   perform pg_temp.record('the reminder asks how the step went',
     position('How did it go?' in pg_get_functiondef('public.admin_maintenance()'::regprocedure)) > 0);
 end;
 $$;
+-- Check report consent and recovery
 do $$
 declare
   seeker uuid := gen_random_uuid(); actor uuid := gen_random_uuid(); company uuid := gen_random_uuid();
@@ -263,6 +265,7 @@ begin
     (select status = 'done' and context->'ctx' ? 'report' from public.agent_runs where id = r.id));
 end;
 $$;
+-- Check draft identity limits
 do $$
 declare
   actor uuid := gen_random_uuid(); member uuid := gen_random_uuid(); company uuid := gen_random_uuid();

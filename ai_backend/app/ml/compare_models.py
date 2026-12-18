@@ -64,7 +64,7 @@ def main() -> int:
     sets = load_sets()
     results, out_preds = {}, []
     for version in args.versions:
-        # One model in memory at a time (each fp32 Transformer is ~570 MB plus working memory).
+        # Load one model at a time, because each one needs about 570 MB.
         folder = MODELS_DIR / version
         model = TransformerModel(folder) if (folder / "model.onnx").exists() else _load(version)
         results[version] = {}

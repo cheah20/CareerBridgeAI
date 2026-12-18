@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme/glass_tokens.dart';
 
-// table header, flex sets each column's width
 class TableHead extends StatelessWidget {
   const TableHead({super.key, required this.labels, required this.flex});
 
@@ -34,7 +33,6 @@ class TableHead extends StatelessWidget {
   }
 }
 
-// table row matching TableHead
 class TableLine extends StatelessWidget {
   const TableLine({super.key, required this.cells, required this.flex});
 
@@ -65,7 +63,6 @@ class TableLine extends StatelessWidget {
   }
 }
 
-// bold line with a grey line under it
 class TwoLines extends StatelessWidget {
   const TwoLines(this.title, this.subtitle, {super.key});
 
@@ -89,7 +86,6 @@ class TwoLines extends StatelessWidget {
   }
 }
 
-// skill the applicant has or lacks
 class SkillTag extends StatelessWidget {
   const SkillTag(this.label, {super.key, required this.have});
 
@@ -122,7 +118,6 @@ class SkillTag extends StatelessWidget {
   }
 }
 
-// label above a group of fields
 class FieldLabel extends StatelessWidget {
   const FieldLabel(this.text, {super.key});
 
@@ -141,7 +136,6 @@ class FieldLabel extends StatelessWidget {
   }
 }
 
-// back button on sub-pages
 class BackLink extends StatelessWidget {
   const BackLink({super.key, required this.label, required this.path});
 
@@ -161,7 +155,7 @@ class BackLink extends StatelessWidget {
   }
 }
 
-// two fields side by side, stacked when narrow
+// Stack the two fields under 560px so each still has room.
 class FieldPair extends StatelessWidget {
   const FieldPair(this.left, this.right, {super.key});
 
@@ -190,3 +184,6 @@ class FieldPair extends StatelessWidget {
 
 void showDone(BuildContext context, String message) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+String errorText(Object error) =>
+    '$error'.replaceFirst('Exception: ', '');

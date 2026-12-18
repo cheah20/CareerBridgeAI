@@ -100,8 +100,14 @@ class FakeSupabase:
             row = next((r for r in self.tables["seeker_profiles"] if r["user_id"] == a["actor"]), None)
             if row is None:
                 row = self.add("seeker_profiles", {"user_id": a["actor"], **seeker_store._PROFILE_DEFAULTS})
-            assert set(a["changes"]) <= set(seeker_store._PROFILE_DEFAULTS)
-            row.update(copy.deepcopy(a["changes"]))
+            changes = copy.deepcopy(a["changes"])
+            assert set(changes) <= set(seeker_store._PROFILE_DEFAULTS)
+            if "language_levels" in changes:
+                changes["languages"] = [item["name"] for item in changes["language_levels"] if item.get("name")]
+            elif "languages" in changes:
+                row["language_levels"] = [item for item in row.get("language_levels", [])
+                                          if item.get("name") in changes["languages"]]
+            row.update(changes)
             return True
         if name == "complete_mission_step":
             row = self.row("missions", id=a["mission"], owner_id=a["actor"])
@@ -330,7 +336,7 @@ class FakeSupabase:
                     assert request.method == "GET"
                     result = rows
                 if params.get("select", "*") != "*":
-                    result = [{k: r[k] for k in params["select"].split(",")} for r in result]
+                    result = [{k: r.get(k) for k in params["select"].split(",")} for r in result]
             return httpx.Response(200, json=result)
         except db.Refused as exc:
             return httpx.Response(400, json={"message": exc.code})
@@ -364,6 +370,7 @@ def call(name, **args):
 def api(monkeypatch, tmp_path, caplog):
     from app.matching import roles
     from app.services import resume_markdown
+    from app.services import skills as skill_service
 
     catalog = tmp_path / "roles.json"
     catalog.write_text(json.dumps({"roles": [{
@@ -372,6 +379,7 @@ def api(monkeypatch, tmp_path, caplog):
         "optional": ["Tableau"], "tools": ["Excel"], "soft": []}}]}), encoding="utf-8")
     monkeypatch.setattr(roles, "CATALOG_FILE", catalog)
     roles.load_roles.cache_clear()
+    skill_service._catalog.cache_clear()
     monkeypatch.setattr(resume_markdown, "_catalog_names", lambda: {
         "data analyst", "python", "sql", "statistics", "tableau", "excel"})
 
@@ -398,7 +406,8 @@ def api(monkeypatch, tmp_path, caplog):
     users = {}
     for role in [UserRole.JOB_SEEKER, UserRole.JOB_SEEKER, UserRole.RECRUITER, UserRole.ADMIN]:
         identity = uid()
-        users[identity] = CurrentUser(id=identity, email=None, role=role, account_status="active", access_token=uid())
+        users[identity] = CurrentUser(id=identity, email=None, role=role, account_status="active",
+                                      access_token=uid(), is_super_admin=role == UserRole.ADMIN)
         fake.add("profiles", {"id": identity, "role": role.value, "account_status": "active"})
     ids = list(users)
     key = secrets.token_urlsafe(32)
@@ -441,6 +450,7 @@ def api(monkeypatch, tmp_path, caplog):
                               admin=ids[3], key=key, tmp=tmp_path, monkeypatch=monkeypatch)
     transport.close()
     roles.load_roles.cache_clear()
+    skill_service._catalog.cache_clear()
     assert key not in caplog.text
     testing._TASKS.clear()
     assert not (tmp_path / "logbook").exists()
@@ -572,6 +582,7 @@ def routes(task_id, entry_id, run_id, mission_id, resume_id):
         ("GET", "/seeker/missions", None),
         ("POST", f"/seeker/missions/{mission_id}/steps/1/done", {"version": 1}),
         ("GET", "/seeker/profile", None),
+        ("GET", "/seeker/skills", None),
         ("PUT", "/seeker/profile", {"headline": "Graduate"}),
         ("GET", "/seeker/profile/diff", None),
     ]
@@ -600,7 +611,7 @@ def test_every_foreign_id_is_missing_and_other_users_lists_are_empty(api):
     before = copy.deepcopy(api.db.tables)
     for method, path, body in routes(task["id"], task["entry_id"], run["id"], mission["id"], resume["id"]):
         if path in {"/seeker/catalog", "/seeker/tasks", "/seeker/usage", "/seeker/logbook", "/seeker/resumes", "/seeker/missions", "/seeker/profile",
-                    "/seeker/twin/data-analyst"}:
+                    "/seeker/skills", "/seeker/twin/data-analyst"}:
             continue
         response = request(api, method, path, actor=api.b, json=body)
         assert response.status_code == 404, (method, path, response.text)
@@ -635,7 +646,7 @@ def test_store_outage_returns_503_without_local_fallback_or_secret_logs(api, cap
     resume_id = api.db.tables["resumes"][0]["id"]
     api.db.down = True
     for method, path, body in routes(task["id"], task["entry_id"], run["id"], mission["id"], resume_id):
-        if path in {"/seeker/catalog", "/seeker/tasks", "/seeker/usage", f"/seeker/tasks/{task["id"]}"}:
+        if path in {"/seeker/catalog", "/seeker/tasks", "/seeker/usage", "/seeker/skills", f"/seeker/tasks/{task["id"]}"}:
             continue
         response = request(api, method, path, json=body)
         assert response.status_code == 503, (method, path, response.text)
@@ -849,6 +860,7 @@ def test_worker_does_not_count_a_retry_after_its_claim_is_replaced(api):
     ("GET", "/seeker/missions", None),
     ("POST", "/seeker/missions/00000000-0000-0000-0000-000000000001/steps/1/done", {"version": 1}),
     ("GET", "/seeker/profile", None),
+    ("GET", "/seeker/skills", None),
     ("PUT", "/seeker/profile", {"headline": "Graduate"}),
     ("GET", "/seeker/profile/diff", None),
 ])
@@ -891,6 +903,99 @@ def test_saved_languages_are_private_and_require_an_explicit_patch(api):
     assert request(api, "PUT", path, json={"languages": ["Malay"] * 16}).status_code == 422
     assert request(api, "GET", path).json()["languages"] == ["Malay"]
     assert request(api, "PUT", path, json={"languages": []}).json()["languages"] == []
+
+
+def test_skill_catalog_returns_names_and_aliases(api):
+    response = request(api, "GET", "/seeker/skills")
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"names", "aliases"}
+    assert body["names"] == sorted(body["names"], key=str.lower)
+    assert len(body["names"]) == len(set(body["names"]))
+    assert "React" in body["names"] and body["aliases"]["reactjs"] == "React"
+    assert "Power BI" in body["names"] and body["aliases"]["powerbi"] == "Power BI"
+    assert "max-age" in response.headers["cache-control"]
+    assert request(api, "GET", "/seeker/skills", actor=api.recruiter).status_code == 403
+    assert api.client.get("/seeker/skills").status_code == 401
+
+
+def test_profile_skills_are_canonicalised_deduped_and_unknown_words_kept(api):
+    response = request(api, "PUT", "/seeker/profile", json={
+        "skills": ["PowerBI", "power-bi", "SQL", "sql", "ReactJS", "Basket weaving", " "]})
+    assert response.status_code == 200, response.text
+    assert response.json()["skills"] == ["Power BI", "SQL", "React", "Basket weaving"]
+
+
+def test_profile_saves_language_levels_certifications_and_open_to_work(api):
+    path = "/seeker/profile"
+    response = request(api, "PUT", path, json={
+        "language_levels": [
+            {"name": " Malay ", "level": "Native"},
+            {"name": "malay", "level": "Basic"},
+            {"name": "English", "level": "Professional"},
+        ],
+        "certifications": [
+            {"name": " AWS Certified ", "issuer": " Amazon ", "year": 2025},
+            {"name": " ", "issuer": "", "year": None},
+        ],
+        "open_to_work": True,
+    })
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    assert saved["language_levels"] == [
+        {"name": "Malay", "level": "Native"},
+        {"name": "English", "level": "Professional"},
+    ]
+    assert saved["languages"] == ["Malay", "English"]
+    assert saved["certifications"] == [{"name": "AWS Certified", "issuer": "Amazon", "year": 2025}]
+    assert saved["open_to_work"] is True
+    patched = request(api, "PUT", path, json={"headline": "Analyst"}).json()
+    assert patched["language_levels"] == saved["language_levels"]
+    assert patched["certifications"] == saved["certifications"]
+    assert patched["open_to_work"] is True
+    assert request(api, "PUT", path, json={"language_levels": [{"name": "Malay", "level": "Fluent"}]}).status_code == 422
+    assert request(api, "PUT", path, json={"certifications": [{"name": "X", "year": "soon"}]}).status_code == 422
+    synced = request(api, "PUT", path, json={"languages": ["English"]}).json()
+    assert synced["languages"] == ["English"]
+    assert synced["language_levels"] == [{"name": "English", "level": "Professional"}]
+
+
+def test_old_profile_rows_read_new_fields_with_defaults(api):
+    api.db.row("profiles", id=api.a).update(full_name="Aina Rahman", location="Kuala Lumpur")
+    api.db.add("seeker_profiles", {"user_id": api.a, "headline": "Old", "skills": ["SQL"],
+                                   "languages": ["Malay"], "preferred_locations": []})
+    saved = request(api, "GET", "/seeker/profile").json()
+    assert saved["name"] == "Aina Rahman"
+    assert saved["location"] == "Kuala Lumpur"
+    assert saved["languages"] == ["Malay"]
+    assert saved["language_levels"] == []
+    assert saved["certifications"] == []
+    assert saved["open_to_work"] is False
+
+
+def test_garbage_resume_names_are_replaced_and_old_rows_cleaned(api):
+    from app.services.resume_text import ExtractedText, FileKind
+
+    garbage = "aHR0cHM6Ly9jZG4uZXhhbXBsZS5jb20vb2xkLXBob3Rv"
+    assert len(garbage) > 40
+    api.monkeypatch.setattr(seeker_store, "_today", lambda: date(2026, 12, 11))
+    api.monkeypatch.setattr(testing, "extract_text", lambda data: ExtractedText(
+        text="Example Candidate\nPython Excel SQL projects and experience", kind=FileKind.PNG, method="image-ocr"))
+    response = request(api, "POST", "/seeker/tasks", files={"file": (garbage + ".png", b"\x89PNG\r\n\x1a\n", "image/png")},
+                       data={"role_id": "data-analyst", "level": "junior"})
+    assert response.status_code == 200, response.text
+    task = request(api, "GET", f"/seeker/tasks/{response.json()['id']}").json()
+    assert task["status"] == "completed", task
+    assert task["entry"]["file"]["name"] == "Photo resume 11 Dec 2026.png"
+    assert api.db.tables["resumes"][0]["file_name"] == "Photo resume 11 Dec 2026.png"
+    assert request(api, "GET", "/seeker/resumes").json()[0]["file_name"] == "Photo resume 11 Dec 2026.png"
+    api.db.add("resumes", {"owner_id": api.a, "file_name": garbage, "mime_type": "image/jpeg",
+                           "file_size_bytes": 10, "upload_state": "completed", "storage_path": "old/photo",
+                           "created_at": "2026-12-11T08:00:00+00:00", "parsed_data": {}})
+    names = [row["file_name"] for row in request(api, "GET", "/seeker/resumes").json()]
+    assert "Photo resume 11 Dec 2026.jpg" in names
+    assert seeker_store.clean_file_name("my resume.pdf", "pdf", "2026-12-11") == "my resume.pdf"
+    assert seeker_store.clean_file_name(garbage, "pdf", "2026-12-11") == "Resume 11 Dec 2026.pdf"
 
 
 def test_mission_steps_check_owner_and_the_displayed_version(api):

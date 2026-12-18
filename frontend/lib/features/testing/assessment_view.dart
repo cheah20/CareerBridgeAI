@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/glass.dart';
+import '../../core/widgets/motion.dart';
 import 'profile_editor.dart';
 import 'skill_comparison.dart';
 import 'testing_api.dart';
@@ -18,7 +19,7 @@ part 'assessment_jobs.dart';
 part 'assessment_details.dart';
 part 'assessment_pieces.dart';
 
-/// Result page: score banner on top, then Overview, Skills, Jobs, Details and Edit details tabs.
+// Result page: score banner on top, then Overview, Skills, Jobs, Details and Edit details tabs.
 class AssessmentView extends ConsumerStatefulWidget {
   const AssessmentView({
     super.key,
@@ -36,7 +37,7 @@ class AssessmentView extends ConsumerStatefulWidget {
   final bool showSkillsFirst;
   final VoidCallback? onRequestAdvice;
 
-  /// Called with the updated entry after the Job Seeker corrects their details.
+  // Called with the updated entry after the Job Seeker corrects their details.
   final ValueChanged<Map<String, dynamic>>? onEntryChanged;
 
   @override
@@ -69,7 +70,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
   String get _key => '$_level|${(_ticked.toList()..sort()).join(',')}';
   bool get _isSaved => _level == widget.entry['level'] && _ticked.isEmpty;
 
-  /// The assessment on screen: the saved one, or a what-if preview.
+  // The assessment on screen: the saved one, or a what-if preview.
   Map<String, dynamic> get _shown =>
       _isSaved ? _saved : (_previews[_key] ?? _saved);
   bool get _isPreview => !_isSaved && _previews.containsKey(_key);
@@ -92,7 +93,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
       old.entry['assessment'],
       widget.entry['assessment'],
     )) {
-      _previews.clear(); // details were corrected; old previews are out of date
+      // Details were corrected, so old previews are out of date.
+      _previews.clear();
     }
   }
 
@@ -190,7 +192,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
     );
   }
 
-  // Banner
+  // Show score banner
 
   Widget _banner(bool wide) {
     final t = GlassTokens.of(context);
@@ -209,30 +211,10 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
     final band = _Band.of(score, t);
     final rescored = widget.entry['rescored_from'];
 
-    final scoreText = Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$score',
-            style: TextStyle(
-              fontSize: wide ? 80 : 64,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              letterSpacing: -2,
-              color: t.text,
-            ),
-          ),
-          TextSpan(
-            text: '%',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w600,
-              color: t.textSub,
-            ),
-          ),
-        ],
-      ),
+    final scoreText = ScoreRing(
       key: const Key('result-score'),
+      score: score,
+      size: wide ? 124 : 104,
     );
     final headline = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,7 +291,11 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
               ],
             )
           else ...[
-            scoreText,
+            // A stretched column would squash the ring into an oval.
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: scoreText,
+            ),
             const SizedBox(height: 12),
             headline,
             const SizedBox(height: 14),
@@ -431,7 +417,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
     );
   }
 
-  // Tabs
+  // Build tab bar
 
   Widget _tabs() {
     final t = GlassTokens.of(context);

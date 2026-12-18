@@ -5,6 +5,8 @@ extension _AdminUsers on _AdminWorkspaceState {
     rows: rows.whereType<Map>().toList(),
     busy: _busy,
     totals: _userTotals,
+    canChangeRoles: ref.read(sessionProvider).isSuperAdmin,
+    showAdmins: ref.read(sessionProvider).isSuperAdmin,
     onSearch: _searchUsers,
     onRoleFilter: _filterUserRole,
     onChange: (row, action, role) => _act(

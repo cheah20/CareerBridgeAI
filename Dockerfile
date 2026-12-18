@@ -11,8 +11,9 @@ RUN sed '/^pytest==/d' requirements.txt | python -m pip install --only-binary=:a
 COPY ai_backend/app app
 COPY ai_backend/data/catalog/roles.json data/catalog/roles.json
 
-# models and usage records come from mounted storage, not from the image
-RUN useradd --system --no-create-home app && mkdir -p models && chown app data models
+# the release build fills ai_backend/models; usage records still need mounted storage
+COPY ai_backend/models models
+RUN useradd --system --no-create-home app && chown -R app data models
 USER app
 
 EXPOSE 8000

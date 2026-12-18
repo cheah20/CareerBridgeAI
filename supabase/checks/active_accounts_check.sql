@@ -1,4 +1,5 @@
--- r03: inactive accounts lose data api access, active ones keep it
+-- Proves disabled and pending-deletion accounts lose data access while active ones keep it.
+-- Run this check only on a disposable migration replay.
 \set ON_ERROR_STOP on
 begin;
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -54,7 +55,7 @@ select set_config('request.jwt.claim.sub', '', false);
 insert into result values ('guest reads published job', (select count(*) from public.jobs), 1);
 reset role;
 
--- removing submitted access must break the active recruiter expectation
+-- Removing submitted resume access must fail the active recruiter check.
 drop policy "Recruiters read submitted resumes" on public.resumes;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
@@ -66,7 +67,7 @@ create policy "Recruiters read submitted resumes" on public.resumes for select t
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000e', 'new@example.com');
 insert into result values ('signup still creates a profile', (select count(*) from public.profiles where id = '00000000-0000-0000-0000-00000000000e'), 1);
 
--- weaken the restriction locally to prove the disabled-owner check detects exposure
+-- Weaken the restriction locally to prove the disabled-owner check catches exposure.
 drop policy "Active accounts only" on public.resumes;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);

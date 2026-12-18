@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves applicant names stay company-scoped and admin names stay hidden from seekers.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table name_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

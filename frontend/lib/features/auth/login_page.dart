@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,11 +13,10 @@ import 'auth_widgets.dart';
 import 'session.dart';
 import 'local_demo.dart';
 
-/// Email + password login.
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key, this.redirectTo});
 
-  /// The page the guest originally asked for.
+  // The page the guest asked for before being sent to login.
   final String? redirectTo;
 
   @override
@@ -48,19 +49,30 @@ class _LoginForm extends ConsumerStatefulWidget {
   ConsumerState<_LoginForm> createState() => _LoginFormState();
 }
 
-class _LoginFormState extends ConsumerState<_LoginForm> {
+class _LoginFormState extends ConsumerState<_LoginForm>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  late final _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
   bool _busy = false;
   bool _hidePassword = true;
   String? _error;
 
   @override
   void dispose() {
+    _shake.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  void _playShake() {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _shake.forward(from: 0);
   }
 
   Future<void> _submit() async {
@@ -75,9 +87,24 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
           .signIn(_email.text.trim(), _password.text);
       // The router moves on once the role has loaded.
     } on AuthFailure catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() => _error = e.message);
+        _playShake();
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _google() async {
+    setState(() => _error = null);
+    try {
+      await ref.read(authBackendProvider).signInWithGoogle();
+    } on AuthFailure catch (e) {
+      if (mounted) {
+        setState(() => _error = e.message);
+        _playShake();
+      }
     }
   }
 
@@ -85,7 +112,7 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     final error = _error ?? ref.watch(sessionProvider).error;
-    return GlassCard(
+    final card = GlassCard(
       padding: const EdgeInsets.all(24),
       child: Form(
         key: _formKey,
@@ -144,11 +171,27 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
                 validator: (v) =>
                     (v == null || v.isEmpty) ? 'Enter your password.' : null,
               ),
-              const SizedBox(height: 20),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  key: const Key('login-forgot'),
+                  onPressed: _busy
+                      ? null
+                      : () => context.go('/forgot-password'),
+                  child: const Text('Forgot password?'),
+                ),
+              ),
+              const SizedBox(height: 8),
               FilledButton(
                 key: const Key('login-submit'),
                 onPressed: _busy ? null : _submit,
                 child: BusyLabel(busy: _busy, label: 'Log in'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                key: const Key('login-google'),
+                onPressed: _busy ? null : _google,
+                child: const Text('Continue with Google'),
               ),
               const SizedBox(height: 8),
               TextButton(
@@ -159,6 +202,15 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
           ),
         ),
       ),
+    );
+    return AnimatedBuilder(
+      animation: _shake,
+      child: card,
+      builder: (context, child) {
+        final t = _shake.value;
+        final dx = math.sin(t * math.pi * 6) * (1 - t) * 10;
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
     );
   }
 }
