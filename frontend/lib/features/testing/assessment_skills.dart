@@ -1,7 +1,7 @@
 part of 'assessment_view.dart';
 
 extension _AssessmentSkills on _AssessmentViewState {
-  // Skills
+  // Build skills panel
 
   Widget _skillsPanel() {
     if (_saved['skills_detail'] == null) {

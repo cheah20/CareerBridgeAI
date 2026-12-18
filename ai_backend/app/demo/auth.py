@@ -56,7 +56,7 @@ class Auth:
         role = metadata.get("role", "job_seeker")
         if role not in {"job_seeker", "recruiter"} and not (service and role == "admin"):
             raise Refused("invalid_signup_role")
-        # auth metadata never grants admin; promotion remains a backend profile mutation
+        # Sign-up data never makes anyone an admin. Only the backend profile can.
         safe_metadata = {"role": "job_seeker" if role == "admin" else role,
                          "full_name": "Fictional demo account"}
         user_id, salt = str(uuid4()), secrets.token_bytes(16)

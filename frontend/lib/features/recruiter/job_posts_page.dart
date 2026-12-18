@@ -15,7 +15,6 @@ import 'recruiter_sample.dart';
 
 const _flex = [5, 2, 2, 2, 3];
 
-// company job list
 class JobPostsPage extends StatelessWidget {
   const JobPostsPage({super.key, this.store});
 

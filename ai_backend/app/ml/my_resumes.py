@@ -10,9 +10,10 @@ from app.ml.role_labels import ROLE_TO_LABEL
 
 TEST_FILE = DATA_DIR / "eval" / "my_template_v1.jsonl"
 TRAIN_FILE = DATA_DIR / "synthetic" / "my_template_train_v1.jsonl"
-SEEDS = {"train": 7_000, "test": 91_000}  # far apart so no resume seed is shared
+# Far apart so train and test never share a resume seed.
+SEEDS = {"train": 7_000, "test": 91_000}
 
-# Labels with no catalogue role, or with thin skill lists in the catalogue.
+# Labels with no catalogue role, or with thin skill lists
 EXTRA = {
     "Java Developer": (["Java Developer", "Java Software Engineer", "Backend Java Developer", "J2EE Developer"],
                        ["Java", "Spring Boot", "Spring MVC", "Hibernate", "JPA", "Maven", "Gradle", "JUnit",
@@ -55,7 +56,7 @@ EXTRA = {
              "milestone tracking", "change requests", "RAID log"]),
 }
 
-# Everything that shapes a resume is split in two, so test resumes never reuse training templates.
+# Every resume part is split in two, so test resumes never reuse training templates.
 KITS = {
     "train": {
         "first": {"Malay": (["Muhammad Hafiz", "Ahmad Faris", "Mohd Azlan", "Amirul Hakim", "Syafiq"],
@@ -143,7 +144,7 @@ def label_pools() -> dict[str, dict]:
 
 
 def _titles(titles: list[str], kit: str) -> list[str]:
-    # Alternate titles between kits when there are enough to share.
+    # Split the titles between the kits when there are enough to share.
     if len(titles) < 2:
         return titles
     return titles[0::2] if kit == "train" else titles[1::2]

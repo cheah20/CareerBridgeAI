@@ -10,7 +10,7 @@ import '../../core/widgets/record_widgets.dart';
 import 'recruiter_parts.dart';
 import 'recruiter_sample.dart';
 
-// company details, verification status and edit form
+// Show company details, verification status and an edit form.
 class CompanyProfilePage extends StatefulWidget {
   const CompanyProfilePage({super.key, this.store});
 

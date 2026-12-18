@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 
-/// Dialog title with a close button on the right; Esc closes too (showDialog).
 class ModalTitle extends StatelessWidget {
   const ModalTitle(this.text, {super.key});
 
@@ -26,7 +25,6 @@ class ModalTitle extends StatelessWidget {
   );
 }
 
-/// Asks once more before an action that cannot be undone.
 Future<bool> confirmAction(
   BuildContext context, {
   required String title,
@@ -93,7 +91,7 @@ class _ConfirmDialogState extends State<ConfirmDialog>
   Future<void> _yes() async {
     if (_closing) return;
     if (!widget.delete) return Navigator.pop(context, true);
-    // the bin plays, then the card drops away; reduced motion just waits 200ms
+    // Play the bin, then drop the card; reduced motion only waits 200ms.
     final still = MediaQuery.disableAnimationsOf(context);
     setState(() => _closing = true);
     if (still) {
@@ -143,12 +141,12 @@ class _ConfirmDialogState extends State<ConfirmDialog>
     final rise = const Cubic(.3, 1.45, .5, 1);
     final still = MediaQuery.disableAnimationsOf(context);
     return PopScope(
-      // no Esc or scrim while the bin is playing
+      // Block Esc and scrim taps while the bin animation plays.
       canPop: !_closing,
       child: AnimatedBuilder(
         animation: Listenable.merge([_in, _gone]),
         builder: (context, child) {
-          // opens from 14px low at .9, leaves 10px low at .92
+          // Opens from 14px low at 0.9 scale and leaves 10px low at 0.92.
           final i = still ? 1.0 : rise.transform(_in.value);
           final o = out.transform(_gone.value);
           final fadeIn = still ? 1.0 : (_in.value * 550 / 300).clamp(0.0, 1.0);
@@ -233,7 +231,7 @@ class _ConfirmDialogState extends State<ConfirmDialog>
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        // the safe choice gets focus first
+                        // Give Cancel focus first as the safe choice.
                         autofocus: true,
                         onPressed: _closing
                             ? null
@@ -268,7 +266,7 @@ class _ConfirmDialogState extends State<ConfirmDialog>
                                   : t.inkText,
                               textStyle: buttonText,
                             ).copyWith(
-                              // #436 red hover: darker by day, lighter at night
+                              // Hover shade for delete: darker by day, lighter at night.
                               overlayColor: widget.delete
                                   ? WidgetStateProperty.resolveWith(
                                       (states) =>
@@ -294,7 +292,7 @@ class _ConfirmDialogState extends State<ConfirmDialog>
   }
 }
 
-// the trash can from #436: lid flips open, a page drops in, the lid snaps shut
+// Bin animation: lid flips open, page drops in, then lid shuts.
 class _BinTile extends StatelessWidget {
   const _BinTile({
     required this.progress,
@@ -311,7 +309,6 @@ class _BinTile extends StatelessWidget {
     animation: progress,
     builder: (context, _) {
       final t = progress.value;
-      // the whole tile dips when the lid lands
       final bounce = t < .74
           ? 0.0
           : t < .8
@@ -343,7 +340,6 @@ class _BinPainter extends CustomPainter {
   final Color color;
   final Color paper;
 
-  // keyframe helper: value of a 0..1 segment of the 1.25s timeline
   static double _seg(double t, double from, double to, Curve curve) =>
       curve.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
 
@@ -358,7 +354,7 @@ class _BinPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // the 32x32 viewBox drawn into the 38px icon box in the tile centre
+    // Draw the 32px icon inside a 38px box at the tile centre.
     canvas.translate((size.width - 38) / 2, (size.height - 38) / 2);
     canvas.scale(38 / 32);
     final line = Paint()
@@ -368,7 +364,6 @@ class _BinPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    // page falls into the bin, hidden once it passes the rim
     if (t > .14) {
       const fall = Cubic(.5, 0, .6, 1);
       final (y, turn) = t < .26
@@ -416,7 +411,6 @@ class _BinPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // body squashes when the lid lands
     final (sx, sy) = t < .72
         ? (1.0, 1.0)
         : t < .8
@@ -457,7 +451,6 @@ class _BinPainter extends CustomPainter {
     canvas.drawLine(const Offset(18.5, 15), const Offset(18.5, 22.5), line);
     canvas.restore();
 
-    // lid hinges on its left end
     canvas.save();
     canvas.translate(6, 9.5);
     canvas.rotate(_lid * 3.1415926 / 180);

@@ -5,7 +5,7 @@ import '../../app/theme/status_palette.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/page_parts.dart';
 
-/// The AI match score for one applicant, split into the skills shown and the skills missing.
+// Match score for one applicant, split into shown and missing skills.
 class MatchBreakdown extends StatelessWidget {
   const MatchBreakdown({super.key, required this.match, required this.skills});
 

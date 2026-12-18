@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# ai_backend/, so .env is found no matter which folder the server starts from.
+# Point at the ai_backend folder, so .env is found from any start folder.
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -32,9 +32,9 @@ class Settings(BaseSettings):
     tick_oidc_workflow_ref: str = ""
     tick_oidc_ref: str = ""
 
-    # public web address, used in emails
+    # Public web address, used in emails.
     app_url: str = ""
-    # empty sends nothing, console only logs that an email went out, smtp uses the settings below
+    # Empty sends no email. Console only logs it, and smtp uses the settings below.
     mail_provider: Literal["", "console", "smtp"] = ""
     mail_from: str = ""
     mail_smtp_host: str = ""
@@ -44,15 +44,15 @@ class Settings(BaseSettings):
 
     # Testing mode: analysis without login, saved locally. Keep off in production.
     testing_mode: bool = False
-    # seconds between brain heartbeats in testing mode; 0 turns it off
+    # Seconds between brain heartbeats in testing mode. Zero turns it off.
     agent_heartbeat_seconds: int = 0
 
-    # outside job listings from Jooble, fetched once a day; empty turns it off
+    # Outside job listings from Jooble, fetched once a day. Empty turns it off.
     jooble_api_key: str = ""
 
-    # close skill matches from a small sentence model in models/skill_encoder; shown only, off by default
+    # Close skill matches from a small sentence model. Shown only, and off by default.
     skill_close_match: bool = False
-    # share of a skill's points a close match earns; 0 keeps every score as it is
+    # Share of a skill's points that a close match earns. Zero keeps every score.
     skill_close_match_credit: float = Field(default=0.0, ge=0.0, le=0.5)
 
     # Browser origins allowed to call the API (Flutter web dev server by default).
@@ -62,8 +62,9 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-flash"
-    llm_monthly_budget_usd: float = 0.0  # set in .env; 0 pauses non-essential AI
-    # AI requests one user can make per day, 0 means no limit (answers from the cache do not count).
+    # Set in .env. Zero pauses non-essential AI.
+    llm_monthly_budget_usd: float = 0.0
+    # AI requests one user can make per day. Zero means no limit, and cached answers do not count.
     llm_daily_requests_per_user: int = 0
     # Token rates for estimating AI usage (set on the high side).
     llm_price_input_hit: float = 0.006

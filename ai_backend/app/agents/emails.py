@@ -15,7 +15,7 @@ def deliver() -> dict:
     for row in db.rpc("claim_application_emails", batch=BATCH):
         subject, body = row["subject"], row["body"]
         if not subject or not body:
-            # receipts are rendered when they go out, approved emails keep their exact text
+            # Receipts are rendered at send time, while approved emails keep their exact text.
             subject, body = mail.render(row["kind"], name=row["name"], job=row["job"], company=row["company"],
                                         status=row["status"], interview=row)
         outcome = "sent"

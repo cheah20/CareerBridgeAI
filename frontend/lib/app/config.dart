@@ -1,5 +1,5 @@
-/// Run-time settings passed with `--dart-define-from-file=config/dev.json`.
-/// Public values only. The publishable key is safe in the browser.
+// Read run-time settings from --dart-define-from-file at build time.
+// Only public values belong here because the publishable key is visible in the browser.
 abstract final class AppConfig {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabasePublishableKey = String.fromEnvironment(

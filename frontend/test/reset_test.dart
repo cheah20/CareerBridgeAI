@@ -122,7 +122,7 @@ void main() {
     expect(validateNewPassword('short'), 'Use at least 8 characters.');
     expect(validateNewPassword('a' * 72), isNull);
     expect(validateNewPassword('a' * 73), 'Use at most 72 bytes.');
-    // each of these takes 3 bytes
+    // Each of these multibyte characters takes 3 bytes.
     expect(validateNewPassword('密' * 25), 'Use at most 72 bytes.');
   });
 }

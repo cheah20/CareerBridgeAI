@@ -14,7 +14,7 @@ from app.schemas.jobs import jooble_url
 
 logger = logging.getLogger(__name__)
 URL = "https://jooble.org/api/"
-# the key allows 100 calls a day, one call per title keeps us well under
+# The key allows 100 calls a day, and one call per title stays well under.
 TITLES = 20
 _TAG = re.compile(r"<[^>]+>")
 _tried: date | None = None
@@ -57,11 +57,14 @@ def _due() -> bool:
 
 def fetch() -> dict:
     global _tried
+    # 1. Skip when no key, already tried or not due
     key, today = get_settings().jooble_api_key, datetime.now(UTC).date()
     if not key or _tried == today or not _due():
         return {"saved": 0}
     _tried = today
+    # 2. Pick the busiest job titles
     titles = [r["title"] for r in sorted(load_roles(), key=lambda r: -r["postings"]["total"])[:TITLES]]
+    # 3. Search Jooble for each title
     rows = {}
     with httpx.Client(timeout=10) as http:
         for title in titles:
@@ -70,7 +73,7 @@ def fetch() -> dict:
                 res.raise_for_status()
                 jobs = res.json()["jobs"]
             except httpx.HTTPStatusError as err:
-                # 403 or 429 means the key or the daily limit is spent, so wait for tomorrow
+                # 403 or 429 = key refused or daily limit spent, so wait until tomorrow.
                 logger.warning("jooble_refused status=%s count=1", err.response.status_code)
                 break
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
@@ -80,6 +83,7 @@ def fetch() -> dict:
                 row = to_row(job)
                 if row:
                     rows[row["url"]] = row
+    # 4. Save the new listings
     if not rows:
         return {"saved": 0}
     return db.rpc("save_external_jobs", rows=list(rows.values()))

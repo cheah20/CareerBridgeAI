@@ -321,7 +321,7 @@ void main() {
         );
         expect(decisions, index < waiting ? findsOneWidget : findsNothing);
       }
-      // status chips carry their own colour from the shared map, never neutral
+      // Status chips take colour from the shared map, never the neutral fallback.
       final labels = tester
           .widgetList<StatusChip>(find.byType(StatusChip))
           .map((chip) => chip.label)

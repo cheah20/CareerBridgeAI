@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 
 from app.agents import events, store
 
-# manual ticks and timed ticks share this, so two cycles never overlap
+# Manual and timed ticks share this lock, so two cycles never overlap.
 _cycle = threading.Lock()
-# start and stop take this so two clicks never make two timers
+# Start and stop take this lock, so two clicks never make two timers.
 _life = threading.Lock()
 _stop = threading.Event()
 _thread: threading.Thread | None = None
@@ -14,7 +14,7 @@ _status = {"on": False, "interval": 0, "last_start": None, "last_ok": None, "las
 
 
 def _patrol(now: datetime) -> dict | None:
-    # the patrol is optional until it is installed
+    # Skip the patrol until its module is installed.
     try:
         from app.agents import patrol
     except ImportError:
@@ -30,7 +30,7 @@ def tick(now: datetime | None = None, expire: bool = False, wait: bool = False) 
     try:
         _status["last_start"] = datetime.now(UTC).isoformat(timespec="seconds")
         counts = {"emitted": events.due_steps(now.date()), **events.process(now, expire=expire)}
-        # a simulated day moves events only; the patrol keeps the real clock
+        # A simulated day moves events only. The patrol keeps the real clock.
         found = _patrol(datetime.now(UTC))
         counts["patrol"] = bool(found)
         _status.update(last_ok=datetime.now(UTC).isoformat(timespec="seconds"), last_error=None, last_counts=counts)
@@ -58,7 +58,7 @@ def start(interval: float) -> None:
     with _life:
         if _thread and _thread.is_alive() and not _stop.is_set():
             return
-        # a stopping timer keeps its own event, so the new one can start right away
+        # A stopping timer keeps its own event, so the new one can start at once.
         _stop = threading.Event()
         _status.update(on=True, interval=interval)
         _thread = threading.Thread(target=_loop, args=(interval, _stop), name="brain-heartbeat", daemon=True)

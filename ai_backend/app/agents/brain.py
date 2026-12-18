@@ -54,7 +54,7 @@ def _num(value) -> int:
 
 
 def step(raw: dict, n: int) -> dict:
-    # rebuilt from fixed fields, so stored summaries and inputs never leave the server
+    # Rebuild from fixed fields so stored summaries and inputs never leave the server.
     status = raw.get("status") if raw.get("status") in STEP_STATES else "failed"
     tool = raw.get("tool") if raw.get("tool") in TOOLS else "preparation_step"
     return {"n": _num(raw.get("n")) or n, "tool": tool, "status": status, "ms": _num(raw.get("ms")),
@@ -81,7 +81,7 @@ def run(row: dict, waiting: dict | None = None, cap: int | None = None) -> dict:
 
 
 def task(row: dict) -> dict:
-    # a background task is one step: its action and state
+    # Show a background task as one step with its action and state.
     status = TASK_STATES.get(row.get("state"), "failed")
     if status == "waiting" and _num(row.get("attempts")) > 0:
         status = "retry"
@@ -157,7 +157,7 @@ _cache_lock = threading.Lock()
 
 
 def _today_rows(today: str) -> tuple:
-    # every open brain tab polls every 5 s; these daily counts can be a few seconds old
+    # Every open brain tab polls every 5 seconds, so daily counts may be slightly old.
     with _cache_lock:
         if _cache["day"] == today and time.monotonic() - _cache["at"] < STATS_TTL:
             return _cache["rows"]
@@ -178,10 +178,12 @@ def graph(since: datetime | None = None) -> dict:
     now = datetime.now(UTC).isoformat()
     after, today = _since(since), _today()
     newer = {"updated_at": f"gt.{after}"} if after else {}
+    # 1. Load recent runs
     rows = db.select("agent_runs", select=RUN_COLUMNS, order="updated_at.desc,id", limit=str(LIMIT), **newer)
     waiting = _waiting(rows)
     runs = [run(r, waiting, STEP_CAP) for r in rows]
-    # quoted, so the dots and colons of a timestamp stay inside the value
+    # 2. Add tasks, patrol and tick
+    # Quote the timestamps so dots and colons stay inside the value.
     task_filter = {"or": f'(created_at.gt."{after}",finished_at.gt."{after}",claim_expiry.gt."{after}")'
                    } if after else {}
     runs += [task(r) for r in db.select(
@@ -191,6 +193,7 @@ def graph(since: datetime | None = None) -> dict:
         if extra and (after is None or extra["updated_at"] > after):
             runs.append(extra)
 
+    # 3. Collect recent events
     events = [_event(r, "event", "shared", "done" if r.get("processed_at") else "waiting", r["occurred_at"])
               | {"type": str(r.get("type"))[:40]}
               for r in db.select("domain_events", select="id,type,occurred_at,processed_at",
@@ -204,6 +207,7 @@ def graph(since: datetime | None = None) -> dict:
                                   order="updated_at.desc,id", limit="100", **newer)]
     events.sort(key=lambda e: e["at"] or "", reverse=True)
 
+    # 4. List items that need review
     started, open_runs, failed_tasks, analyses, applications = _today_rows(today)
     review = [{"id": r["id"], "short": short(r["id"]), "kind": "run", "agent": r.get("agent"),
                "reason": "approval" if r["status"] == "paused_for_approval" else "failed", "at": r["updated_at"]}
@@ -215,6 +219,7 @@ def graph(since: datetime | None = None) -> dict:
                 "reason": f["duty"], "at": last.get("at")} for f in last.get("findings", [])[:50]]
     review.sort(key=lambda r: r["at"] or "", reverse=True)
 
+    # 5. Build the page payload
     return {"now": now, "since": after, "online": True, "roles": ROLES, "runs": runs, "events": events[:200],
             "needs_review": review[:100],
             "stats": {"runs_today": len(started), "waiting": sum(r["status"] in PAUSED for r in open_runs),

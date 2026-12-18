@@ -183,7 +183,8 @@ def test_close_matches_beat_the_first_version_on_labelled_pairs(model, held_out)
     assert now["precision"] > first["precision"] and now["recall"] > first["recall"]
     assert now["recall"] > alone["recall"] + 0.5
     added = out["close"] & ~out["rules"]
-    assert (added & (y == 1)).sum() >= 0.95 * added.sum()  # the lines the model adds are nearly always right
+    # Lines the model adds are almost always right.
+    assert (added & (y == 1)).sum() >= 0.95 * added.sum()
 
 
 def test_api_rows_add_related_only_when_found():

@@ -17,7 +17,7 @@ def test_full_run_pauses_for_the_plan_then_saves_it_after_confirmation():
     assert run["reply"] == "You cover 40% now. SQL helps most. Shall I save this plan?"
     assert [s["tool"] for s in run["steps"]] == ["read_resume", "find_role", "match_job", "propose_plan"]
     assert run["steps"][2]["result_summary"].endswith("%") or "coverage" in run["steps"][2]["result_summary"]
-    assert store.get_run(run["id"])["status"] == "paused_for_user"  # survives a restart
+    assert store.get_run(run["id"])["status"] == "paused_for_user"
 
     mission = orchestrator.confirm_plan(store.get_run(run["id"]))
     saved = store.get_run(run["id"])
@@ -82,7 +82,7 @@ def test_confirm_without_a_plan_is_refused():
         orchestrator.confirm_plan(run)
 
 
-# repeats, crashes, wrong state, limits, timeouts, personal data, outages
+# Check repeats, crashes and outages
 
 def paused_plan_run():
     chat = Script([call("match_job", role_id="data-analyst", level="junior")], [call("propose_plan", **plan_args())])
@@ -157,7 +157,7 @@ def test_a_short_model_outage_is_retried_once(monkeypatch):
     assert run["status"] == "paused_for_user" and run["reply"] == "Hello! Which job?"
 
 
-# concurrency, names in chat, model and token limits, plan checks, unsafe retries
+# Check concurrency, limits and retries
 
 def test_two_confirms_in_parallel_threads_make_one_mission():
     import threading
@@ -186,7 +186,7 @@ def test_two_confirms_in_parallel_threads_make_one_mission():
 def test_plain_text_turns_count_against_the_model_limit():
     run = coach.start(ENTRY["id"], "hi", "tester", chat=Script("Which job?"))
     run["model_calls"] = orchestrator.MAX_MODEL_CALLS
-    store.get_run(run["id"])  # saved copy is the same run
+    store.get_run(run["id"])
     run = coach.reply(run, "still thinking", chat=Script("unused"))
     assert run["status"] == "failed" and "length limit" in run["reply"]
 
@@ -234,7 +234,7 @@ def test_a_tool_that_changes_data_is_not_retried():
     assert len(tries) == 1 and run["steps"][0]["tries"] == 1 and run["steps"][0]["status"] == "failed"
 
 
-# names in any case, counted retries, stuck tool cap, tools get a copy
+# Check name case and retry counts
 
 def test_a_retried_model_request_counts_and_is_traced(monkeypatch):
     monkeypatch.setattr(orchestrator, "MODEL_RETRY_WAIT", 0)

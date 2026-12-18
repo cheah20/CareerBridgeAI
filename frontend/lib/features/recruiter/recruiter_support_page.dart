@@ -19,7 +19,7 @@ const _categories = [
 ];
 const _severities = ['Low', 'Medium', 'High', 'Critical'];
 
-// report a problem or ask the admin, and see earlier reports
+// Report a problem or ask the admin, and see earlier reports.
 class RecruiterSupportPage extends StatefulWidget {
   const RecruiterSupportPage({super.key, this.store});
 

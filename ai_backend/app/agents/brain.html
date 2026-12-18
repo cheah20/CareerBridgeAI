@@ -26,7 +26,7 @@ small { font-size:.85em; }
 .k-failed { --c:var(--fail); } .k-review { --c:var(--review); } .k-idle { --c:var(--idle); }
 
 .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; padding:16px 24px 0; }
-/* 10 tiles, the sparkline spans 2: 11 equal columns keep them on one row */
+/* Ten tiles, and the sparkline spans two, so 11 equal columns keep one row. */
 @media(min-width:1280px) {
   .kpis { grid-template-columns:repeat(11,minmax(0,1fr)); gap:8px; }
   .tile { padding:8px 10px; }
@@ -48,7 +48,7 @@ small { font-size:.85em; }
 .legend i { font-style:normal; color:var(--c); }
 .pipe { position:relative; display:flex; gap:3em; font-size:calc(12px * var(--s,1)); }
 .lines { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
-/* every line is gold: dim while idle, lit while its run moves */
+/* Every line is gold. It stays dim while idle and lights up while its run moves. */
 .link { fill:none; stroke:var(--line); stroke-opacity:.28; stroke-width:1.2; transition:stroke-opacity .6s,stroke-width .6s; }
 .link.k-waiting { stroke-dasharray:4 5; stroke-opacity:.3; }
 .link.lit { stroke-opacity:.95; stroke-width:1.8; filter:drop-shadow(0 0 3px var(--line)) drop-shadow(0 0 8px #ff8fb1); }
@@ -173,7 +173,7 @@ h2,h3 { margin:0 0 10px; font-size:15px; }
 'use strict';
 const config = JSON.parse(document.getElementById('config').textContent);
 const $ = id => document.getElementById(id);
-// the svg element in the markup knows its own namespace
+// The svg element in the markup already knows its namespace.
 const NS = $('lines').namespaceURI;
 const KEY = {ok:'done', done:'done', completed:'done', running:'running', preparing:'running', waiting:'waiting', pending:'waiting',
   paused_for_user:'waiting', paused_for_approval:'waiting', scheduled:'waiting', retry:'blocked', blocked:'blocked', recovered:'blocked', failed:'failed'};
@@ -190,7 +190,7 @@ const rows = new Map(), roleCards = new Map(), outCards = new Map(), links = new
 let shown = [], reviewIds = new Set(), laying = false;
 const narrow = matchMedia('(max-width: 900px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ENDED = 'Your session ended. Sign in again.';
-// bumped on every sign out, so work started for an older session is dropped
+// Bumped on every sign out, so work from an older session is dropped.
 let renewing = null, polling = false, epoch = 0;
 
 function node(tag, attrs, parent, text) {
@@ -223,7 +223,7 @@ function use(session) {
   token = session.access_token; refresh = session.refresh_token;
   expires = Date.now() + (Number(session.expires_in) || 3600) * 1000 - 60000;
 }
-// one refresh at a time: the refresh token rotates, so a second use would sign the user out
+// One refresh at a time. The refresh token rotates, so a second use signs the user out.
 function renew() {
   if (renewing) return renewing;
   const mine = epoch;
@@ -233,8 +233,8 @@ function renew() {
   ).finally(() => { if (renewing === job) renewing = null; });
   return renewing = job;
 }
-// end the session on the server too, so the refresh token stops working.
-// runs after signOut() with the old tokens, so a slow network cannot keep the page signed in
+// End the session on the server too, so the refresh token stops working.
+// This runs after signOut() with the old tokens, so a slow network cannot keep the page signed in.
 async function logout(old) {
   let jwt = old.token;
   if (old.refresh && Date.now() > old.expires) jwt = (await signIn({refresh_token: old.refresh}, 'refresh_token').catch(() => null))?.access_token;
@@ -271,7 +271,7 @@ function signOut(message) {
   $('login-error').textContent = typeof message === 'string' ? message : '';
   clearView();
 }
-// nothing from one session may stay on screen for the next one
+// Nothing from one session may stay on screen for the next one.
 function clearView() {
   for (const id of ['issues', 'runs', 'roles', 'outcomes', 'tool-bars', 'minute-chart', 'lane-grid', 'log', 'lines']) {
     $(id).replaceChildren();
@@ -292,7 +292,7 @@ async function start() {
   clearView();
   await poll();
   if (!token) return;
-  // a failed first poll leaves nothing to show, so go back to the form with the reason
+  // A failed first poll has nothing to show, so go back to the form with the reason.
   if (since === null) return signOut($('error').textContent || 'Could not load the system brain.');
   $('login').hidden = true;
   $('app').hidden = $('tabs').hidden = $('tools').hidden = false;
@@ -311,7 +311,7 @@ $('google').addEventListener('click', () => {
   const back = encodeURIComponent(location.origin + location.pathname);
   location.assign(`${config.supabase}/auth/v1/authorize?provider=google&redirect_to=${back}`);
 });
-// Google sends the session back in the address fragment; read it once, then drop it from the address bar
+// Google sends the session back in the address fragment. Read it once, then clear it.
 function fromGoogle() {
   const hash = new URLSearchParams(location.hash.slice(1));
   history.replaceState(null, '', location.pathname);
@@ -347,7 +347,7 @@ for (const name of Object.keys(TABS)) {
 
 async function poll() {
   clearTimeout(timer);
-  // the timer and a tab switch can both ask at once; older answers must not win
+  // The timer and a tab switch can both ask at once, so older answers must not win.
   if (polling) return;
   const mine = epoch;
   polling = true;
@@ -364,7 +364,7 @@ async function poll() {
     $('online').textContent = '● Online'; $('online').classList.remove('offline');
     draw();
   } catch (error) {
-    // once signed out the reason is on the sign-in form instead
+    // Once signed out, the reason shows on the sign-in form instead.
     if (token && mine === epoch) {
       $('error').textContent = error.message;
       $('online').textContent = '● Offline'; $('online').classList.add('offline');
@@ -383,13 +383,13 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && token) poll();
 });
 
-// every element below is created once and kept by id; a poll only changes text and classes
+// Each element is created once and kept by id. A poll only changes text and classes.
 function draw() {
   $('stage').className = `stage z${Math.round(zoom * 10)}`;
   const order = id => data.roles.findIndex(r => r.id === id);
   const all = (tab === 'Events' ? [...data.events.values()].map(e => ({...e, steps: [], event: true}))
     : [...data.runs.values()].filter(TABS[tab])).filter(i => order(i.role) >= 0).sort(newest);
-  // newest first for the cap, then grouped by role so the lines cross less
+  // Newest first for the cap, then grouped by role so fewer lines cross.
   shown = all.slice(0, CAP).sort((a, b) => order(a.role) - order(b.role));
   reviewIds = new Set(data.needs_review.map(r => r.id));
   const now = Date.now();
@@ -481,7 +481,7 @@ function fill(row, item) {
   }) : []));
 }
 
-// lines are measured after the rows settle; only changed paths are touched
+// Measure the lines after the rows settle and only touch paths that changed.
 function schedule() {
   if (laying) return;
   laying = true;
@@ -506,10 +506,10 @@ function lay() {
       const row = rows.get(item.id);
       if (!row) continue;
       const key = statusKey(item.status), live = key === 'running' && !calm.matches;
-      // lit while running or just changed, then it fades back to dim gold
+      // Lit while running or just changed, then it fades back to dim gold.
       const lit = key === 'running' || fresh.has(item.id);
       add(`r${item.id}`, roleCards.get(item.role)?.box, row.btn, key, live, lit);
-      // the chain always holds a dot or a hint, so these are never null
+      // The chain always holds a dot or a hint, so these are never null.
       const last = row.dots.lastElementChild;
       add(`s${item.id}`, row.btn, row.dots.firstElementChild, key, live, lit);
       add(`o${item.id}`, last, outCards.get(key)?.box, key, live, lit);
@@ -555,7 +555,7 @@ function drawKpis() {
   put($('tokens-note'), `${loaded.length} runs loaded`);
 }
 
-// plain English for every code the server sends, so a developer knows where to start
+// Plain English for every code the server sends, so a developer knows where to start.
 const ISSUES = {
   model_failed: ['Model call failed', 'The language model did not answer, so the run stopped.', 'Model provider key, monthly AI budget and timeouts, then the backend log for this run id.'],
   step_failed: ['A step failed', 'One tool step could not finish, so the run stopped there.', 'The tool named in the failed step and the backend log for this run id.'],
@@ -586,7 +586,7 @@ function issueList() {
       .filter(Boolean).join(' · ') || 'not loaded';
     out.push({id, code, title, what, check, where, at, run, key: code === 'approval' || code === 'candidate' ? 'waiting' : 'failed'});
   };
-  // a run's own error code says more than the review reason, so it goes first
+  // A run's own error code says more than the review reason, so it goes first.
   for (const run of data.runs.values()) if (run.status === 'failed') add(run.id, run.error || 'failed', run, run.updated_at);
   for (const r of data.needs_review) add(r.id, r.reason, data.runs.get(r.id), r.at);
   return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
@@ -642,7 +642,7 @@ function drawPanels() {
     }) : [el('p', 'muted', 'No steps loaded.')]));
   });
 
-  // the server clock decides what "now" is, so a wrong laptop clock does not empty the chart
+  // The server clock decides what now is, so a wrong laptop clock does not empty the chart.
   const now = Date.parse(since), mins = Array.from({length: 30}, () => ({done: 0, waiting: 0, failed: 0}));
   for (const run of data.runs.values()) {
     const slot = 29 - Math.floor((now - Date.parse(run.updated_at)) / 60000), key = statusKey(run.status);
@@ -703,7 +703,7 @@ function toggle(run) {
   const mine = epoch;
   api(`/admin/brain/runs/${encodeURIComponent(run.id)}`).then(full => {
     const latest = data.runs.get(full.id);
-    // a poll may have brought a newer copy while this was loading
+    // A poll may have brought a newer copy while this was loading.
     if (mine !== epoch) return;
     const newer = latest && String(latest.updated_at) > String(full.updated_at);
     data.runs.set(full.id, newer ? {...latest, approvals: full.approvals} : {...(latest || run), ...full});

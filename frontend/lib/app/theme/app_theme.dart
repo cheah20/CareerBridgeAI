@@ -10,14 +10,13 @@ import 'theme_storage_stub.dart'
     if (dart.library.js_interop) 'theme_storage_web.dart'
     as storage;
 
-/// Colour theme plus light or dark (default: oat, light).
 class ThemeChoice {
   const ThemeChoice({this.id = 'oat', this.dark = false});
 
   final String id;
   final bool dark;
 
-  /// Unknown or garbled saved values fall back to oat light.
+  // Unknown or broken saved values fall back to oat light.
   static ThemeChoice parse(String? raw) {
     if (raw == null) return const ThemeChoice();
     try {
@@ -26,7 +25,7 @@ class ThemeChoice {
         return ThemeChoice(id: id, dark: dark);
       }
     } on FormatException {
-      // not json, use the default below
+      // Not JSON, so use the default below.
     }
     return const ThemeChoice();
   }
@@ -34,7 +33,7 @@ class ThemeChoice {
   String toJson() => jsonEncode({'id': id, 'dark': dark});
 }
 
-/// Where the choice is kept between visits (localStorage on the web).
+// Stores the theme choice between visits, using localStorage on web.
 class ThemeStore {
   const ThemeStore();
 
@@ -49,7 +48,7 @@ final themeChoiceProvider = NotifierProvider<ThemeNotifier, ThemeChoice>(
 );
 
 class ThemeNotifier extends Notifier<ThemeChoice> {
-  // read synchronously so the first frame already has the saved theme
+  // Read synchronously so the first frame already has the saved theme.
   @override
   ThemeChoice build() => ThemeChoice.parse(ref.read(themeStoreProvider).read());
 
@@ -72,7 +71,6 @@ GlassTokens tokensFor(ThemeChoice choice) {
 
 const appFont = 'Inter';
 
-/// Material 3 theme with our colours and font.
 ThemeData buildAppTheme(GlassTokens t) {
   final scheme =
       ColorScheme.fromSeed(
@@ -189,7 +187,7 @@ ThemeData buildAppTheme(GlassTokens t) {
       style: OutlinedButton.styleFrom(
         foregroundColor: t.text,
         backgroundColor: t.card,
-        // oat keeps its original cool grey edge
+        // Oat keeps its original cool grey edge.
         side: BorderSide(
           color: t == GlassTokens.paper || t == GlassTokens.night
               ? const Color(0xFFCBD2DC)
@@ -226,9 +224,9 @@ ThemeData buildAppTheme(GlassTokens t) {
         borderSide: BorderSide(color: t.accent, width: 1.5),
       ),
     ),
-    // bubble from lucianlabs.dev/uxui-prompt/#437: sits above with an arrow
+    // Bubble from lucianlabs.dev/uxui-prompt/#437 sits above with an arrow
     tooltipTheme: TooltipThemeData(
-      // dark bubble by day, raised light-on-dark bubble with a ring at night
+      // Dark bubble by day; raised light bubble with a ring at night.
       decoration: ShapeDecoration(
         color: t.brightness == Brightness.light ? t.text : t.row,
         shape: const ArrowBubble(),
@@ -345,7 +343,7 @@ class OwnerPageTheme extends StatelessWidget {
             ),
           ),
         ),
-        // the chosen segment is a raised card, the rest sit on the track
+        // Selected segment is a raised card; the rest sit on the track.
         segmentedButtonTheme: SegmentedButtonThemeData(
           style: focusStyle(base.segmentedButtonTheme.style).copyWith(
             backgroundColor: WidgetStateProperty.resolveWith(

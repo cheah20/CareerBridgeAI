@@ -1,3 +1,5 @@
+-- Add a backend query listing matched and missing required seeker skills.
+-- Apply after 20261113130000_job_fit_talent_pool.sql.
 create function public.seeker_skill_coverage(actor uuid, required text[])
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare owned text[];

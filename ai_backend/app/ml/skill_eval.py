@@ -39,7 +39,8 @@ def predictions(rows: list[dict], enc: Encoder, threshold: float | None = None) 
     ms = 1000 * (time.perf_counter() - start) / len(rows)
     sim = (enc.vectors([r["text"] for r in rows]) * enc.vectors([r["skill"] for r in rows])).sum(1)
     plain = sim >= 0.42
-    plain[[len(r["text"].split()) < 3 for r in rows]] = False  # the first version skipped short lines
+    # The first version skipped short lines.
+    plain[[len(r["text"].split()) < 3 for r in rows]] = False
     return {"rules": rules, "names only (first version)": rules | plain, "rules + close match": rules | close,
             "close": close, "ms": ms}
 

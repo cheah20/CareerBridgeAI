@@ -1,3 +1,5 @@
+-- Proves backup_counts reports exact table rows and storage objects and catches missing data.
+-- Run this check only on a disposable migration replay.
 \set ON_ERROR_STOP on
 begin;
 

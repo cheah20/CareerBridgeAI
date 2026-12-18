@@ -16,7 +16,7 @@ class CareerBridgeApp extends ConsumerWidget {
       title: 'CareerBridge AI',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(tokensFor(choice)),
-      // short fade between themes, none with reduced motion
+      // Short theme fade, skipped when reduced motion is requested.
       themeAnimationDuration: motionTime(context, 280),
       themeAnimationCurve: Curves.easeOutCubic,
       routerConfig: ref.watch(routerProvider),

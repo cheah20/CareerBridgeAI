@@ -83,13 +83,14 @@ def _suspicious_patterns(draft: JobDraft):
 
 
 def _is_contact(value, known):
-    # dates, number ranges like a salary, and skill names such as ASP.NET are not contact details
+    # Skip dates, salary ranges and skill names like ASP.NET, which are not contact details.
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}|\d+\s+[-–]\s+\d+", value.strip()):
         return False
     return not strict_aliases(value) & known
 
 
 def check(draft: JobDraft) -> dict:
+    # 1. Prepare the findings list
     started = store.now()
     findings = []
     known = set().union(*(strict_aliases(s) for s in _skills()))
@@ -97,6 +98,7 @@ def check(draft: JobDraft) -> dict:
     def add(level, field, text, why):
         findings.append({"level": level, "field": field, "text": text, "why": why})
 
+    # 2. Check each text field
     for field in ("title", "description", "required_skills", "location", "experience", "education", "work_mode",
                   "work_type", "salary"):
         value = getattr(draft, field)
@@ -109,8 +111,10 @@ def check(draft: JobDraft) -> dict:
                 "A language requirement is fine when the job really needs it.")
         if any(_is_contact(m.group(), known) for m in _CONTACT.finditer(text)):
             add("fix", field, "Please remove contact details and links.", "Applicants should apply through CareerBridge.")
+    # 3. Look for scam patterns
     for reason in _suspicious_patterns(draft):
         add("look", "description", reason, "Review the job details before making a decision.")
+    # 4. Check the title and description
     title = draft.title.strip()
     if len(title.split()) < 2 or title.lower() in {"job vacancy", "staff wanted", "team member", "job opening"}:
         add("look", "title", "Use a clear role name.", "The title should explain what work is offered.")
@@ -118,6 +122,7 @@ def check(draft: JobDraft) -> dict:
         add("look", "title", "Shorten the job title.", "A title under 81 characters is easier to read.")
     if len(draft.description.split()) < 30:
         add("look", "description", "Add the main duties and a typical working day.", "The description is too short to explain the work.")
+    # 5. Check the required skills
     skills = [s.strip() for s in draft.required_skills if s.strip()]
     if not skills:
         add("fix", "required_skills", "Add the skills needed for this job.", "The evidence report needs required skills to check.")
@@ -126,6 +131,7 @@ def check(draft: JobDraft) -> dict:
     if any(not strict_aliases(s).intersection(known) for s in skills):
         add("look", "required_skills", "Some required skills are outside the skill catalogue.",
             "The evidence report cannot check those skills. Review the skill names.")
+    # 6. Check experience and closing date
     if re.search(r"\b(junior|intern|internship)\b", title, re.I):
         years = re.findall(r"\b(\d+)\s*(?:\+|[-–]\s*\d+)?\s*years?", draft.description + " " + draft.experience, re.I)
         if any(int(n) >= 3 for n in years):

@@ -17,7 +17,7 @@ Widget app(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),
 );
 
-// true when keyboard focus sits on the control that shows [label]
+// True when keyboard focus sits on the control that shows label.
 bool focusedOn(String label) {
   final element = FocusManager.instance.primaryFocus?.context;
   if (element == null) return false;
@@ -76,7 +76,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
-    // the bin plays first, then the dialog closes
+    // The bin plays first, then the dialog closes.
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(ConfirmDialog), findsOneWidget);
     await tester.pumpAndSettle();
@@ -191,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isTrue);
 
-    // a plain confirm has no bin and closes from the scrim
+    // A plain confirm has no bin and closes from the scrim.
     await tester.pumpWidget(
       opener(
         (context) => confirmAction(context, title: 'Approve?', detail: 'x'),
@@ -263,7 +263,8 @@ void main() {
     await tester.pumpWidget(
       app(const SingleChildScrollView(child: Faq(seekerFaq))),
     );
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab); // Expand all
+    // The first tab focuses the Expand all button.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     expect(focusedOn(seekerFaq.first.$1), isTrue);

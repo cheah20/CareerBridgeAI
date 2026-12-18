@@ -1,4 +1,4 @@
-// Tests and non-web builds keep the theme in memory only.
+// Non-web builds keep the theme in memory for this run only.
 String? readTheme() => null;
 
 void saveTheme(String value) {}

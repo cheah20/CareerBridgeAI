@@ -8,15 +8,12 @@ import 'package:flutter/material.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../layout/breakpoints.dart';
 
-/// Page background. Plain paper in light mode; slow-moving soft light in dark mode.
-/// Guest pages pass [aurora] for the slow amber bands.
+// Page background; guest pages pass aurora for slow amber bands.
 class SceneBackground extends StatefulWidget {
   const SceneBackground({super.key, this.aurora = false, this.photo = false});
 
-  /// Draw the aurora bands instead of the default blobs.
   final bool aurora;
 
-  /// Show the city photo, kept subtle under the bands.
   final bool photo;
 
   @override
@@ -27,7 +24,7 @@ class _SceneBackgroundState extends State<SceneBackground>
     with SingleTickerProviderStateMixin {
   late final AnimationController _drift = AnimationController(
     vsync: this,
-    // the aurora has to visibly move; the app background stays slow
+    // Aurora moves faster than the quiet app background.
     duration: Duration(seconds: widget.aurora ? 8 : 20),
   );
 
@@ -116,7 +113,7 @@ class _BlobPainter extends CustomPainter {
         blob.bounds.width * size.width,
         blob.bounds.height * size.height,
       );
-      // Draw a unit circle stretched into the blob's ellipse, fading to transparent.
+      // Draw a unit circle stretched into an ellipse and faded out.
       canvas.save();
       canvas.translate(rect.center.dx, rect.center.dy);
       canvas.scale(rect.width / 2, rect.height / 2);
@@ -225,7 +222,6 @@ class _BandPainter extends CustomPainter {
       old.bands != bands || old.compact != compact;
 }
 
-/// Frosted bar: whatever scrolls under it shows through, blurred.
 class GlassBar extends StatelessWidget {
   const GlassBar({
     super.key,
@@ -239,7 +235,6 @@ class GlassBar extends StatelessWidget {
   final BoxBorder border;
   final double radius;
 
-  /// Defaults to the theme's bar colour.
   final Color? color;
 
   @override
@@ -262,7 +257,6 @@ class GlassBar extends StatelessWidget {
   }
 }
 
-/// Background photo for the public pages.
 class PhotoBackground extends StatelessWidget {
   const PhotoBackground({super.key});
 
@@ -290,7 +284,6 @@ class PhotoBackground extends StatelessWidget {
   }
 }
 
-/// A plain card with a thin border.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -304,7 +297,6 @@ class GlassCard extends StatelessWidget {
   final double radius;
   final EdgeInsetsGeometry padding;
 
-  /// Brighter "lifted" glass for the selected item.
   final bool selected;
 
   @override
@@ -366,7 +358,7 @@ class _GlassSurface extends StatelessWidget {
   }
 }
 
-/// The one dark card per page (e.g. "Upcoming interview").
+// Use one dark focus card per page, such as the next interview.
 class FocusCard extends StatelessWidget {
   const FocusCard({super.key, required this.child});
 

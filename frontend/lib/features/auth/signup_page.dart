@@ -11,7 +11,7 @@ import 'auth_backend.dart';
 import 'auth_widgets.dart';
 import 'session.dart';
 
-/// Create an account as a Job Seeker or Recruiter.
+// Create an account as a Job Seeker or Recruiter.
 class SignUpPage extends StatelessWidget {
   const SignUpPage({super.key});
 
@@ -46,7 +46,7 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
   bool _hidePassword = true;
   String? _error;
 
-  /// Set after sign-up when the email must be confirmed.
+  // Set after sign-up when the email must be confirmed.
   String? _sentTo;
 
   @override
@@ -197,7 +197,7 @@ class _SignUpFormState extends ConsumerState<_SignUpForm> {
   }
 }
 
-/// Takes the 6-digit code from the sign-up email; the link in it works too.
+// Takes the 6-digit code from the sign-up email; the link works too.
 class _CheckEmail extends ConsumerStatefulWidget {
   const _CheckEmail({required this.email});
 

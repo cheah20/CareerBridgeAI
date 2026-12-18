@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme/glass_tokens.dart';
 
-/// Segmented tabs; a raised pill slides to the chosen one so it is always clear.
 // look and motion from lucianlabs.dev/uxui-prompt/#416 (MIT, Seokwoooo)
 class PillTabs<T> extends StatefulWidget {
   const PillTabs({
@@ -62,7 +61,7 @@ class _PillTabsState<T> extends State<PillTabs<T>> {
     final onChanged = widget.onChanged;
     final keys = tabs.keys.toList();
     final scale = MediaQuery.textScalerOf(context);
-    // measure with the same font the label renders in
+    // Measure labels with the same font they render in.
     final style = _style.copyWith(
       fontFamily: DefaultTextStyle.of(context).style.fontFamily,
     );
@@ -102,7 +101,7 @@ class _PillTabsState<T> extends State<PillTabs<T>> {
       return KeyEventResult.handled;
     }
 
-    // narrow windows shrink the track instead of overflowing
+    // Narrow windows shrink the track instead of overflowing.
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Focus(
@@ -120,7 +119,7 @@ class _PillTabsState<T> extends State<PillTabs<T>> {
             height: 34,
             child: Stack(
               children: [
-                // the edge moving forward is quicker, so the pill stretches like jelly
+                // The leading edge moves faster so the pill stretches like jelly.
                 _Edge(
                   to: left,
                   slow: _forward,
@@ -166,7 +165,7 @@ class _PillTabsState<T> extends State<PillTabs<T>> {
                         inMutuallyExclusiveGroup: true,
                         child: Container(
                           width: widths[i],
-                          // focus ring; only the chosen tab is a Tab stop
+                          // Focus ring; only the chosen tab is a Tab stop.
                           foregroundDecoration: _focused == i
                               ? BoxDecoration(
                                   borderRadius: BorderRadius.circular(10),

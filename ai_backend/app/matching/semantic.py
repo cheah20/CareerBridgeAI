@@ -13,11 +13,15 @@ from app.core.config import get_settings
 from app.ml.catalog import MODELS_DIR
 
 MODEL_DIR = MODELS_DIR / "skill_encoder"
-MAX_TOKENS = 64        # resume lines are short; longer text only adds noise
+# Resume lines are short, so longer text only adds noise.
+MAX_TOKENS = 64
 MAX_SNIPPETS = 200
-SHARED_DROP = 0.1      # a line must stay close with the skill's own words hidden
-MARGIN = 0.1           # another common skill may not fit the line clearly better
-_CACHE_LIMIT = 5000     # about 15 MB of vectors
+# A line must stay close to the skill with the skill's own words hidden.
+SHARED_DROP = 0.1
+# Another common skill may not fit the line clearly better.
+MARGIN = 0.1
+# About 15 MB of vectors.
+_CACHE_LIMIT = 5000
 _PLACEHOLDER = re.compile(r"\[(NAME|EMAIL|PHONE|ID|ADDRESS|LINK|PERSONAL DETAIL)\]")
 _SENTENCE = re.compile(r"(?<=[.;!?])\s+")
 _GENDERED = {"he": "they", "she": "they", "him": "them", "his": "their", "her": "their", "hers": "theirs",
@@ -40,7 +44,8 @@ class Encoder:
         self.tokenizer.no_padding()
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
-        options.enable_cpu_mem_arena = False  # short bursts; an arena would keep the largest batch forever
+        # Short bursts, so a memory arena would keep the largest batch forever.
+        options.enable_cpu_mem_arena = False
         self.session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
         self.cache: dict[str, np.ndarray] = {}
@@ -63,7 +68,8 @@ class Encoder:
         new = list(dict.fromkeys(t for t in texts if t not in self.cache))
         if len(self.cache) + len(new) > _CACHE_LIMIT:
             self.cache.clear()
-        for text in new:  # one at a time: int8 results shift with whatever else shares the batch
+        # Encode one at a time, because int8 results shift with whatever shares the batch.
+        for text in new:
             self.cache[text] = self._run(text)
         return np.stack([self.cache[t] for t in texts])
 
@@ -86,10 +92,12 @@ def credit() -> float:
 
 def _parts(line: str) -> list[str]:
     if ":" in line and len(line.split(":", 1)[0].split()) <= 3:
-        line = line.split(":", 1)[1]  # "Tools: Excel, Canva" -> the list after the label
+        # Keep the list after a label, like "Tools: Excel, Canva".
+        line = line.split(":", 1)[1]
     items = [p.strip() for p in line.split(",")]
     if len(items) > 1 and all(0 < len(p.split()) <= 4 for p in items):
-        return items  # a list of skills
+        # Treat short comma parts as a list of skills.
+        return items
     return [s.strip() for s in _SENTENCE.split(line)]
 
 
@@ -160,17 +168,21 @@ def judge(enc, skill: str, lines: list[str]) -> tuple[int, float] | None:
     """(line index, similarity) of the best line that passes every check, else None."""
     if guarded(skill) or not lines:
         return None
+    # 1. Compare the skill with every line
     mine = enc.vectors(_texts(skill))
     vecs = enc.vectors(lines)
     sims = (vecs @ mine.T).max(1)
     rivals = [enc.vectors(_texts(k)) for k in _rivals(skill)]
+    # 2. Try lines from best to worst
     for j in np.argsort(-sims):
         sim = float(sims[j])
         if sim < enc.threshold:
             break
+        # 3. Skip lines that fit another skill clearly better
         best_rival = max(((r @ vecs[j]).max() for r in rivals), default=0.0)
         if sim < best_rival - MARGIN:
             continue
+        # 4. Skip lines that rely on words shared with the skill name
         hidden = without_shared_words(lines[j], skill)
         if hidden and float((enc.vectors([hidden]) @ mine.T).max()) < enc.threshold - SHARED_DROP:
             continue

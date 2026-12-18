@@ -31,8 +31,10 @@ def start(entry_id: str, job: dict, owner: str, event: dict | None = None, prepa
 
     if scope.current() and scope.current().role == "recruiter":
         return recruiter_store.start_preparation(entry_id, kw.pop("company_id"), **kw)
+    # 1. Check the resume exists
     if logbook.get_entry(entry_id) is None:
         raise KeyError(entry_id)
+    # 2. Create the run
     run = store.new_run("recruitment", "", owner, {"entry_id": entry_id,
                                                 "note": "event: application.created" if event else "started by the recruiter"})
     if event:
@@ -40,7 +42,7 @@ def start(entry_id: str, job: dict, owner: str, event: dict | None = None, prepa
         existing = store.get_run(run["id"])
         if prepare and existing:
             return existing
-    # job text can hold contact details too
+    # 3. Clean the job text, which can hold contact details too.
     run["context"]["job"] = {"title": clean(job["title"], run=run), "description": clean(job["description"], run=run),
                              "skills": [clean(s, run=run) for s in job.get("skills", [])]}
     run["goal"] = f"Evidence report for {run['context']['job']['title']}"
@@ -50,6 +52,7 @@ def start(entry_id: str, job: dict, owner: str, event: dict | None = None, prepa
     if prepare:
         store.save_run(run)
         return run
+    # 4. Let the agent work through the tools
     return orchestrator.advance(run, RECRUIT_TOOLS, SYSTEM, on_unavailable=manual_rules_report, **kw)
 
 
@@ -75,21 +78,24 @@ def decide(run: dict, approve: bool, by: str, **kw) -> dict:
 
     if scope.current():
         raise WrongState("Approve the exact request draft before sharing it.")
-    # l3: a recruiter approves contacting the candidate
+    # 1. Check the run is waiting for approval
     _mine(run)
     if run["status"] != "paused_for_approval" or run["checkpoint"]["waiting_for"] != "approval":
         raise WrongState("Nothing is waiting for approval.")
     ask = run["checkpoint"]["draft"]
+    # 2. Resume without contact if declined
     if not approve:
         orchestrator._step(run, "approval", ask["skill"], f"declined by {by}", "failed", "L3: the recruiter said no.")
         return orchestrator.resume(run, {"approval"}, "The recruiter did not approve asking the candidate. "
                                    "Build the report with what you have.", RECRUIT_TOOLS, SYSTEM, **kw)
+    # 3. Record the approval and open the question
     orchestrator._step(run, "approval", ask["skill"], f"approved by {by}", "ok", "L3: a recruiter approved contacting the candidate.")
     child = store.new_run("assessment", f"Ask for proof of {ask['skill']}", run["owner_id"], {"parent_id": run["id"]})
     orchestrator._step(child, "send_question", ask["skill"], ask["question"], "waiting", "Delivered to the candidate.")
     child["status"] = "paused_for_user"
     child["checkpoint"]["waiting_for"] = "candidate"
     store.save_run(child)
+    # 4. Set the answer deadline and wait
     due = (datetime.now(UTC) + timedelta(days=ANSWER_DAYS)).isoformat(timespec="seconds")
     run["context"].update(evidence_asked=True, child_id=child["id"],
                           evidence_request={"skill": ask["skill"], "question": ask["question"], "due": due})
@@ -100,19 +106,23 @@ def decide(run: dict, approve: bool, by: str, **kw) -> dict:
 
 
 def candidate_reply(run: dict, reply: str = "", link: str | None = None, declined: bool = False, **kw) -> dict:
-    # stores the answer with consent; never grades it
+    # 1. Check the run is waiting for the candidate
+    # The answer is stored with consent and never graded.
     if _mine(run)["checkpoint"]["waiting_for"] != "candidate":
         raise WrongState("No question is waiting for the candidate.")
+    # 2. Validate the answer and link
     link = (link or "").strip() or None
     if not declined and not reply.strip() and not link:
         raise ValueError("Write an answer, add a link, or decline.")
     if link and not _LINK.match(link):
         raise ValueError("The link must start with http:// or https://.")
     ask = run["context"]["evidence_request"]
+    # 3. Build the answer record
     level = None if declined else ("documented" if link else "self_reported")
     answer = {"skill": ask["skill"], "question": ask["question"], "reply": None if declined else clean(reply, run=run),
               "link": None if declined else link, "evidence_level": level, "consent": not declined, "declined": declined}
     run["context"]["candidate_reply"] = answer
+    # 4. Close the child question run
     child = store.get_run(run["context"]["child_id"])
     child["context"]["candidate_reply"] = dict(answer, expired=False, link_opened=False)
     orchestrator._step(child, "store_evidence", ask["skill"], "declined" if declined else f"saved as {level}", "ok",
@@ -120,14 +130,14 @@ def candidate_reply(run: dict, reply: str = "", link: str | None = None, decline
     child["checkpoint"]["waiting_for"] = None
     child.update(status="done", finished_at=store.now())
     store.save_run(child)
-    # the link itself never goes to the model
+    # 5. Resume the agent, but never show it the link.
     note = ("The candidate declined to answer." if declined else
             f"Candidate reply about {ask['skill']} ({level}): {answer['reply']}" + (" A link was shared." if link else ""))
     return orchestrator.resume(run, {"candidate"}, note + " Now build the report.", RECRUIT_TOOLS, SYSTEM, **kw)
 
 
 def expire(run: dict, now: datetime | None = None, **kw) -> dict:
-    # overdue question: finish without an answer; safe to repeat
+    # Finish an overdue question without an answer. A repeat call changes nothing.
     _mine(run)
     ask = run["context"].get("evidence_request") or {}
     if run["checkpoint"]["waiting_for"] != "candidate" or not ask.get("due"):
@@ -148,11 +158,13 @@ def expire(run: dict, now: datetime | None = None, **kw) -> dict:
 
 def prepare(run: dict, event: dict, **kw) -> dict:
     started = event["prep"].get("started_at", store.now())
+    # 1. Let the agent try the report
     try:
         run = orchestrator.advance(run, RECRUIT_TOOLS, SYSTEM, **kw)
     except orchestrator.LLMUnavailable:
         run["status"] = "failed"
     fallback = False
+    # 2. Give the agent three tries, then use fixed rules
     if run["status"] == "failed":
         if event["prep"]["tries"] < 3:
             run.update(status="preparing", finished_at=None, reply="The evidence report is being prepared.")
@@ -160,6 +172,7 @@ def prepare(run: dict, event: dict, **kw) -> dict:
             return run
         fallback = True
         _rules_report(run)
+    # 3. Save a receipt of what was done
     run["receipt"] = {
         "kind": "automatic", "actor": "Recruitment helper", "trigger": "new application",
         "started_at": started, "finished_at": store.now(),
@@ -189,7 +202,7 @@ def _rules_report(run: dict, *, save_steps: bool = True) -> None:
         values = {"why": "Prepare the evidence report."}
         if name == "check_evidence":
             values["skills"] = run["context"]["requirements"]["required"]
-            # the skills typed in the application when the text gave none
+            # Use the skills typed in the application when the text gave none.
             values["skills"] = (values["skills"] or run["context"]["requirements"]["nice_to_have"]
                                 or run["context"]["job"]["skills"])
         if name == "build_report":

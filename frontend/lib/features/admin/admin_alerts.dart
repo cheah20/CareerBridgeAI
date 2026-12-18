@@ -285,7 +285,7 @@ class _AlertQueueState extends State<_AlertQueue> {
                             _ => GlassTokens.of(context).ink,
                           },
                         ),
-                        // trailing would squeeze the title to a sliver on a phone
+                        // A trailing control would squeeze the title to a sliver on a phone.
                         trailing: compact ? null : _alertActions(row),
                       ),
                       if (compact)

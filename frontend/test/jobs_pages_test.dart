@@ -484,7 +484,7 @@ Future<ProviderContainer> pumpPage(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(textScale),
-            // the empty-state illustrations loop; reduced motion lets pumpAndSettle finish
+            // Empty-state illustrations loop, so reduced motion lets pumpAndSettle finish.
             disableAnimations: true,
           ),
           child: child!,
@@ -618,7 +618,7 @@ void main() {
       await press(tester, 'View Detail');
       expect(router.state.uri.path, '/seeker/jobs/$jobId');
       expect(find.text('Skill Fit Breakdown'), findsOneWidget);
-      // already on screen; scrolling it to the top would hide it under the app bar
+      // Already on screen; scrolling to top would hide it under the app bar.
       await tester.tap(find.text('← Back to Job List'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/seeker/jobs');
@@ -871,7 +871,7 @@ void main() {
           expect(rect.right, lessThanOrEqualTo(bounds.right));
           expect(rect.bottom, lessThanOrEqualTo(900));
         }
-        // DataTable spreads spare width over its columns and can overshoot by a fraction of a pixel
+        // DataTable spreads spare width across columns and may overshoot by a fraction.
         expect(
           tester.getRect(table).right,
           lessThanOrEqualTo(bounds.right + 1),
@@ -903,7 +903,7 @@ void main() {
   });
 
   testWidgets('one membership opens without typing an ID', (tester) async {
-    // the interviews page lists interview-stage applicants only
+    // The interviews page lists applicants from the interview stage only.
     final server = ContractServer()..status = 'interview';
     await pumpPage(tester, recruiter('interviews'), server, company: false);
     expect(find.text('Company ID'), findsNothing);
@@ -921,7 +921,7 @@ void main() {
       expect(find.text('Synthetic Rowan'), findsWidgets);
       server.failPath = '/recruiter/jobs/$jobId/applicant-match';
       server.failCode = code;
-      // a fresh page reloads through the refused path
+      // A fresh page reloads through the refused path.
       await tester.pumpWidget(const SizedBox());
       await pumpPage(tester, recruiter('interviews'), server);
       expect(find.text('Synthetic Rowan'), findsNothing);
@@ -1073,7 +1073,7 @@ void main() {
     Uri ours() => server.seen
         .lastWhere((r) => r.url.path == '/seeker/jobs/recommended')
         .url;
-    // location, salary, work type, experience, then industry
+    // The industry dropdown is fifth in the fixed filter order.
     final industry = find.byType(DropdownButtonFormField<String>).at(4);
     expect(find.text('Industry'), findsOneWidget);
     await choose(tester, industry, 'FinTech & Banking');
@@ -1163,7 +1163,7 @@ void main() {
     expect(find.text('Write SQL reports'), findsOneWidget);
     expect(find.text('Present results'), findsOneWidget);
     expect(find.text('Two years of analysis'), findsOneWidget);
-    // one bullet per item, and the heading lines are not repeated as items
+    // Each item gets one bullet and heading lines are not repeated.
     expect(find.text('•'), findsNWidgets(4));
     expect(find.textContaining('Key Responsibilities:'), findsNothing);
   });
@@ -1202,7 +1202,7 @@ void main() {
     final server = ContractServer();
     await pumpPage(tester, const TalentPoolPage(initialJob: jobId), server);
     expect(find.text('Seekers Shut Out per Requirement'), findsOneWidget);
-    // Dart shuts out 8 of 20; the experience count is hidden; Singapore shuts out nobody
+    // Dart shuts out 8 of 20, experience is hidden, Singapore shuts out none.
     expect(
       find.textContaining('/ 20 shut out (40%)', findRichText: true),
       findsOneWidget,
@@ -1216,7 +1216,7 @@ void main() {
         .widgetList<FractionallySizedBox>(find.byType(FractionallySizedBox))
         .map((bar) => bar.widthFactor)
         .toList();
-    // ordered by count; a hidden count draws no bar so it cannot be read from the length
+    // Bars follow count order, and a hidden count draws no bar.
     expect(bars, [0.4, 0.0, 0.0]);
     expect(server.writes, hasLength(1));
   });
@@ -1437,7 +1437,7 @@ void main() {
         'New draft',
       );
       await press(tester, 'Save changes');
-      // the saved draft is checked without another click
+      // The saved draft is checked without another click.
       expect(server.writes.map((r) => r.url.path), [
         '/recruiter/jobs',
         '/recruiter/jobs/$jobId/check',
@@ -1512,7 +1512,7 @@ void main() {
     expect(find.text('1 of 1 skills shown'), findsOneWidget);
     expect(find.text('AI Match 100%'), findsWidgets);
     expect(find.text('AI Match 0%'), findsWidgets);
-    // arrival order by default, although Willow scores higher
+    // Default order is arrival, even though Willow scores higher.
     expect(
       tester.getTopLeft(find.text('Synthetic Rowan').first).dy,
       lessThan(tester.getTopLeft(find.text('Synthetic Willow').first).dy),
@@ -1528,7 +1528,7 @@ void main() {
     await tester.tap(find.text('Arrival order'));
     await tester.pumpAndSettle();
 
-    // score band
+    // Filter by score band
     await pickFilter(tester, 'AI match', '80% and above');
     expect(find.text('Synthetic Willow'), findsWidgets);
     expect(find.text('Synthetic Rowan'), findsNothing);
@@ -1537,7 +1537,7 @@ void main() {
     expect(find.text('Synthetic Rowan'), findsWidgets);
     await pickFilter(tester, 'AI match', 'All scores');
 
-    // education and experience come from the resume
+    // Education and experience filters read values from the resume.
     await pickFilter(tester, 'Education', 'Diploma or below');
     expect(find.text('Synthetic Rowan'), findsNothing);
     await pickFilter(tester, 'Education', 'All levels');
@@ -1549,7 +1549,7 @@ void main() {
     expect(find.text('Synthetic Rowan'), findsNothing);
     await pickFilter(tester, 'Experience', 'All experience');
 
-    // skill keyword looks at the profile skills and skills with evidence
+    // Skill keyword checks profile skills and skills with evidence.
     await tester.enterText(find.widgetWithText(TextField, 'Key skill keyword'), 'flutter');
     await tester.pumpAndSettle();
     expect(find.text('Synthetic Rowan'), findsWidgets);
@@ -1567,7 +1567,7 @@ void main() {
     expect(find.text('Synthetic Rowan'), findsNothing);
     expect(find.text('Synthetic Willow'), findsNothing);
     expect(find.text('No applicants for this selection.'), findsOneWidget);
-    // sorting and filtering never ask the server again
+    // Sorting and filtering never ask the server again.
     expect(
       server.seen.where((r) => r.url.path.endsWith('/applicant-match')),
       hasLength(1),
@@ -1580,7 +1580,7 @@ void main() {
     final server = ContractServer()..unscored = true;
     await pumpPage(tester, recruiter('applicants'), server);
     expect(find.text('AI Match not available'), findsWidgets);
-    // Willow applied first but has no score, so Rowan (0%) ranks above
+    // Willow applied first but has no score, so Rowan at 0% ranks above.
     expect(
       tester.getTopLeft(find.text('Synthetic Rowan').first).dy,
       lessThan(tester.getTopLeft(find.text('Synthetic Willow').first).dy),
@@ -1873,7 +1873,8 @@ void main() {
     final server = ContractServer()..resumeFails = true;
     await pumpPage(tester, recruiter('detail'), server);
     expect(find.text('Skill evidence'), findsOneWidget);
-    expect(find.text('Dart'), findsNWidgets(2)); // evidence row and missing pill
+    // Dart appears as an evidence row and a missing pill.
+    expect(find.text('Dart'), findsNWidgets(2));
     expect(find.text('Sample resume text'), findsOneWidget);
     expect(find.text('Download original file'), findsNothing);
   });
@@ -2125,7 +2126,7 @@ void main() {
       ),
     );
     await tester.pump();
-    // first load: no bar and no skeleton for the first second
+    // First load shows no bar and no skeleton for one second.
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.byType(Bone), findsNothing);
     await tester.pump(const Duration(seconds: 1));

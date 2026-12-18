@@ -1,6 +1,6 @@
--- A super admin is an admin account with extra duties. The public role stays
--- "admin" so older Flutter builds keep working; the flag and the lifecycle state
--- travel beside it.
+-- Add the super admin flag, locked account state and backend guard.
+-- The public role stays admin so older Flutter builds keep working.
+-- Apply after 20261113190000_admin_alert_states.sql.
 alter type public.account_status add value if not exists 'locked';
 
 alter table public.profiles
@@ -22,7 +22,6 @@ alter table public.admin_audit_events add constraint admin_audit_events_event_ch
     'model_rolled_back', 'alert_investigating', 'alert_resolved', 'super_admin_bootstrapped',
     'admin_created', 'admin_reset', 'admin_unlocked', 'admin_locked', 'admin_onboarded'));
 
--- Only the backend key may ask. Browsers never call this directly.
 create function private.require_super_actor(actor uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -34,7 +33,7 @@ $$;
 revoke all on function private.require_super_actor(uuid) from public, anon, authenticated;
 grant execute on function private.require_super_actor(uuid) to service_role;
 
--- Promote the first active admin once; a fresh local database has no admin and must still migrate.
+-- Promote the first active admin; a fresh database has none and must still migrate.
 do $$
 declare chosen uuid;
 begin

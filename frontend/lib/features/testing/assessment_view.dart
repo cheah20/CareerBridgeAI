@@ -19,7 +19,7 @@ part 'assessment_jobs.dart';
 part 'assessment_details.dart';
 part 'assessment_pieces.dart';
 
-/// Result page: score banner on top, then Overview, Skills, Jobs, Details and Edit details tabs.
+// Result page: score banner on top, then Overview, Skills, Jobs, Details and Edit details tabs.
 class AssessmentView extends ConsumerStatefulWidget {
   const AssessmentView({
     super.key,
@@ -37,7 +37,7 @@ class AssessmentView extends ConsumerStatefulWidget {
   final bool showSkillsFirst;
   final VoidCallback? onRequestAdvice;
 
-  /// Called with the updated entry after the Job Seeker corrects their details.
+  // Called with the updated entry after the Job Seeker corrects their details.
   final ValueChanged<Map<String, dynamic>>? onEntryChanged;
 
   @override
@@ -70,7 +70,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
   String get _key => '$_level|${(_ticked.toList()..sort()).join(',')}';
   bool get _isSaved => _level == widget.entry['level'] && _ticked.isEmpty;
 
-  /// The assessment on screen: the saved one, or a what-if preview.
+  // The assessment on screen: the saved one, or a what-if preview.
   Map<String, dynamic> get _shown =>
       _isSaved ? _saved : (_previews[_key] ?? _saved);
   bool get _isPreview => !_isSaved && _previews.containsKey(_key);
@@ -93,7 +93,8 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
       old.entry['assessment'],
       widget.entry['assessment'],
     )) {
-      _previews.clear(); // details were corrected; old previews are out of date
+      // Details were corrected, so old previews are out of date.
+      _previews.clear();
     }
   }
 
@@ -191,7 +192,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
     );
   }
 
-  // Banner
+  // Show score banner
 
   Widget _banner(bool wide) {
     final t = GlassTokens.of(context);
@@ -290,7 +291,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
               ],
             )
           else ...[
-            // a stretched column would squash the ring into an oval
+            // A stretched column would squash the ring into an oval.
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: scoreText,
@@ -416,7 +417,7 @@ class _AssessmentViewState extends ConsumerState<AssessmentView> {
     );
   }
 
-  // Tabs
+  // Build tab bar
 
   Widget _tabs() {
     final t = GlassTokens.of(context);

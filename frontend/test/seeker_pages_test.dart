@@ -209,7 +209,7 @@ Future<void> showPage(
       ],
       child: MaterialApp(
         theme: buildAppTheme(GlassTokens.paper),
-        // the empty-state illustration loops; reduced motion lets pumpAndSettle finish
+        // Empty-state illustration loops, so reduced motion lets pumpAndSettle finish.
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(disableAnimations: true),
           child: child!,

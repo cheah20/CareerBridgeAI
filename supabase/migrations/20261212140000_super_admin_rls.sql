@@ -1,5 +1,6 @@
--- The browser can call the Data API with its own JWT, so the technical tables
--- follow the same super-admin boundary as the FastAPI routes.
+-- Apply the super admin boundary to row security policies and helper checks.
+-- The browser API now sees the same rules as backend routes.
+-- Apply after 20261212130000_admin_accounts.sql.
 
 create or replace function private.is_admin()
 returns boolean language sql stable security definer set search_path = '' as $$

@@ -17,7 +17,7 @@ router = APIRouter(prefix="/testing/agents", tags=["agents"], dependencies=[Depe
 
 
 def _public(run: dict) -> dict:
-    # tool results in the context stay on the server for signed-in users
+    # Tool results stay on the server for signed-in users.
     hidden = {"checkpoint", "context"} if scope.current() else {"checkpoint"}
     return {k: v for k, v in run.items() if k not in hidden} | {"waiting_for": run["checkpoint"]["waiting_for"],
                                                                  "draft": run["checkpoint"]["draft"]}
@@ -97,7 +97,7 @@ def run(run_id: str) -> dict:
 def start_recruitment(entry_id: Annotated[str, Body()], job_title: Annotated[str, Body(min_length=2, max_length=120)],
                       job_description: Annotated[str, Body(min_length=20, max_length=6000)],
                       skills: Annotated[list[str], Body(max_length=20)] = []) -> dict:
-    # a recruiter starts this by hand; /events/apply is the event path
+    # A recruiter starts this by hand. The event route is /events/apply.
     job = {"title": job_title, "description": job_description, "skills": skills}
     try:
         return _public(recruitment.start(entry_id, job, TESTER_ID))
@@ -143,7 +143,7 @@ def expire(run_id: str) -> dict:
 @router.post("/events/tick")
 def tick(today: Annotated[date | None, Body(embed=True)] = None) -> dict:
     now = datetime.combine(today, datetime.min.time(), UTC) if today else datetime.now(UTC)
-    # waits for a running heartbeat cycle instead of overlapping it
+    # Wait for a running heartbeat cycle instead of starting a second one.
     return heartbeat.tick(now, expire=True, wait=True)
 
 
@@ -159,7 +159,7 @@ def heartbeat_switch(on: Annotated[bool, Body(embed=True)]) -> dict:
         heartbeat.start(heartbeat.status()["interval"] or get_settings().agent_heartbeat_seconds or 30)
     else:
         heartbeat.stop()
-    # only a real change by the admin goes in the digest, not server restarts
+    # Only a real change by the admin goes in the digest, not a server restart.
     if heartbeat.status()["on"] != was:
         heartbeat.record_switch(heartbeat.status()["on"])
     return heartbeat.status()

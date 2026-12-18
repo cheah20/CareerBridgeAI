@@ -35,6 +35,7 @@ class TraceMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        # 1. Pick a request id
         incoming = Headers(scope=scope).get("x-request-id", "")
         request_id = incoming if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", incoming) else uuid.uuid4().hex
         if scope["path"].startswith(("/seeker/", "/recruiter/", "/admin/", "/internal/")):
@@ -42,6 +43,7 @@ class TraceMiddleware:
         started = time.perf_counter()
         status, error, sent = 500, "", False
 
+        # 2. Add the id and no-store headers to each response
         async def traced_send(message):
             nonlocal status, sent
             if message["type"] == "http.response.start":
@@ -54,6 +56,7 @@ class TraceMiddleware:
                     headers["Cache-Control"] = "no-store"
             await send(message)
 
+        # 3. Run the app and turn a crash into a 500
         try:
             await self.app(scope, receive, traced_send)
         except Exception as exc:
@@ -65,6 +68,7 @@ class TraceMiddleware:
                                          "message": "Something went wrong. Please try again."}},
                                status_code=500)(scope, receive, traced_send)
         finally:
+            # 4. Record failures and pick the interface for the activity log
             route = getattr(scope.get("route"), "path", None)
             if status >= 400:
                 protected = bool(route and route.startswith(("/seeker/", "/recruiter/", "/admin/", "/internal/")))

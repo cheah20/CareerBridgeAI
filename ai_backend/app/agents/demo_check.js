@@ -134,7 +134,7 @@ const context = vm.createContext({
 });
 
 async function check() {
-  // the page sees a fixed today so dated samples never age out of the seven day window
+  // Fix today's date so the dated samples never fall out of the seven day window.
   vm.runInContext(`{const Real = Date; const today = Real.parse('2026-11-08T12:00:00Z');
     globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [today])); } static now() { return today; } };}`, context);
   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context, {filename:'demo.html'});
@@ -170,7 +170,7 @@ async function check() {
   assert.equal(run('row.title.getAttribute("aria-expanded")'), 'true');
   assert.equal(run('row.cards.length'), 2);
   assert.equal(run('row.cards.every(card => card.innerHTML.includes("data-rung"))'), true);
-  // wheel slides an unfolded strip, then lets the page scroll at the end
+  // The wheel slides an open strip, then lets the page scroll at the end.
   run('Object.assign(row.strip, {scrollWidth:900, clientWidth:300, scrollLeft:0})');
   run('globalThis.stopped = 0; row.strip.onwheel({deltaX:0, deltaY:120, deltaMode:0, preventDefault(){ stopped++; }})');
   assert.equal(run('row.strip.scrollLeft'), 120);

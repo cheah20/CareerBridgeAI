@@ -1,3 +1,5 @@
+-- Proves recruiter notifications project once, respect caps and keep private traces hidden.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table relay_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

@@ -6,7 +6,7 @@ import 'package:careerbridge_ai/features/auth/session.dart';
 import 'package:careerbridge_ai/features/shell/server_status.dart';
 import 'package:careerbridge_ai/features/testing/testing_api.dart';
 
-/// In-memory stand-in for Supabase Auth.
+// In-memory stand-in for the Supabase Auth backend in tests.
 class FakeAuthBackend implements AuthBackend {
   FakeAuthBackend({
     Map<String, String>? accounts,
@@ -15,7 +15,7 @@ class FakeAuthBackend implements AuthBackend {
   }) : accounts = accounts ?? {},
        _token = savedToken;
 
-  /// email -> password of confirmed accounts.
+  // Maps each confirmed account email to its stored password.
   final Map<String, String> accounts;
   final bool needsConfirmation;
   final signUps = <Map<String, String>>[];
@@ -107,7 +107,7 @@ class FakeAuthBackend implements AuthBackend {
   }
 }
 
-/// Stand-in for `GET /me`: token `token:<email>` -> role.
+// Stand-in for GET /me, mapping token:<email> to a role.
 class FakeProfileApi implements ProfileApi {
   FakeProfileApi(
     this.rolesByEmail, {
@@ -156,7 +156,7 @@ class FakeProfileApi implements ProfileApi {
   }
 }
 
-/// Stand-in for the role home endpoints (`GET /<role>/home`).
+// Stand-in for the role home endpoints at GET /<role>/home.
 class FakeHomeApi implements HomeApi {
   FakeHomeApi({this.failWith});
 
@@ -171,7 +171,7 @@ class FakeHomeApi implements HomeApi {
   }
 }
 
-/// Stand-in for the testing-mode API.
+// In-memory stand-in for the testing-mode API used by tests.
 class FakeTestingApi implements TestingApi {
   Map<String, dynamic> writingResult = {
     'draft': 'A draft to edit',
@@ -304,7 +304,7 @@ class FakeTestingApi implements TestingApi {
     {'entry': 'Internship / Fresh Graduate', 'junior': 'Junior'},
   );
 
-  /// What the fake task reports on each poll, then 'completed'.
+  // What the fake task reports on each poll, then 'completed'.
   List<Map<String, dynamic>> taskSteps = [];
   final List<Map<String, dynamic>> savedProfiles = [];
   int taskPolls = 0;

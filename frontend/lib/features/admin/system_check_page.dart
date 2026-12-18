@@ -9,7 +9,7 @@ import '../../core/widgets/record_widgets.dart';
 import '../jobs/jobs_api.dart';
 import '../recruiter/recruiter_parts.dart';
 
-// same order and wording as the backend rows, so the page can show "waiting" before a run
+// Same order and wording as the backend rows so "waiting" shows before a run.
 const _checks = [
   ('api', 'API health', 'API'),
   ('database', 'Database', 'API'),

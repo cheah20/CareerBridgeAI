@@ -1,4 +1,6 @@
--- actors must come from the verified backend identity
+-- Add backend mutations for resume uploads, analyses, coach runs and tasks.
+-- Actors come from the verified backend identity, never caller input.
+-- Apply after 20261109100000_seeker_storage.sql.
 create function private.require_seeker(actor uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -109,7 +111,6 @@ begin
 end;
 $$;
 
--- confirmation consumes the persisted draft rather than a replacement from the caller
 create function public.confirm_coach_plan(actor uuid, run uuid, expected_version integer)
 returns public.missions language plpgsql security definer set search_path = '' as $$
 declare
@@ -174,7 +175,6 @@ begin
 end;
 $$;
 
--- a claim is committed before any external work starts
 create function public.claim_agent_task(task uuid)
 returns setof public.agent_tasks language plpgsql security definer set search_path = '' as $$
 begin
@@ -193,7 +193,6 @@ begin
 end;
 $$;
 
--- output and completion share one transaction and one unique task identity
 create function public.complete_agent_task(task uuid, token uuid, result jsonb)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare t public.agent_tasks; skill_row jsonb; question jsonb;

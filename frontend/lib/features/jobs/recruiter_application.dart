@@ -60,7 +60,7 @@ extension _RecruiterApplication on _RecruiterState {
     if (mounted && detail != null) await emailCandidate();
   }
 
-  // the recruiter sees the exact email and nothing goes out without their click
+  // The recruiter sees the exact email; nothing goes out without their click.
   Future<void> emailCandidate() async {
     Map? draft;
     await act(() async {
@@ -178,7 +178,7 @@ extension _RecruiterApplication on _RecruiterState {
     );
   }
 
-  // text first, so a removed or unreadable file still leaves the extracted text
+  // Text loads first, so a removed or unreadable file still leaves extracted text.
   Future<(Map?, http.Response?, String?)> fetchResume() async {
     final Map info;
     try {

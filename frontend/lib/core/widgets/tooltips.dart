@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Shows a control's tooltip when it gets keyboard focus; Esc hides it.
 // look and motion from lucianlabs.dev/uxui-prompt/#437 (MIT, Seokwoooo)
 class TooltipOnFocus extends StatefulWidget {
   const TooltipOnFocus({super.key, required this.child});
@@ -38,12 +37,12 @@ class _TooltipOnFocusState extends State<TooltipOnFocus> {
     if (node == _last) return;
     _last = node;
     _wait?.cancel();
-    // pointer focus already gets the hover tooltip
+    // Pointer focus already shows the hover tooltip.
     if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
       return;
     }
     Tooltip.dismissAllToolTips();
-    // same 400ms wait as hovering
+    // Match the 400ms wait used by hover tooltips.
     _wait = Timer(const Duration(milliseconds: 400), () {
       node?.context
           ?.findAncestorStateOfType<TooltipState>()
@@ -51,7 +50,7 @@ class _TooltipOnFocusState extends State<TooltipOnFocus> {
     });
   }
 
-  // only swallow Esc when a tooltip was open, so dialogs still close on Esc
+  // Swallow Esc only when a tooltip is open so dialogs still close.
   bool _key(KeyEvent event) =>
       event is KeyDownEvent &&
       event.logicalKey == LogicalKeyboardKey.escape &&
@@ -61,7 +60,6 @@ class _TooltipOnFocusState extends State<TooltipOnFocus> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Rounded bubble with a small arrow pointing down at its control.
 // look and motion from lucianlabs.dev/uxui-prompt/#437 (MIT, Seokwoooo)
 class ArrowBubble extends ShapeBorder {
   const ArrowBubble({this.radius = 9, this.arrow = 6});

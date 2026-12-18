@@ -62,7 +62,7 @@ class LandingPage extends ConsumerWidget {
                   key: const Key('testing-mode'),
                   icon: const Icon(Icons.science_outlined, size: 18),
                   onPressed: () {
-                    // Testing mode: the Job Seeker area without login; results go to the local logbook.
+                    // Testing mode opens the Job Seeker area without login and keeps results local.
                     ref
                         .read(sessionProvider.notifier)
                         .previewAs(UserRole.jobSeeker);

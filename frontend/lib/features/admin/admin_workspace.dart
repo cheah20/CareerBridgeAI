@@ -581,7 +581,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // half-width tiles on a phone: the chip drops under the label
+                  // Half-width tiles on a phone put the chip under the label.
                   Flex(
                     direction: ScreenSize.of(context).isCompact ? Axis.vertical : Axis.horizontal,
                     mainAxisSize: MainAxisSize.min,
@@ -668,7 +668,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
   List<T> _pageRows<T>(List<T> rows) => _slice(rows, _page, _pageSize);
 
   Widget _recordTable(List<String> headings, List<DataRow> rows) {
-    // a phone gets one block per row, so the action button isn't off screen
+    // A phone gets one block per row, so the action button stays on screen.
     if (ScreenSize.of(context).isCompact) {
       return Card(
         child: Column(
@@ -1104,7 +1104,7 @@ class _AdminWorkspaceState extends ConsumerState<AdminWorkspace> {
 
 int _lastPage(int total, int size) => total == 0 ? 0 : (total - 1) ~/ size;
 
-// two tiles per row on a phone
+// Keep two tiles per row on a phone.
 Widget _pairs(List<Widget> tiles) => Column(
   spacing: 12,
   children: [

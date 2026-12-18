@@ -16,8 +16,10 @@ from app.services.resume_text import UnsupportedFile, extract_text
 
 @dataclass(frozen=True)
 class CareerSuggestion:
-    label: str         # dataset category, e.g. INFORMATION-TECHNOLOGY
-    name: str          # shown to users, e.g. Information Technology
+    # Dataset category, for example INFORMATION-TECHNOLOGY
+    label: str
+    # Name shown to users, for example Information Technology
+    name: str
     probability: float
 
 

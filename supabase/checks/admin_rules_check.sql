@@ -1,4 +1,5 @@
--- admin rules: only active admins read them, nobody but the backend writes
+-- Proves only active admins read standing rules and only the backend writes them.
+-- Run this check only on a disposable migration replay.
 \set ON_ERROR_STOP on
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000a1', 'admin@example.com', '{}'),

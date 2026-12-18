@@ -7,7 +7,7 @@ abstract final class OngPalette {
   static const red = FiqzPalette.red;
   static const amber = FiqzPalette.amber;
   static const green = FiqzPalette.green;
-  // the first and the grey series follow the theme, the rest stay fixed
+  // The first and grey series follow the theme; the rest stay fixed.
   static List<Color> trends(GlassTokens t) => [
     t.ink,
     const Color(0xFF7C3AED),

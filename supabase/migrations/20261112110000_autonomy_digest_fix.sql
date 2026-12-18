@@ -1,3 +1,5 @@
+-- Handle request error duties when applying admin standing rules.
+-- Apply after 20261112100000_helper_digest.sql.
 create or replace function public.apply_admin_rule(rule uuid, expected_version integer, source uuid, source_version integer, duty text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare r public.admin_standing_rules; wrote integer;

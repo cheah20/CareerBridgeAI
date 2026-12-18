@@ -1,3 +1,5 @@
+-- Add version checked job review with a note for admins.
+-- Apply after 20261112120000_autonomy_polish.sql.
 create function public.review_checked_job(actor uuid, job uuid, decision public.job_status, note text, expected_version integer)
 returns public.jobs language plpgsql security definer set search_path = '' as $$
 declare j public.jobs;

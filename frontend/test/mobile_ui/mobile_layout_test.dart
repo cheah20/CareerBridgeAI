@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
-// Parked mobile fallback (lib/mobile_ui): keep it from breaking.
+// Parked mobile fallback in lib/mobile_ui; keep it from breaking.
 void main() {
   testWidgets('phone shows the bottom bar, and pages fit without overflow', (
     tester,
@@ -39,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final nav = find.byKey(const Key('bottom-nav'));
-    // the key sits on the Container, whose rect includes its margin
+    // The key sits on the Container, whose rect includes its margin.
     final bar = tester.getRect(
       find.descendant(of: nav, matching: find.byType(Row)).first,
     );

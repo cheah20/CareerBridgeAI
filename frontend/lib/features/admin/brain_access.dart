@@ -6,10 +6,10 @@ import '../auth/session.dart';
 
 const brainPath = '/admin/brain';
 
-// the one gate for the system brain page and its nav entry
+// The one gate for the system brain page and its nav entry.
 bool canViewBrain(Session session) => session.isSuperAdmin;
 
-// the live map is its own site on the backend, with the whole window to itself
+// The live map is its own backend site and takes the whole window.
 Uri brainSite([String base = AppConfig.apiBaseUrl]) =>
     Uri.parse(base.endsWith('/') ? base : '$base/').resolve('brain');
 

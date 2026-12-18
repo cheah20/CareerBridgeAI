@@ -1,4 +1,5 @@
--- check removed files without granting access to parsed content
+-- Hide removed resume files while still checking whether they exist.
+-- Apply after 20261110200000_jobs_applications.sql.
 create function private.resume_file_available(path text)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.resumes r where r.storage_path = path

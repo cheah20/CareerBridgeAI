@@ -222,7 +222,7 @@ void main() {
       await tester.tap(find.byKey(Key('demo-${account.role}')));
       await tester.pump();
       expect(selected, same(account));
-      // the button fills the password, the page never prints it
+      // The button fills the password, and the page never prints it.
       expect(find.textContaining(account.password), findsNothing);
     }
   });

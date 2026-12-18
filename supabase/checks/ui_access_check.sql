@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves UI access queries keep review names and memberships row-scoped under row security.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table ui_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

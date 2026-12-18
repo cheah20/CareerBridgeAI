@@ -10,7 +10,7 @@ import 'package:http/testing.dart';
 import 'fakes.dart';
 import 'helpers.dart';
 
-// 1x1 PNG, enough for the page image
+// A 1x1 PNG image is enough for the page preview.
 const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
@@ -56,7 +56,7 @@ void main() {
         .read(routerProvider)
         .go('/seeker/analyse?analysis=20261018-120000-abc123');
     await tester.pumpAndSettle();
-    // middle of the view, clear of the glass top bar
+    // Middle of the view, clear of the glass top bar.
     Scrollable.ensureVisible(
       tester.element(find.text('Resume X-ray')),
       alignment: .5,
@@ -67,7 +67,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Resume X-ray'), findsOneWidget);
     expect(find.text('Skills: SQL'), findsOneWidget);
-    // back returns to the analysis, as does browser Back
+    // Back returns to the analysis, as does browser Back.
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Skills: SQL'), findsNothing);

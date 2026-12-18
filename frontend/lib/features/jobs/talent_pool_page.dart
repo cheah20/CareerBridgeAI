@@ -21,10 +21,10 @@ String _count(Map? count) => count?['hidden'] == true
     ? 'Fewer than 5'
     : '${count?['count'] ?? 'Not available'}';
 
-// big stat figure; the long hidden wording goes in the note
+// Big stat figure; the long hidden wording goes in the note.
 String _figure(Map? count) => count?['hidden'] == true ? '< 5' : _count(count);
 
-// her row wording, e.g. -245 profiles
+// Show the count with a minus sign, as in -245 profiles.
 String _shutOut(Map? count) => switch (count?['count']) {
   0 => '0 profiles',
   final num value => '-$value profiles',

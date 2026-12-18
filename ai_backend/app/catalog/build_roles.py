@@ -15,7 +15,8 @@ OUT = DATA_DIR / "catalog"
 ONET = RAW / "onet-31.0" / "db_31_0_text"
 ESCO = RAW / "esco-1.2.1"
 
-LEVELS = {  # LinkedIn experience level -> CareerBridge level
+# LinkedIn experience level to CareerBridge level
+LEVELS = {
     "Internship": "entry",
     "Entry level": "entry",
     "Associate": "junior",
@@ -120,7 +121,7 @@ def main() -> None:
     for f in FIELDS:
         for seed in f.roles:
             names = [seed.title, *seed.aka]
-            # Manually chosen matches (seed.onet / seed.esco) win over automatic ones.
+            # Matches picked by hand in the seed list win over automatic ones.
             onet_codes = list(seed.onet) or pick_onet(names, onet_titles, onet_names)
             esco = (esco_preferred.get(_norm(seed.esco)) if seed.esco else None) or pick_esco(
                 names, esco_preferred, esco_alternative)

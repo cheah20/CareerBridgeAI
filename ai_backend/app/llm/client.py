@@ -18,7 +18,7 @@ USAGE_LOG = LLM_DIR / "usage.jsonl"
 
 logger = logging.getLogger(__name__)
 
-# deepseek-flash reasons before answering; reasoning tokens count against max_tokens.
+# The model thinks before answering, and those tokens count toward max_tokens.
 REASONING_HEADROOM = 1500
 
 
@@ -100,7 +100,7 @@ def _guard(s: Settings, purpose: str, user_id: str | None) -> None:
               "user": user_id, "status": "blocked_daily", "cost_usd": 0.0})
         raise DailyLimitReached("You have used today's AI requests. They reset tomorrow, and your score still works without them.")
     status = budget_status(s)
-    # a hard cap: no request type may go past it
+    # This is a hard cap, so no request type may go past it.
     if status["limited"]:
         _log({"timestamp": _now(), "purpose": purpose, "model": s.deepseek_model,
               "user": user_id, "status": "blocked_budget", "cost_usd": 0.0})
@@ -130,10 +130,12 @@ def chat_json(
 
     user_id: who asked, for the daily limit. None means a developer tool (no daily limit).
     """
+    # 1. Load settings and check the key
     s = settings or get_settings()
     if not s.deepseek_api_key:
         raise LLMUnavailable("AI explanations are not configured on this server.")
 
+    # 2. Build the request payload
     payload = {
         "model": s.deepseek_model,
         "messages": messages,
@@ -141,8 +143,10 @@ def chat_json(
         "max_tokens": max_tokens + (REASONING_HEADROOM if thinking else 0),
         "temperature": temperature,
     }
-    if not thinking:  # plain extraction work: no reasoning step, much faster
+    # Plain extraction work needs no reasoning step and is much faster.
+    if not thinking:
         payload["thinking"] = {"type": "disabled"}
+    # 3. Return a cached answer early
     key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     cache_file = CACHE_DIR / f"{key}.json"
     if cache_file.exists():
@@ -150,6 +154,7 @@ def chat_json(
               "user": user_id, "status": "cache_hit", "cost_usd": 0.0})
         return LLMReply(json.loads(cache_file.read_text(encoding="utf-8")), cached=True, cost_usd=0.0)
 
+    # 4. Enforce daily and monthly limits
     _guard(s, purpose, user_id)
 
     entry = {"timestamp": datetime.now(UTC).isoformat(timespec="seconds"), "purpose": purpose, "model": s.deepseek_model,
@@ -157,8 +162,11 @@ def chat_json(
     usage_total: dict[str, int] = {}
     data = None
     request = dict(payload)
-    for attempt in range(2):  # one retry: empty/invalid JSON or the token limit ran out while reasoning
+    # 5. Send the request and retry
+    # Retry once when JSON is empty or the token limit cut it off.
+    for attempt in range(2):
         try:
+            # Long reasoning answers can take up to three minutes.
             response = httpx.post(
                 f"{s.deepseek_base_url.rstrip('/')}/chat/completions",
                 headers={"Authorization": f"Bearer {s.deepseek_api_key}"},
@@ -184,10 +192,12 @@ def chat_json(
         except json.JSONDecodeError:
             if choice.get("finish_reason") == "length":
                 request["max_tokens"] = request["max_tokens"] * 2
+    # 6. Stop on an unusable answer
     if data is None:
         _log({**entry, "status": "error", "error": "empty_or_invalid_json", "cost_usd": 0.0})
         raise LLMUnavailable("The AI service returned an incomplete answer. Please try again.")
 
+    # 7. Log cost and save cache
     usage = usage_total
     cost, hit, out = _cost(usage, s)
     _log({**entry, "status": "ok", "prompt_tokens": usage.get("prompt_tokens", 0), "cache_hit_tokens": hit,
@@ -201,8 +211,10 @@ def chat_json(
 @dataclass(frozen=True)
 class ToolReply:
     content: str
-    tool_calls: list[dict]  # id, name, arguments (none if bad json)
-    message: dict           # sent back next turn
+    # Each call has id, name and arguments; arguments is None for bad JSON.
+    tool_calls: list[dict]
+    # The assistant message kept whole so it can be sent back next turn.
+    message: dict
     cost_usd: float
     tokens: int = 0
 
@@ -218,16 +230,20 @@ def chat_tools(
     user_id: str | None = None,
     settings: Settings | None = None,
 ) -> ToolReply:
+    # 1. Check the key and enforce limits
     s = settings or get_settings()
     if not s.deepseek_api_key:
         raise LLMUnavailable("AI explanations are not configured on this server.")
     _guard(s, purpose, user_id)
+    # 2. Build the tool-call payload
     payload = {"model": s.deepseek_model, "messages": messages, "tools": tools, "tool_choice": "auto",
                "max_tokens": max_tokens + (REASONING_HEADROOM if thinking else 0), "temperature": temperature}
     if not thinking:
         payload["thinking"] = {"type": "disabled"}
+    # 3. Send the request and handle errors
     entry = {"timestamp": _now(), "purpose": purpose, "model": s.deepseek_model, "user": user_id}
     try:
+        # Allow up to two minutes for the model to answer.
         response = httpx.post(f"{s.deepseek_base_url.rstrip('/')}/chat/completions",
                               headers={"Authorization": f"Bearer {s.deepseek_api_key}"}, json=payload, timeout=120)
         response.raise_for_status()
@@ -237,6 +253,7 @@ def chat_tools(
         record("shared", "language_model", "failed", purpose)
         _log({**entry, "status": "error", "error": type(exc).__name__, "cost_usd": 0.0})
         raise LLMUnavailable("The AI service is not responding right now. Please try again later.") from exc
+    # 4. Parse the tool calls
     message = body["choices"][0]["message"]
     calls = []
     for call in message.get("tool_calls") or []:
@@ -245,6 +262,7 @@ def chat_tools(
         except json.JSONDecodeError:
             args = None
         calls.append({"id": call.get("id"), "name": call["function"]["name"], "arguments": args})
+    # 5. Log usage and return reply
     usage = body.get("usage", {})
     cost, hit, out = _cost(usage, s)
     _log({**entry, "status": "ok", "prompt_tokens": usage.get("prompt_tokens", 0), "cache_hit_tokens": hit,

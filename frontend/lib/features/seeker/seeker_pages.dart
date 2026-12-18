@@ -79,7 +79,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
     super.dispose();
   }
 
-  // the call goes out when the undo countdown ends, or when the page is left
+  // The call goes out when the countdown ends or the page is left.
   void deleteResume(Map row) {
     final id = row['id'];
     final api = ref.read(seekerApiProvider);
@@ -102,7 +102,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
             await api.request('/resumes/$id', method: 'DELETE');
             refresh();
           } catch (_) {
-            // the page is gone; the resume shows again on next load
+            // The page is gone; the resume shows again on the next load.
           }
           return;
         }
@@ -114,7 +114,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
         });
         if (!mounted) return;
         if (message != null) setState(() => hidden.remove(id));
-        // the page message sits above the fold, so say it here too
+        // The page message sits above the fold, so say it here too.
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(message ?? 'Resume deleted.')));
@@ -225,7 +225,7 @@ class _ResumeProfileState extends ConsumerState<ResumeProfilePage> {
     message = 'Profile saved.';
   }
 
-  // leaving a section saves it, like Done on LinkedIn
+  // Leaving a section saves it, like Done on LinkedIn.
   void toggle(String key) {
     final leaving = editing;
     setState(() => editing = editing == key ? null : key);

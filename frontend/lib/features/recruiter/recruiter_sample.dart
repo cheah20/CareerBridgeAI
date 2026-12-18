@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-// made-up recruiter data until phases 4–5
+// Made-up recruiter data until real backend data is ready.
 
 enum JobStatus {
   draft('Draft'),
@@ -206,7 +206,7 @@ const allBenefits = [
   'Training sponsorship',
 ];
 
-// one shared copy so every page sees the same changes
+// One shared copy so every page sees the same changes.
 class RecruiterSample extends ChangeNotifier {
   final company = Company(
     name: 'Zenith Global Solutions Sdn Bhd',
@@ -454,7 +454,7 @@ class RecruiterSample extends ChangeNotifier {
   Applicant? applicant(int id) =>
       applicants.where((a) => a.id == id).firstOrNull;
 
-  // oldest application first; equal timestamps keep submission order
+  // Oldest application first; equal timestamps keep submission order.
   List<Applicant> applicantsFor(int jobId) {
     final result = applicants.where((a) => a.jobId == jobId).toList();
     final positions = {for (var i = 0; i < result.length; i++) result[i]: i};

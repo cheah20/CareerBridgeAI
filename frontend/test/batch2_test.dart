@@ -40,7 +40,7 @@ Future<void> show(
   await tester.pump();
 }
 
-// what the OS sends when the user turns on reduced motion
+// What the OS sends when the user turns on reduced motion.
 void osStill(WidgetTester tester) {
   tester.platformDispatcher.accessibilityFeaturesTestValue =
       const FakeAccessibilityFeatures(disableAnimations: true);
@@ -163,7 +163,7 @@ void main() {
         tester,
         FirstRun(title: 'a', message: 'b', label: 'Go', onPressed: () {}),
       );
-      // the theme object is new on each pump, so let its own fade finish
+      // Each pump makes a new theme object, so let its own fade finish.
       await tester.pump(const Duration(seconds: 1));
       expect(tester.hasRunningAnimations, isFalse);
     });
@@ -762,7 +762,7 @@ void main() {
       await tester.tap(withdraw);
       await tester.pump();
       expect(withdraw, findsNothing);
-      // the summary counts only rows still on screen
+      // The summary counts only rows still on screen.
       expect(find.text('1'), findsNothing);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();

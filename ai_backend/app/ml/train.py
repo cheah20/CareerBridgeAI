@@ -56,7 +56,7 @@ def load_dataset(name: str = "combined-v2") -> pd.DataFrame:
     df["text"] = df["text"].fillna("").map(clean_resume_text)
     df = df[df["text"].str.len() >= MIN_CHARS]
     df = df.drop_duplicates(subset="text")
-    # Near-duplicates (same opening) would leak between train and test sets.
+    # Resumes with the same opening would leak between the train and test sets.
     df = df[~df["text"].str[:400].duplicated()]
     return df.reset_index(drop=True)
 
@@ -69,12 +69,13 @@ def candidates() -> dict[str, object]:
         "Random Forest": RandomForestClassifier(
             n_estimators=400, class_weight="balanced_subsample", n_jobs=4, random_state=SEED
         ),
-        # LinearSVC has no probabilities; calibration adds them for top-3 suggestions.
+        # LinearSVC gives no probabilities, so calibration adds them for the top 3.
         "SVM (linear)": CalibratedClassifierCV(LinearSVC(C=0.5, class_weight="balanced"), cv=3),
     }
 
 
-FEATURES = "word"  # set from --features
+# Set from --features
+FEATURES = "word"
 
 
 def _word_tfidf() -> TfidfVectorizer:
@@ -84,7 +85,7 @@ def _word_tfidf() -> TfidfVectorizer:
 
 def pipeline(classifier) -> Pipeline:
     if FEATURES == "word+char":
-        # Character n-grams catch spelling variants like "Node.js" and "NodeJS".
+        # Character chunks catch spelling changes like "Node.js" and "NodeJS".
         features = FeatureUnion([
             ("word", _word_tfidf()),
             ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True,
@@ -125,7 +126,7 @@ def main() -> None:
         df["text"], df["label"], test_size=TEST_SIZE, stratify=df["label"], random_state=SEED
     )
     if args.augment:
-        # Only the training split grows; the test split stays the same rows as earlier versions.
+        # Only the training split grows. The test split keeps the same rows as before.
         extra = pd.read_json(MY_TRAIN_FILE, lines=True)
         x_train = pd.concat([x_train, extra["text"].map(clean_resume_text)], ignore_index=True)
         y_train = pd.concat([y_train, extra["label"]], ignore_index=True)
@@ -156,7 +157,7 @@ def main() -> None:
         }
         fitted[name] = model
 
-    # Pick the winner on cross-validation (not the test set), then report test scores.
+    # Pick the winner on cross-validation, not the test set, then report test scores.
     best = max(results, key=lambda n: results[n]["cv_f1_macro_mean"])
     best_model = fitted[best]
 

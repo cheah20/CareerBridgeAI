@@ -129,15 +129,17 @@ void main() {
     await tester.tap(find.byKey(const Key('testing-mode')));
     await tester.pumpAndSettle();
 
+    // The title and menu item both show this text.
     expect(
       find.text('Resume analysis'),
       findsWidgets,
-    ); // page title and menu item
+    );
     expect(find.text('Choose a resume'), findsOneWidget);
+    // This sidebar item sits under the Developer group.
     expect(
       find.text('Test logbook (dev)'),
       findsOneWidget,
-    ); // sidebar item, Developer group
+    );
   });
 
   testWidgets('an analysis shows the score, skills and directions', (
@@ -230,14 +232,16 @@ void main() {
       await pumpResult(tester, onTips: () => asked = true);
 
       expect(find.text('You are a good match'), findsOneWidget);
+      // Unreadable experience dates are shown as not counted.
       expect(
         find.textContaining('Not counted'),
         findsOneWidget,
-      ); // experience dates unreadable
+      );
+      // The biggest gain improvement tip is shown first.
       expect(
         find.text('Show Tableau on your resume'),
         findsOneWidget,
-      ); // biggest gain first
+      );
       expect(find.text('Business Analyst'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('get-tips')));
       await tester.tap(find.byKey(const Key('get-tips')));

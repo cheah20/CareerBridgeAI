@@ -1,4 +1,6 @@
--- inactive accounts lose direct data api access
+-- Block disabled accounts from direct browser API access.
+-- Inactive users can still read their own profile row.
+-- Apply after 20261015230000_private_rls_helpers.sql.
 create function private.is_active()
 returns boolean
 language sql
@@ -15,7 +17,6 @@ $$;
 revoke execute on function private.is_active() from public, anon;
 grant execute on function private.is_active() to authenticated;
 
--- restrictive policies are and-ed with every other policy on the table
 do $$
 declare
   t text;
@@ -32,7 +33,6 @@ begin
   end loop;
 end $$;
 
--- inactive users may still read their own row, so the api can say the account is disabled
 create policy "Active accounts or own row" on public.profiles as restrictive for select to authenticated
   using ((select private.is_active()) or id = (select auth.uid()));
 create policy "Active accounts only" on public.profiles as restrictive for update to authenticated

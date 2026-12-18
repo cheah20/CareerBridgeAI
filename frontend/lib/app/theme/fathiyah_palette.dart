@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'fiqz_palette.dart';
 
-// surfaces and text come from GlassTokens, these are just the tag colours
+// Only tag colours live here; surfaces and text come from GlassTokens.
 abstract final class FathiyahPalette {
   static const accent = FiqzPalette.accent;
   static const green = FiqzPalette.green;

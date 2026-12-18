@@ -19,11 +19,11 @@ PAGE = Path(__file__).resolve().parent.parent / "agents" / "brain.html"
 
 @cache
 def template() -> str:
-    # read once; only the nonce and config change per request
+    # Read the page once. Only the nonce and config change per request.
     return PAGE.read_text(encoding="utf-8")
 
 
-# the one gate for the brain
+# Who can open the brain page
 brain_viewer = require_super_admin
 router = APIRouter(tags=["admin brain"])
 
@@ -46,7 +46,7 @@ def page() -> HTMLResponse:
     settings = get_settings()
     nonce = secrets.token_urlsafe(16)
     supabase = settings.supabase_url.rstrip("/")
-    # only the public sign-in key goes to the browser
+    # Only the public sign-in key is sent to the browser.
     config = json.dumps({"supabase": supabase, "key": settings.supabase_publishable_key}).replace("<", "\\u003c")
     html = template().replace("__NONCE__", nonce).replace("__CONFIG__", config)
     return HTMLResponse(html, headers={

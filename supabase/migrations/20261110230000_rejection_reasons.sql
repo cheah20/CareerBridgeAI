@@ -1,3 +1,6 @@
+-- Add rejection reasons to applications and a reject application mutation.
+-- Add rejection trend reporting for admins with a privacy cutoff.
+-- Apply after 20261110200000_jobs_applications.sql.
 create type public.application_rejection_reason as enum (
   'skills', 'experience', 'availability', 'role_closed', 'other_candidate'
 );

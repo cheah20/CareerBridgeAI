@@ -200,8 +200,8 @@ class _SeekerSupportPageState extends ConsumerState<SeekerSupportPage> {
                 ),
           ],
         ),
-        // this page is always the light Fathiyah palette, so the list is too;
-        // Faq reads only GlassTokens, so swapping the extensions is safe here
+        // This page always uses the light Fathiyah palette, so the list does too.
+        // Faq reads only GlassTokens, so swapping the extensions is safe here.
         Theme(
           data: Theme.of(context).copyWith(extensions: [GlassTokens.paper]),
           child: const Faq(seekerFaq),

@@ -10,7 +10,7 @@ const _life = Duration(seconds: 5);
 const _ease = Cubic(.2, .8, .2, 1);
 const _spring = Cubic(.34, 1.56, .64, 1);
 
-// one pending undo at a time; starting a new one commits the old one first
+// One undo at a time; a new one commits the old one first.
 class UndoSlot {
   OverlayEntry? _entry;
   Future<void> Function()? _commit;
@@ -57,7 +57,6 @@ class UndoSlot {
     Overlay.of(context).insert(entry);
   }
 
-  // leaving the page or starting another undo: send the call now
   void flush() {
     final run = _commit;
     _commit = null;
@@ -97,7 +96,7 @@ class _UndoPillState extends State<UndoPill> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 550),
     reverseDuration: const Duration(milliseconds: 450),
   );
-  // the 5 s window is the feature, so OS reduced motion must not shorten it
+  // The 5s window is the feature, so reduced motion must not shorten it.
   late final ring =
       AnimationController(
         vsync: this,
@@ -130,7 +129,7 @@ class _UndoPillState extends State<UndoPill> with TickerProviderStateMixin {
     started = true;
     show.forward();
     ring.forward();
-    // the trigger still holds focus this frame, so autofocus would not move it
+    // The trigger still holds focus this frame, so focus after the frame.
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !closing) node.requestFocus();
@@ -156,7 +155,6 @@ class _UndoPillState extends State<UndoPill> with TickerProviderStateMixin {
     show.reverse().then((_) => widget.onClosed());
   }
 
-  // hovering or focusing the pill pauses the timer
   void pause() {
     if (closing) return;
     hover || focus ? ring.stop() : ring.forward();
@@ -165,7 +163,7 @@ class _UndoPillState extends State<UndoPill> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    // night card is see-through, so text on the light pill needs a solid colour
+    // Night card is see-through, so light pill text needs a solid colour.
     final fg = t.brightness == Brightness.dark ? t.inkText : t.card;
     return Positioned.fill(
       child: Align(
@@ -403,7 +401,7 @@ class _UndoRowState extends State<UndoRow> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: c,
-    // stays mounted when folded so focus can go back to the trigger on undo
+    // Keep the row mounted while folded so focus can return on undo.
     builder: (context, child) => Visibility(
       visible: !c.isCompleted,
       maintainState: true,
@@ -434,8 +432,8 @@ class _UndoRowState extends State<UndoRow> with SingleTickerProviderStateMixin {
   );
 }
 
-// stands in for the source's detail == 0: flutter buttons take no focus on click,
-// so a focused button with keyboard highlights was pressed from the keyboard
+// Flutter buttons take no focus when clicked with a pointer.
+// A focused button with keyboard highlights came from the keyboard.
 bool _keyboard() {
   final node = FocusManager.instance.primaryFocus;
   return node != null &&

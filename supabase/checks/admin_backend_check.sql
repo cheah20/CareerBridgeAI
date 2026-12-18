@@ -1,3 +1,5 @@
+-- Proves admin actions check permissions, leave audit rows and stay hidden from browsers.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table admin_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$
@@ -219,6 +221,7 @@ begin
 end;
 $$;
 
+-- Check report row security
 do $$
 declare a uuid; b uuid; report uuid; leaked boolean;
 begin

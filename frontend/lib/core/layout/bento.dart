@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../widgets/list_parts.dart';
 import 'breakpoints.dart';
 
-/// Cards side by side: one fixed height on wide screens, natural heights in
-/// columns on medium screens, stacked on phones.
 class BentoRow extends StatelessWidget {
   const BentoRow({
     super.key,
@@ -29,7 +27,7 @@ class BentoRow extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, box) {
-        // a 1100px window minus the menu is too narrow for fixed heights
+        // A 1100px window minus the menu is too narrow for fixed heights.
         final fixed = height != null && box.maxWidth >= 900;
         final row = Row(
           crossAxisAlignment: fixed
@@ -47,7 +45,7 @@ class BentoRow extends StatelessWidget {
   }
 }
 
-/// Scrolls inside a fixed bento cell instead of overflowing (big text sizes).
+// Scroll inside a fixed cell so large text does not overflow.
 class BentoFill extends StatelessWidget {
   const BentoFill({super.key, required this.child});
 

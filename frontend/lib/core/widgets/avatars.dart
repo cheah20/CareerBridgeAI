@@ -7,7 +7,7 @@ import '../../app/theme/glass_tokens.dart';
 String _initials(String name) {
   final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
   if (words.isEmpty) return '?';
-  // characters, not code units, so a name starting with an emoji stays whole
+  // Split by character so an emoji initial stays whole.
   return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
 }
 
@@ -38,7 +38,7 @@ class AvatarStack extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          // night colours are light, so white text would fade into them
+          // Use white text on dark colours and dark text on light ones, such as night colours.
           color: ThemeData.estimateBrightnessForColor(color) == Brightness.dark
               ? Colors.white
               : Colors.black87,

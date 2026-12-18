@@ -122,7 +122,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
       if (!pending.contains(row['id'])) row,
   ];
 
-  // a DataRow cannot animate its height, so each cell folds on its own
+  // A DataRow cannot animate height, so each cell folds on its own.
   Widget fold(Map row, Widget child) => UndoRow(
     gone: pending.contains(row['id']),
     child: FadeSlideIn(
@@ -143,7 +143,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
     final id = row['id'];
     final api = ref.read(jobsApiProvider);
     final job = row['job_title'] ?? 'this job';
-    // the call goes out when the undo countdown ends, or when the page is left
+    // The call goes out when the countdown ends or the page is left.
     setState(() => pending.add(id));
     undo.start(
       context,
@@ -155,7 +155,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
         try {
           await api.call('/seeker/applications/$id/withdraw', method: 'POST');
         } catch (_) {
-          // the page is gone; the row shows again on next load
+          // The page is gone; the row shows again on the next load.
         }
       },
     );
@@ -185,7 +185,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
         if (selected?['id'] == row['id']) selected = updated;
       });
     });
-    // after a failure the row comes back
+    // After a failure the row comes back.
     if (mounted) setState(() => pending.remove(row['id']));
     if (mounted && error == null && selected != null) await open(selected!);
   }
@@ -301,7 +301,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
                       children: [for (final t in items) Expanded(child: t)],
                     ),
                   );
-                  // four across squeezes the labels to a few letters on a phone
+                  // Four across squeezes the labels to a few letters on a phone.
                   if (!ScreenSize.of(context).isCompact) return line(tiles);
                   return Column(
                     spacing: SeekerColors.gap,
@@ -485,7 +485,7 @@ class _ApplicationsState extends ConsumerState<ApplicationsPage> {
             if (selected!['status'] == 'rejected') feedback(selected!),
             const SizedBox(height: 24),
             const CardHeader(title: 'Status history'),
-            // new key per application and per load, so the line draws again
+            // A new key per application and load makes the line draw again.
             StatusTimeline(
               key: ValueKey('${selected!['id']}-${history.length}'),
               history: history.cast<Map>(),

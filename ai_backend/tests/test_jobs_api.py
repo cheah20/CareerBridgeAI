@@ -32,7 +32,7 @@ class Database:
         self.clock = datetime(2026, 11, 1, tzinfo=UTC)
 
     def now(self):
-        # a fixed clock that only moves forward, so history order never depends on the host clock
+        # The clock only moves forward, so history order never depends on the host.
         self.clock += timedelta(seconds=1)
         return self.clock.isoformat()
 
@@ -177,7 +177,7 @@ class Database:
                 for job in (j for j in self.tables["jobs"] if j["company_id"] == company["id"]):
                     for row in self.tables["applications"]:
                         existing = self.one("agent_runs", application_id=row["id"], owner_id=actor)
-                        # a half done run counts as waiting once it is old enough
+                        # A half-done run counts as waiting once it is old enough.
                         open_run = existing and existing["status"] in ("preparing", "running") and self.pending_stale
                         if row["job_id"] == job["id"] and row["status"] not in ("withdrawn", "hired", "rejected") \
                                 and (not existing or open_run):
@@ -481,7 +481,7 @@ def test_an_application_whose_resume_was_deleted_still_opens(journey):
     assert response.status_code == 200, response.text
     assert all(skill["evidence_level"] == "missing" for skill in response.json()["skills"])
     assert response.json()["match"] == 0
-    # no lookup is sent with an empty resume id
+    # An empty resume id must not trigger any database lookup.
     assert not any("eq.None" in str(kw.get("params")) for _, _, kw in database.calls)
     assert call("GET", f"/recruiter/applications/{a}/resume?company_id={c}").status_code == 404
     assert not any("/storage/" in p for _, p, _ in database.calls)
@@ -517,7 +517,7 @@ def test_apply_status_interview_history_withdraw_and_duplicates(journey):
     assert call("PUT", f"/recruiter/applications/{a}/interview?company_id={c}", json=body_for("/interview", journey)).json()["status"] == "interview"
     history = call("GET", f"/seeker/applications/{a}/history", "job_seeker").json()
     assert [r["to_status"] for r in history] == ["applied", "shortlisted", "interview"]
-    # who moved it is a role only, never an id
+    # History stores who moved it as a role name, never a user id.
     assert [r["changed_by"] for r in history] == ["candidate", "recruiter", "recruiter"]
     assert str(actors["recruiter"]) not in str(history)
     assert call("GET", "/seeker/applications", "job_seeker").json()[0]["id"] == a
@@ -761,7 +761,7 @@ def test_unavailable_model_never_claims_assisted_preparation(journey, monkeypatc
     assert result["status"] == "done"
     assert result["marker"] == "Prepared automatically"
     assert result["report"]["skills"][0]["evidence_level"] == "self_reported"
-    # one listed-only skill counts half; the source is the resume section it came from
+    # A skill that is only listed counts half, and keeps its resume section as source.
     assert result["report"]["match"] == 50
     assert result["report"]["skills"][0]["source"] == "Resume"
     run = database.require("agent_runs", id=result["id"])
@@ -879,7 +879,7 @@ def test_memberships_only_and_role_refusal(journey):
     for row in (foreign, database.tables["companies"][0]):
         database.add("company_members", user_id=str(actors["recruiter"]), company_id=row["id"])
     assert [row["name"] for row in call("GET", "/recruiter/companies").json()] == ["Foreign Company", "Synthetic Company"]
-    # refused reads leave only structural audit rows, never names
+    # Refused reads leave audit rows with ids and events only, never names.
     assert all(set(row) == {"id", "event"} and row["event"] == "request_refused" for row in database.audit)
 
 
@@ -902,7 +902,7 @@ def test_owned_application_names_preserve_missing_relations(journey):
     assert row["id"] == application
     assert row["job_title"] == "Job unavailable"
     assert row["company_name"] == "Company unavailable"
-    # refused reads leave only structural audit rows, never names
+    # Refused reads leave audit rows with ids and events only, never names.
     assert all(set(row) == {"id", "event"} and row["event"] == "request_refused" for row in database.audit)
 
 
@@ -918,7 +918,7 @@ def test_two_owned_applications_keep_distinct_closed_job_labels(journey):
     assert labels[application] == ("Data analyst", "Synthetic Company")
     assert labels[second["id"]] == ("Closed designer", "Synthetic Cedar")
     assert call("GET", "/seeker/applications/" + second["id"], "other").status_code == 404
-    # refused reads leave only structural audit rows, never names
+    # Refused reads leave audit rows with ids and events only, never names.
     assert all(set(row) == {"id", "event"} and row["event"] == "request_refused" for row in database.audit)
 
 
@@ -1221,7 +1221,6 @@ def test_applicant_match_scores_without_touching_arrival_order(journey):
                           applied_at="2026-11-02T00:00:00Z")
     rows = call("GET", path, params={"company_id": c}).json()
     assert [r["id"] for r in rows] == [a, second["id"]]
-    # a skill that is only listed counts half
     assert (rows[0]["match"], rows[0]["education"], rows[0]["years_experience"]) == (50, None, None)
     assert rows[0]["profile_skills"] == ["SQL"] and rows[0]["skills"][0]["evidence_level"] == "self_reported"
     assert rows[1]["match"] is None and rows[1]["skills"] == []

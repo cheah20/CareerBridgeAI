@@ -1,4 +1,5 @@
--- run on a disposable migration replay
+-- Proves resume deletion detaches coach links, cascades unused analyses and frees expired uploads.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table delete_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

@@ -1,4 +1,5 @@
--- patrol also reports request errors, so asking for a rule must accept that duty
+-- Let patrol ask for a rule when request errors need attention.
+-- Apply after 20261110220000_admin_backend.sql.
 create or replace function public.notify_patrol_rule_required(duty text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin

@@ -9,7 +9,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppConfig.validateDemo();
   if (AppConfig.isComplete) {
-    // Restores a saved login before the first frame.
+    // Restore the saved login before the first frame so routes see the user.
     await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabasePublishableKey);
   }
   runApp(const ProviderScope(child: CareerBridgeApp()));

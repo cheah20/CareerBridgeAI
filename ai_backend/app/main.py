@@ -17,7 +17,7 @@ app = FastAPI(
     description="Backend API for the AI Resume and Career Recommendation System.",
 )
 
-# Lets the Flutter web app (a different origin) call this API from the browser.
+# Let the Flutter web app on another origin call this API.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -45,7 +45,8 @@ app.include_router(seeker.router)
 app.include_router(seeker.agent_router)
 app.include_router(seeker.admin_router)
 
-if settings.testing_mode:  # local testing only; see app/api/testing.py
+# Local testing only, see app/api/testing.py
+if settings.testing_mode:
     app.include_router(testing.router)
     app.include_router(agents.router)
     app.include_router(agents_demo.router)
@@ -68,7 +69,7 @@ if settings.testing_mode:  # local testing only; see app/api/testing.py
         import sys
 
         from app.agents import heartbeat
-        # tests drive ticks themselves
+        # Tests run the ticks themselves
         if "pytest" not in sys.modules:
             heartbeat.start(settings.agent_heartbeat_seconds)
 

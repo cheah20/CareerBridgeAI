@@ -4,7 +4,6 @@ import '../../app/theme/glass_tokens.dart';
 import 'glass.dart';
 
 // look and motion from lucianlabs.dev/uxui-prompt/#440 (MIT, Seokwoooo)
-// the button leaves the page, so the document drop and burst are not ported
 class FirstRun extends StatefulWidget {
   const FirstRun({
     super.key,
@@ -21,13 +20,11 @@ class FirstRun extends StatefulWidget {
   final String? label;
   final VoidCallback? onPressed;
 
-  // used instead of the dark button when the page has its own
   final Widget? action;
 
-  // null floats forever; a count rests after that many cycles
+  // Without a count the art floats forever; a count limits the cycles.
   final int? loops;
 
-  // off when the page already puts it inside a card
   final bool card;
 
   @override
@@ -36,7 +33,7 @@ class FirstRun extends StatefulWidget {
 
 class _FirstRunState extends State<FirstRun>
     with SingleTickerProviderStateMixin {
-  // 9.6s is the common cycle of the 3.2s float and the 2.4s sparkle
+  // 9.6s is the shortest time after which the 3.2s float and 2.4s sparkle line up.
   late final loop = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 9600),
@@ -48,7 +45,7 @@ class _FirstRunState extends State<FirstRun>
     super.didChangeDependencies();
     still = MediaQuery.disableAnimationsOf(context);
     if (still) {
-      // reset also notifies, so the art repaints at its end frame
+      // Reset notifies so the art repaints at its end frame.
       loop.reset();
     } else if (!loop.isAnimating) {
       loop.repeat(count: widget.loops);
@@ -136,7 +133,7 @@ class _FirstRunState extends State<FirstRun>
                         child: Container(
                           height: 44,
                           padding: const EdgeInsets.symmetric(horizontal: 20),
-                          // flutter has no inset shadow; a 1px top band does the same
+                          // Flutter has no inset shadow, so a 1px top band fakes one.
                           foregroundDecoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
@@ -231,7 +228,7 @@ class _Folder extends CustomPainter {
       (const Offset(128, 73.5), 3.5, 1.0, t.accent, 2 / 3),
     ];
     for (final (c, a, b, color, off) in sparks) {
-      // reduced motion ends on the last keyframe, the dim small spark
+      // Reduced motion stops at the last keyframe, a dim small spark.
       final w = still
           ? 0.0
           : Curves.easeInOut.transform(_tri(cycle / 2.4 + off));
@@ -254,7 +251,6 @@ class _Folder extends CustomPainter {
     canvas.restore();
   }
 
-  // 0 -> 1 -> 0 over one cycle
   double _tri(double cycle) {
     final f = cycle - cycle.floorToDouble();
     return f < .5 ? f * 2 : (1 - f) * 2;

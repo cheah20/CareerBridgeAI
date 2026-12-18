@@ -50,7 +50,7 @@ class _XrayState extends ConsumerState<XrayPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Resume X-ray'),
-      // opened from a pasted link there is nothing to pop, so go to the analysis
+      // Opened from a pasted link there is nothing to pop, so go to the analysis.
       leading: BackButton(
         onPressed: () => context.canPop()
             ? context.pop()

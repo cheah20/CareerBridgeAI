@@ -317,7 +317,7 @@ class _RejectionTrendsState extends State<_RejectionTrends>
                                   height: OngPalette.chartHeight,
                                   width: 68,
                                   child: ClipRect(
-                                    // minHeight 0 so bars sit on the baseline, not the top
+                                    // Min height 0 so bars sit on the baseline, not the top.
                                     child: OverflowBox(
                                       alignment: Alignment.bottomCenter,
                                       minHeight: 0,

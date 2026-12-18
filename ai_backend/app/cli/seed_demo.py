@@ -36,7 +36,7 @@ def validate():
 
 def seed():
     passwords = validate()
-    # never load a local settings file
+    # Never load a local settings file
     settings = Settings(_env_file=None)
     if db._client is not None:
         raise ValueError("Run the seed in a fresh process.")

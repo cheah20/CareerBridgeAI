@@ -5,9 +5,10 @@ from functools import lru_cache
 from app.matching.roles import load_roles
 
 SECTIONS = ("market_core", "market_common", "tools", "soft", "optional", "llm_drafted")
-MIN_ROLES = 2  # a catalogue name must be listed in at least this many roles
+# A catalogue name must appear in at least this many roles to be kept.
+MIN_ROLES = 2
 
-# skills job ads use that roles.json does not list
+# Skills seen in job ads that roles.json does not list.
 EXTRA = [
     "Flutter", "Dart", "REST API", "Firebase", "FastAPI", "Scikit-learn", "SwiftUI", "Vue.js", "Laravel",
     "Requirements Analysis", "Technical Writing", "Markdown", "TCP/IP", "Networking", "Windows", "PowerShell",
@@ -15,7 +16,7 @@ EXTRA = [
     "iOS", "C", "C++", "C#", "PHP", "Terraform", "Airflow", "NLP", "Network Security",
 ]
 
-# lower-case spelling -> standard name
+# Map lowercase spellings and variants to one standard skill name.
 ALIASES = {
     "powerbi": "Power BI", "power-bi": "Power BI", "ms power bi": "Power BI", "microsoft power bi": "Power BI",
     "ms excel": "Excel", "microsoft excel": "Excel", "ms-excel": "Excel",
@@ -40,7 +41,7 @@ NICE = re.compile(
     re.IGNORECASE,
 )
 
-# roles.json lists these generic words as skills, but alone they mean nothing
+# Generic words that roles.json lists as skills but mean nothing alone.
 STOP = {
     "frameworks", "tools", "software", "technology", "skills", "management", "analysis", "engineering", "design",
     "sales", "support", "training", "mobile", "cloud", "servers", "server", "network", "networks", "database",
@@ -98,6 +99,7 @@ def _catalog() -> dict[str, str]:
                     key = name.strip().lower()
                     counts[key] += 1
                     casing.setdefault(key, Counter())[name.strip()] += 1
+    # Keep names that appear in enough roles and use their most common casing.
     out = {key: casing[key].most_common(1)[0][0] for key, n in counts.items() if n >= MIN_ROLES}
     out.update({name.lower(): name for name in EXTRA})
     for alias, std in ALIASES.items():
@@ -107,7 +109,8 @@ def _catalog() -> dict[str, str]:
 
 
 def _pattern(key: str) -> re.Pattern:
-    if len(key) <= 1:  # "C" only as a capital on its own, not "C-suite" or "Vitamin C"
+    # A single letter like "C" must stand alone as a capital, not in "C-suite" or "Vitamin C".
+    if len(key) <= 1:
         return re.compile(rf"(?<![A-Za-z0-9+#\-]){re.escape(key.upper())}(?![A-Za-z0-9+#\-])")
     return re.compile(rf"(?<![a-z0-9+#]){re.escape(key)}(?![a-z0-9+#])")
 
@@ -121,6 +124,6 @@ def _hits(clause: str) -> set[str]:
     low = clause.lower()
     spans = [(m.start(), m.end(), std) for pat, std, exact_case in _patterns()
              for m in pat.finditer(clause if exact_case else low)]
-    # longest match wins: "Spring Boot" beats "Spring"
+    # The longest match wins, so "Spring Boot" beats "Spring".
     return {std for s, e, std in spans
             if not any(s2 <= s and e <= e2 and e2 - s2 > e - s for s2, e2, _ in spans)}

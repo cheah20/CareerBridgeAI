@@ -109,7 +109,7 @@ class ExternalJob(BaseModel):
     @field_validator("url", mode="before")
     @classmethod
     def jooble_only(cls, value):
-        # the seeker is sent here, so anything but a jooble page is dropped
+        # The seeker is sent to this link, so only Jooble pages are kept.
         return value if jooble_url(value) else None
 
 
@@ -211,7 +211,7 @@ class History(BaseModel):
     from_status: ApplicationStatus | None = None
     to_status: ApplicationStatus
     changed_at: datetime
-    # a role, never a name or id: the seeker sees this list too
+    # A role only, never a name or id, because the seeker sees this too.
     changed_by: Literal["candidate", "recruiter", "admin", "system"] = "system"
 
 
@@ -313,14 +313,15 @@ class SkillEvidence(BaseModel):
     evidence_level: Literal["documented", "self_reported", "missing", "hypothetical", "verified"]
     proof: str | None = None
     source: str | None = None
-    # a resume line that may show a missing skill in other words; the recruiter judges it
+    # A resume line that may show a missing skill in other words. The recruiter judges it.
     related: CloseMatch | None = None
 
     @model_serializer(mode="wrap")
     def _skip_empty_related(self, handler):
         out = handler(self)
         if out.get("related") is None:
-            out.pop("related", None)  # same shape as before while close matches are off
+            # Keep the old shape while close matches are off.
+            out.pop("related", None)
         return out
 
 

@@ -1,4 +1,6 @@
--- keep preparation protected by its existing foreign keys
+-- Add the backend mutation that deletes a seeker's resume.
+-- Existing foreign keys still protect active preparation records.
+-- Apply after 20261109110000_seeker_mutations.sql.
 create function public.delete_seeker_resume(actor uuid, resume uuid)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin

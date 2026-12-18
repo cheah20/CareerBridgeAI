@@ -23,7 +23,7 @@ const _levels = [
   ('missing', 'Missing', 'Not found in the resume or profile.'),
 ];
 
-// the report as the assistant prepared it: match bar, counts, then each skill's proof
+// Report as the assistant prepared it: match bar, counts, then each skill's proof.
 class EvidenceReport extends StatelessWidget {
   const EvidenceReport({super.key, required this.report});
   final Map report;

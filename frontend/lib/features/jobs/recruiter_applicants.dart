@@ -20,14 +20,14 @@ const _experiences = {
 };
 
 extension _RecruiterApplicants on _RecruiterState {
-  // arrival order unless the recruiter asks to sort by AI match
+  // Arrival order unless the recruiter sorts by match score.
   List shownApplicants() {
     final rows = arrivals
         .where((a) => status == null || a['status'] == status)
         .toList();
     if (widget.page != 'applicants') return rows;
     rows.retainWhere(_passes);
-    // List.sort is not stable, so the index keeps ties in arrival order
+    // List.sort is not stable, so the index keeps ties in arrival order.
     final indexed = [for (var i = 0; i < rows.length; i++) (i, rows[i])];
     indexed.sort((x, y) {
       final byScore = ((y.$2['match'] as int?) ?? -1).compareTo(
@@ -57,7 +57,7 @@ extension _RecruiterApplicants on _RecruiterState {
           _ => score != null && score < 60,
         } &&
         (education == 'all' || a['education'] == education) &&
-        // no dated work found counts as a fresh graduate
+        // No dated work found counts as a fresh graduate.
         switch (experience) {
           'all' => true,
           'fresh' => (years ?? 0) < 1,
@@ -268,7 +268,7 @@ extension _RecruiterApplicants on _RecruiterState {
             onOpen: (a) => context.go('/recruiter/applicants/${a['id']}'),
             onMove: (a, next) => moveApplication('${a['id']}', next),
           )
-        // an empty table next to an empty preview reads as broken
+        // An empty table next to an empty preview reads as broken.
         else if (!busy && applicants.isEmpty && error == null)
           const JobEmptyState(
             title: 'No applicants for this selection.',
@@ -299,7 +299,7 @@ extension _RecruiterApplicants on _RecruiterState {
                 for (final a in applicants)
                   [
                     SizedBox(
-                      // a phone shows the name on its own line, so no cap there
+                      // A phone shows the name on its own line, so no cap there.
                       width: _compact ? null : (ranked ? 104 : 144),
                       child: InkWell(
                         onTap: () => _selectApplicant(a as Map),

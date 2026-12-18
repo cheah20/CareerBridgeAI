@@ -150,7 +150,7 @@ def test_a_role_title_is_not_read_as_a_missing_skill(monkeypatch):
     assert "Data Analysis" not in result["missing_skills"]
     assert result["missing_skills"] == ["Tableau"]
     assert result["receipt"]["model_used"] is True
-    # the model is told which skills to leave out
+    # The model is told which skills to leave out.
     assert '"skills_not_shown": ["Tableau"]' in seen[0][1]["content"]
 
 

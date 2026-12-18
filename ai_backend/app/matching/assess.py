@@ -15,11 +15,13 @@ CLOSE_ROLES = [{"ai-engineer", "machine-learning-engineer"},
                {"data-analyst", "business-intelligence-bi-analyst"}]
 _LEADS = re.compile(r"\b(lead|head|manager|principal|chief|director|supervisor)\b", re.I)
 _LED = re.compile(r"\b(led|lead|leading|managed|manage|supervised|supervise|mentored|coached|headed)\b", re.I)
-LEAD_WITHOUT_PROOF = 0.7   # lead level asks for leading people or projects
+# Lead roles ask for leading people or projects, so the score is capped without proof.
+LEAD_WITHOUT_PROOF = 0.7
 WEIGHTS = {"skills": 0.60, "experience": 0.25, "education": 0.15}
 # Experience counts for more as the level rises; skills take the rest next to education.
 EXPERIENCE_WEIGHT = {"entry": 0.10, "junior": 0.25, "mid": 0.30, "senior": 0.35, "lead": 0.35}
-LISTED_ONLY_CREDIT = 0.85          # skill named in a list but not shown in any job
+# A skill named in a list but not shown in any job earns 85% credit.
+LISTED_ONLY_CREDIT = 0.85
 TYPE_FACTOR = {"part-time": 0.5, "internship": 0.5, "freelance": 0.6}
 EDUCATION_RANK = {"spm": 1, "stpm": 2, "certificate": 2, "diploma": 3, "bachelor": 4, "professional": 4,
                   "master": 5, "phd": 6}
@@ -62,7 +64,8 @@ _SENIORITY = re.compile(r"\b(senior|sr|junior|jr|lead|head|chief|principal|assis
 
 @dataclass
 class Part:
-    score: float | None          # 0-1, None = could not be judged
+    # Score runs from 0 to 1, and None means it could not be judged.
+    score: float | None
     weight: float
     reasons: list[str] = field(default_factory=list)
 
@@ -83,7 +86,8 @@ class Assessment:
     total_years: float | None
     suggested_level: str | None
     notes: list[str] = field(default_factory=list)
-    skills_detail: list[dict] = field(default_factory=list)  # one row per required skill, for the skill explorer
+    # One row per required skill, for the skill explorer.
+    skills_detail: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {"role": self.role, "level": self.level, "score": self.score, "label": self.label,
@@ -125,14 +129,17 @@ def _evidence(aliases: set[str], profile: Profile, markdown: str) -> dict | None
 
 
 def _skills(profile: Profile, markdown: str, role: dict, level: str) -> tuple[Part, list, list, list, list, list]:
+    # 1. Load the requirements for this level
     reqs = requirements_for(role, level)
     if not reqs:
         return Part(None, WEIGHTS["skills"], ["This job title has no skill list yet."]), [], [], [], [], []
+    # 2. Split them into core and bonus skills
     n_core = max(3, math.ceil(0.4 * len(reqs)))
     core, bonus = reqs[:n_core], reqs[n_core:]
     everything = text_ngrams(markdown) | {p for s in profile.skills for p in text_ngrams(s)}
     at_work = text_ngrams(_work_text(profile, markdown))
 
+    # 3. Give full credit at work, less credit when only listed
     def credit(name: str) -> float:
         aliases = skill_aliases(name)
         if aliases & at_work:
@@ -146,17 +153,19 @@ def _skills(profile: Profile, markdown: str, role: dict, level: str) -> tuple[Pa
         total = sum(w for _, w, _ in group) or 1
         return sum(w * (credit(n) or (extra if n in close else 0.0)) for n, w, _ in group) / total
 
+    # 4. Weigh core skills at 70% and bonus skills at 30%
     score = 0.7 * coverage(core) + 0.3 * (coverage(bonus) if bonus else coverage(core))
     core_found = [n for n, _, _ in core if credit(n)]
     core_missing = [n for n, _, _ in core if not credit(n)]
     bonus_found = [n for n, _, _ in bonus if credit(n)]
     bonus_missing = [n for n, _, _ in bonus if not credit(n)]
     reasons = [f"{len(core_found)} of {len(core)} core skills and {len(bonus_found)} of {len(bonus)} bonus skills found."]
+    # 5. Build one row per skill. Share is the percent of job ads that ask for it.
     detail = []
     for i, (name, weight, source) in enumerate(reqs):
         c = credit(name)
         detail.append({"name": name, "core": i < n_core,
-                       "share": round(100 * weight) if source == "market" else None,  # % of job ads asking for it
+                       "share": round(100 * weight) if source == "market" else None,
                        "found": None if not c else ("work" if c == 1.0 else "listed"),
                        "evidence": _evidence(skill_aliases(name), profile, markdown) if c else None})
         if name in close:
@@ -203,6 +212,7 @@ def _merged_years(spans: list[tuple[int, int]]) -> float:
 
 
 def _experience(profile: Profile, role: dict, level: str) -> tuple[Part, float | None, float | None, str | None]:
+    # 1. Add up months of related work
     weighted_months, spans, undated = 0.0, [], 0
     for job in profile.experience:
         months = job.months()
@@ -211,12 +221,14 @@ def _experience(profile: Profile, role: dict, level: str) -> tuple[Part, float |
             continue
         relevance = _title_relevance(job.title, role)
         if relevance < 0.6 and _skills_in(f"{job.title} {' '.join(job.highlights)}", role, level) >= 2:
-            relevance = 0.6  # different title, but the duties use this role's skills (e.g. Clerk -> Admin Executive)
+            # Different title, but the duties use this role's skills, like a clerk doing admin work.
+            relevance = 0.6
         factor = 1.0 if level == "entry" else TYPE_FACTOR.get(job.type, 1.0)
         weighted_months += months * relevance * factor
         start = job.start or ""
         y, m = (int(start[:4]), int(start[5:7]) if len(start) >= 7 else 1)
         spans.append((y * 12 + m, months))
+    # 2. Skip scoring when no job has readable dates
     if not spans:
         if level == "entry":
             return Part(None, WEIGHTS["experience"], ["Not needed for this level."]), None, None, None
@@ -224,6 +236,7 @@ def _experience(profile: Profile, role: dict, level: str) -> tuple[Part, float |
                   if profile.experience else "No work experience was found, so experience is not counted in this score.")
         return Part(None, WEIGHTS["experience"], [reason]), None, None, None
 
+    # 3. Score years against the level
     total = _merged_years(spans)
     relevant = round(min(weighted_months / 12, total), 1)
     low, high = LEVEL_YEARS[level]
@@ -232,12 +245,15 @@ def _experience(profile: Profile, role: dict, level: str) -> tuple[Part, float |
     else:
         score = relevant / low
     suggested = next((lv for lv, (lo, hi) in LEVEL_YEARS.items() if lo <= relevant < hi), "lead")
+    # 4. Check for proof of leading people
     led = any(_LEADS.search(j.title) or any(_LED.search(h) for h in j.highlights) for j in profile.experience)
     if suggested == "lead" and not any(_LEADS.search(j.title) for j in profile.experience):
-        suggested = "senior"  # many years alone do not make a lead role; that needs leading people or teams
+        # Many years alone do not make a lead. That needs leading people or teams.
+        suggested = "senior"
     lead_note = level == "lead" and relevant > 0 and not led
     if lead_note:
         score = min(score, LEAD_WITHOUT_PROOF)
+    # 5. Explain the result in plain reasons
     if relevant == 0:
         reasons = [f"Your {total:g} years of work are in a different area, so they are not counted as {role['title']} "
                    "experience yet. They still show reliability and skills you can carry over."]
@@ -283,21 +299,24 @@ def _education(profile: Profile, role: dict) -> Part:
 def assess(profile: Profile, clean_markdown: str, role: dict, level: str) -> Assessment:
     if level not in LEVEL_YEARS:
         raise ValueError(f"Unknown level: {level}")
+    # 1. Score skills, experience and education
     skills, core_found, core_missing, bonus_found, bonus_missing, detail = _skills(profile, clean_markdown, role, level)
     experience, relevant, total, suggested = _experience(profile, role, level)
     education = _education(profile, role)
     parts = {"skills": skills, "experience": experience, "education": education}
+    # 2. Set weights for this level
     experience.weight = EXPERIENCE_WEIGHT[level]
     skills.weight = 1 - WEIGHTS["education"] - experience.weight
 
+    # 3. Re-weight over the parts that could be judged
     known = {k: p for k, p in parts.items() if p.score is not None}
     weight_sum = sum(p.weight for p in known.values()) or 1
     for p in known.values():
-        p.weight = p.weight / weight_sum  # re-weight over the parts that could be judged
+        p.weight = p.weight / weight_sum
     for p in parts.values():
         if p.score is None:
             p.weight = 0.0
-    # Experience and education only count as far as the skills are relevant to this role.
+    # 4. Count experience and education only as far as skills fit
     gate = min(1.0, (skills.score or 0) / 0.3)
     overall = 0.0
     for k, p in known.items():
@@ -306,6 +325,7 @@ def assess(profile: Profile, clean_markdown: str, role: dict, level: str) -> Ass
     notes = []
     if gate < 1:
         notes.append("Experience and education count only partly because few of this role's key skills were found.")
+    # 5. Add notes and return the result
     soft = sorted(set(profile.soft_skills))
     return Assessment(role=role["title"], level=level, score=score,
                       label=next(lbl for t, lbl in MATCH_LEVELS if score >= t), parts=parts,

@@ -2,7 +2,7 @@ import pytest
 
 from app.services import skills
 
-# rows from contrib/fiqz/71-skill-extraction/labelled_30_jobs.csv
+# Rows copied from contrib/fiqz/71-skill-extraction/labelled_30_jobs.csv.
 ROWS = [
     ("Build cross-platform mobile apps using Flutter and Dart and connect to REST APIs. Experience with Git and Firebase is a plus.",
      ["Dart", "Flutter", "REST API"], ["Firebase", "Git"]),

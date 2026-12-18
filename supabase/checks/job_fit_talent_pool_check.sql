@@ -1,3 +1,5 @@
+-- Proves talent pool counts use active seekers and salary filters fall back correctly.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table job_fit_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

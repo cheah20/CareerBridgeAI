@@ -8,9 +8,12 @@ class RoleSeed:
     title: str
     aka: tuple[str, ...] = ()
     emerging: bool = False
-    onet: tuple[str, ...] = ()  # manual O*NET-SOC code(s) when automatic matching is wrong
-    esco: str = ""              # manual ESCO preferred label when automatic matching is wrong
-    ads: tuple[str, ...] = ()   # names used to find job ads, when the title means something else in US ads
+    # O*NET code picked by hand when automatic matching is wrong
+    onet: tuple[str, ...] = ()
+    # ESCO label picked by hand when automatic matching is wrong
+    esco: str = ""
+    # Names used to find job ads when the title means something else in US ads
+    ads: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

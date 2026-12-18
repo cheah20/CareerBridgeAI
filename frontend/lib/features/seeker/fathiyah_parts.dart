@@ -40,7 +40,7 @@ class FathiyahFrame extends StatelessWidget {
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: t.text,
-            // card is see-through at night, so the label uses the page colour
+            // The card is see-through at night, so the label uses the page colour.
             foregroundColor: t.sceneBase,
           ),
         ),

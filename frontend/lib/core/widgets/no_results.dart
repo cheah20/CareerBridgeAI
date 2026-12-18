@@ -20,14 +20,12 @@ class NoResults extends StatefulWidget {
 
   final String title, hint;
 
-  // one chip per filter that is set; the callback removes just that one
+  // One chip per active filter; its callback removes only that filter.
   final List<(String, Future<void> Function())> chips;
   final Future<void> Function() onReset;
 
-  // search input that takes focus when no chip is left
   final FocusNode? field;
 
-  // pages with a fixed light card pass their own colours
   final GlassTokens? tokens;
 
   @override
@@ -75,7 +73,7 @@ class _NoResultsState extends State<NoResults>
     super.didChangeDependencies();
     still = MediaQuery.disableAnimationsOf(context);
     if (still) {
-      // reset also notifies, so the lens repaints at its end frame
+      // Reset notifies so the lens repaints at its end frame.
       scan.reset();
     } else if (!scan.isAnimating) {
       scan.repeat();
@@ -109,7 +107,7 @@ class _NoResultsState extends State<NoResults>
           ?.findAncestorStateOfType<_NoResultsState>() ==
       this;
 
-  // the chip folds first, then the filter goes and the list reloads
+  // Fold the chip first, then remove the filter and reload the list.
   Future<void> drop(String label, Future<void> Function() remove) async {
     final had = inside;
     final next = widget.chips
@@ -126,7 +124,7 @@ class _NoResultsState extends State<NoResults>
     if (had) focus();
     if (!still) await Future.delayed(const Duration(milliseconds: 330));
     await remove();
-    // the list is not focusable while it loads, so focus again afterwards
+    // The list cannot take focus while loading, so restore focus after.
     if (had) WidgetsBinding.instance.addPostFrameCallback((_) => focus());
   }
 
@@ -237,7 +235,7 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // night card is see-through, so text on the light chip needs a solid colour
+    // Night card is see-through, so light chip text needs a solid colour.
     final fg = t.brightness == Brightness.dark ? t.inkText : t.card;
     final tap = gone ? null : onTap;
     return TweenAnimationBuilder<double>(

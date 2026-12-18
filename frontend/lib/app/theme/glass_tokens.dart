@@ -2,8 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
-/// All app colours in one place. [GlassTokens.paper] is the default.
-/// Use `GlassTokens.of(context)` to read them.
+// All app colours live here; read them through GlassTokens.of.
 @immutable
 class GlassTokens extends ThemeExtension<GlassTokens> {
   const GlassTokens({
@@ -39,54 +38,44 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
   final Brightness brightness;
 
-  // Text.
   final Color text;
   final Color textSub;
   final Color textFaint;
 
-  // Side menu.
   final Color shell;
   final Color shellEdge;
 
-  // Frosted glass for the top bar and the open side menu (content scrolls under it).
   final Color bar;
 
-  // Cards.
   final Color card;
   final Color cardEdge;
   final Color highlight;
   final Color row;
   final Color selected;
 
-  // Links and small highlights.
   final Color accent;
 
-  // The one dark card per page (e.g. "Upcoming interview").
   final Color focusCard;
   final Color focusText;
   final Color focusTextSub;
   final Color focusGlow;
 
-  // Main button.
   final Color ink;
   final Color inkText;
 
-  // Green = you have it, amber = points you can add, red = problem.
+  // Green means the skill is present, amber means it can be added, red means a problem.
   final Color success;
   final Color successSoft;
   final Color warning;
   final Color danger;
 
-  // Background behind everything.
   final Color sceneBase;
   final List<SceneBlob> sceneBlobs;
   final List<Color> sceneBands;
   final Color sceneVeil;
 
-  /// Blur used by the glass bars.
   final double blurSigma;
 
-  // Drop shadows for floating bits (tooltip, dialog, sliding tab).
   Color get shadow => brightness == Brightness.light
       ? const Color(0x24281E50)
       : const Color(0x73000000);
@@ -94,7 +83,7 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
       ? const Color(0x4D281E50)
       : const Color(0xB8000000);
 
-  // ink can sit just under 4.5:1 on a card, so text links get pulled toward text
+  // Orange ink can miss 4.5:1 on a card, so links shift toward body text.
   Color get link {
     final back = Color.alphaBlend(card, sceneBase);
     double ratio(Color c) {
@@ -109,11 +98,10 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     return text;
   }
 
-  // soft fill for warning notes; the body text stays [text]
+  // Soft fill for warning notes; body text still uses the text colour.
   Color get warningSoft =>
       Color.alphaBlend(warning.withValues(alpha: .1), card);
 
-  /// Light: oatmilk latte with atomic orange. All text is 4.5:1 or more.
   static const paper = GlassTokens(
     brightness: Brightness.light,
     text: Color(0xFF2A2118),
@@ -145,7 +133,6 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     blurSigma: 16,
   );
 
-  /// Dark: smoky glass over soft purple and teal light.
   static const night = GlassTokens(
     brightness: Brightness.dark,
     text: Color(0xFFF2F2F4),
@@ -177,13 +164,11 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     blurSigma: 24,
   );
 
-  /// Soft purple and teal glow for dark mode.
   static const nightScene = <SceneBlob>[
     SceneBlob(Rect.fromLTWH(-0.15, -0.20, 0.75, 0.75), Color(0xB33B2A7A)),
     SceneBlob(Rect.fromLTWH(0.50, 0.40, 0.70, 0.80), Color(0xA60D4F6E)),
   ];
 
-  /// Warm oatmilk, orange and amber bands for light mode.
   static const paperBands = <Color>[
     Color(0xB3FFD8A8),
     Color(0x99F39C3C),
@@ -191,7 +176,6 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
     Color(0x99F7C66B),
   ];
 
-  /// Deep amber and burnt orange bands for dark mode.
   static const nightBands = <Color>[
     Color(0x998A3A12),
     Color(0x80D9621F),
@@ -245,12 +229,11 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   }
 }
 
-/// One soft colour shape in the background.
 @immutable
 class SceneBlob {
   const SceneBlob(this.bounds, this.color);
 
-  /// Position and size as fractions of the screen (0 to 1, may go past the edges).
+  // Position and size as screen fractions; values may pass the edges.
   final Rect bounds;
   final Color color;
 }

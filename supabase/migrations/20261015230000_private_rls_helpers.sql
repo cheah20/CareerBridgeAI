@@ -1,7 +1,6 @@
--- Move RLS helper functions out of the API-exposed "public" schema so they
--- cannot be called through /rest/v1/rpc. Existing policies keep working
--- because PostgreSQL references functions by OID, not by name.
--- Fixes Supabase security advisor warnings (lint 0028 / 0029).
+-- Move row security helper functions into the private schema so the public API cannot call them.
+-- Existing policies keep working because they still point at the same function.
+-- Apply after 20261015220000_initial_schema.sql.
 
 create schema if not exists private;
 revoke all on schema private from public, anon;
@@ -12,9 +11,6 @@ alter function public.is_company_member(uuid) set schema private;
 alter function public.is_applicant_of_my_company(uuid) set schema private;
 alter function public.is_resume_shared_with_me(uuid) set schema private;
 
--- Event-trigger helper created by the "Enable automatic RLS" project option.
--- It only runs as an event trigger, so it never needs to be callable via the API.
--- a new project without that option has no such function
 do $$
 begin
   if to_regprocedure('public.rls_auto_enable()') is not null then

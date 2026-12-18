@@ -19,7 +19,8 @@ class CurrentUser(BaseModel):
     email: str | None
     role: UserRole
     account_status: str
-    access_token: str  # forwarded to Supabase so RLS applies to backend reads
+    # Sent on to Supabase so row security applies to backend reads.
+    access_token: str
     is_super_admin: bool = False
     admin_state: str = "active"
     full_name: str | None = None

@@ -14,9 +14,8 @@ final _headings = {
   ),
 };
 
-// The description is one free-text field, so the page cuts it at heading lines
-// and turns each line or bullet into a list item. Text before any heading is
-// the role description; the education requirement joins the qualifications.
+// Free text splits at headings; each line or bullet becomes a list item.
+// Text before any heading is the role; education joins the qualifications.
 Map<String, List<String>> jobSections(String? description, String? education) {
   final sections = {
     'about': <String>[],

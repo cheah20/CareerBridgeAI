@@ -1,6 +1,6 @@
--- Admin accounts and the super-admin boundary. The backend verifies the caller
--- before these functions run; the checks here also stop a plain admin when a
--- function is reached with the service key by mistake.
+-- Add admin account list, provision, reset and expiry mutations.
+-- Require super admin checks on user admin actions.
+-- Apply after 20261212120000_super_admin.sql.
 
 create function public.list_admin_accounts(actor uuid, page_size integer default 50, page_offset integer default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -108,7 +108,7 @@ begin
 end;
 $$;
 
--- Return after locking; raising here would roll the lock back.
+-- Return after locking, because raising would undo the lock.
 create function public.expire_admin_account(actor uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare p public.profiles;

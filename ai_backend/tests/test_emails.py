@@ -26,7 +26,7 @@ def test_emails_link_to_the_app_and_never_carry_reasons():
     subject, body = mail.render("interview_arranged", interview=interview, **PRIVATE)
     assert "2026-12-01T09:00:00Z" in body and "https://example.test/room" in body
     assert "note" not in body.lower()
-    # the notes for the candidate are part of the email the recruiter approves
+    # Interview notes are part of the email the recruiter approves.
     subject, body = mail.render("interview_arranged", interview=interview | {"interview_note": "Bring a laptop"}, **PRIVATE)
     assert "A note from Synthetic Company:\nBring a laptop" in body
     assert "Bring a laptop" not in mail.render("interview_arranged", interview=interview | {"interview_note": "  "}, **PRIVATE)[1]

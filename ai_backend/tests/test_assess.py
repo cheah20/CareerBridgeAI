@@ -79,7 +79,8 @@ def test_job_ad_noise_is_not_a_requirement():
     for noise in ("Master's Degree", "3+ Years of Experience", "Insights", "Programming", "Paid Time Off"):
         assert not is_requirement(noise)
     names = [n for n, _, _ in requirements_for(find_role("AI Engineer"), "mid")]
-    assert not ({"AI", "Artificial Intelligence"} <= set(names))  # one skill, not counted twice
+    # AI and Artificial Intelligence count as one skill, not two.
+    assert not ({"AI", "Artificial Intelligence"} <= set(names))
 
 
 def test_abbreviations_and_related_terms_match():

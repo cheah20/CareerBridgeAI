@@ -74,7 +74,7 @@ def main() -> int:
     truth = {cv["title"]: cv for cv in cvs}
     summary = {"reviewed": len(ok), "failed": len(reviews) - len(ok),
                "cost_usd": round(sum(r["cost_usd"] for r in ok.values()), 4), "models": {}}
-    # How far the reviewer agrees with the developer-confirmed labels.
+    # Check how far the reviewer agrees with the confirmed labels
     summary["judge_vs_labels"] = {
         "field_agreement": round(sum(ok[t]["best_field"] == truth[t]["field"] for t in ok) / len(ok), 3),
         "category_agreement": round(sum(ok[t]["best_category"] == truth[t]["category"]

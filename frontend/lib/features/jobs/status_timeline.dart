@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/glass_tokens.dart';
 import 'job_widgets.dart';
 
-/// Status history as a vertical timeline; the line draws down once.
+// Status history as a vertical timeline; the line draws down once.
 class StatusTimeline extends StatefulWidget {
   const StatusTimeline({super.key, required this.history});
 
@@ -44,7 +44,7 @@ class _StatusTimelineState extends State<StatusTimeline>
     final t = GlassTokens.of(context);
     final steps = widget.history;
     final last = steps.length - 1;
-    // built once; only the dots, line and fade change per frame
+    // Built once; only the dots, line and fade change each frame.
     final chips = [for (final step in steps) statusChip(step['to_status'])];
     final dates = [
       for (final step in steps)
@@ -63,7 +63,7 @@ class _StatusTimelineState extends State<StatusTimeline>
               for (var i = 0; i < steps.length; i++)
                 ConstrainedBox(
                   constraints: BoxConstraints(minHeight: i == last ? 32 : _row),
-                  // rows grow with large text, so the line follows the real height
+                  // Rows grow with large text, so the line follows the real height.
                   child: IntrinsicHeight(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

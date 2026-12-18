@@ -1,4 +1,5 @@
--- outside listings, kept apart from the verified jobs table
+-- Add outside job listings kept apart from verified jobs and a save mutation.
+-- Apply after 20261015220000_initial_schema.sql.
 create table public.external_jobs (
   id uuid primary key default gen_random_uuid(),
   source text not null check (source in ('jooble')),

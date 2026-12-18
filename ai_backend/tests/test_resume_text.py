@@ -63,7 +63,7 @@ def make_docx() -> bytes:
     return buf.getvalue()
 
 
-# file type detection
+# Check file type detection
 
 def test_detects_type_from_content_not_name():
     assert detect_kind(make_text_pdf()) is FileKind.PDF
@@ -74,8 +74,10 @@ def test_detects_type_from_content_not_name():
 @pytest.mark.parametrize(
     "data",
     [
-        b"MZ\x90\x00 this is a Windows program",          # .exe renamed to .pdf
-        b"PK\x03\x04" + b"\x00" * 40,                      # broken zip
+        # An .exe renamed to .pdf
+        b"MZ\x90\x00 this is a Windows program",
+        # A broken zip
+        b"PK\x03\x04" + b"\x00" * 40,
         b"plain text pretending to be a resume",
     ],
 )
@@ -99,7 +101,7 @@ def test_rejects_password_protected_pdf():
         extract_text(locked)
 
 
-# readers
+# Check the file readers
 
 def test_text_pdf_is_read_directly_without_ocr():
     result = extract_text(make_text_pdf())

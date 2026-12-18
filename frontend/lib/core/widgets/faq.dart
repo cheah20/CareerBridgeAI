@@ -45,7 +45,6 @@ const recruiterFaq = [
   ),
 ];
 
-/// Questions that open in place; several can be open at once.
 // look and motion from lucianlabs.dev/uxui-prompt/#424 (MIT, Seokwoooo)
 class Faq extends StatefulWidget {
   const Faq(this.items, {super.key});
@@ -68,7 +67,7 @@ class _FaqState extends State<Faq> {
     super.dispose();
   }
 
-  // arrows wrap around the list; Home and End jump to the ends
+  // Arrow keys wrap around the list; Home and End jump to the first and last item.
   KeyEventResult _key(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final n = _rows.length;
@@ -200,7 +199,7 @@ class _Item extends StatelessWidget {
               listenable: node,
               builder: (context, child) => Container(
                 constraints: const BoxConstraints(minHeight: 50),
-                // 2px accent ring for keyboard focus, drawn inside the row
+                // Draw a 2px accent ring inside the row for keyboard focus.
                 foregroundDecoration: node.hasFocus
                     ? BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
@@ -237,7 +236,7 @@ class _Item extends StatelessWidget {
             ),
           ),
         ),
-        // the text stays while the row folds, so closing fades instead of blinking
+        // Keep text mounted while folding so closing fades instead of blinking.
         TweenAnimationBuilder<double>(
           tween: Tween(end: open ? 1 : 0),
           duration: ms(450),
@@ -267,7 +266,7 @@ class _Item extends StatelessWidget {
   }
 }
 
-// opening: fade in after .1s and drop 6px into place; closing: quick fade and lift
+// Opening fades in and drops 6px; closing fades quickly and lifts.
 class _Reveal extends StatelessWidget {
   const _Reveal({
     super.key,

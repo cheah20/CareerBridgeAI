@@ -1,3 +1,5 @@
+-- Include applicant names in the admin user and deletion views.
+-- Apply after 20261110220000_admin_backend.sql.
 create or replace function public.admin_read(actor uuid, view_name text, page_size integer default 50, page_offset integer default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare result jsonb;

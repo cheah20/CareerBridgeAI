@@ -98,7 +98,7 @@ void main() {
     expect(find.text('Passed'), findsNWidgets(5));
     expect(find.text('Failed'), findsOneWidget);
     expect(find.text('5 / 6 passed'), findsOneWidget);
-    // the error stays folded until the row is opened
+    // The error stays folded until the row is opened.
     expect(find.text('DEEPSEEK_API_KEY is not set.'), findsNothing);
     await tester.tap(find.text('DeepSeek reachable'));
     await tester.pumpAndSettle();

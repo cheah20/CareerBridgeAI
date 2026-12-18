@@ -1,3 +1,5 @@
+-- Include names in the admin read views and add applicant name reads.
+-- Apply after 20261113100000_review_names.sql.
 create or replace function public.admin_read(actor uuid, view_name text, page_size integer default 50, page_offset integer default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare result jsonb;

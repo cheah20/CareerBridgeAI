@@ -636,7 +636,7 @@ class _TodayGap extends StatelessWidget {
           : () => context.go('/seeker/analyse'),
       child: Text(detailed ? 'See the whole gap' : 'Analyse a resume'),
     );
-    // stacked on a phone so the text gets the full width
+    // Stacked on a phone so the text gets the full width.
     return Padding(
       padding: _rowPadding,
       child: compact

@@ -8,7 +8,7 @@ import 'auth_backend.dart';
 import 'auth_widgets.dart';
 import 'session.dart';
 
-/// Forced first screen for an admin invited with a temporary password.
+// Forced first screen for an admin invited with a temporary password.
 class FirstLoginPage extends ConsumerStatefulWidget {
   const FirstLoginPage({super.key});
 

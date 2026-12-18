@@ -63,7 +63,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(_app(_history));
       await tester.pump(const Duration(milliseconds: 300));
-      // a different tree, so the timeline is really thrown away mid-draw
+      // A different tree throws the timeline away mid-draw.
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     },
@@ -76,7 +76,7 @@ void main() {
         home: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(2)),
           child: Scaffold(
-            // the page scrolls, so only the width is tight here
+            // The page scrolls, so only the width is tight here.
             body: SingleChildScrollView(
               child: SizedBox(
                 width: 260,

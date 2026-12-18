@@ -94,7 +94,7 @@ void main() {
     await show(tester, report());
     expect(find.text('Synthetic Co'), findsOneWidget);
     expect(find.text('Skills'), findsOneWidget);
-    // the Python row has proof but no stored source
+    // The Python row has proof but no stored source.
     expect(find.text('Resume'), findsOneWidget);
     expect(find.text('Not found'), findsOneWidget);
   });

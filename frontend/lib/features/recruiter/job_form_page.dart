@@ -12,7 +12,7 @@ import '../jobs/job_widgets.dart';
 import '../jobs/jobs_api.dart';
 import 'recruiter_sample.dart';
 
-// post a job, or edit one when jobId is set
+// Post a job, or edit one when jobId is set.
 class JobFormPage extends StatefulWidget {
   const JobFormPage({
     super.key,
@@ -52,7 +52,6 @@ class _JobFormPageState extends State<JobFormPage> {
   late String _workType = _job?.workType ?? workTypes.first;
   late DateTime? _closing = _job?.closing;
 
-  // drafts need only a title
   bool _submitting = false;
   bool _checking = false;
   bool _saving = false;
@@ -65,7 +64,7 @@ class _JobFormPageState extends State<JobFormPage> {
   bool _extracting = false;
   List<String> _nice = [];
 
-  // suggestions only: the recruiter edits the field and saves as usual
+  // Suggestions only: the recruiter edits the skills field and saves as usual.
   Future<void> _extractSkills() async {
     final text = _description.text.trim();
     if (text.isEmpty || text.length > 20000) {
@@ -207,6 +206,7 @@ class _JobFormPageState extends State<JobFormPage> {
     super.dispose();
   }
 
+  // Drafts need only a title; other fields are required before submitting.
   String? _required(String? v) => _submitting && (v ?? '').trim().isEmpty
       ? 'Fill this in before submitting.'
       : null;

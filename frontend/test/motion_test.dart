@@ -13,7 +13,7 @@ Widget _app(Widget child, {bool still = false}) => MaterialApp(
   ),
 );
 
-// fails the test if a controller is never disposed
+// Fails the test if a controller is never disposed.
 final _leaks = LeakTesting.settings.withTrackedAll().withIgnored(
   createdByTestHelpers: true,
 );
@@ -70,7 +70,7 @@ void main() {
       ),
     );
     expect(fade.opacity.value, 1);
-    // settles at once: a spinning glow would keep scheduling frames
+    // Settles at once; a spinning glow would keep scheduling frames.
     expect(await tester.pumpAndSettle(), 1);
   });
 
@@ -160,7 +160,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpWidget(_app(const SizedBox()));
-      // the leak tracker fails this if anything was left undisposed
+      // The leak tracker fails this if anything was left undisposed.
       await tester.pumpAndSettle();
     },
   );

@@ -61,25 +61,25 @@ const _superOnlyPaths = {
   '/admin/system-check',
 };
 
-/// Decides where a request may go.
+// Decide where each request may go based on the session.
 String? redirectFor(Session session, Uri uri) {
   final path = uri.path;
-  // An invited admin cannot open anything else until the first login is done.
+  // 1. Force an invited admin through first login.
   if (session.needsAdminSetup) {
     return path == '/admin/first-login' ? null : '/admin/first-login';
   }
   if (session.isLoggedIn && path == '/admin/first-login') {
     return session.role!.homePath;
   }
-  // A reset logs the user in; they must stay to set the password.
+  // 2. Keep reset pages open, because a reset logs the user in but they must set a password.
   if (path == '/reset-password' || path == '/forgot-password') return null;
   final public =
       _publicPaths.contains(path) || RegExp(r'^/jobs/[^/]+$').hasMatch(path);
-  // Remember where the user was going across /login and /loading.
   final from =
       uri.queryParameters['from'] ??
       (public || path == '/loading' ? null : uri.toString());
 
+  // 3. Send a loading session to the loading page.
   if (session.status == SessionStatus.loading) {
     return path == '/loading'
         ? null
@@ -89,6 +89,7 @@ String? redirectFor(Session session, Uri uri) {
           ).toString();
   }
 
+  // 4. Send guests to login unless the page is public.
   final role = session.isLoggedIn ? session.role : null;
   if (role == null) {
     if (path == '/loading') {
@@ -106,15 +107,18 @@ String? redirectFor(Session session, Uri uri) {
 
   bool inArea(String p) =>
       p == role.homePath || p.startsWith('${role.homePath}/');
+  // 5. Hide super-admin pages from other signed-in roles.
   if (!session.isSuperAdmin &&
       _superOnlyPaths.any((p) => path == p || path.startsWith('$p/'))) {
     return role.homePath;
   }
+  // 6. Keep signed-in users inside their own area.
   if (_authPaths.contains(path)) {
     final target = from == null ? null : Uri.parse(from).path;
     return target != null && inArea(target) ? from : role.homePath;
   }
   if (!public && !inArea(path)) return role.homePath;
+  // 7. Send the old job link to the job path.
   if (uri.queryParameters['job'] case final String job
       when path == '/seeker/jobs') {
     return '/seeker/jobs/${Uri.encodeComponent(job)}';
@@ -175,7 +179,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) =>
             _fade(state, const FirstLoginPage()),
       ),
-      // full window: the shell's content scrolls, so a Scaffold there has no height
+      // Full window route: the shell scrolls, so a Scaffold here has no height.
       GoRoute(
         path: '/seeker/xray/:id',
         pageBuilder: (context, state) => _fade(
@@ -222,7 +226,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ),
           ),
-          // recruiter sub-pages
+          // Recruiter sub-pages
           GoRoute(
             path: '/recruiter/jobs/new',
             pageBuilder: (context, state) => _fade(
@@ -269,7 +273,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
-  // Re-run the redirect when the user logs in or out.
+  // Refresh the redirect when the user logs in or out.
   ref.listen(sessionProvider, (_, _) => router.refresh());
   ref.onDispose(router.dispose);
   return router;
@@ -376,7 +380,7 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
   };
 }
 
-/// Pages fade and rise slightly into place.
+// Fade and rise page transition
 CustomTransitionPage<void> _fade(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,

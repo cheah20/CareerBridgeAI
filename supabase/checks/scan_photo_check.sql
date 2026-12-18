@@ -1,4 +1,5 @@
--- run on a disposable migration replay
+-- Proves removed resume photos stay hidden and present photos remain owner-only.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table scan_results(test text, passed boolean) on commit drop;
 grant insert on pg_temp.scan_results to authenticated;

@@ -1,3 +1,5 @@
+-- Add language levels, certifications and open to work to seeker profiles.
+-- Apply after 20261113200000_seeker_profile_languages.sql.
 alter table public.seeker_profiles
   add column language_levels jsonb not null default '[]'::jsonb,
   add column certifications jsonb not null default '[]'::jsonb,

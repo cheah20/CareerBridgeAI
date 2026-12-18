@@ -1,3 +1,5 @@
+-- Proves talent pool breakdown counts only active seekers and summarizes requirement gaps.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table breakdown_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$
@@ -21,7 +23,8 @@ begin
     (foreign_recruiter, 'breakdown-foreign@example.test', '{"role":"recruiter"}');
   insert into public.companies(id, name) values (company, 'Fictional Breakdown Company');
   insert into public.company_members(company_id, user_id) values (company, employer);
-  -- 1-3 SQL+Dart+Rust, 4-6 SQL+Dart, 7-13 SQL+Rust, 14-16 Dart, 17-21 none, 22 disabled with SQL+Dart
+  -- Rows 1-3 have SQL, Dart and Rust; 4-6 have SQL and Dart; 7-13 SQL and Rust.
+  -- Rows 14-16 have Dart, 17-21 none, and 22 is disabled with SQL and Dart.
   for n in 1..22 loop
     seeker := gen_random_uuid();
     insert into auth.users(id, email, raw_user_meta_data)

@@ -143,7 +143,7 @@ void main() {
     expect(find.text('CareerBridge company'), findsOneWidget);
     expect(find.text('From Jooble'), findsNWidgets(2));
     expect(find.text(notScored), findsNWidgets(2));
-    // only our job carries a score
+    // Only the CareerBridge job carries an AI match score.
     expect(find.text('50%'), findsOneWidget);
     expect(find.textContaining('%'), findsOneWidget);
     expect(find.text('Showing 3 open jobs'), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(opened, ['https://jooble.org/desc/1']);
-    // no application or tracking call is made
+    // No application or tracking call is made for outside jobs.
     expect(server.seen.where((u) => u.path.contains('application')), isEmpty);
   });
 
@@ -210,7 +210,7 @@ void main() {
       server.calls('/seeker/jobs/recommended').last.queryParameters['location'],
       'Penang',
     );
-    // our job does not mention the keyword, so only Jooble rows stay
+    // Our job does not mention the keyword, so only Jooble rows stay.
     expect(find.text('Sample engineer'), findsNothing);
   });
 

@@ -94,7 +94,7 @@ def talent_pool(company_id: CompanyId, body: s.TalentRequirements):
     store.membership(company_id)
     args = body.model_dump() | {"skills": [skills.canonical(name) for name in body.skills]}
     result = db.rpc("talent_pool", actor=store.uid(), company=str(company_id), **args)
-    # the page looks rows up by the spelling on the job, so hand that back
+    # The page matches rows by the spelling on the job, so send that back.
     for key in ("per_requirement", "breakdown"):
         for row, name in zip(result.get(key, []), body.skills):
             row["value"] = name
@@ -222,7 +222,7 @@ def send_email(application_id: UUID, company_id: CompanyId, body: s.EmailSend):
     draft = store.email_draft(application_id, company_id)
     if not draft["available"]:
         raise HTTPException(503, "Email is not set up on this server.")
-    # the recruiter approves the exact text they saw
+    # The recruiter approves the exact text they saw.
     if (draft["history_id"], draft["subject"], draft["body"]) != (body.history_id, body.subject, body.body):
         raise HTTPException(409, "The email changed. Review it again before sending.")
     try:
@@ -311,7 +311,7 @@ EXTERNAL_COLUMNS = "id,source,url,title,company,location,snippet,salary,posted_a
 
 @seeker.get("/external-jobs", response_model=list[s.ExternalJob])
 def external_jobs(limit: Limit = 20, offset: Offset = 0, search: Search = None, location: Location = None):
-    # outside listings are never scored, so newest first is the only order
+    # Outside listings are never scored, so newest first is the only order.
     filters = {"select": EXTERNAL_COLUMNS, "order": "posted_at.desc.nullslast,last_seen.desc,id",
                "limit": str(limit), "offset": str(offset)}
     if search:

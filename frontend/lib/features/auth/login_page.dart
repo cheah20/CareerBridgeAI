@@ -13,11 +13,10 @@ import 'auth_widgets.dart';
 import 'session.dart';
 import 'local_demo.dart';
 
-/// Email + password login.
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key, this.redirectTo});
 
-  /// The page the guest originally asked for.
+  // The page the guest asked for before being sent to login.
   final String? redirectTo;
 
   @override

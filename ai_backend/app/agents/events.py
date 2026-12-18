@@ -25,7 +25,7 @@ def _load() -> dict:
 def _save(data: dict) -> None:
     if scope.current():
         raise RuntimeError("signed-in events must use the database")
-    # keep notifications and action keys in the same write
+    # Write notices and action keys together so they never drift apart.
     store._write(EVENTS_DIR / "events.json", data)
 
 
@@ -60,15 +60,20 @@ def due_steps(today: date) -> int:
     with store.locked(_LOCK_ID, EVENTS_DIR):
         data = _load()
         known = {e["id"] for e in data["domain_events"]}
+        # 1. Walk every saved mission
         for path in sorted(store.MISSIONS_DIR.glob("*.json")):
             mission = json.loads(path.read_text(encoding="utf-8"))
             for step in mission["steps"]:
+                # 2. Skip steps that are done or not due yet
                 if step["status"] != "todo" or not step.get("due") or date.fromisoformat(step["due"]) > today:
                     continue
+                # 3. Build a stable id for the step
                 step_id = step.get("id") or uuid.uuid5(uuid.NAMESPACE_URL, f"{mission['id']}:{step['n']}").hex
+                # Same step gives the same event id, so a repeat tick adds nothing.
                 event_id = uuid.uuid5(uuid.NAMESPACE_URL, f"mission.step_due:{step_id}").hex
                 if event_id in known:
                     continue
+                # 4. Save the new due event
                 data["domain_events"].append({
                     "id": event_id, "type": "mission.step_due", "entity_id": step_id,
                     "user_id": mission["owner_id"], "payload": {"mission_id": mission["id"], "task": step["task"], "step_n": step["n"]},
@@ -90,6 +95,7 @@ def process(now: datetime, chat=None, expire: bool = True) -> dict:
     counts = {"processed": 0, "notified": 0, "skipped": {"off": 0, "duplicate": 0, "daily_limit": 0}, "expired": 0}
     with store.locked(_LOCK_ID, EVENTS_DIR):
         data = _load()
+        # 1. Go through events not yet handled
         for event in data["domain_events"]:
             if event["processed_at"] is not None:
                 continue
@@ -97,6 +103,7 @@ def process(now: datetime, chat=None, expire: bool = True) -> dict:
             prefs = data["user_agent_settings"].get(user_id, {})
             key = {"event_id": event["id"], "user_id": user_id, "action": "notify"}
             taken = _notifications_today(data, user_id, now.date())
+            # 2. Skip if off, repeated or over the daily limit
             reason = None
             if not prefs.get("coach_on", False):
                 reason = "off"
@@ -107,8 +114,9 @@ def process(now: datetime, chat=None, expire: bool = True) -> dict:
             if reason:
                 counts["skipped"][reason] += 1
             else:
+                # 3. Ask the coach and save a notice
                 run = coach.check_in(event)
-                # a mission removed since the event still gets a plain reminder
+                # A mission deleted after the event still gets a plain reminder.
                 run_id = run["id"] if run else None
                 event["run_id"] = run_id
                 data["notifications"].append({
@@ -121,10 +129,12 @@ def process(now: datetime, chat=None, expire: bool = True) -> dict:
             event["processed_at"] = stamp
             counts["processed"] += 1
         _save(data)
+    # 4. Prepare reports that are waiting
     counts["prepared"] = _prepare(now, chat)
-    # expiry can call the model and race a candidate reply, so the heartbeat leaves it manual
+    # Expiry can call the model and clash with a reply, so the heartbeat leaves it manual.
     if not expire:
         return counts
+    # 5. Expire candidate waits that ran out
     for path in sorted(store.RUNS_DIR.glob("*.json")):
         with store.locked(path.stem):
             run = store.get_run(path.stem)
@@ -139,19 +149,23 @@ def process(now: datetime, chat=None, expire: bool = True) -> dict:
 def apply(entry_id: str, job: dict, owner: str, **kw) -> dict:
     if scope.current():
         return recruitment.start(entry_id, job, owner, **kw)
+    # 1. Check the saved resume exists
     if logbook.get_entry(entry_id) is None:
         raise KeyError(entry_id)
+    # 2. Build an id from owner, resume and job
     job_key = job["title"].strip().casefold()
     event_id = uuid.uuid5(uuid.NAMESPACE_URL, f"application.created:{owner}:{entry_id}:{job_key}").hex
     with store.locked(_LOCK_ID, EVENTS_DIR):
         data = _load()
+        # 3. Return the old run if this application exists
         event = next((e for e in data["domain_events"] if e["id"] == event_id), None)
         if event:
             return {"event": event, "started": False, "run": store.get_run(event["run_id"])}
+        # 4. Create the event
         event = {"id": event_id, "type": "application.created", "entity_id": entry_id,
                  "user_id": owner, "payload": {"entry_id": entry_id}, "occurred_at": store.now(),
                  "processed_at": None, "version": 1}
-        # reserve the run before the model can fail
+        # 5. Reserve the run before the model can fail
         run = recruitment.start(entry_id, job, owner, event=event, prepare=True)
         event["payload"].update(job_title=run["context"]["job"]["title"],
                                 skills=run["context"]["job"]["skills"])
@@ -159,6 +173,7 @@ def apply(entry_id: str, job: dict, owner: str, **kw) -> dict:
         store.save_run(run)
         event.update(run_id=run["id"], processed_at=store.now(),
                      prep={"state": "pending", "tries": 0, "next_at": store.now()})
+        # 6. Save the event and the action key
         data["domain_events"].append(event)
         data["agent_actions"].append({"event_id": event_id, "user_id": owner, "action": "start_recruitment"})
         _save(data)
@@ -214,6 +229,7 @@ def _prepare(now: datetime, chat=None) -> int:
     with store.locked(_LOCK_ID, EVENTS_DIR):
         data = _load()
         picked = []
+        # 1. Pick up to two events that are due
         for event in data["domain_events"]:
             prep = event.get("prep", {})
             if prep.get("state") not in {"pending", "working"} or datetime.fromisoformat(prep["next_at"]) > now:
@@ -226,15 +242,17 @@ def _prepare(now: datetime, chat=None) -> int:
                 break
         _save(data)
     error = None
+    # 2. Do the work for each picked event
     for event in picked:
         try:
             done = _work(event, chat)
         except Exception as exc:  # noqa: BLE001  the other picked work still runs
             error = error or exc
-            # try again later, but stop for good so a broken report cannot loop forever
+            # 3. Retry later, or give up after five tries
+            # Stopping for good keeps a broken report from looping forever.
             give_up = event["prep"]["tries"] >= GIVE_UP_AFTER
             if give_up:
-                # the run or mission first, so a crash leaves the event to be picked again
+                # Mark the run or mission first, so a crash leaves the event to be picked again.
                 _failed(event)
             with store.locked(_LOCK_ID, EVENTS_DIR):
                 data = _load()
@@ -244,6 +262,7 @@ def _prepare(now: datetime, chat=None) -> int:
                                    next_at=(now + timedelta(minutes=1)).isoformat())
                 _save(data)
             continue
+        # 4. Record the result on the event
         with store.locked(_LOCK_ID, EVENTS_DIR):
             data = _load()
             row = next(e for e in data["domain_events"] if e["id"] == event["id"])
@@ -309,7 +328,7 @@ def latest_profile(user_id):
             continue
         if not isinstance(entry, dict):
             continue
-        # older testing entries belong to the single local seeker
+        # Older testing entries belong to the single local seeker.
         if entry.get("user_id", "local-tester") == user_id and entry.get("profile") is not None:
             if latest is None or entry.get("created_at", entry["id"]) > latest.get("created_at", latest["id"]):
                 latest = entry
@@ -318,6 +337,7 @@ def latest_profile(user_id):
 
 def _job_alerts(event):
     job = event["payload"]
+    # 1. Map the job's skills to catalogue names
     requested = set().union(*(strict_aliases(s) for s in job["required_skills"]))
     required, seen = [], set()
     for name in _skills():
@@ -328,18 +348,21 @@ def _job_alerts(event):
     with store.locked(_LOCK_ID, EVENTS_DIR):
         data = _load()
         stamp = store.now()
+        # 2. Check each seeker who turned alerts on
         for user_id, prefs in data["user_agent_settings"].items():
             if not prefs.get("job_alerts", False):
                 continue
             profile = latest_profile(user_id)
             present = set().union(*(strict_aliases(s) for s in profile.get("skills", [])))
             overlap = [s for s in required if strict_aliases(s) & present]
+            # 3. Skip a weak match (under two skills or 60%)
             if len(overlap) < 2 or len(overlap) < 0.6 * len(required):
                 continue
             key = {"event_id": event["id"], "user_id": user_id, "action": "job_alert"}
             taken = _notifications_today(data, user_id, datetime.fromisoformat(stamp).astimezone(UTC).date())
             if key in data["agent_actions"] or taken >= prefs.get("daily_alert_limit", 3):
                 continue
+            # 4. Save the alert with its receipt
             data["notifications"].append({
                 "id": uuid.uuid4().hex, "user_id": user_id, "kind": "job.published", "title": job["title"],
                 "body": f"A new job fits skills you already have: {', '.join(overlap)}. "

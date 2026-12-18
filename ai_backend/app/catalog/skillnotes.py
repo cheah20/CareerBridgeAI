@@ -5,7 +5,7 @@ from functools import lru_cache
 from app.catalog.skillnames import skill_aliases, skill_key
 
 NOTES = {
-    # programming and data
+    # Programming and data
     "python": "Python programming: scripts, data work with pandas and NumPy, web apps with Django or Flask",
     "java": "Java programming: object-oriented code, Spring Boot services and Android apps",
     "javascript": "JavaScript programming for interactive web pages, Node.js, React and other web frameworks",
@@ -25,7 +25,7 @@ NOTES = {
     "statistics": "Statistics: hypothesis tests, regression and statistical analysis of data",
     "quality assurance": "Quality assurance: testing products or software against standards, finding and logging defects",
     "user experience design": "User experience design: user research, wireframes, prototypes and usability testing",
-    # tools and platforms
+    # Tools and platforms
     "git": "Git version control: commits, branches and pull requests on GitHub or GitLab",
     "docker": "Docker software containers: packaging applications into container images and running them",
     "kubernetes": "Kubernetes orchestration of software containers in clusters",
@@ -40,7 +40,7 @@ NOTES = {
     "salesforce": "Salesforce CRM platform administration and reports",
     "autodesk autocad": "AutoCAD computer-aided design for technical drawings",
     "autodesk revit": "Revit building information modelling for architecture",
-    # office and design
+    # Office and design
     "microsoft office": "Microsoft Office suite: Word, Excel, PowerPoint and Outlook",
     "microsoft excel": "Microsoft Excel spreadsheets with formulas, pivot tables and charts",
     "microsoft word": "Microsoft Word word processing for documents, reports and letters",
@@ -51,7 +51,7 @@ NOTES = {
     "canva": "Canva for designing social media graphics, posters and presentations",
     "graphic design": "Graphic design: visual design of posters, logos, banners and brand graphics",
     "video editing": "Video editing: cutting and editing video footage with editing software",
-    # business, finance and people
+    # Business, finance and people
     "accounting": "Accounting: bookkeeping, journal entries, ledgers and financial statements",
     "audit": "Audit: examining financial records and internal controls",
     "financial reporting": "Financial reporting: preparing financial statements and management accounts",
@@ -62,12 +62,12 @@ NOTES = {
     "sales": "Sales: selling products to customers and closing deals",
     "customer service": "Customer service: helping customers, answering enquiries and handling complaints",
     "event management": "Event management: planning and running events, venues, vendors and schedules",
-    # marketing and writing
+    # Marketing and writing
     "social media marketing": "Social media marketing: managing brand accounts, posts and ads on Instagram, Facebook or TikTok",
     "search engine optimization": "Search engine optimization: improving website ranking on Google search",
     "content writing": "Content writing: writing articles, blog posts and web copy",
     "public speaking": "Public speaking: presenting and speaking to an audience",
-    # service, health and teaching
+    # Service, health and teaching
     "food safety": "Food safety: hygiene and safe handling of food in kitchens",
     "patient care": "Patient care: looking after patients, nursing and monitoring their health",
     "lesson planning": "Lesson planning: preparing lessons, teaching materials and activities for students",
@@ -82,5 +82,6 @@ def note(name: str) -> str | None:
     if key in NOTES:
         return NOTES[key]
     found = next((a for a in sorted(skill_aliases(name)) if a in NOTES), None)
-    found = found or next((k for k in NOTES if key in skill_aliases(k)), None)  # "Excel" -> Microsoft Excel
+    # Also match short names, like "Excel"
+    found = found or next((k for k in NOTES if key in skill_aliases(k)), None)
     return NOTES.get(found)

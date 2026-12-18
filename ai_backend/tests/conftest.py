@@ -10,11 +10,13 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 TEST_SUPABASE_URL = "https://test-project.supabase.co"
 
-# Environment variables take priority over ai_backend/.env.
+# Real environment values win over ai_backend/.env.
 os.environ["SUPABASE_URL"] = TEST_SUPABASE_URL
 os.environ["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test"
-os.environ["TESTING_MODE"] = "false"  # the main app is tested as deployed; testing routes are tested separately
-os.environ["JOOBLE_API_KEY"] = ""  # a real key in .env must never reach the job feed in tests
+# Testing routes have their own tests, so the main app runs as deployed.
+os.environ["TESTING_MODE"] = "false"
+# A real key in .env must never reach the job feed.
+os.environ["JOOBLE_API_KEY"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 

@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves helper digests run once daily, honour quiet hours and need consent to email.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table digest_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$
@@ -239,6 +240,7 @@ begin
     and not has_table_privilege('authenticated','public.helper_digests','select'));
 end;
 $$;
+-- Check Today suggestions and digest cap
 do $$
 declare
   actor uuid := gen_random_uuid(); member uuid := gen_random_uuid(); company uuid := gen_random_uuid();

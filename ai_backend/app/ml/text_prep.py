@@ -5,7 +5,7 @@ import re
 _URL = re.compile(r"https?://\S+|www\.\S+")
 _EMAIL = re.compile(r"\S+@\S+\.\S+")
 _PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
-# Keep letters, digits and the symbols used in skill names (C++, C#, .NET, Node.js).
+# Keep letters, digits and the symbols used in skill names like C++ and .NET.
 _NOT_KEPT = re.compile(r"[^a-z0-9+#.]+")
 _LONE_DOTS = re.compile(r"(?<![a-z0-9])\.|\.(?![a-z0-9])")
 
@@ -20,7 +20,7 @@ def clean_resume_text(text: str) -> str:
     return " ".join(text.split())
 
 
-# NLTK's English stop-word list.
+# English stop words from NLTK
 _STOP_WORDS = frozenset("""
 i me my myself we our ours ourselves you you're you've you'll you'd your yours yourself yourselves he him his
 himself she she's her hers herself it it's its itself they them their theirs themselves what which who whom this
@@ -44,7 +44,7 @@ def normalise_resume_text(text: str) -> str:
     return " ".join(w for w in text.split() if w not in _STOP_WORDS)
 
 
-# Gender, race and religion fields common on Malaysian resumes, after clean_resume_text.
+# Gender, race and religion fields common on Malaysian resumes
 _PERSONAL = re.compile(
     r"\b(?:gender|sex|jantina) (?:male|female|lelaki|perempuan)\b"
     r"|\b(?:race|bangsa) (?:malay|chinese|indian|melayu|cina|india|bumiputera)\b"

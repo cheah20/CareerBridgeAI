@@ -90,7 +90,7 @@ def make_profile(role: dict, all_roles: list[dict], rng: random.Random) -> dict:
     country = "Singapore" if rng.random() < 0.15 else "Malaysia"
     place = rng.choice(SG_PLACES if country == "Singapore" else MY_PLACES)
 
-    # Main career, most recent first, built backwards from today.
+    # Main career, newest first, built backwards from today
     jobs, cursor = [], (TODAY.year, TODAY.month)
     months_left = years * 12 + rng.randint(0, 11) if years else 0
     current = rng.random() < 0.8
@@ -115,14 +115,15 @@ def make_profile(role: dict, all_roles: list[dict], rng: random.Random) -> dict:
                      "career_switch_from_other_field": bool(other)})
         months_left -= span
         cursor = start
-        if rng.random() < 0.12 and i < n_main - 1:  # a gap between jobs
+        # Sometimes leave a gap between jobs
+        if rng.random() < 0.12 and i < n_main - 1:
             gap = rng.randint(3, 14)
             jobs[-1]["gap_before_months"] = gap
             jobs[-1]["gap_reason"] = rng.choice(["", "", "further studies", "family commitments", "travel",
                                                  "health reasons", "job search after retrenchment"])
             cursor = _month_add(*cursor, -gap)
 
-    # Side work: part-time, freelance, internship.
+    # Side work like part-time, freelance and internships
     grad_year = cursor[0] - (0 if level == "entry" else rng.randint(0, 1))
     if level == "entry":
         grad_year = TODAY.year - rng.choice([0, 0, 1])
@@ -180,7 +181,8 @@ def make_profile(role: dict, all_roles: list[dict], rng: random.Random) -> dict:
 def _style_reference(rng: random.Random, cache: list) -> str:
     if not cache:
         for f in sorted(SAMPLES_DIR.glob("*.pdf")):
-            text = re.sub(r"\[[^\]]*\]", "", extract_text(f.read_bytes()).text)  # drop the coaching notes
+            # Drop the coaching notes in brackets
+            text = re.sub(r"\[[^\]]*\]", "", extract_text(f.read_bytes()).text)
             cache.append(redact_personal_info(text)[:1800])
     return rng.choice(cache)
 
@@ -202,7 +204,8 @@ def generate(batch: str, per_role: int, seed: int, workers: int, fill_missing: b
     refs: list[str] = []
     jobs = []
     existing = []
-    if fill_missing:  # redo only the roles that failed last time, with more room for the model's reasoning
+    # Redo only the roles that failed last time, with more room for the model.
+    if fill_missing:
         existing = [json.loads(line) for line in (out / "resumes.jsonl").read_text(encoding="utf-8").splitlines() if line]
         done = {r["profile"]["role_id"] for r in existing}
         all_roles, roles = roles, [r for r in roles if r["id"] not in done]

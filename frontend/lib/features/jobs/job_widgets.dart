@@ -38,10 +38,9 @@ class JobDataView extends StatefulWidget {
   final VoidCallback retry;
   final Widget child;
 
-  /// The page draws its own bones on the first load, so skip the bar then.
+  // The page draws its own bones on first load, so skip the bar then.
   final bool skeleton;
 
-  /// First-load placeholder shaped like the page.
   final Widget bones;
   @override
   State<JobDataView> createState() => _JobDataViewState();
@@ -63,7 +62,7 @@ class _JobDataViewState extends State<JobDataView> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (widget.header != null) widget.header!,
-      // first load: nothing for 1s, then bones (or the page's own bones)
+      // First load shows nothing for 1s, then bones or the page's own bones.
       if (widget.loading && _loadedAt != null)
         const LinearProgressIndicator()
       else if (widget.loading && !widget.skeleton)
@@ -94,14 +93,14 @@ class _JobDataViewState extends State<JobDataView> {
 
 String words(dynamic value) => '${value ?? ''}'.replaceAll('_', ' ');
 
-// where a skill's proof came from; older reports did not store it
+// Where a skill's proof came from; older reports did not store it.
 String? evidenceSource(Map skill) => skill['proof'] == null
     ? null
     : '${skill['source'] ?? (skill['proof_source'] == 'candidate_reply' ? 'Candidate reply' : 'Resume')}';
 
 const closeMatchHint = 'Worded differently in the resume. Check it yourself.';
 
-// a resume line that may show a missing skill in other words; it stays missing
+// A resume line that may show a missing skill in other words; it stays missing.
 class CloseMatchNote extends StatelessWidget {
   const CloseMatchNote({super.key, required this.related, this.short = false});
   final Map related;
@@ -314,7 +313,7 @@ class JobEmptyState extends StatelessWidget {
     title: title,
     message: message,
     action: action,
-    // pages can show several of these, so they settle after two cycles
+    // Pages can show several of these, so they settle after two cycles.
     loops: 2,
   );
 }

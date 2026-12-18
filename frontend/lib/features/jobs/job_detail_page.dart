@@ -463,7 +463,7 @@ class _SkillTags extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    // heading sits on the card; the pills keep their fixed pair
+    // The heading sits on the card; the pills keep their fixed colour pair.
     final color = matching ? t.success : t.danger;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

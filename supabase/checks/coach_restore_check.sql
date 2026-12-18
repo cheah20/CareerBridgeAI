@@ -1,3 +1,5 @@
+-- Proves the coach restore index exists and agent_runs keeps row security enabled.
+-- Run this check only on a disposable migration replay.
 begin;
 do $$
 begin

@@ -18,7 +18,7 @@ import 'testing_api.dart';
 import '../../core/widgets/file_drop.dart';
 import 'photo_picker.dart';
 
-/// Testing mode: upload a resume, choose a job title and level, see the analysis.
+// Testing mode: upload a resume, pick a title and level, see the analysis.
 class ResumeAnalysisPage extends ConsumerStatefulWidget {
   const ResumeAnalysisPage({
     super.key,
@@ -48,7 +48,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   String? _error;
   Map<String, dynamic>? _result;
 
-  /// The running analysis: status pending / processing / completed / failed.
+  // The running analysis: pending, processing, completed or failed.
   Map<String, dynamic>? _task;
 
   static const _maxBytes = 10 * 1024 * 1024;
@@ -128,7 +128,8 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
       setState(() => _result = task['entry'] as Map<String, dynamic>);
       ref.invalidate(logbookProvider);
       ref.invalidate(usageProvider);
-      if (_useLlm) _requestAdvice(); // the score shows first; tips follow
+      // The score shows first, then the advice arrives.
+      if (_useLlm) _requestAdvice();
     } on TestingFailure catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -221,7 +222,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
                   enabled: !_busy,
                   name: _fileName,
                   bytes: _bytes?.length,
-                  // only a file-size problem belongs on the drop zone
+                  // Only a file-size problem belongs on the drop zone.
                   error: _bytes == null && _fileName != null ? _error : null,
                 ),
               const SizedBox(height: 14),
@@ -287,7 +288,8 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
               const SizedBox(height: 8),
               if (!widget.scan)
                 Material(
-                  type: MaterialType.transparency, // list tiles draw on the nearest Material, not on glass
+                  // List tiles draw on the nearest Material, not on glass.
+                  type: MaterialType.transparency,
                   child: OwnerFocusRing(
                     child: CheckboxListTile(
                       key: const Key('use-llm'),
@@ -419,7 +421,7 @@ class _ResumeAnalysisPageState extends ConsumerState<ResumeAnalysisPage> {
   }
 }
 
-/// Shows where a background analysis is, step by step.
+// Shows where a background analysis is, step by step.
 class TaskStatusCard extends StatelessWidget {
   const TaskStatusCard({super.key, required this.task, this.onRetry});
 
@@ -431,7 +433,7 @@ class TaskStatusCard extends StatelessWidget {
       AnalysisSteps(task: task, onRetry: onRetry);
 }
 
-// daily usage under the ai tips box
+// Daily usage line under the AI tips box.
 class _UsageLine extends ConsumerWidget {
   const _UsageLine();
 

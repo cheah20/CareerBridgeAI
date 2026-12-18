@@ -24,7 +24,7 @@ def _row(key, label, tag, check, s):
         detail = check(s)
         return {"key": key, "label": label, "tag": tag, "status": "pass", "detail": detail, "error": None}
     except Exception as err:
-        # only our own short messages or the exception type, never a url or key
+        # Show only short messages or the exception type, never a URL or key.
         text = str(err) if isinstance(err, CheckFailed) else f"{type(err).__name__}: check failed."
         return {"key": key, "label": label, "tag": tag, "status": "fail", "detail": None, "error": text}
 
@@ -56,9 +56,10 @@ def _model(s):
 def _deepseek(s):
     if not s.deepseek_api_key:
         raise CheckFailed("DEEPSEEK_API_KEY is not set.")
-    # listing models is free, unlike a chat call
+    # Listing models is free, unlike a chat call, and five seconds is enough.
     res = httpx.get(f"{s.deepseek_base_url.rstrip('/')}/models", timeout=5,
                     headers={"Authorization": f"Bearer {s.deepseek_api_key}"})
+    # 401 and 403 mean the configured key was refused.
     if res.status_code in (401, 403):
         raise CheckFailed("DeepSeek refused the configured key.")
     if res.status_code >= 400:

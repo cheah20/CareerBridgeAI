@@ -88,12 +88,12 @@ def clean_file_name(name: str, kind: str, when=None) -> str:
     return f"{prefix} {when.day} {_MONTHS[when.month - 1]} {when.year}.{ext}"
 
 
-# resumes and analyses
+# Resumes and analyses
 
 def _resume_for(data: bytes, name: str, kind: str, markdown: str) -> str:
     digest = hashlib.sha256(data).hexdigest()
     for row in db.select("resumes", owner_id=eq(_uid()), select="id,parsed_data,upload_state"):
-        # the same file again reuses its saved copy
+        # Reuse the saved copy when the same file comes again
         if (row["upload_state"] == "completed" and not (row.get("parsed_data") or {}).get("file_removed")
                 and (row.get("parsed_data") or {}).get("sha256") == digest):
             return row["id"]
@@ -140,7 +140,7 @@ def get_entry(entry_id: str) -> dict | None:
 
 
 def update_entry(entry: dict) -> None:
-    # the version stays put: saved plans point at it
+    # Keep the version as it is, because saved plans point at it.
     db.update("resume_analyses", {"result": entry}, id=eq(entry["id"]), owner_id=eq(_uid()))
 
 
@@ -189,7 +189,7 @@ def delete_resume(resume_id: str) -> bool:
     return True
 
 
-# coach runs
+# Coach runs
 
 def _pack(run: dict) -> dict:
     return {"ctx": run["context"], "steps": run["steps"], "steps_used": run["steps_used"],
@@ -269,7 +269,7 @@ def confirm_plan(run: dict) -> dict:
     return get_mission(row["id"])
 
 
-# missions and practice
+# Missions and practice
 
 def get_mission(mission_id: str) -> dict | None:
     wanted = _uuid(mission_id)

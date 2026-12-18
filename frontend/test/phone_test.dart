@@ -78,7 +78,7 @@ void main() {
       tester.getTopLeft(find.text('12 Dec 2026, 1:47 pm')).dy,
       greaterThan(title.top),
     );
-    // the old time column left the title about 120 px
+    // The old time column left the title about 120 px.
     expect(title.width, greaterThan(200));
   });
 

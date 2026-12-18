@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../admin/brain_access.dart';
 import '../auth/session.dart';
 
-/// One destination in a role's navigation.
 class NavItem {
   const NavItem({
     required this.path,
@@ -22,18 +21,17 @@ class NavItem {
   final String label;
   final IconData icon;
 
-  /// Sidebar section heading.
   final String group;
 
-  /// Shown on the placeholder page until the feature is built.
+  // Shown on the placeholder page until the feature is built.
   final String description;
   final String phase;
 
-  /// Hidden from a regular admin.
+  // This item is hidden from a regular admin account.
   final bool superOnly;
 }
 
-/// Items shown in the sidebar: the Testing and Developer groups exist in debug builds only.
+// Sidebar items; Testing and Developer groups appear in debug builds only.
 List<NavItem> navItemsFor(UserRole role, {bool superAdmin = false}) {
   final items = <NavItem>[
     for (final item in navItemsByRole[role]!)
@@ -242,7 +240,7 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       path: brainPath,
       label: 'System brain',
       superOnly: true,
-      // opens in its own tab
+      // Opens the brain site in its own tab.
       icon: Icons.open_in_new,
       group: 'AI',
     ),
@@ -329,9 +327,9 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
   ],
 };
 
-// sidebar and bottom-bar taps: the brain opens in a new tab, the rest in place
+// Sidebar and bottom-bar taps: the brain opens in a new tab, others in place.
 void goNav(BuildContext context, String path) {
-  // preview users have no real sign-in, so they get the page that explains it
+  // Preview users have no real sign-in, so they get the page that explains it.
   final preview = ProviderScope.containerOf(
     context,
     listen: false,

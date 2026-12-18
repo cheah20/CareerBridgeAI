@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/fiqz_palette.dart';
 import '../../app/theme/glass_tokens.dart';
 
-// no drag-and-drop package in pubspec, so this is click-to-pick only
+// No drag-and-drop package is installed, so picking is click only.
 // look and motion from lucianlabs.dev/uxui-prompt/#432 (MIT, Seokwoooo)
 class FileDrop extends StatefulWidget {
   const FileDrop({
@@ -28,12 +28,12 @@ class FileDrop extends StatefulWidget {
 }
 
 class _FileDropState extends State<FileDrop> with TickerProviderStateMixin {
-  // 2.6s keyframes peak at 50%, so one reverse leg is 1.3s
+  // The 2.6s bob peaks at halfway, so one reverse leg takes 1.3s.
   late final bob = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1300),
   );
-  // the timeline below handles reduced motion itself
+  // The timeline below handles reduced motion on its own.
   late final take = AnimationController(
     vsync: this,
     value: has ? 1 : 0,
@@ -52,7 +52,7 @@ class _FileDropState extends State<FileDrop> with TickerProviderStateMixin {
     time = still ? _Time.still : _Time.motion;
     take.duration = Duration(milliseconds: time.total);
     if (still) {
-      // setting the value notifies, so the arrow settles back in place
+      // Setting the value notifies listeners so the arrow settles back.
       bob.value = 0;
     } else if (!bob.isAnimating) {
       bob.repeat(reverse: true);
@@ -66,7 +66,6 @@ class _FileDropState extends State<FileDrop> with TickerProviderStateMixin {
     take.forward(from: 0);
   }
 
-  // status text for screen readers once the ring is full
   void heard() {
     final end = take.isAnimating && take.value * time.total >= time.done;
     if (!end) return;
@@ -128,7 +127,6 @@ class _FileDropState extends State<FileDrop> with TickerProviderStateMixin {
                       child: AnimatedBuilder(
                         animation: take,
                         builder: (context, _) {
-                          // like the source, the zone goes back to idle at the end
                           final up = has && take.value < 1;
                           return Stack(
                             alignment: Alignment.center,
@@ -235,7 +233,7 @@ class _Picked extends StatelessWidget {
     final still = time == _Time.still;
     final k = ((ms - time.lead) / time.fill).clamp(0.0, 1.0);
     final e = (k < .5 ? 2 * k * k : 1 - math.pow(-2 * k + 2, 2) / 2).toDouble();
-    // the ring stalls early when the file is too big
+    // Stop the ring early when the file is too large.
     final shown = failed ? math.min(e, .18) : e;
     final done = !failed && k >= 1;
     final pop = still ? 1.0 : ((ms - time.done) / 550).clamp(0.0, 1.0);
@@ -312,7 +310,7 @@ class _Picked extends StatelessWidget {
 }
 
 Widget _check(double p, GlassTokens t) => Opacity(
-  // opacity takes .15s of the .55s pop
+  // Fade the check over the first 0.15s of its 0.55s pop.
   opacity: (p * 550 / 150).clamp(0.0, 1.0),
   child: Transform.scale(
     scale: .2 + .8 * const Cubic(.3, 1.9, .5, 1).transform(p),
@@ -324,7 +322,7 @@ Widget _check(double p, GlassTokens t) => Opacity(
         color: t.success,
         boxShadow: [BoxShadow(color: t.card, spreadRadius: 3)],
       ),
-      // night card is see-through, so the tick needs a solid colour
+      // Night cards are see-through, so the tick needs a solid colour.
       child: Icon(
         Icons.check_rounded,
         size: 15,
@@ -512,7 +510,6 @@ class _Border extends CustomPainter {
 
 const _ease = Cubic(.2, .8, .2, 1);
 
-// ms from the source: ring waits then fills, the result stays, then fades out
 class _Time {
   const _Time(this.lead, this.fill, this.stay, this.fade);
   final int lead, fill, stay, fade;

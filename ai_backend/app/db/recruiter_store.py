@@ -136,7 +136,7 @@ def _match(row, company, required):
     from app.matching.assess import EDUCATION_RANK, _merged_years
 
     empty = {"match": None, "education": None, "years_experience": None, "profile_skills": [], "skills": []}
-    # no resume, or one read without a model: nothing to score
+    # Nothing to score without a resume, or when it was read without a model.
     if row.get("resume_id") is None:
         return empty
     try:
@@ -232,7 +232,7 @@ def email_draft(application_id, company):
 
 def entry_for_application(application_id, company):
     row = application(application_id, company)
-    # the resume can be deleted after applying; the application stays with no evidence
+    # The resume can be deleted after applying. The application stays, with no evidence.
     if row.get("resume_id") is None:
         entry = {"markdown": ""}
     else:
@@ -305,11 +305,11 @@ def prepare_rules_report(application_id, company, allowed=lambda: True, setting_
     from app.agents import recruitment, store
 
     run, new = _reserve_run(application_id, company)
-    # a finished report stays; one left half done by a crash is picked up again
+    # A finished report stays. One left half done by a crash is picked up again.
     if not new and run["status"] not in ("preparing", "running"):
         return run
     run["context"].setdefault("auto_report_version", setting_version)
-    # the report is prepared in a fixed order without a model
+    # Prepare the report in a fixed order, without a model
     if not run["context"].get("report"):
         store.save_run(run)
         recruitment._rules_report(run)
@@ -345,7 +345,7 @@ def public_report(run):
     from app.agents.recruit_tools import match_percent
 
     report = run["context"].get("report")
-    # the percentage is worked out when read, so older reports get one too
+    # The percentage is worked out when read, so older reports get one too.
     if report:
         report = dict(report, match=match_percent(report.get("skills", [])))
     return {"id": run["id"], "status": run["status"], "version": run["version"],

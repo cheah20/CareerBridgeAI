@@ -97,7 +97,7 @@ Future<void> showPage(
 Finder kpi(String hint) =>
     find.ancestor(of: find.text(hint), matching: find.byType(InkWell));
 
-// fails the test if a controller is never disposed
+// Fails the test if a controller is never disposed.
 final _leaks = LeakTesting.settings.withTrackedAll().withIgnored(
   createdByTestHelpers: true,
 );
@@ -974,7 +974,7 @@ void main() {
     await showPage(tester, const AdminWorkspace(page: 'overview'), client);
     expect(reads, containsAll(['/admin/dashboard', '/admin/helper-oversight']));
     expect(reads.length, 7);
-    // open critical alerts sit inline on the dashboard, no popup
+    // Open critical alerts sit inline on the dashboard, not in a popup.
     expect(find.byType(Dialog), findsNothing);
     expect(find.text('Critical alert: Model errors rising'), findsOneWidget);
     expect(find.textContaining('Old'), findsNothing);
@@ -2144,7 +2144,7 @@ void main() {
       expect(barHeight(tester, 'Skills: 12'), closeTo(184 * 12 / 14, .01));
       expect(barHeight(tester, 'Experience: 8'), closeTo(184 * 8 / 14, .01));
       expect(await tester.pumpAndSettle(), lessThan(30));
-      // bars stand on the baseline instead of hanging from the top
+      // Bars stand on the baseline instead of hanging from the top.
       var checked = 0;
       for (final clip in find.byType(ClipRect).evaluate()) {
         final box = tester.getRect(find.byWidget(clip.widget));

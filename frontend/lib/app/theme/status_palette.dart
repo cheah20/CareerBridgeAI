@@ -15,7 +15,7 @@ abstract final class StatusPalette {
   static const dangerText = Color(0xFFA3231B);
   static const warningBackground = Color(0xFFFFF4E5);
   static const warningText = Color(0xFF8A4B06);
-  // text on the always-light draft check box, other text comes from GlassTokens
+  // Text on the always-light draft box; other text comes from GlassTokens.
   static const strongText = Color(0xFF2A2118);
   static const dangerBorder = Color(0xFFF3C2BE);
   static const linkText = Color(0xFFB04A10);

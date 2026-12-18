@@ -13,7 +13,7 @@ typedef AdminAccountAction = Future<Map<String, dynamic>?> Function(String id);
 typedef CreateAdminAccount =
     Future<Map<String, dynamic>?> Function(String email, String fullName);
 
-/// Super-admin list of admin accounts, with creation and password recovery.
+// Super-admin list of admin accounts, plus creation and password reset.
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({
     super.key,

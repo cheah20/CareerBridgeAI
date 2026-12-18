@@ -1,3 +1,5 @@
+-- Add private company proof uploads, view records and proof setting actions.
+-- Apply after 20261110200000_jobs_applications.sql.
 create policy "Company proof is backend only" on storage.objects as restrictive
   for all to anon, authenticated
   using (bucket_id <> 'company-documents')

@@ -1,6 +1,6 @@
--- Agent tables: runs, steps, checkpoints, events, missions, evidence, approvals, notifications.
--- Writes go through FastAPI with the secret key; users only read their own rows,
--- recruiters read rows about applications to their company, admins read everything.
+-- Add agent run, step, mission, evidence, approval and notification tables.
+-- Backend writes with the secret key; users read rows they are allowed to. Checkpoints have no policy or grant, so only the backend reads them.
+-- Apply after 20261015230000_private_rls_helpers.sql.
 
 create type public.agent_kind as enum ('career_coach', 'recruitment', 'assessment');
 create type public.run_status as enum (
@@ -11,7 +11,6 @@ create type public.evidence_level as enum ('hypothetical', 'self_reported', 'doc
 create type public.approval_status as enum ('pending', 'approved', 'rejected');
 create type public.mission_step_status as enum ('todo', 'done', 'skipped');
 
--- skill name -> evidence level, next to the existing skills list
 alter table public.seeker_profiles
   add column skill_evidence jsonb not null default '{}'::jsonb;
 
@@ -64,7 +63,6 @@ create table public.agent_steps (
   unique (run_id, n)
 );
 
--- saved state of a paused run, so it can resume
 create table public.agent_checkpoints (
   run_id        uuid primary key references public.agent_runs (id) on delete cascade,
   state         jsonb not null,
@@ -73,7 +71,6 @@ create table public.agent_checkpoints (
   saved_at      timestamptz not null default now()
 );
 
--- the same event never triggers the same action twice
 create table public.agent_actions (
   event_id    uuid not null references public.domain_events (id) on delete cascade,
   user_id     uuid not null references public.profiles (id) on delete cascade,
@@ -164,7 +161,6 @@ create trigger set_updated_at before update on public.agent_runs
 create trigger set_updated_at before update on public.missions
   for each row execute function public.set_updated_at();
 
--- who may read a run: its owner, recruiters of the job's company, admins
 create function private.can_read_run(run uuid)
 returns boolean
 language sql
@@ -197,7 +193,6 @@ alter table public.candidate_evidence enable row level security;
 alter table public.agent_approvals enable row level security;
 alter table public.notifications enable row level security;
 
--- settings: users turn their own agent and alerts on or off
 create policy "Users read own agent settings" on public.user_agent_settings
   for select to authenticated using (user_id = (select auth.uid()));
 create policy "Users add own agent settings" on public.user_agent_settings
@@ -206,52 +201,42 @@ create policy "Users change own agent settings" on public.user_agent_settings
   for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
--- events and action keys: admins only
 create policy "Admins read events" on public.domain_events
   for select to authenticated using ((select private.is_admin()));
 create policy "Admins read action keys" on public.agent_actions
   for select to authenticated using ((select private.is_admin()));
 
--- runs and their steps
 create policy "Read allowed runs" on public.agent_runs
   for select to authenticated using (private.can_read_run(id));
 create policy "Read steps of allowed runs" on public.agent_steps
   for select to authenticated using (private.can_read_run(run_id));
--- checkpoints hold model history: no policy, so only the backend reads them
 
--- missions
 create policy "Owners and admins read missions" on public.missions
   for select to authenticated using (owner_id = (select auth.uid()) or (select private.is_admin()));
 create policy "Read steps of visible missions" on public.mission_steps
   for select to authenticated using (exists (select 1 from public.missions m where m.id = mission_id));
 
--- evidence: the applicant, recruiters of the job's company, admins
 create policy "Read evidence of visible applications" on public.candidate_evidence
   for select to authenticated using (exists (select 1 from public.applications a where a.id = application_id));
 
--- approvals: whoever can read the run
 create policy "Read approvals of allowed runs" on public.agent_approvals
   for select to authenticated using (private.can_read_run(run_id));
 
--- notifications: own only; users may mark them read
 create policy "Users read own notifications" on public.notifications
   for select to authenticated using (user_id = (select auth.uid()));
 create policy "Users mark own notifications read" on public.notifications
   for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
--- Table privileges (new tables are not exposed automatically in this project)
 grant all on public.user_agent_settings, public.domain_events, public.agent_runs, public.agent_steps,
   public.agent_checkpoints, public.agent_actions, public.missions, public.mission_steps,
   public.candidate_evidence, public.agent_approvals, public.notifications to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
--- reads are filtered by the policies above; checkpoints get no grant at all
 grant select on public.user_agent_settings, public.domain_events, public.agent_runs, public.agent_steps,
   public.agent_actions, public.missions, public.mission_steps, public.candidate_evidence,
   public.agent_approvals, public.notifications to authenticated;
 
--- direct edits limited to safe columns
 grant insert (user_id, coach_on, job_alerts, daily_alert_limit) on public.user_agent_settings to authenticated;
 grant update (coach_on, job_alerts, daily_alert_limit) on public.user_agent_settings to authenticated;
 grant update (read_at) on public.notifications to authenticated;

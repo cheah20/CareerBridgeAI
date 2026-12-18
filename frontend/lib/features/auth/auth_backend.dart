@@ -6,17 +6,17 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../app/config.dart';
 
-/// Login/sign-up operations.
+// Login and sign-up operations for every auth backend.
 abstract class AuthBackend {
-  /// Access token of the current login, or null when logged out.
+  // Access token of the current login, or null when logged out.
   String? get currentAccessToken;
 
-  /// Emits the new access token on login / token refresh, and null on logout.
+  // Emits the new access token on login or refresh, and null on logout.
   Stream<String?> get tokenChanges;
 
   Future<void> signIn({required String email, required String password});
 
-  /// Returns true when the account must confirm its email before logging in.
+  // Returns true when the account must confirm its email before logging in.
   Future<bool> signUp({
     required String email,
     required String password,
@@ -28,26 +28,26 @@ abstract class AuthBackend {
 
   Future<void> sendPasswordReset(String email);
 
-  /// Confirms a new account with the 6-digit code from its email.
+  // Confirms a new account with the 6-digit code from its email.
   Future<void> verifySignupCode(String email, String code);
 
   Future<void> resendSignupCode(String email);
 
-  /// Leaves the page for Google; the login arrives when the browser comes back.
+  // Leaves the page for Google; the login arrives when the browser returns.
   Future<void> signInWithGoogle();
 
   bool get googleLinked;
 
   Future<void> linkGoogle();
 
-  /// Sets a new password for the login opened from a reset link.
+  // Sets a new password for the login opened from a reset link.
   Future<void> updatePassword(String password);
 
-  /// Uses the 6-digit code from the reset email, so it works on any device.
+  // Uses the 6-digit code from the reset email, so it works on any device.
   Future<void> resetWithCode(String email, String code, String password);
 }
 
-/// Profile data from the backend (`GET /me`).
+// Profile data from the backend GET /me endpoint.
 class Me {
   const Me({
     required this.id,
@@ -62,7 +62,7 @@ class Me {
   final String id;
   final String? email;
 
-  /// `job_seeker`, `recruiter` or `admin`.
+  // The role value from the backend: job_seeker, recruiter or admin.
   final String role;
   final bool isSuperAdmin;
   final String adminState;
@@ -81,7 +81,7 @@ abstract class ProfileApi {
   });
 }
 
-/// A failure the user should see, with a plain-language message.
+// A failure the user should see, with a plain-language message.
 class AuthFailure implements Exception {
   const AuthFailure(this.message);
 
@@ -95,7 +95,7 @@ final authBackendProvider = Provider<AuthBackend>(
   (ref) => AppConfig.isComplete ? SupabaseAuthBackend(sb.Supabase.instance.client) : const UnconfiguredAuthBackend(),
 );
 
-/// Used when config/dev.json is missing; login explains what to do.
+// Used when config/dev.json is missing; login explains what to do.
 class UnconfiguredAuthBackend implements AuthBackend {
   const UnconfiguredAuthBackend();
 
@@ -147,7 +147,7 @@ final profileApiProvider = Provider<ProfileApi>((ref) => HttpProfileApi(AppConfi
 
 class SupabaseAuthBackend implements AuthBackend {
   SupabaseAuthBackend(this._client) {
-    // only a reset link or code may change the password without the old one
+    // Only a reset link or code may change the password without the old one.
     _client.auth.onAuthStateChange.listen((state) {
       if (state.event == sb.AuthChangeEvent.passwordRecovery) _recovering = true;
       if (state.event == sb.AuthChangeEvent.signedOut) _recovering = false;

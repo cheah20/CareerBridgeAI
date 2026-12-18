@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../core/widgets/page_parts.dart';
 
-/// Login and sign-up layout: welcome text left, form right.
+// Login and sign-up layout: welcome text on the left, form on the right.
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
@@ -118,7 +118,6 @@ class _RoleLine extends StatelessWidget {
   }
 }
 
-/// Error message box inside a form.
 class FormMessage extends StatelessWidget {
   const FormMessage({super.key, required this.text, this.isError = true});
 
@@ -154,7 +153,6 @@ class FormMessage extends StatelessWidget {
   }
 }
 
-/// Button content that shows a small spinner while busy.
 class BusyLabel extends StatelessWidget {
   const BusyLabel({super.key, required this.busy, required this.label});
 
@@ -175,7 +173,7 @@ class BusyLabel extends StatelessWidget {
 String? validateNewPassword(String? value) {
   final v = value ?? '';
   if (v.length < 8) return 'Use at least 8 characters.';
-  // bcrypt ignores everything after 72 bytes.
+  // Password hashing ignores everything after 72 bytes, so reject longer passwords.
   if (utf8.encode(v).length > 72) return 'Use at most 72 bytes.';
   return null;
 }

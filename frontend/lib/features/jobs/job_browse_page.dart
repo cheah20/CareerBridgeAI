@@ -76,7 +76,7 @@ const _filters = {
     {'': 'All Sources', 'careerbridge': 'CareerBridge', 'jooble': 'Jooble'},
   ),
 };
-// Jooble rows carry no type, level, industry or salary, so these filters hide them
+// Jooble rows lack type, level, industry and salary, so these filters hide them.
 const _ourOnly = {'work_type', 'experience_level', 'industry', 'min_salary'};
 const _outsidePage = 50;
 
@@ -116,7 +116,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
     load();
   }
 
-  // our list is loaded whole, so the keyword is checked here
+  // The full list is loaded, so the keyword is checked here.
   bool matches(Map job, String term) =>
       term.isEmpty ||
       [
@@ -497,12 +497,12 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                   ],
                 ),
               const SizedBox(height: 14),
-              // on top, so it is seen before the long list
+              // Sits on top, so it is seen before the long list.
               if (outsideNote != null) ...[
                 Text(outsideNote!, style: fiqzText(13, color: t.textSub)),
                 const SizedBox(height: 14),
               ],
-              // stays up while a removed filter reloads, so focus has somewhere to go
+              // Stays up while a removed filter reloads, so focus has somewhere to go.
               if (error == null && total == 0 && (!busy || chips.isNotEmpty))
                 NoResults(
                   title: 'No open jobs match these filters',
@@ -513,7 +513,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                   onReset: reset,
                   field: search,
                 ),
-              // reloads show the bar only
+              // Reloads show only the bar, not these skeleton boxes.
               if (busy && total == 0 && !loadedOnce) Skeleton(_JobBones(public: widget.public)),
               for (final (index, job) in jobs.indexed) ...[
                 if (index > 0) const SizedBox(height: Gaps.card),
@@ -524,7 +524,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
                   ),
                 ),
               ],
-              // ours always come first so outside listings never push them down
+              // CareerBridge jobs come first so outside listings never push them down.
               for (final (index, job) in outside.indexed) ...[
                 if (jobs.isNotEmpty || index > 0)
                   const SizedBox(height: Gaps.card),
@@ -550,7 +550,7 @@ class _JobBrowseState extends ConsumerState<JobBrowsePage> {
   );
 }
 
-// same boxes as _JobCard, so the page does not jump when jobs arrive
+// Same boxes as _JobCard, so the page does not jump when jobs arrive.
 class _JobBones extends StatelessWidget {
   const _JobBones({required this.public});
   final bool public;

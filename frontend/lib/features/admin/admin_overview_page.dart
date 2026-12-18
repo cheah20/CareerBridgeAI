@@ -10,7 +10,7 @@ import '../../core/widgets/page_parts.dart';
 import '../shell/server_status.dart';
 import '../jobs/job_widgets.dart';
 
-/// Admin dashboard with sample numbers (real data arrives in Phases 5 and 6).
+// Admin dashboard with sample numbers until real data is wired in.
 class AdminOverviewPage extends StatefulWidget {
   const AdminOverviewPage({
     super.key,
@@ -24,7 +24,7 @@ class AdminOverviewPage extends StatefulWidget {
   final Map? models;
   final bool live;
 
-  /// A regular admin sees account and review numbers, not model or agent data.
+  // A regular admin sees account and review numbers, not model or agent data.
   final bool showAi;
 
   @override
@@ -35,7 +35,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
   DateTime _refreshed = DateTime.now();
   bool _refreshing = false;
 
-  // Short wait so the admin can see the refresh happen (idea from Ong's page).
+  // Short wait so the admin can see the refresh happen.
   Future<void> _refresh() async {
     setState(() => _refreshing = true);
     await Future<void>.delayed(const Duration(milliseconds: 800));
@@ -84,7 +84,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         widget.live ? '${dashboard[key] ?? 'Unavailable'}' : sample;
     final users = dashboard['users'];
     final active = dashboard['active_users'];
-    // fields a regular admin no longer receives stay hidden instead of showing 0
+    // Fields a regular admin no longer receives stay hidden instead of showing 0.
     final runs = widget.live ? dashboard['agent_runs'] : '0';
     final errors = !widget.live || dashboard['errors'] != null;
     final applications = GlassCard(
@@ -309,7 +309,6 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-/// One application status: name, a bar against the largest status, and the count.
 class _StatusRow extends StatelessWidget {
   const _StatusRow({
     required this.label,
@@ -363,7 +362,6 @@ class _StatusRow extends StatelessWidget {
   }
 }
 
-/// A label with either a plain value or a small badge.
 class _Fact extends StatelessWidget {
   const _Fact({required this.label, this.value, this.badge});
 

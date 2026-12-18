@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../jobs/job_widgets.dart';
 
-/// Open critical alerts, shown inline on the dashboard instead of a popup.
+// Open critical alerts shown inline on the dashboard instead of a popup.
 // look and motion from lucianlabs.dev/uxui-prompt/#072 (MIT, Seokwoooo)
 class CriticalAlerts extends StatefulWidget {
   const CriticalAlerts(this.rows, {super.key});
@@ -31,7 +31,7 @@ class _CriticalAlertsState extends State<CriticalAlerts> {
     super.dispose();
   }
 
-  // focus moves to the next close button, or to "Show alerts again"
+  // Focus moves to the next close button, or to "Show alerts again".
   void _hide(List<Map> open, Object? id) {
     setState(() => _hidden.add(id));
     final at = open.indexWhere((row) => row['id'] == id);
@@ -136,12 +136,12 @@ class _AlertRowState extends State<_AlertRow> {
     if (widget.gone == old.gone) return;
     _timer?.cancel();
     if (widget.gone) {
-      // the slide starts first, then the height folds
+      // The slide starts first, then the height folds.
       _timer = Timer(const Duration(milliseconds: 120), () {
         if (mounted) setState(() => _folded = true);
       });
     } else {
-      // rows come back one after another, 90ms apart
+      // Rows come back one after another, 90ms apart.
       _folded = false;
       _back = true;
       _timer = Timer(Duration(milliseconds: 90 * widget.order), () {
@@ -158,7 +158,7 @@ class _AlertRowState extends State<_AlertRow> {
     const ease = Cubic(.2, .8, .2, 1);
     Duration ms(int value) => Duration(milliseconds: still ? 0 : value);
     final out = widget.gone || _back;
-    // a fixed 40px slide, whatever the row width
+    // A fixed 40px slide, whatever the row width.
     final card = TweenAnimationBuilder<double>(
       tween: Tween(end: out ? 40 : 0),
       duration: ms(400),
@@ -207,7 +207,7 @@ class _AlertRowState extends State<_AlertRow> {
                           color: c,
                           borderRadius: BorderRadius.circular(9),
                         ),
-                        // light on the day red, dark on the pale night red
+                        // Light on the day red, dark on the pale night red.
                         child: Icon(
                           Icons.priority_high,
                           size: 16,

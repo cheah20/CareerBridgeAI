@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves application emails queue once per approved change and stay private.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table email_results(test text, passed boolean) on commit drop;
 grant insert on pg_temp.email_results to authenticated, service_role;

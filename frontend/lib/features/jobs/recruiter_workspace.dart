@@ -63,7 +63,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   List applicants = [];
   List arrivals = [];
   Map? selectedApplicant;
-  // applicant list: arrival order unless the recruiter sorts by AI match
+  // Applicant list: arrival order unless the recruiter sorts by match.
   String sort = 'arrival';
   bool boardView = false;
   String band = 'all';
@@ -100,7 +100,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
   void setCompanyEdit(bool value) => setState(() => companyEditTab = value);
   void hideCheck() => setState(() => check = null);
 
-  // filters and sorting work on the rows already loaded, so no new request
+  // Filters and sorting work on loaded rows, so no new request is made.
   void _refilter([void Function()? change]) {
     change?.call();
     setState(() {
@@ -225,7 +225,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
           ? null
           : await call('/applications/${widget.id}/report/${widget.reportId}')
                 as Map;
-      // the file does not change while the page is open, so keep what was loaded
+      // The file does not change while the page is open, so reuse the loaded copy.
       final (info, file, failed) = resumeInfo == null
           ? await fetchResume()
           : (resumeInfo, resumeFile, resumeError);
@@ -384,7 +384,7 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
               trailing: selection == null || error != null
                   ? null
                   : switch (widget.page) {
-                      // the empty list has its own Post a job button
+                      // The empty list has its own Post a job button.
                       'home' || 'jobs' when jobs.isNotEmpty => button(
                         'Post a job',
                         () => editJob(),

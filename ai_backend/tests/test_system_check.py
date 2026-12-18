@@ -44,7 +44,7 @@ def test_all_pass_without_paid_calls_or_keys(api, healthy):  # noqa: F811
     assert {r["status"] for r in rows.values()} == {"pass"}
     assert rows["model"]["detail"] == "Linear SVM v2"
     assert {r["tag"] for r in rows.values()} == {"API", "AI"}
-    # one free listing call, and no key in the response
+    # The check makes one free listing call and exposes no key.
     assert [url for url, _ in healthy] == ["https://llm.example.test/models"]
     assert SECRET not in res.text and "jooble-secret" not in res.text
 

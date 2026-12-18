@@ -9,7 +9,7 @@ import '../public/public_frame.dart';
 import 'auth_backend.dart';
 import 'auth_widgets.dart';
 
-/// Asks for an email and sends a reset link.
+// Asks for an email and sends a reset code and link.
 class ForgotPasswordPage extends ConsumerStatefulWidget {
   const ForgotPasswordPage({super.key});
 
@@ -171,7 +171,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   }
 }
 
-/// Opened from the reset email; sets the new password.
+// Opened from the reset email; sets the new password.
 class ResetPasswordPage extends ConsumerStatefulWidget {
   const ResetPasswordPage({super.key});
 

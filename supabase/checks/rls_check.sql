@@ -1,10 +1,5 @@
--- CareerBridge AI RLS permission check (task 1.2)
---
--- Creates temporary users and data inside one transaction, checks what each
--- role can read/write, prints PASS/FAIL per test, then ROLLS BACK everything.
--- Nothing is left in the database.
---
--- Run:  supabase db query --linked -f supabase/checks/rls_check.sql
+-- Proves each role reads and writes only its own rows, then rolls back all changes.
+-- Run with: supabase db query --linked -f supabase/checks/rls_check.sql
 
 begin;
 
@@ -15,7 +10,7 @@ create temporary table results (
   actual    text
 ) on commit drop;
 
--- Switch to an API role as a given user (called while running as postgres).
+-- Switch to an API role as the given user while running as postgres.
 create function pg_temp.act_as(api_role text, uid uuid) returns void
 language plpgsql as $$
 begin
@@ -33,17 +28,20 @@ $$;
 
 do $$
 declare
-  -- users
+  -- Declare user ids
   seeker_a    uuid := 'a0000000-0000-4000-8000-00000000000a';
   seeker_b    uuid := 'a0000000-0000-4000-8000-00000000000b';
   recruiter_c uuid := 'a0000000-0000-4000-8000-00000000000c';
   recruiter_d uuid := 'a0000000-0000-4000-8000-00000000000d';
   admin_e     uuid := 'a0000000-0000-4000-8000-00000000000e';
   hacker_f    uuid := 'a0000000-0000-4000-8000-00000000000f';
-  -- data
-  company_x   uuid := 'c0000000-0000-4000-8000-00000000000a';  -- verified, member C
-  company_y   uuid := 'c0000000-0000-4000-8000-00000000000b';  -- verified, member D
-  company_z   uuid := 'c0000000-0000-4000-8000-00000000000c';  -- pending,  member D
+  -- Declare data ids
+  -- Verified company where member C is the owner.
+  company_x   uuid := 'c0000000-0000-4000-8000-00000000000a';
+  -- Verified company where member D is the owner.
+  company_y   uuid := 'c0000000-0000-4000-8000-00000000000b';
+  -- Pending company where member D is the owner.
+  company_z   uuid := 'c0000000-0000-4000-8000-00000000000c';
   job_x_pub   uuid := 'b0000000-0000-4000-8000-00000000000a';
   job_x_draft uuid := 'b0000000-0000-4000-8000-00000000000b';
   job_y_pub   uuid := 'b0000000-0000-4000-8000-00000000000c';
@@ -54,7 +52,7 @@ declare
   res  text;
   r    text;
 begin
-  -- fixtures (as postgres)
+  -- Seed fixtures as postgres
   insert into auth.users (id, email, raw_user_meta_data) values
     (seeker_a,    'seeker.a@example.test',    '{"full_name":"Seeker A"}'),
     (seeker_b,    'seeker.b@example.test',    '{"full_name":"Seeker B","role":"job_seeker"}'),
@@ -62,7 +60,8 @@ begin
     (recruiter_d, 'recruiter.d@example.test', '{"full_name":"Recruiter D","role":"recruiter"}'),
     (admin_e,     'admin.e@example.test',     '{"full_name":"Admin E"}'),
     (hacker_f,    'hacker.f@example.test',    '{"full_name":"Hacker F","role":"admin"}');
-  update public.profiles set role = 'admin' where id = admin_e;  -- developer-granted admin
+  -- Grant admin directly the way a developer would.
+  update public.profiles set role = 'admin' where id = admin_e;
 
   insert into public.companies (id, name, verification_status, created_by) values
     (company_x, 'Company X', 'verified', recruiter_c),
@@ -85,10 +84,11 @@ begin
   perform public.complete_resume_upload(seeker_a, resume_a);
   perform public.complete_resume_upload(seeker_b, resume_b);
 
+  -- Seeker A applied to a job at company X.
   insert into public.applications (id, job_id, seeker_id, resume_id) values
-    (app_a, job_x_pub, seeker_a, resume_a);   -- A applied to Company X
+    (app_a, job_x_pub, seeker_a, resume_a);
 
-  -- sign-up trigger
+  -- Check sign-up trigger
   select role::text into r from public.profiles where id = hacker_f;
   perform pg_temp.check('Sign-up asking for admin becomes job_seeker', 'job_seeker', r);
   select role::text into r from public.profiles where id = recruiter_c;
@@ -96,7 +96,7 @@ begin
   select count(*) into n from public.seeker_profiles where user_id = recruiter_c;
   perform pg_temp.check('Recruiter has no seeker_profiles row', '0', n::text);
 
-  -- Seeker A (applied to Company X)
+  -- Check seeker A access
   perform pg_temp.act_as('authenticated', seeker_a);
   select count(*) into n from public.profiles;        perform set_config('role', 'none', true);
   perform pg_temp.check('Seeker A sees only own profile', '1', n::text);
@@ -178,12 +178,12 @@ begin
   perform set_config('role', 'none', true);
   perform pg_temp.check('Seeker A cannot delete resumes directly', 'denied', res);
 
-  -- Seeker B (no applications)
+  -- Check seeker B access
   perform pg_temp.act_as('authenticated', seeker_b);
   select count(*) into n from public.applications;    perform set_config('role', 'none', true);
   perform pg_temp.check('Seeker B cannot see Seeker A''s application', '0', n::text);
 
-  -- Recruiter C (Company X, has applicant A)
+  -- Check recruiter C access
   perform pg_temp.act_as('authenticated', recruiter_c);
   select count(*) into n from public.profiles;        perform set_config('role', 'none', true);
   perform pg_temp.check('Recruiter C sees self + applicant A only', '2', n::text);
@@ -232,7 +232,7 @@ begin
   perform set_config('role', 'none', true);
   perform pg_temp.check('Recruiter C cannot verify own company', 'denied', res);
 
-  -- Recruiter D (Company Y verified + Company Z pending, no applicants)
+  -- Check recruiter D access
   perform pg_temp.act_as('authenticated', recruiter_d);
   select count(*) into n from public.profiles;        perform set_config('role', 'none', true);
   perform pg_temp.check('Recruiter D sees only own profile', '1', n::text);
@@ -253,7 +253,7 @@ begin
   select count(*) into n from public.company_members; perform set_config('role', 'none', true);
   perform pg_temp.check('Recruiter D sees own 2 memberships only', '2', n::text);
 
-  -- Admin E
+  -- Check admin E access
   perform pg_temp.act_as('authenticated', admin_e);
   select count(*) into n from public.profiles;        perform set_config('role', 'none', true);
   perform pg_temp.check('Admin sees all 6 profiles', '6', n::text);
@@ -270,7 +270,7 @@ begin
   select count(*) into n from public.resumes;         perform set_config('role', 'none', true);
   perform pg_temp.check('Admin cannot read resumes directly (backend only)', '0', n::text);
 
-  -- Guest (anon)
+  -- Check guest access
   perform pg_temp.act_as('anon', null);
   select count(*) into n from public.jobs;            perform set_config('role', 'none', true);
   perform pg_temp.check('Guest sees published jobs only', '2', n::text);
@@ -297,14 +297,15 @@ begin
   perform set_config('role', 'none', true);
   perform pg_temp.check('Guest cannot read resumes', 'denied', res);
 
-  -- Business-rule triggers (as postgres / backend)
+  -- Check business-rule triggers as backend
   update public.applications set status = 'under_review' where id = app_a;
   select count(*) into n from public.application_status_history where application_id = app_a;
   perform pg_temp.check('Status change is recorded in history', '2', n::text);
 
+  -- Seeker A now reaches five resumes, the allowed limit.
   insert into public.resumes (owner_id, file_name, storage_path, mime_type, file_size_bytes)
   select seeker_a, 'r' || i || '.pdf', seeker_a || '/r' || i || '.pdf', 'application/pdf', 1000
-  from generate_series(2, 5) as i;   -- A now has 5 resumes
+  from generate_series(2, 5) as i;
   begin
     insert into public.resumes (owner_id, file_name, storage_path, mime_type, file_size_bytes)
     values (seeker_a, 'r6.pdf', seeker_a || '/r6.pdf', 'application/pdf', 1000);
@@ -332,8 +333,7 @@ begin
 end;
 $$;
 
--- Report by raising an error: this guarantees the whole transaction is rolled
--- back no matter how the client runs the script.
+-- Raising an error forces rollback no matter how the client runs this script.
 do $$
 declare
   report text;

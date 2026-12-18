@@ -34,7 +34,7 @@ def private_directory(path, create=False):
 
 def child_environment(state):
     state = private_directory(state)
-    # do not inherit application, postgres, proxy, model or mail credentials
+    # Do not pass on any app, database, proxy, model or mail keys.
     allowed = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT")
     result = {name: os.environ[name] for name in allowed if name in os.environ}
     result.update(DEMO_MODE="1", DEMO_STATE=str(state), PYTHONNOUSERSITE="1")

@@ -1,4 +1,5 @@
--- run as the database owner on a disposable replay only
+-- Proves the seeker journey guards uploads, plans, isolation, retries and slots correctly.
+-- Run as the database owner on a disposable migration replay only.
 begin;
 create temporary table journey_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$
@@ -167,7 +168,7 @@ begin
   reset role;
   perform pg_temp.record('recruiter reads submitted resume metadata', n = 1);
 
-  -- weaken the audience rule locally to prove the isolation assertion detects it
+  -- Weaken the audience rule locally to prove the isolation assertion catches it.
   select pg_get_functiondef('private.can_read_run(uuid)'::regprocedure) into original_helper;
   execute 'create or replace function private.can_read_run(run uuid) returns boolean language sql stable security definer set search_path = '''' as ''select true''';
   perform pg_temp.act(b);
@@ -272,7 +273,7 @@ begin
     select 1 from public.agent_tasks where id = event and state = 'failed'
       and attempts = 3 and finished_at is not null and output is null));
 
-  -- two inserts compete for the last slot in one statement
+  -- Two inserts compete for the last slot in one statement.
   set local role service_role;
   perform public.reserve_resume(a, 'third.pdf', 'application/pdf', 1000);
   perform public.reserve_resume(a, 'fourth.pdf', 'application/pdf', 1000);

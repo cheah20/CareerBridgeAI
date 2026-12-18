@@ -39,7 +39,7 @@ def control(command):
 
 def available(port):
     with socket.socket() as probe:
-        # closed connections linger after a stop; a live listener still refuses the bind
+        # Closed sockets can linger after a stop, but a live server still blocks the port.
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", port))
 

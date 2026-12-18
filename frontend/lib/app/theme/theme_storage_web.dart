@@ -2,7 +2,7 @@ import 'package:web/web.dart' as web;
 
 const _key = 'cb.theme';
 
-// storage can be blocked (private mode), so never let it break the app
+// Private mode can block storage, so return null and use the default.
 String? readTheme() {
   try {
     return web.window.localStorage.getItem(_key);
@@ -15,6 +15,6 @@ void saveTheme(String value) {
   try {
     web.window.localStorage.setItem(_key, value);
   } catch (_) {
-    // keep the choice for this visit only
+    // Keep the choice for this visit only if storage is blocked.
   }
 }

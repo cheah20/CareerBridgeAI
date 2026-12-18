@@ -13,11 +13,15 @@ from enum import StrEnum
 
 from app.services.layout import Box, order_boxes, to_text
 
-MAX_FILE_BYTES = 10 * 1024 * 1024  # 
-MAX_PAGES = 10                     # resumes are short; protects the server
-MIN_TEXT_CHARS_PER_PAGE = 40       # less than this on a PDF page = scanned page
+# Cap upload size at 10 MB so one file cannot use too much memory.
+MAX_FILE_BYTES = 10 * 1024 * 1024
+# Resumes are short, so pages beyond this are skipped to protect the server.
+MAX_PAGES = 10
+# A PDF page with fewer characters than this is read as a scan.
+MIN_TEXT_CHARS_PER_PAGE = 40
 OCR_RENDER_DPI = 200
-MAX_IMAGE_SIDE = 3000              # larger photos are scaled down before OCR
+# Large photos are scaled down before OCR to keep it fast.
+MAX_IMAGE_SIDE = 3000
 
 
 class FileKind(StrEnum):
@@ -36,10 +40,12 @@ class UnsupportedFile(ValueError):
 class ExtractedText:
     text: str
     kind: FileKind
-    method: str                     # pdf-text | pdf-ocr | pdf-mixed | docx | image-ocr
+    # How the text was read: pdf-text, pdf-ocr, pdf-mixed, docx or image-ocr.
+    method: str
     pages: int = 1
     ocr_pages: int = 0
-    ocr_confidence: float | None = None  # average OCR line score, 0–1
+    # Average confidence of OCR lines, between 0 and 1.
+    ocr_confidence: float | None = None
     warnings: list[str] = field(default_factory=list)
     page_details: list[dict] = field(default_factory=list)
 
@@ -84,11 +90,12 @@ def extract_text(data: bytes) -> ExtractedText:
     return result
 
 
-# PDF
+# PDF extraction
 
 def _from_pdf(data: bytes) -> ExtractedText:
     import pymupdf
 
+    # 1. Open and validate the PDF
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
     except Exception as exc:
@@ -97,6 +104,7 @@ def _from_pdf(data: bytes) -> ExtractedText:
         if doc.needs_pass:
             raise UnsupportedFile("This PDF is password-protected. Please upload a copy without a password.")
 
+        # 2. Limit pages and check layout
         warnings = []
         page_count = doc.page_count
         if page_count > MAX_PAGES:
@@ -106,13 +114,14 @@ def _from_pdf(data: bytes) -> ExtractedText:
         details = []
         pdf_pages = [doc[index] for index in range(min(page_count, MAX_PAGES))]
         warnings.extend(pdf_layout_warnings(pdf_pages))
+        # 3. Read text or OCR each page
         for page in pdf_pages:
             text = _pdf_page_text(page)
             if len(text.strip()) >= MIN_TEXT_CHARS_PER_PAGE:
                 texts.append(text)
                 details.append({"number": len(details) + 1, "text": _clean(text), "boxes": [], "confidence": None})
                 continue
-            # Scanned page: render it as an image and read it with OCR.
+            # Scanned pages have little text, so render them for OCR.
             png = page.get_pixmap(dpi=OCR_RENDER_DPI).tobytes("png")
             ocr_text, ocr_scores, boxes = _ocr(_image_array(png))
             details.append({"number": len(details) + 1, "text": _clean(ocr_text), "boxes": boxes, "confidence": _mean(ocr_scores)})
@@ -120,6 +129,7 @@ def _from_pdf(data: bytes) -> ExtractedText:
             scores.extend(ocr_scores)
             ocr_pages += 1
 
+    # 4. Summarise method and confidence
     read_pages = min(page_count, MAX_PAGES)
     method = "pdf-text" if ocr_pages == 0 else "pdf-ocr" if ocr_pages == read_pages else "pdf-mixed"
     return ExtractedText(
@@ -135,6 +145,7 @@ def _from_pdf(data: bytes) -> ExtractedText:
 
 
 def pdf_layout_warnings(pages) -> list[str]:
+    # 1. Count words, rows and wide gaps
     word_count = line_count = wide_lines = 0
     has_table = False
     for page in pages:
@@ -143,18 +154,23 @@ def pdf_layout_warnings(pages) -> list[str]:
         word_count += len(words)
         rows = []
         for word in words:
+            # Words within about 4.5 points of the row start belong to that row.
             if not rows or word[1] - rows[-1][0][1] > 4.5:
                 rows.append([])
             rows[-1].append(word)
         line_count += len(rows)
         for row in rows:
             row.sort(key=lambda word: word[0])
+            # A gap wider than a tenth of the page width looks like a column.
             if any(right[0] - left[2] > page.rect.width * 0.10 for left, right in zip(row, row[1:])):
                 wide_lines += 1
 
+    # 2. Warn about layout problems
     warnings = []
+    # Tables or wide gaps on 15% of rows mean columns.
     if has_table or (line_count and wide_lines * 100 >= line_count * 15):
         warnings.append("Two-column or table layout found: some screening systems read it out of order.")
+    # Fewer than 40 words are easy for screening systems to miss.
     if word_count < 40:
         warnings.append("Fewer than 40 words can be selected. Some screening systems may miss parts of this PDF.")
     return warnings
@@ -171,7 +187,7 @@ def _pdf_page_text(page) -> str:
                 continue
             x0, y0, x1, y1 = line["bbox"]
             h = max(y1 - y0, 1)
-            # Justified text can store every word as its own line; join words on the same row.
+            # Justified text may store each word as a line, so join words on one row.
             if row and abs(row.y0 - y0) < 0.5 * h and abs(row.y1 - y1) < 0.5 * h and 0 <= x0 - row.x1 < 2 * h:
                 row = Box(row.x0, min(row.y0, y0), x1, max(row.y1, y1), f"{row.text} {text}")
                 continue
@@ -183,7 +199,7 @@ def _pdf_page_text(page) -> str:
     return to_text(order_boxes(boxes))
 
 
-# DOCX
+# DOCX extraction
 
 def _from_docx(data: bytes) -> ExtractedText:
     import docx
@@ -198,11 +214,12 @@ def _from_docx(data: bytes) -> ExtractedText:
     for table in document.tables:
         for row in table.rows:
             cells = [c.text.strip() for c in row.cells]
-            parts.append(" | ".join(dict.fromkeys(c for c in cells if c)))  # merged cells repeat; keep once
+            # Merged cells repeat in the row, so keep each cell once.
+            parts.append(" | ".join(dict.fromkeys(c for c in cells if c)))
     return ExtractedText(text=_clean("\n".join(parts)), kind=FileKind.DOCX, method="docx")
 
 
-# Images / OCR
+# Image OCR
 
 def _from_image(data: bytes, kind: FileKind) -> ExtractedText:
     try:
@@ -212,6 +229,7 @@ def _from_image(data: bytes, kind: FileKind) -> ExtractedText:
     text, scores, boxes = _ocr(image)
     warnings = []
     confidence = _mean(scores)
+    # Below 0.8 confidence the image is likely hard to read.
     if confidence is not None and confidence < 0.8:
         warnings.append("The image is hard to read. Please check the extracted text, or upload a clearer copy.")
     return ExtractedText(
@@ -225,7 +243,8 @@ def _image_array(data: bytes):
     from PIL import Image, ImageOps
 
     with Image.open(io.BytesIO(data)) as img:
-        img = ImageOps.exif_transpose(img)  # phone photos may be stored rotated
+        # Phone photos may be stored rotated, so fix the orientation.
+        img = ImageOps.exif_transpose(img)
         img = img.convert("RGB")
         img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
         return np.array(img)
@@ -255,7 +274,7 @@ def _ocr(image):
     result = _get_ocr()(image)
     if not result.txts:
         return "", [], []
-    # Put the text back in reading order, column by column (see app/services/layout.py).
+    # Put the text back in reading order, column by column (see layout.py).
     boxes = [Box(float(min(p[0] for p in pts)), float(min(p[1] for p in pts)),
                  float(max(p[0] for p in pts)), float(max(p[1] for p in pts)), txt)
              for pts, txt in zip(result.boxes, result.txts)]
@@ -267,7 +286,7 @@ def _ocr(image):
     return to_text(order_boxes(boxes)), scores, details
 
 
-# Helpers
+# Cleanup helpers
 
 def _clean(text: str) -> str:
     text = text.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")

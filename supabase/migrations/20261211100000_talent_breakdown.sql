@@ -1,3 +1,6 @@
+-- Add breakdowns to the talent pool result while hiding small counts.
+-- Counts of 1 to 4 are shown as 1 so small numbers stay hidden.
+-- Apply after 20261113130000_job_fit_talent_pool.sql.
 create or replace function public.talent_pool(actor uuid, company uuid, skills text[] default '{}',
   experience_level public.experience_level default null, location text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -39,7 +42,6 @@ begin
       (select count(*) from lacking l where l.misses = 1 and l.only_position = r.position) as freed
     from requirements r
   ), shown as (
-    -- pool_count hides 1-4, so 1 stands in for a number that must not be shown
     select s.kind, s.value, s.position, s.shut_out,
       case when f.total between 1 and 4 or s.freed between 1 and 4 then 1 else s.freed end as unlocked,
       case when f.total between 1 and 4 or s.freed between 1 and 4 then 1 else f.total + s.freed end as fit_without

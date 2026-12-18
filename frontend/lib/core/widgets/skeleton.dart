@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 
-/// Grey placeholder shaped like the content that is loading.
 // look and motion from lucianlabs.dev/uxui-prompt/#439 (MIT, Seokwoooo)
 class Bone extends StatelessWidget {
   const Bone({super.key, this.width, this.height = 12, this.radius = 7});
@@ -24,7 +23,6 @@ class Bone extends StatelessWidget {
   );
 }
 
-/// Three plain rows, for lists without their own bone layout.
 class ListBones extends StatelessWidget {
   const ListBones({super.key});
 
@@ -35,7 +33,7 @@ class ListBones extends StatelessWidget {
   );
 }
 
-/// Waits 1s before showing [bones], then swaps to a timed bar after 10s.
+// Wait 1s before showing bones, then show a timed bar after 10s.
 // look and motion from lucianlabs.dev/uxui-prompt/#439 (MIT, Seokwoooo)
 class Skeleton extends StatefulWidget {
   const Skeleton(this.bones, {super.key});
@@ -59,7 +57,7 @@ class _SkeletonState extends State<Skeleton>
   @override
   void initState() {
     super.initState();
-    // quick loads never flash a skeleton
+    // Wait 1s so quick loads never flash a skeleton.
     _timers.add(Timer(const Duration(seconds: 1), () => _go(1)));
     _timers.add(Timer(const Duration(seconds: 10), () => _go(2)));
     _timers.add(
@@ -81,7 +79,7 @@ class _SkeletonState extends State<Skeleton>
     _shine();
   }
 
-  // the sweep runs only while bones show and motion is allowed
+  // Run the sweep only while bones show and motion is allowed.
   void _shine() {
     final on = _stage == 1 && !MediaQuery.disableAnimationsOf(context);
     if (on && !_sweep.isAnimating) _sweep.repeat();
@@ -130,7 +128,6 @@ class _SkeletonState extends State<Skeleton>
               : ShaderMask(
                   blendMode: BlendMode.srcATop,
                   shaderCallback: (rect) {
-                    // one streak of light, left to right
                     final x = Curves.easeInOut.transform(_sweep.value);
                     final at = -.5 + 2 * x;
                     return LinearGradient(
@@ -155,7 +152,6 @@ class _SkeletonState extends State<Skeleton>
 }
 
 extension on Widget {
-  // bones ease in over .5s instead of popping
   Widget fadeIn(bool still) => still
       ? this
       : TweenAnimationBuilder<double>(

@@ -169,7 +169,7 @@ def pdf_two_column(p: dict, path: Path, rng: random.Random) -> int:
     font = rng.choice(["sans-serif", "serif"])
     side = [dict(s, lines=list(s["lines"])) for s in p["sections"] if any(h in s["heading"].lower() for h in SIDEBAR_HINTS)]
     main = [dict(s, lines=list(s["lines"])) for s in p["sections"] if not any(h in s["heading"].lower() for h in SIDEBAR_HINTS)]
-    # Short items go to the sidebar, the rest to the main column.
+    # Short items go to the sidebar and the rest to the main column.
     if main:
         target = next((s for s in main if "experience" in s["heading"].lower() or "history" in s["heading"].lower()), main[-1])
         for sec in side:

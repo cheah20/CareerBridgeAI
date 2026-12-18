@@ -20,7 +20,7 @@ import 'notification_count.dart';
 const _railWide = 232.0;
 const _barHeight = 60.0;
 
-/// Layout around every signed-in page: side menu, glass top bar, scrolling content.
+// Layout around every signed-in page: side menu, glass top bar, scrolling content.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.child});
 
@@ -48,14 +48,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.dispose();
   }
 
-  // The menu opens while the mouse is on it, or stays open when pinned.
-
+  // Build the signed-in frame for the current role.
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final role = session.role;
     if (role == null) {
-      return const SizedBox.shrink(); // the router redirects guests away
+      // The router redirects guests away, so this page stays empty.
+      return const SizedBox.shrink();
     }
     final items = navItemsFor(role, superAdmin: session.isSuperAdmin);
     final location = GoRouterState.of(context).uri.path;
@@ -115,7 +115,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         fit: StackFit.expand,
         children: [
           const SceneBackground(),
-          // Content scrolls under the glass top bar.
+          // Content scrolls under the glass top bar, so the padding clears it.
           AnimatedPadding(
             duration: const Duration(milliseconds: 180),
             padding: EdgeInsets.only(left: inset),
@@ -124,7 +124,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  // only the admin dashboard grid gets the wide layout; forms keep short lines
+                  // Only the admin dashboard grid gets the wide layout; forms keep short lines.
                   constraints: BoxConstraints(
                     maxWidth: location == '/admin' ? 1360 : 1180,
                   ),

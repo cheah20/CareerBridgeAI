@@ -1,6 +1,7 @@
--- run on a disposable migration replay
+-- Proves company proof uploads are private, validated, reviewed and audited.
+-- Run this check only on a disposable migration replay.
 begin;
--- let the policy counterexample reach row security in the replay stub
+-- Let the policy counterexample reach row security in the replay stub.
 grant select on storage.objects to anon, authenticated;
 create temporary table proof_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

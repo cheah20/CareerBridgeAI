@@ -1,13 +1,13 @@
 part of 'assessment_view.dart';
 
 extension _AssessmentJobs on _AssessmentViewState {
-  // Jobs
+  // Build jobs panel
 
   Widget _jobsPanel(bool wide) {
     final t = GlassTokens.of(context);
     final roles = (widget.entry['related_roles'] as List? ?? const [])
         .cast<Map<String, dynamic>>();
-    // only worth pointing at when there's more than one to pick from
+    // Only worth pointing at when there is more than one to pick from.
     final best = roles.length < 2
         ? null
         : roles.reduce(

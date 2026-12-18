@@ -167,7 +167,7 @@ class DeletionRequest(BaseModel):
 def dashboard(user: Admin):
     result = admin_store.read(user.id, "stats")
     if not user.is_super_admin:
-        # technical counters are super admin only
+        # Technical counters are for the super admin only.
         return {key: val for key, val in result.items() if key not in ("agent_runs", "errors")}
     return {**result, "ai_usage": admin_store.usage_this_month()}
 
@@ -212,7 +212,7 @@ def users(
 def change_user(target: UUID, body: UserChange, user: Admin):
     if target == user.id:
         raise HTTPException(403, "You cannot change your own account here.")
-    # admins suspend seekers and recruiters; only a super admin changes roles
+    # Admins can suspend seekers and recruiters. Only a super admin changes roles.
     if body.action == "role" and not user.is_super_admin:
         raise HTTPException(403, "Only a super admin can change roles.")
     try:
@@ -286,7 +286,7 @@ def unlock_admin(target: UUID, user: SuperAdmin):
 def admin_onboarding(body: AdminOnboarding, user: PendingAdmin):
     if len(body.new_password.encode("utf-8")) > 72:
         raise HTTPException(422, "Use at most 72 bytes for the password.")
-    # Password first: a lost response must not leave the shared temporary password active.
+    # Reset the password first, so a lost reply never leaves the shared one active.
     db.set_auth_password(str(user.id), body.new_password)
     try:
         result = db.rpc("complete_admin_onboarding", actor=str(user.id),
@@ -463,7 +463,7 @@ def _apply_model_change(action, version, user, body):
     entry = next(row for row in reg["versions"] if row["version"] == target)
     if registry.needs_reason(registry.deployed_entry(reg), entry) and len(body.reason.strip()) < 10:
         raise HTTPException(422, "Enter a reason of at least 10 characters.")
-    # the audit row is written before the live model changes
+    # Write the audit row before the live model changes.
     db.rpc("record_model_change", actor=str(user.id), action=action, version=target, previous=reg["deployed"])
     registry.change(reg, action, target)
     return registry.summary(reg)

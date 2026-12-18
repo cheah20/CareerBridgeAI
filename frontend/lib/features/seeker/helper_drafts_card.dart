@@ -9,7 +9,7 @@ import '../../core/widgets/record_widgets.dart';
 import 'seeker_api.dart';
 import 'seeker_pages.dart';
 
-// drafts the job helper prepared; nothing here is ever sent for the seeker
+// Drafts the job helper prepared; nothing here is ever sent for the seeker.
 class HelperDraftsCard extends ConsumerWidget {
   const HelperDraftsCard({super.key});
 

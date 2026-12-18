@@ -24,6 +24,7 @@ def mark_read(viewer):
 
 
 def get(viewer, owner, now=None):
+    # 1. Pick the time window
     now = now or datetime.now(UTC)
     cursor = cursors().get(viewer)
     since = timestamp(cursor) if cursor else now - timedelta(days=7)
@@ -34,6 +35,7 @@ def get(viewer, owner, now=None):
             target = {"type": target_type, "id": target_id} if target_id else None
             rows.append({"type": kind, "sentence": sentence, "at": at, "target": target})
 
+    # 2. Turn domain events into items
     data = events._load()
     for event in data["domain_events"]:
         if event["type"] == "job.published":
@@ -66,6 +68,7 @@ def get(viewer, owner, now=None):
                             else "An evidence report was prepared.")
                 add("report_ready", sentence, (run.get("receipt") or {}).get("finished_at"),
                     "application" if viewer == "seeker" else "run", event["id"] if viewer == "seeker" else target_id)
+    # 3. Add notifications or admin findings
     if viewer == "seeker":
         for notification in data["notifications"]:
             if notification["user_id"] == owner and notification["kind"] == "job.published":
@@ -83,6 +86,7 @@ def get(viewer, owner, now=None):
             on = change["on"]
             add("heartbeat_on" if on else "heartbeat_off",
                 "Automatic checks were turned on." if on else "Automatic checks were turned off.", change["at"])
+    # 4. Sort and group repeated items
     rows.sort(key=lambda row: timestamp(row["at"]), reverse=True)
     groups = {}
     for row in rows:

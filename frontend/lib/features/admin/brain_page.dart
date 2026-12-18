@@ -5,7 +5,7 @@ import '../../core/widgets/page_parts.dart';
 import '../auth/session.dart';
 import 'brain_access.dart';
 
-// reached by a typed link or in preview; the sidebar opens the site straight away
+// Reached by a typed link or in preview; the sidebar opens the site directly.
 class BrainPage extends ConsumerWidget {
   const BrainPage({super.key});
 

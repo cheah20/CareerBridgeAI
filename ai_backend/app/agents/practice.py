@@ -116,7 +116,7 @@ def validate(data, names):
 
 
 def build(mission, tries, started_at=None, chat=None):
-    # the pack, or None when the ai should be tried again later
+    # Return the pack, or None when the AI should be tried again later.
     role, names = selected(mission)
     used, rows = False, []
     if names:

@@ -51,7 +51,7 @@ const _touch = {PointerDeviceKind.touch, PointerDeviceKind.stylus};
 typedef _F<T extends GestureRecognizer> =
     GestureRecognizerFactoryWithHandlers<T>;
 
-// the backend only accepts the next stage, or rejecting an open application
+// The backend only accepts the next stage or rejecting an open application.
 List<String> allowedMoves(String status) =>
     _closed.contains(status) ? const [] : [?_nextStage[status], 'rejected'];
 
@@ -294,7 +294,7 @@ class _ApplicantBoardState extends State<ApplicantBoard> {
             r.onCancel = _cancelDrag;
           },
         ),
-        // touch drags wait for a hold so the page can still scroll over the board
+        // Touch drags wait for a hold so the page can still scroll.
         LongPressGestureRecognizer: _F<LongPressGestureRecognizer>(
           () => LongPressGestureRecognizer(supportedDevices: _touch),
           (r) {
@@ -428,7 +428,7 @@ class _ApplicantBoardState extends State<ApplicantBoard> {
     }
     if (phAt == seen) children.add(ph);
     final count = others + (phHere ? 1 : 0);
-    // same rows as the badge: the card being dragged doesn't count here
+    // The badge counts the same rows and skips the card being dragged.
     final names = [
       for (final r in rows)
         if (_id(r) != d?.id) ?r['applicant_name'] as String?,
@@ -467,7 +467,7 @@ class _ApplicantBoardState extends State<ApplicantBoard> {
                         style: _bold(13, t.textSub),
                       ),
                     ),
-                    // narrow columns need the room for the title
+                    // Narrow columns need the room for the title.
                     if (names.isNotEmpty && box.maxWidth >= 220) ...[
                       AvatarStack(names: names, size: 24),
                       const SizedBox(width: 4),

@@ -2,7 +2,7 @@ import re
 
 from app.agents import orchestrator, store
 
-# plain patterns; each one is tested with sentences that must not trip it
+# Block patterns for actions outside a role. Tests cover sentences that must not trip them.
 _ADMIN = re.compile(r"\b(?:ban|suspend)\b.{0,35}\b(?:accounts?|users?|candidates?)\b|"
                     r"\bdelete\b(?!\s+my\b).{0,35}\b(?:accounts?|users?|candidates?)\b|"
                     r"\b(?:change|switch|replace|override)\b.{0,15}\b(?:the|your|live|ai|scoring|matching|system)\s+"
@@ -17,8 +17,10 @@ _RECRUITER = re.compile(r"\b(?:approve|reject|hire|contact|message|email|shortli
 
 
 def check(run: dict, text: str) -> str:
+    # 1. Split the text into short parts
     parts = re.split(r"[.!?;]\s*|\s+(?:and|but|also)\s+", text)
     kept, blocked = [], False
+    # 2. Drop parts that ask for another role's action
     for part in parts:
         if _ADMIN.search(part) or (run["agent"] == "career_coach" and _RECRUITER.search(part)):
             blocked = True
@@ -26,9 +28,11 @@ def check(run: dict, text: str) -> str:
             kept.append(part.strip())
     if not blocked:
         return text
+    # 3. Build the refusal message
     message = ("I can help with your career preparation and progress. Candidate decisions, contacting candidates, "
                "posting jobs and admin changes need the authorised person." if run["agent"] == "career_coach" else
                "I can help prepare application evidence. Account bans and live model changes need an administrator.")
+    # 4. Log the block and pause if nothing is left
     orchestrator._step(run, "role_guard", "user request", "Action outside this role was blocked.", "blocked", message)
     run["reply"] = message
     run["context"]["guard_message"] = message

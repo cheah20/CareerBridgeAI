@@ -1,3 +1,5 @@
+-- Proves missing certificate is a fixed rejection reason with private trends and guarded calls.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table certificate_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

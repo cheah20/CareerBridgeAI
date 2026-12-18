@@ -1,4 +1,5 @@
--- run only on a disposable migration replay
+-- Proves admin account lifecycle, super admin powers, locking and direct read limits.
+-- Run this check only on a disposable migration replay.
 begin;
 create temporary table super_results(test text, passed boolean) on commit drop;
 create function pg_temp.record(test text, passed boolean) returns void language plpgsql as $$

@@ -19,7 +19,7 @@ def auth_header(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-# /me: authentication
+# Check /me authentication
 
 def test_me_without_token_is_401(client, profiles):
     response = client.get("/me")
@@ -38,10 +38,14 @@ def test_me_with_garbage_token_is_401(client, profiles):
 @pytest.mark.parametrize(
     "token_options",
     [
-        {"expires_in": -60},                          # expired
-        {"audience": "anon"},                         # wrong audience
-        {"issuer": "https://evil.example/auth/v1"},   # wrong issuer
-        {"signed_by_other_key": True},                # forged signature
+        # Expired token
+        {"expires_in": -60},
+        # Wrong audience
+        {"audience": "anon"},
+        # Wrong issuer
+        {"issuer": "https://evil.example/auth/v1"},
+        # Forged signature
+        {"signed_by_other_key": True},
     ],
 )
 def test_me_rejects_invalid_tokens(client, profiles, token_options):
@@ -161,7 +165,7 @@ def test_cors_preflight_allows_only_used_methods(client):
     assert "TRACE" not in refused.headers.get("access-control-allow-methods", "")
 
 
-# require_role: authorization
+# Check role authorization
 
 @pytest.fixture
 def admin_only_client():

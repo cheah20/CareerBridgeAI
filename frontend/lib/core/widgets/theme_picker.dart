@@ -5,7 +5,6 @@ import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
 import '../../app/theme/theme_palettes.dart';
 
-/// Theme chips plus a Light/Dark switch. Used in the top bar and settings.
 class ThemePicker extends ConsumerWidget {
   const ThemePicker({super.key, this.autofocus = false});
 
@@ -102,7 +101,7 @@ class _ThemeChip extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: t.cardEdge),
-                  // hard stops so each swatch colour reads as its own slice
+                  // Use hard stops so each swatch colour reads as its own slice.
                   gradient: SweepGradient(
                     colors: [
                       for (final c in colors) ...[c, c],
@@ -142,7 +141,6 @@ class _ThemeChip extends StatelessWidget {
   }
 }
 
-/// Palette button for the top bar; opens the picker under it.
 class ThemeButton extends StatelessWidget {
   const ThemeButton({super.key});
 
@@ -150,7 +148,7 @@ class ThemeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
     return MenuAnchor(
-      // solid panel even when the dark card is see-through
+      // Solid panel so the menu stays readable when the dark card is clear.
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(
           Color.alphaBlend(t.card, t.sceneBase),

@@ -1,3 +1,5 @@
+-- Add user search and richer dashboard counts to admin reads.
+-- Apply after 20261113110000_remaining_names.sql.
 create or replace function public.admin_read(actor uuid, view_name text, page_size integer default 50, page_offset integer default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare result jsonb;

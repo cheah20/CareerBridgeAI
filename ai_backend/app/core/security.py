@@ -81,13 +81,16 @@ def get_current_user(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> CurrentUser:
     """Dependency: the verified, active caller. Use on any route that needs login."""
+    # 1. Require a login token
     if credentials is None:
         raise _unauthorized("Login required.")
 
+    # 2. Verify the token
     token = credentials.credentials
     claims = decode_access_token(token, settings)
     user_id = UUID(claims["sub"])
 
+    # 3. Load the profile and check the account is active
     profile = fetch_profile(user_id, token, settings)
     if profile is None:
         raise _unauthorized("User profile not found.")
@@ -95,13 +98,14 @@ def get_current_user(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is not active.")
     admin_state = profile.get("admin_state") or "active"
     if admin_state == "pending" and _expired(profile.get("temp_password_expires_at")):
-        # The invitation is closed lazily: first login after seven days locks it.
+        # The first login after seven days closes the invitation.
         try:
             db.rpc("expire_admin_account", actor=str(user_id))
         except (db.Refused, db.StoreUnavailable):
             pass
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This admin invitation expired. Ask a super admin to reset it.")
 
+    # 4. Return the verified user
     return CurrentUser(
         id=user_id,
         email=claims.get("email"),

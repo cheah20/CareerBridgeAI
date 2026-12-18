@@ -45,7 +45,7 @@ class SourceBadge extends StatelessWidget {
         );
 }
 
-// CareerBridge only passes the seeker on: no application row, no tracking
+// CareerBridge only passes the seeker on: no application row, no tracking.
 class ApplyOnJooble extends ConsumerWidget {
   const ApplyOnJooble(this.job, {super.key, this.size = 13});
   final Map job;
@@ -75,7 +75,7 @@ class ApplyOnJooble extends ConsumerWidget {
   }
 }
 
-// Jooble blocks some networks, so offer another way to find the same post
+// Jooble blocks some networks, so offer another way to find this post.
 class SearchOnGoogle extends ConsumerWidget {
   const SearchOnGoogle(this.job, {super.key});
   final Map job;

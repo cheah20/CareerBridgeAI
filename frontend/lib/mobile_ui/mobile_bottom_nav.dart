@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/theme/glass_tokens.dart';
 import '../features/shell/nav_items.dart';
 
-/// Bottom navigation for narrow screens (phones).
-/// Parked: mobile layouts are scheduled after the web demo (see README.md in this folder).
+// Bottom navigation for narrow screens. Parked until mobile layouts after the web demo.
 class MobileBottomNav extends StatelessWidget {
   const MobileBottomNav({super.key, required this.items, required this.current});
 
@@ -20,7 +19,7 @@ class MobileBottomNav extends StatelessWidget {
     final moreSelected = !shown.contains(current);
     return Container(
       key: const Key('bottom-nav'),
-      // the shell wraps us in SafeArea, so the home indicator inset is already there
+      // The shell already applies SafeArea, so the bottom inset is included.
       margin: const EdgeInsets.fromLTRB(14, 8, 14, 14),
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
@@ -79,7 +78,7 @@ class MobileBottomNav extends StatelessWidget {
   }
 }
 
-// first word, unless two tabs share it ("Resume profile", "Resume analysis")
+// Use the first word unless two tabs share it, then use the last.
 String _short(NavItem item, List<NavItem> shown) {
   final words = item.label.split(' ');
   final shared = shown.where((o) => o.label.split(' ').first == words.first).length > 1;

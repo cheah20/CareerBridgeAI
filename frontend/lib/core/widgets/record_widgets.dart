@@ -414,7 +414,7 @@ class ReviewDataTable extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // a phone gets one block per row instead of a squeezed table
+        // Phones get one block per row instead of a squeezed table.
         if (ScreenSize.of(context).isCompact)
           for (final (i, row) in rows.indexed)
             Container(
@@ -539,7 +539,7 @@ class NotificationListItem extends StatelessWidget {
       'JOB' => StatusPalette.warning,
       _ => StatusPalette.info,
     };
-    // the time column squeezes the title on a phone, so it moves under it
+    // The time column squeezes the title on phones, so it moves below.
     final compact = ScreenSize.of(context).isCompact;
     final t = GlassTokens.of(context);
     final when = Text(
@@ -612,7 +612,7 @@ class NotificationListItem extends StatelessWidget {
                     if (unread)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        // its own node, so a screen reader hears it after the item
+                        // Give the unread dot its own node so screen readers hear it last.
                         child: Semantics(
                           label: 'Unread',
                           container: true,

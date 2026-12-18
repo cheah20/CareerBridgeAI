@@ -9,7 +9,6 @@ import '../../core/widgets/record_widgets.dart';
 import '../auth/auth_backend.dart';
 import '../auth/session.dart';
 
-/// Data from the role's home endpoint.
 class HomeInfo {
   const HomeInfo({required this.role, required this.area});
 
@@ -56,7 +55,6 @@ class HttpHomeApi implements HomeApi {
   }
 }
 
-/// Checks the signed-in user's own home endpoint.
 final serverCheckProvider = FutureProvider.autoDispose<HomeInfo?>((ref) async {
   final session = ref.watch(sessionProvider);
   final role = session.role;
@@ -64,10 +62,9 @@ final serverCheckProvider = FutureProvider.autoDispose<HomeInfo?>((ref) async {
   final token = ref.read(authBackendProvider).currentAccessToken;
   if (token == null) return null;
   return ref.read(homeApiProvider).fetchHome(token, role);
-  // No automatic retry: show the problem at once; the user taps the chip to try again.
+// No automatic retry; the user taps the chip to try again.
 }, retry: (_, _) => null);
 
-/// Small header chip: is this role's area connected to the backend?
 class ServerStatusChip extends ConsumerWidget {
   const ServerStatusChip({super.key, this.showConnected = true});
 
@@ -78,12 +75,12 @@ class ServerStatusChip extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     if (!session.isLoggedIn || session.isPreview) {
       return const SizedBox.shrink();
-    } // nothing to check
+    }
     final chip = ref
         .watch(serverCheckProvider)
         .when(
           data: (info) => info == null || !showConnected
-              ? const SizedBox.shrink() // guest or developer preview: nothing to check
+              ? const SizedBox.shrink()
               : const StatusChip(label: 'Server connected'),
           loading: () => const StatusChip(label: 'Checking server…'),
           error: (error, _) => Tooltip(

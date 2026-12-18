@@ -11,7 +11,7 @@ import 'applicant_detail_page.dart';
 import 'recruiter_parts.dart';
 import 'recruiter_sample.dart';
 
-// change an applicant's status, or set an interview
+// Change an applicant's status or set up an interview.
 class ApplicantManagePage extends StatefulWidget {
   const ApplicantManagePage({super.key, required this.applicantId, this.store});
 

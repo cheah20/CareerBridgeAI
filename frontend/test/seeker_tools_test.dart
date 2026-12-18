@@ -57,7 +57,7 @@ Future<void> show(
 }
 
 Future<void> press(WidgetTester tester, Finder finder) async {
-  // a focused field may still be scrolling into view, which blocks taps
+  // A focused field may still scroll into view, which blocks taps.
   await tester.pumpAndSettle();
   await tester.ensureVisible(finder);
   await tester.tap(finder);
@@ -154,7 +154,7 @@ void main() {
       expect(writes, 0);
       await tester.pump(const Duration(milliseconds: 600));
       expect(withdraw, findsNothing);
-      // tapped straight away: settling first would let the countdown run out
+      // Tapped straight away; settling first would let the countdown run out.
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(writes, 0);
@@ -424,7 +424,7 @@ void main() {
     final interview = tester.getRect(find.text('Interview'));
     expect(review.top, total.top);
     expect(interview.top, greaterThan(total.bottom));
-    // each tile gets half the phone instead of a quarter
+    // Each tile gets half the phone instead of a quarter.
     final tile = tester.getRect(find.byType(FathiyahCard).first);
     expect(tile.width, greaterThan(150));
     expect(tester.takeException(), isNull);

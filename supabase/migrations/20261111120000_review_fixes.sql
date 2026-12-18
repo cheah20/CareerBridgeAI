@@ -1,3 +1,6 @@
+-- Fix application mutation rules and admin rule event handling.
+-- Replace several backend functions from earlier migrations in place.
+-- Apply after 20261110230000_rejection_reasons.sql.
 create or replace function public.log_application_status()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin

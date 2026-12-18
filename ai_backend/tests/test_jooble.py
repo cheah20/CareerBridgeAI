@@ -69,7 +69,7 @@ def test_daily_fetch_uses_fixed_titles_and_dedupes_by_link(feed):
     name, rows = feed.saved[0]
     assert name == "save_external_jobs"
     assert [r["url"] for r in rows] == ["https://jooble.org/desc/1", "https://jooble.org/desc/2"]
-    # one run a day, even after a restart while the rows are fresh
+    # Only one run a day, even after a restart while rows are fresh.
     assert jooble.fetch() == {"saved": 0}
     jooble._tried = None
     feed.last_seen = [{"last_seen": datetime.now(UTC).isoformat()}]
@@ -146,7 +146,7 @@ def test_outside_jobs_are_labelled_and_never_scored(api):
     assert [r["source"] for r in out] == ["jooble", "jooble"]
     assert set(out[0]) == {"id", "source", "url", "title", "company", "location", "snippet", "salary", "posted_at"}
     assert out[0]["url"] == "https://jooble.org/desc/1"
-    # a link to anywhere else never reaches the seeker
+    # A link to any other site never reaches the seeker.
     assert out[1]["url"] is None
     params = api.seen[0]
     assert params["order"].startswith("posted_at.desc") and "skills" not in params["select"]

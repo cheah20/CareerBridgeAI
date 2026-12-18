@@ -10,7 +10,7 @@ class Scope:
 
 
 _scope: ContextVar[Scope | None] = ContextVar("scope", default=None)
-# the one local person in testing mode
+# The one local person in testing mode.
 LOCAL_TESTER = "local-tester"
 
 
@@ -29,7 +29,7 @@ def owner() -> str:
 
 @contextmanager
 def use(scope: Scope):
-    # for background work that acts for one person
+    # Background work uses this to act for one person.
     token = _scope.set(scope)
     try:
         yield

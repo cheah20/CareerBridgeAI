@@ -36,7 +36,7 @@ extension _AdminOverview on _AdminWorkspaceState {
     spacing: Gaps.card,
     children: [
       BentoRow(
-        // room for five runs; with none the cards would stand mostly empty
+        // Leave room for five runs; with none the cards would look mostly empty.
         height: (_sources['trace'] as List?)?.isNotEmpty == true ? 420 : null,
         children: [
           _source('trace', 'What was prepared?', _traceSummary),
@@ -54,7 +54,7 @@ extension _AdminOverview on _AdminWorkspaceState {
     ],
   );
 
-  // one dense line per run so five fit in the card
+  // One dense line per run so five rows fit in the card.
   Widget _traceSummary(dynamic data) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [

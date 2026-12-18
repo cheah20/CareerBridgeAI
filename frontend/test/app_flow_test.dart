@@ -62,7 +62,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hiring at a glance'), findsOneWidget);
-    expect(find.text('Company profile'), findsOneWidget); // sidebar entry
+    // The company profile link sits in the sidebar.
+    expect(find.text('Company profile'), findsOneWidget);
     expect(find.byKey(const Key('bottom-nav')), findsNothing);
   });
 

@@ -14,7 +14,7 @@ import 'assessment_view.dart';
 import 'coach_section.dart';
 import 'writing_section.dart';
 
-/// Shows one analysis (a logbook entry from the testing API).
+// Shows one analysis from the testing API logbook entry.
 class AnalysisResultView extends StatefulWidget {
   const AnalysisResultView({
     super.key,
@@ -59,7 +59,7 @@ class _AnalysisResultViewState extends State<AnalysisResultView> {
                     session.role == UserRole.jobSeeker &&
                     !session.isPreview
                 ? TextButton(
-                    // its own route outside the shell, so browser Back closes it too
+                    // Its own route outside the shell, so browser Back closes it too.
                     onPressed: () => context.push(
                       '/seeker/xray/${Uri.encodeComponent(entry["id"] as String)}',
                     ),

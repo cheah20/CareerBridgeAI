@@ -59,7 +59,7 @@ extension _RecruiterJobs on _RecruiterState {
         method: job == null ? 'POST' : 'PUT',
         body: {...body, 'currency': 'MYR'},
       ) as Map;
-      // every saved draft is checked right away; the findings are only shown here
+      // Every saved draft is checked at once; the findings show only here.
       final findings = await call('/jobs/${saved['id']}/check', method: 'POST');
       check = {'id': saved['id'], 'job': saved['title'], ...findings as Map};
       await refresh();
@@ -191,7 +191,7 @@ extension _RecruiterJobs on _RecruiterState {
                       ),
                   ],
                 ),
-                // show the result under the job that was checked, not at the end of the list
+                // Show the result under the checked job, not at the list end.
                 if (check != null && check!['id'] == row['id'])
                   draftCheck(check!),
               ],

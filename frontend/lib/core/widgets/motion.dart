@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/glass_tokens.dart';
 
-/// Zero when the user asked the system for less motion.
 Duration motionTime(BuildContext context, int ms) =>
     MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
     : Duration(milliseconds: ms);
 
-/// Rolls "82" or "82%" up from zero; anything else shows as is.
 class CountUp extends StatelessWidget {
   const CountUp(this.text, {super.key, this.style});
 
@@ -33,7 +31,7 @@ class CountUp extends StatelessWidget {
           tween: Tween(begin: 0, end: end),
           duration: motionTime(context, 900),
           curve: Curves.easeOutCubic,
-          // same-width digits so the row around it doesn't jiggle
+          // Use same-width digits so the row around it does not jiggle.
           builder: (_, v, _) => Text(
             '${v.round()}${match[2]}',
             style: (style ?? const TextStyle()).copyWith(
@@ -46,14 +44,13 @@ class CountUp extends StatelessWidget {
   }
 }
 
-/// Score colour: green from 75, amber from 50, red below.
+// Score colour: green from 75, amber from 50, red below.
 Color scoreColor(GlassTokens t, num score) => score >= 75
     ? t.success
     : score >= 50
     ? t.warning
     : t.danger;
 
-/// Ring that sweeps to [score] (0-100).
 class ScoreRing extends StatelessWidget {
   const ScoreRing({
     super.key,
@@ -81,7 +78,7 @@ class ScoreRing extends StatelessWidget {
             dimension: size,
             child: CustomPaint(
               painter: _Ring(v / 100, scoreColor(t, v), t.cardEdge, size / 13),
-              // big system text would push the number out of the ring
+              // Shrink big system text so the number stays inside the ring.
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -145,7 +142,7 @@ class _Ring extends CustomPainter {
       old.width != width;
 }
 
-/// Fades a row in; only the first 12 move so long lists stay cheap.
+// Fade rows in; only the first 12 move so long lists stay cheap.
 class FadeSlideIn extends StatelessWidget {
   const FadeSlideIn({super.key, required this.index, required this.child});
 
@@ -210,8 +207,7 @@ class _FadeInState extends State<_FadeIn> with SingleTickerProviderStateMixin {
   );
 }
 
-/// Light running round the border a few times, for the best match.
-/// Painted on top, so the card keeps its size.
+// Light runs three turns around the border, drawn on top to keep size.
 class GlowBorder extends StatefulWidget {
   const GlowBorder({super.key, required this.child, this.radius = 16});
 
@@ -239,7 +235,6 @@ class _GlowBorderState extends State<GlowBorder>
     }
     if (_started) return;
     _started = true;
-    // a few turns then rest, so it never repaints forever
     _spin.repeat(count: 3);
   }
 
@@ -252,7 +247,7 @@ class _GlowBorderState extends State<GlowBorder>
   @override
   Widget build(BuildContext context) {
     final t = GlassTokens.of(context);
-    // repaints every frame while it spins; keep that off the rest of the page
+    // Spinning repaints every frame, so keep it off the rest of the page.
     return RepaintBoundary(
       child: CustomPaint(
         foregroundPainter: _Glow(_spin, [
@@ -295,7 +290,6 @@ class _Glow extends CustomPainter {
       old.radius != radius || !listEquals(old.colors, colors);
 }
 
-/// Lifts its child on hover and gives a small springy press.
 class SpringHover extends StatefulWidget {
   const SpringHover({super.key, required this.child});
 
@@ -314,7 +308,7 @@ class _SpringHoverState extends State<SpringHover> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Listener(
-        // Listener, not GestureDetector, so taps still reach the child
+        // Listener lets taps pass through to the child control.
         onPointerDown: (_) => setState(() => _down = true),
         onPointerUp: (_) => setState(() => _down = false),
         onPointerCancel: (_) => setState(() => _down = false),

@@ -43,7 +43,7 @@ class _AccountControlsState extends ConsumerState<AccountControls> {
     Future.microtask(widget.page == 'settings' ? _loadSettings : _load);
   }
 
-  // only seekers receive application emails, so only they get the switch
+  // Only seekers get application emails, so only they see this switch.
   bool get _seekerSettings =>
       widget.page == 'settings' &&
       ref.read(sessionProvider).role == UserRole.jobSeeker &&

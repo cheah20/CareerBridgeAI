@@ -6,6 +6,7 @@ from app.llm.client import LLMReply, chat_json
 from app.llm.redact import clean_profile, redact_personal_info
 from app.matching.fit import LEVEL_LABELS, FitResult
 
+# Cap the resume at 6000 characters to control prompt size.
 MAX_RESUME_CHARS = 6000
 
 SYSTEM_PROMPT = """You are the career advisor inside CareerBridge AI, a job platform for Malaysia and Singapore.
@@ -54,7 +55,7 @@ def explain_fit(role: dict, fit: FitResult, resume_text: str, known_names: list[
     return chat_json(build_messages(role, fit, resume_text, known_names), purpose="fit_explanation", max_tokens=2200)
 
 
-# Advice from a structured profile (testing mode)
+# Set the coach advice prompt
 
 COACH_PROMPT = """You are the friendly career coach inside CareerBridge AI (Malaysia and Singapore).
 You receive the Job Seeker's resume profile (already read by the system) and the system's fit result for

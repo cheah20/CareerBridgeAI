@@ -21,7 +21,8 @@ try:
 
     def _unlock(handle) -> None:
         fcntl.flock(handle, fcntl.LOCK_UN)
-except ImportError:  # windows
+except ImportError:
+    # Windows has no fcntl.
     import msvcrt
 
     def _lock(handle) -> None:
@@ -61,7 +62,7 @@ def _path(folder: Path, item_id: str) -> Path:
 
 
 def _write(path: Path, data: dict) -> None:
-    # temp file then swap, so a crash never leaves half a file
+    # Write to a temp file and swap it in, so a crash leaves no half file.
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -70,9 +71,9 @@ def _write(path: Path, data: dict) -> None:
 
 @contextmanager
 def locked(run_id: str, folder: Path | None = None):
-    # one request per run at a time
+    # Allow one request per run at a time.
     if scope.current():
-        # the database checks versions, this only keeps one process orderly
+        # The database checks versions, so this lock only orders requests in one process.
         with _remote_locks.setdefault(run_id, threading.Lock()):
             yield
         return
@@ -87,7 +88,7 @@ def locked(run_id: str, folder: Path | None = None):
 
 
 def save_run(run: dict, folder: Path | None = None) -> None:
-    # refuse if someone saved a newer version
+    # Refuse to save over a newer version.
     if scope.current():
         return (recruiter_store if scope.current().role == "recruiter" else remote).save_run(run)
     folder = folder or RUNS_DIR

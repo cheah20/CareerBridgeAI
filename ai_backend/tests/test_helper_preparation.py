@@ -60,7 +60,7 @@ def test_a_draft_names_where_each_skill_came_from_and_is_honest_about_the_model(
     assert result["missing_skills"] == ["Python"]
     assert result["marker"] == "Prepared automatically"
     assert ("jobs", {"id": "eq.job-1", "status": "eq.published", "select": "title,description,required_skills,draft_version"}) in source.seen
-    # the profile and the analysis are always the owner's own
+    # Profile and analysis are always read for the owner only.
     assert source.seen[1][1]["user_id"] == "eq.seeker-1" and source.seen[2][1]["owner_id"] == "eq.seeker-1"
     source.rows["model"] = True
     with scope.use(scope.Scope("seeker-1", "job_seeker")):
@@ -116,7 +116,7 @@ def test_the_worker_hands_a_draft_to_the_database_check(monkeypatch):
     try:
         assert worker.run_due() == {"claimed": 1, "done": 1, "retry": 0}
         assert completed == [{"task": task_id, "token": token, "result": {"draft": "x", "owner": actor}}]
-        # the database refuses a claim outside the analysis or over the daily limit; the task is retried
+        # The database refuses an out-of-scope or over-limit claim, so the task is retried.
         def refuse(method, path, **kwargs):
             if path.endswith("complete_agent_task"):
                 raise db.Refused("invalid_output")

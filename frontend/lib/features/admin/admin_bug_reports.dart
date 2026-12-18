@@ -225,7 +225,7 @@ class _BugReportsState extends State<_BugReports> {
             ),
           ],
         ),
-        // three lanes side by side are too narrow to read on a phone
+        // Three lanes side by side are too narrow to read on a phone.
         if (_board && ScreenSize.of(context).isCompact)
           Column(
             spacing: Gaps.card,

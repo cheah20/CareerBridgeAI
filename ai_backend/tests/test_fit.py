@@ -46,19 +46,22 @@ def test_skills_are_found_as_whole_phrases():
     phrases = text_ngrams("Experienced in Power BI and SQL")
     assert has_skill("Power BI", phrases)
     assert has_skill("SQL", phrases)
-    assert not has_skill("R", phrases)  # single letters are never matched
+    # Single letters are never matched.
+    assert not has_skill("R", phrases)
 
 
 def test_requirement_weights_follow_the_chosen_level():
     junior = dict((n, w) for n, w, _ in requirements_for(DATA_ANALYST, "junior"))
     senior = dict((n, w) for n, w, _ in requirements_for(DATA_ANALYST, "senior"))
     assert junior["SQL"] == 0.5 and senior["SQL"] == 0.7
-    assert junior["Power BI"] == 0.2  # no level data -> overall share
+    # Without level data, the overall share is used.
+    assert junior["Power BI"] == 0.2
 
 
 def test_experience_years_ignore_education_dates():
     years = estimate_years(RESUME, today=date(2026, 10, 1))
-    assert years == pytest.approx(3.0, abs=0.6)  # 2023–2026 work; 2020–2024 study not counted
+    # Work years 2023 to 2026 count. Study years 2020 to 2024 do not.
+    assert years == pytest.approx(3.0, abs=0.6)
 
 
 def test_good_fit_scores_high_and_lists_gaps():

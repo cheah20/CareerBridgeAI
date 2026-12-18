@@ -1,11 +1,12 @@
--- autonomy round 2: private drafts for the best matches, company evidence reports, coach questions
+-- Add private helper drafts for best matches and automatic company evidence reports.
+-- Track profile and job versions so stale drafts are dropped.
+-- Apply after 20261111150000_job_scout.sql.
 alter table public.agent_tasks add column created_at timestamptz not null default clock_timestamp();
 alter table public.agent_tasks drop constraint agent_tasks_action_check;
 alter table public.agent_tasks add constraint agent_tasks_action_check
   check (action in ('analysis', 'coach', 'practice', 'scout', 'draft'));
 alter table public.agent_tasks drop constraint scout_source_required;
 alter table public.agent_tasks add constraint scout_source_required check (action not in ('scout', 'draft') or job_id is not null);
--- a draft task carries the profile version it was asked for
 create unique index draft_task_identity on public.agent_tasks(job_id, owner_id, source_version) where action = 'draft';
 
 alter table public.seeker_profiles add column version integer not null default 1 check (version > 0);
@@ -33,7 +34,6 @@ revoke all on public.helper_drafts from public, anon, authenticated;
 grant select on public.helper_drafts to authenticated;
 grant select, insert, update on public.helper_drafts to service_role;
 
--- runs as the owner of the function, since seekers edit their profile from the browser
 create function private.bump_profile_version()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -48,7 +48,6 @@ $$;
 create trigger bump_profile_version before update on public.seeker_profiles
   for each row execute function private.bump_profile_version();
 
--- a closed, edited or republished job makes its drafts stale
 create function private.stale_job_drafts()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -62,7 +61,6 @@ $$;
 create trigger stale_job_drafts after update on public.jobs
   for each row execute function private.stale_job_drafts();
 
--- the suggestion a draft is for is still current
 create function private.draft_still_wanted(owner uuid, job uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.jobs j join public.agent_tasks s on s.job_id = j.id
@@ -75,7 +73,6 @@ returns boolean language sql stable security definer set search_path = '' as $$
       where c.user_id = owner and c.job_helper and c.helper_drafts and p.role = 'job_seeker' and p.account_status = 'active');
 $$;
 
--- every claim is checked against the seeker's own analysis before the draft is kept
 create function private.save_helper_draft(t public.agent_tasks, output jsonb)
 returns void language plpgsql security definer set search_path = '' as $$
 declare a public.resume_analyses; claim jsonb; owned text[]; at_work text[]; job_now integer;
@@ -106,7 +103,7 @@ begin
       raise exception 'invalid_output' using errcode = '23514';
     end if;
   end loop;
-  -- at most three drafts a day, counted when they are saved
+  -- At most three drafts a day, counted when saved.
   if (select count(*) from public.helper_drafts where owner_id = t.owner_id
     and created_at >= date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC') >= 3 then
     raise exception 'stale_source' using errcode = '40001';
@@ -122,7 +119,6 @@ begin
 end;
 $$;
 
--- the best suggested jobs get a draft, three a day at most; only seekers with room and work are picked
 create function public.enqueue_helper_drafts(batch_size integer default 100)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare seeker record; job record; room integer; wrote integer := 0; n integer; event uuid;
@@ -182,7 +178,6 @@ begin
 end;
 $$;
 
--- a company member chooses to have evidence reports prepared on arrival; it acts as that member
 alter table public.companies add column auto_reports_by uuid references public.profiles(id) on delete set null,
   add column auto_reports_version integer not null default 0 check (auto_reports_version >= 0);
 
@@ -210,7 +205,6 @@ begin
 end;
 $$;
 
--- the consent the backend acted on is still the current one
 create function public.auto_report_allowed(actor uuid, company uuid, version integer)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin
@@ -222,7 +216,6 @@ exception when insufficient_privilege then
 end;
 $$;
 
--- applications that still need a report, checked again by the backend before it acts
 create function public.pending_auto_reports(batch_size integer default 20)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare result jsonb;

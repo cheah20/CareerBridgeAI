@@ -165,14 +165,14 @@ void main() {
       );
       expect(find.text('Evidence report ready'), findsOneWidget);
       expect(find.text('9:40 am'), findsOneWidget);
-      // what a screen reader walks through, not only what the finder sees
+      // Checks what a screen reader walks through, not just finder matches.
       final spoken = tester.semantics
           .simulatedAccessibilityTraversal()
           .map((node) => node.label)
           .toList();
       expect(spoken, contains('Unread'));
       expect(tester.takeException(), isNull);
-      // the handle must be gone before the end-of-test checks run
+      // The handle must be gone before the end-of-test checks run.
       semantics.dispose();
     },
   );

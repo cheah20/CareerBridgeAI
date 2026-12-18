@@ -44,7 +44,7 @@ Object _reply(String path, bool superAdmin) => switch (path) {
       'rejected': 6,
       'withdrawn': 3,
     },
-    // the backend leaves these out for a regular admin
+    // The backend leaves these out for a regular admin.
     if (superAdmin) ...{
       'agent_runs': 14,
       'errors': 1,
@@ -124,7 +124,7 @@ Future<void> _show(WidgetTester tester, Size size, bool superAdmin) async {
       child: MaterialApp(
         theme: buildAppTheme(GlassTokens.paper),
         home: Scaffold(
-          // same insets and width cap as the desktop shell
+          // Same insets and width cap as the desktop shell.
           body: SingleChildScrollView(
             padding: phone
                 ? const EdgeInsets.fromLTRB(12, 8, 12, 24)
@@ -182,7 +182,7 @@ void main() {
       expect(find.text('6 waiting'), findsOneWidget);
       expect(find.text('Loading source...'), findsNothing);
       if (size.width >= 1100) {
-        // bento rows line up: no holes beside a shorter card
+        // Bento rows line up with no holes beside a shorter card.
         expect(
           tester.getSize(_card('What was prepared?')).height,
           tester.getSize(_card('What is allowed?')).height,

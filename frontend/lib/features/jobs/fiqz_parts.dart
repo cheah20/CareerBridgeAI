@@ -7,7 +7,7 @@ import 'job_widgets.dart';
 
 typedef Fiqz = FiqzPalette;
 
-// no colour means it takes the text colour around it
+// A null colour takes the text colour around it.
 TextStyle fiqzText(
   double size, {
   Color? color,
@@ -31,7 +31,7 @@ BoxDecoration fiqzBox(
   borderRadius: BorderRadius.circular(radius),
 );
 
-// her page type; the app shell gives the sidebar and scrolling
+// Page text style; the app shell adds the sidebar and scrolling.
 class FiqzFrame extends StatelessWidget {
   const FiqzFrame({super.key, required this.child});
 
@@ -51,7 +51,7 @@ class FiqzCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    // nested cards eat the width on a phone
+    // Nested cards eat the width on a phone.
     padding: EdgeInsets.all(
       ScreenSize.of(context).isCompact ? 12 : Fiqz.cardPadding,
     ),
@@ -101,7 +101,7 @@ class FiqzButton extends StatelessWidget {
         padding: padding,
         visualDensity: VisualDensity.standard,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        // her btn font rule is invalid css, so browsers draw it plain
+        // The reference button font rule is invalid CSS, so draw plain text.
         textStyle: fiqzText(size, height: 1.15),
       ),
       child: Text(label),
@@ -150,14 +150,14 @@ class FiqzSelect extends StatelessWidget {
           key: ValueKey(value),
           initialValue: value ?? '',
           isExpanded: true,
-          // her select is 44 px tall
+          // Match the 44 px select height from the design.
           decoration: fiqzInput(t).copyWith(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 13,
             ),
           ),
-          // the menu floats over the page, so it needs a solid fill
+          // The menu floats over the page, so it needs a solid fill.
           dropdownColor: Color.alphaBlend(t.card, t.sceneBase),
           style: Fiqz.textStyle.copyWith(color: t.text),
           items: [
@@ -229,7 +229,7 @@ class JobFit {
       '${coverage.toStringAsFixed(coverage % 1 == 0 ? 0 : 1)}%';
   bool get strong => coverage >= 80;
 
-  // plain text on a card; the badge keeps its own fixed pair
+  // Plain text on a card; the badge keeps its own fixed pair.
   Color tone(GlassTokens t) => strong ? t.success : t.warning;
 
   FiqzPill badge({double size = Fiqz.small}) => FiqzPill(
@@ -278,7 +278,6 @@ String jobSalary(Map job) {
   return '${amount(from)} – ${amount(to)}';
 }
 
-// a line icon reads the same on every system, unlike an emoji
 class JobFact extends StatelessWidget {
   const JobFact(this.icon, this.text, {super.key, this.bold = false});
   final IconData icon;

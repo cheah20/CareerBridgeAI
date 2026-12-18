@@ -5,7 +5,6 @@ import '../layout/breakpoints.dart';
 import 'glass.dart';
 import 'motion.dart';
 
-/// Small context line, big title and one supporting sentence.
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
@@ -44,7 +43,7 @@ class PageHeader extends StatelessWidget {
             ),
             const SizedBox(height: 6),
           ],
-          // on a phone the buttons go under the title so it isn't squeezed
+          // On a phone the buttons go under the title so it is not squeezed.
           if (trailing != null && ScreenSize.of(context).isCompact) ...[
             Text(title, style: theme.textTheme.displaySmall),
             const SizedBox(height: 12),
@@ -82,11 +81,9 @@ class StatItem {
   final String value;
   final String caption;
 
-  /// Small visual before the number, e.g. a ring.
   final Widget? leading;
 }
 
-/// A row of big numbers inside one glass card; wraps to 2 columns on narrow screens.
 class StatStrip extends StatelessWidget {
   const StatStrip({super.key, required this.items});
 
@@ -109,7 +106,6 @@ class StatStrip extends StatelessWidget {
               for (final (index, item) in items.indexed)
                 Container(
                   width: width,
-                  // Thin dividers between columns and rows.
                   decoration: BoxDecoration(
                     border: Border(
                       left: index % columns == 0
@@ -174,7 +170,6 @@ class StatStrip extends StatelessWidget {
   }
 }
 
-/// Title row of a card.
 class CardHeader extends StatelessWidget {
   const CardHeader({
     super.key,
@@ -218,7 +213,6 @@ class CardHeader extends StatelessWidget {
   }
 }
 
-/// Placeholder for a feature that a later phase will build.
 class ComingSoonPage extends StatelessWidget {
   const ComingSoonPage({
     super.key,

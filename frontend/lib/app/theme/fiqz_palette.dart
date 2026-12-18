@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// surfaces and text come from GlassTokens; these are fixed meaning colours
+// Fixed meaning colours; surfaces and text come from GlassTokens.
 abstract final class FiqzPalette {
   static const muted = Color(0xFF5E5447);
   static const accent = Color(0xFFB04A10);

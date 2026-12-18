@@ -66,12 +66,17 @@ class Tool:
     name: str
     description: str
     args: type[Args]
-    run: Callable[[dict, Args], tuple[dict, str]] | None  # none: the run pauses
+    # None means the run pauses here.
+    run: Callable[[dict, Args], tuple[dict, str]] | None
     pauses: str | None = None
-    check: Callable[[dict, Args], None] | None = None  # runs before a pause
-    retry_safe: bool = True  # false for tools that change data
-    finishes: bool = False  # the run ends after this tool
-    keep: str | None = None  # the brain saves the result under this context key
+    # Runs before a pause.
+    check: Callable[[dict, Args], None] | None = None
+    # False for tools that change data.
+    retry_safe: bool = True
+    # The run ends after this tool.
+    finishes: bool = False
+    # The brain saves the result under this context key.
+    keep: str | None = None
 
     def schema(self) -> dict:
         return {"type": "function", "function": {"name": self.name, "description": self.description,

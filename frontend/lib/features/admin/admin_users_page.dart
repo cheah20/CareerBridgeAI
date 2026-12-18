@@ -30,7 +30,7 @@ class _User {
   final Map? record;
 }
 
-// Made-up people for the sample list (real accounts arrive in Phase 5).
+// Made-up people for the sample list until real accounts arrive.
 List<_User> _sampleUsers() {
   const first = [
     'Aina',
@@ -71,7 +71,7 @@ List<_User> _sampleUsers() {
   ];
 }
 
-/// Admin list of all accounts: search, filter by role, change role, turn access on or off.
+// Admin list of all accounts: search, filter, change role and turn access on or off.
 class AdminUsersPage extends StatefulWidget {
   const AdminUsersPage({
     super.key,
@@ -92,7 +92,7 @@ class AdminUsersPage extends StatefulWidget {
   final void Function(Map row, String action, String? role)? onChange;
   final bool busy;
 
-  /// Only a super admin may change a role or see admin accounts.
+  // Only a super admin may change a role or see admin accounts.
   final bool canChangeRoles;
   final bool showAdmins;
 

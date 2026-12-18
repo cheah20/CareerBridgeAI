@@ -25,19 +25,24 @@ LINKEDIN_LEVEL = {
     "Mid-Senior level": "mid", "Director": "lead", "Executive": "lead",
 }
 DS_LEVEL = {"Associate": "junior", "Mid senior": "mid"}
-TITLE_LEVEL = [  # checked in order; title words beat the posting's own label
+# Checked in order. Words in the title beat the posting's own label.
+TITLE_LEVEL = [
     ("entry", r"\b(intern|internship|trainee|graduate|fresh)\b"),
-    ("lead", r"\b(lead|principal|head|director|chief|vp)\b"),  # not "staff": Staff Nurse is not senior
+    # Not "staff", because a staff nurse is not senior.
+    ("lead", r"\b(lead|principal|head|director|chief|vp)\b"),
     ("senior", r"\b(senior|sr)\b"),
     ("junior", r"\b(junior|jr|associate)\b"),
 ]
 
-MIN_SHARE = 0.10          # a market skill must appear in >=10% of a role's postings
-CORE_SHARE = 0.25         # >=25% = core market skill
+# A market skill must show up in at least 10% of a role's postings.
+MIN_SHARE = 0.10
+# 25% or more counts as a core market skill.
+CORE_SHARE = 0.25
 MIN_POSTINGS_FOR_LEVEL = 15
-GENERIC_ROLE_SHARE = 0.25  # in this share of roles' ads at >=15% -> a generic ad word, not a skill
+# A word in this share of roles' ads at 15% or more is ad wording, not a skill.
+GENERIC_ROLE_SHARE = 0.25
 
-# Words common in job ads that are not skills (benefits, hiring language, filler).
+# Words common in job ads that are not skills
 STOP = {
     "experience", "benefits", "disability", "diversity", "inclusion", "hybrid", "remote", "passion", "requirements",
     "solutions", "services", "service", "support", "build", "data", "learning", "models", "knowledge", "science",
@@ -49,7 +54,7 @@ STOP = {
     "opportunity", "growth", "culture", "career", "team", "work", "skills", "ability", "development", "operations",
     "planning", "research", "analysis", "reporting", "sales", "marketing", "finance", "legal", "security", "safety",
     "training", "products", "product", "program", "process", "systems", "system", "technology", "tools", "office",
-    # US job-ad benefit and filler words
+    # Benefit and filler words from US job ads
     "vision", "dental", "401", "benefits package", "accommodation", "technologies", "processing", "techniques",
     "related field", "degree in computer science", "motivated", "discipline", "commercial", "innovation",
     "consistency", "direction", "designing", "feedback", "tracking", "languages", "concepts", "platforms", "media",
@@ -58,7 +63,7 @@ STOP = {
     "engagement", "policy", "administration", "certifications", "licensure", "supervision", "treatment", "assessment",
     "act", "guidelines", "evaluation", "monitoring",
 }
-# Soft skills are real skills: kept in their own group instead of being filtered out.
+# Soft skills are real skills, so they get their own group.
 SOFT_SKILLS = {
     "communication", "communication skills", "teamwork", "collaboration", "leadership", "problem solving",
     "problem solving skills", "time management", "critical thinking", "attention to detail", "interpersonal skills",
@@ -105,7 +110,7 @@ def market_skills(roles: list[dict], vocab: dict[str, str]) -> dict[int, dict]:
     stats = {i: {"n": Counter(), "skills": defaultdict(Counter)} for i in range(len(roles))}
     patterns = role_patterns(roles)
 
-    # LinkedIn: find vocabulary skills inside title + description.
+    # Find vocabulary skills in the LinkedIn title and description
     li = pd.read_csv(RAW / "linkedin-job-postings-2023-24" / "postings.csv",
                      usecols=["company_name", "title", "description", "skills_desc", "formatted_experience_level"])
     li = dedupe_ads(li).reset_index(drop=True)
@@ -126,7 +131,7 @@ def market_skills(roles: list[dict], vocab: dict[str, str]) -> dict[int, dict]:
                 stats[i]["skills"][k][level] += 1
     print(f"  LinkedIn: {len(li):,} postings matched to roles")
 
-    # Data/AI postings: skills are already listed per posting.
+    # Data and AI postings already list their skills
     jp = pd.read_csv(RAW / "ds-job-postings-skills-2024" / "job_postings.csv", usecols=["job_link", "job_title", "job_level"])
     js = pd.read_csv(RAW / "ds-job-postings-skills-2024" / "job_skills.csv")
     ds = jp.merge(js, on="job_link")
@@ -163,7 +168,7 @@ def main() -> None:
     print("Counting skills in job postings …")
     stats = market_skills(roles, vocab)
 
-    # Words found in most roles' ads are ad wording, not skills (soft skills are kept).
+    # Words found in most roles' ads are ad wording, not skills. Soft skills stay.
     big_roles = [i for i in stats if sum(stats[i]["n"].values()) >= 30]
     common_in = Counter()
     for i in big_roles:
@@ -181,7 +186,7 @@ def main() -> None:
         n_by_level = stats[i]["n"]
         n_total = sum(n_by_level.values())
 
-        # Market skills: share of this role's postings mentioning the skill.
+        # Share of this role's postings that mention the skill
         market, soft = [], []
         for key, by_level in stats[i]["skills"].items():
             share = sum(by_level.values()) / n_total if n_total else 0
@@ -199,7 +204,7 @@ def main() -> None:
 
         sw = software[software["O*NET-SOC Code"].isin(codes)]
         sw = sw.assign(score=(sw["In Demand"] == "Y") * 2 + (sw["Hot Technology"] == "Y"))
-        # Keep tools that are in demand, or that this role's real ads actually mention.
+        # Keep tools that are in demand or that this role's ads really mention.
         sw = sw[(sw["In Demand"] == "Y") | sw["Workplace Example"].map(skill_key).isin(market_keys)]
         tools = (sw[sw["score"] > 0].sort_values("score", ascending=False)
                  .drop_duplicates("Workplace Example")["Workplace Example"].str.replace(r"\s+software$", "", regex=True)

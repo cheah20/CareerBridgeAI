@@ -184,7 +184,7 @@ def test_daily_counts_are_shared_for_a_few_seconds(api):
     assert len(daily(api.store.calls)) >= 3
     api.request("/admin/brain?since=2026-12-12T08:06:00Z", UserRole.ADMIN)
     later = api.store.calls[first:]
-    # the second poll reuses the daily counts
+    # The second poll reuses the daily counts.
     assert later and daily(later) == []
 
 
