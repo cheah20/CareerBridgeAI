@@ -14,10 +14,9 @@ The part that reads resumes, scores them and talks to the AI. The website calls 
 | `app/schemas/` | The shape of the data sent to the website |
 | `app/cli/` | Small tools to run from the terminal |
 | `tests/` | Automatic checks (`python -m pytest`) |
-| `tests_e2e/` | A full check against the real running system |
 | `data/` | **On the developer's computer only:** datasets, caches, logs, test results |
 
-Model experiments (the training report, GPU training scripts and notebook) are in [research/](../research/README.md).
+The model results are summed up in [docs/model-report.md](../docs/model-report.md).
 
 ## Setup (Windows)
 
@@ -60,7 +59,6 @@ Without an AI key in `.env`, the AI parts are skipped and the simple scoring rul
 | `assess.py` | **The main score**: skills, experience and education |
 | `roles.py` | Loads the list of job titles |
 | `fit.py` | Older, simpler score (used when the AI is not available) |
-| `score_resume.py` | Terminal tool to score one resume |
 
 ### AI writing (DeepSeek) (`app/llm/`)
 
@@ -81,11 +79,10 @@ The AI does not learn from our data. The cache of its answers is kept in `ai_bac
 | `predict.py` | Uses the trained model to guess a career area |
 | `train.py` | Trains the models |
 | `evaluate.py` | Measures how accurate a model is |
-| `compare_models.py` | Compares models side by side |
 | `registry.py` | Remembers which model version is in use |
 | `other files` | Helpers for preparing data and test resumes |
 
-Training results and the full report are in [research/](../research/README.md). Training logs are kept in `ai_backend/data/training_runs/` on the developer's computer.
+Training results are in [docs/model-report.md](../docs/model-report.md).
 
 ### Job titles and skill lists (`app/catalog/`)
 

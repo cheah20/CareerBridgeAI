@@ -56,7 +56,7 @@ Close matches the model added on top of the rules, and how many were right:
 | First version | 49 of 60 (82%) | 29 of 32 (91%) |
 | Now | 89 of 93 (96%) | 45 of 46 (98%) |
 
-The same numbers are in `docs/skill-match-results.csv` for a chart. Run them again with `python -m app.ml.skill_eval` and `python -m app.ml.skill_eval --held-out` from `ai_backend`.
+Run them again with `python -m app.ml.skill_eval` and `python -m app.ml.skill_eval --held-out` from `ai_backend`.
 
 What the numbers mean:
 

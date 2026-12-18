@@ -6,7 +6,7 @@ Copy the backend environment template to a private environment file and supply s
 
 Frontend configuration contains only `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `API_BASE_URL`. Use a private `frontend/config/dev.json`. Allow the exact web origin in backend `CORS_ORIGINS` as a JSON array. Start and stop commands are in the root README. For Google sign-in on the System brain site, also allow `<API_BASE_URL>/brain` (for example `http://localhost:8000/brain`) as a Supabase redirect URL.
 
-Signed-in use needs the additive migrations in filename order and private Storage buckets. Follow [database.md](database.md). Local analysis uses local files; signed-in analysis uses Supabase and must fail closed when storage is unavailable. Clean exports omit datasets, catalogs and model weights. Provision reviewed public catalogs and model artifacts separately before analysing resumes; this export is not a complete model distribution.
+Signed-in use needs the additive migrations in filename order and private Storage buckets. Follow [database.md](database.md). Local analysis uses local files; signed-in analysis uses Supabase and must fail closed when storage is unavailable. Datasets and model weights are not kept in Git. Get the trained models from the project owner and put them in `ai_backend/models/` before analysing resumes.
 
 ## Synthetic demonstration
 

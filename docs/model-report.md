@@ -1,10 +1,10 @@
 # Model report
 
-This report summarises existing repository notes, not a new evaluation. Source: [research/README.md](../research/README.md), training scripts in `research/training/`, and runtime code in `app/ml/` and `app/matching/`. No private datasets, weights or local result files were opened.
+This report sums up how the career model was trained and tested. The runtime code is in `app/ml/` and `app/matching/`.
 
-The notes compare TF-IDF classic models with DeBERTa-v3-small across 45 career categories. They report held-out accuracy of 0.815 for v2 SVM and 0.8821 for v5 Transformer, with v5 macro F1 of 0.8677 and top-three accuracy of 0.9382 on 2,817 test resumes. The fp32 ONNX export preserves the reported PyTorch result. Full int8 quantisation reduced run A accuracy to 0.7835, so it was rejected. These are historical measurements, not validated release results.
+The training runs compared TF-IDF classic models with DeBERTa-v3-small across 45 career categories. They gave held-out accuracy of 0.815 for v2 SVM and 0.8821 for v5 Transformer, with v5 macro F1 of 0.8677 and top-three accuracy of 0.9382 on 2,817 test resumes. The fp32 ONNX export kept the PyTorch result. Full int8 quantisation reduced run A accuracy to 0.7835, so it was rejected. These are historical measurements, not validated release results.
 
-The notes describe four epochs, effective batch size sixteen and validation macro F1 selection. Career categories overlap, labels can be noisy, and long resumes lose middle content at the 512-token limit. Local representativeness remains unverified; no hiring accuracy or fairness guarantee follows from these metrics. The registry selects the deployed version at runtime. This clean export cannot establish which model is deployed on an owner's machine.
+Training used four epochs, effective batch size sixteen and validation macro F1 selection. Career categories overlap, labels can be noisy, and long resumes lose middle content at the 512-token limit. Local representativeness remains unverified; no hiring accuracy or fairness guarantee follows from these metrics. The registry selects the deployed version at runtime. The admin Models & datasets page shows which version is live.
 
 Fit scoring uses explicit role and skill rules; it is distinct from career-category prediction. Model advice is optional and uses the backend provider client with redaction and existing usage and run limits. UI preparation markers depend on actual successful model responses. Model output never ranks or hides applicants and never authorises contact or hiring. Missing artifacts or unavailable providers must be reported rather than replaced with invented results. Automatic live model changes are not implemented.
 
@@ -12,9 +12,9 @@ Close skill matches use a separate small sentence model and are off by default; 
 
 ## Retrain check: v1 against v2 (December 2026)
 
-v2 is a LinearSVC on word TF-IDF, like v1, trained with three changes: 2,700 Malaysian-style template resumes added to the training split only, SQL Developer merged into Database, and gender, race and religion fields removed before scoring. It is registered as a candidate and is **not deployed**. At runtime the registry still deploys v1 (LinearSVC, `model.joblib`); no Transformer is installed, so `transformer.py` (whose docstring still says int8, while the research notes say v5 was exported as fp32) is not used.
+v2 is a LinearSVC on word TF-IDF, like v1, trained with three changes: 2,700 Malaysian-style template resumes added to the training split only, SQL Developer merged into Database, and gender, race and religion fields removed before scoring. It is registered as a candidate and is **not deployed**. At runtime the registry still deploys v1 (LinearSVC, `model.joblib`); no Transformer is installed, so `transformer.py` (whose docstring still says int8, while v5 was exported as fp32) is not used.
 
-The Malaysian set is 900 template resumes (20 per category) from `python -m app.ml.my_resumes test`. The LLM-written set in `synthetic_my_testset.py` needs a paid API, so it was not built. Test and training templates use different names, employers, cities, universities, headings, phrasing, layouts, job titles and seeds, but they share each category's skill lists from the role catalogue.
+The Malaysian set is 900 template resumes (20 per category) from `python -m app.ml.my_resumes test`. Test and training templates use different names, employers, cities, universities, headings, phrasing, layouts, job titles and seeds, but they share each category's skill lists from the role catalogue.
 
 Both models are scored with SQL Developer and Database counted as one class (`python -m app.ml.evaluate vN --set test|my --merge`). Without the merge, v1 scores 0.815 top-1 and 0.809 macro F1 on the test split.
 

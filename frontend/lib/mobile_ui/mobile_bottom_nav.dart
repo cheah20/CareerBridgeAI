@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/theme/glass_tokens.dart';
 import '../features/shell/nav_items.dart';
 
-// Bottom navigation for narrow screens. Parked until mobile layouts after the web demo.
+// Bottom navigation for narrow screens.
 class MobileBottomNav extends StatelessWidget {
   const MobileBottomNav({super.key, required this.items, required this.current});
 

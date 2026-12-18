@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
-// Parked mobile fallback in lib/mobile_ui; keep it from breaking.
+// Phone bottom bar from lib/mobile_ui.
 void main() {
   testWidgets('phone shows the bottom bar, and pages fit without overflow', (
     tester,

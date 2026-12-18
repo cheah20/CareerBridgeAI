@@ -1,7 +1,0 @@
-# Test plan
-
-From `ai_backend/`, run `python -m pytest -q`. External services must be mocked at HTTP boundaries; tests must not call live Supabase or model providers. Authentication tests verify signatures, expiry, disabled accounts and roles. Seeker and recruiter tests cover owned resources, foreign owners and companies, no local fallback, upload completion, stale runs and explicit confirmation. Admin and tick tests cover active rules, revocation, exact approval, OIDC claims and bounded recovery. Seed tests assert refusal before any HTTP call and inspect synthetic payloads through a mocked backend HTTP boundary.
-
-From `frontend/`, run `flutter analyze` and `flutter test`. No standalone page-check executable is present in this export; page coverage includes the seeker API and widget tests plus `supabase/checks/seeker_pages_check.sql`. Replay every `supabase/checks/*_check.sql` using the owner's disposable Postgres harness. Each SQL suite includes counterexamples and PASS/FAIL output; do not treat static inspection as execution.
-
-From the repository root, run `bash -n run.sh`, shell syntax checks for changed scripts, and `docker build -t careerbridge-backend .` when Docker is available. Inspect the image context and static web output for credentials, local data and test artifacts. Build Flutter web using [deployment.md](../deployment.md). Do not seed or deploy as part of automated tests. Record exact commands and actual outcomes in the [test report](test-report.md).

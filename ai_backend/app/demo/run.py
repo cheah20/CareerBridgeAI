@@ -169,7 +169,7 @@ def main():
     process = None
     try:
         if Path(args.root).resolve() != ROOT:
-            raise ValueError("The demo root must be this clean export.")
+            raise ValueError("The demo root must be this project folder.")
         if args.command == "serve":
             serve()
             return 0

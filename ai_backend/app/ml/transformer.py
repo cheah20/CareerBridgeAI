@@ -15,7 +15,7 @@ from app.ml import registry
 from app.ml.catalog import KAGGLE_V1, MODELS_DIR, RESUME_ATLAS_V1
 from app.ml.text_prep import normalise_resume_text
 
-# Same cut as export_for_kaggle
+# Same 8000 character cut used when the model was trained
 MAX_RAW_CHARS = 8000
 
 

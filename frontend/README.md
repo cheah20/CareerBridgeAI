@@ -7,7 +7,7 @@ Everything the user sees in the browser.
 | `lib/features/` | The pages, one folder per user type (seeker, recruiter, admin…) |
 | `lib/app/` | Colours and fonts (`theme/`), the list of pages (`router.dart`), settings |
 | `lib/core/` | Small building blocks used on many pages: cards, lists, page headers |
-| `lib/mobile_ui/` | Phone layout, paused until the desktop website is finished |
+| `lib/mobile_ui/` | The bottom bar used on phone screens |
 | `test/` | Automatic checks for the pages |
 | `assets/fonts/` | The Inter font |
 | `config/` | Settings file template (copy `dev.example.json` to `dev.json`) |
