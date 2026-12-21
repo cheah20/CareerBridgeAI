@@ -35,7 +35,7 @@ This is a Workshop II project at UTeM. It works in desktop and phone browsers. I
 | Colour themes | Built; nine themes, Oatmilk by default |
 | Company and job review, users, models, alerts | Built |
 | Job helper, career coach, recruiter evidence reports | Built |
-| Emails | Built; we have never sent a real one |
+| Emails | Built and live; made-up test addresses are skipped |
 | [Phone upload page and its QR code command](docs/scan-and-snap.md) | Built; not tried on a real phone |
 | Account deletion | Can be cancelled for 30 days, then the account is disabled; stored data is not erased |
 | Backup | Guide and count check only; no live restore yet |

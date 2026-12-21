@@ -120,3 +120,29 @@ def test_interview_email_needs_the_saved_details_and_no_server_mail_means_no_sen
     assert database.tables["application_emails"] == []
     monkeypatch.setattr(mail, "configured", lambda: True)
     assert call("POST", path, json=send).json()["kind"] == "interview_arranged"
+
+
+def test_smtp_skips_reserved_test_domains_but_sends_real_ones(monkeypatch, caplog):
+    settings = type("S", (), {"mail_provider": "smtp", "mail_smtp_host": "smtp.host", "mail_smtp_port": 587,
+                              "mail_from": "team@careerbridge.my", "mail_smtp_user": "", "mail_smtp_password": ""})()
+    monkeypatch.setattr(mail, "get_settings", lambda: settings)
+    sent = []
+
+    class Server:
+        def __init__(self, *a, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): pass
+        def send_message(self, message): sent.append(message["To"])
+
+    monkeypatch.setattr(mail.smtplib, "SMTP", Server)
+    fake = ["mariam.ismail@seekermail.example", "a@uni.test", "b@x.invalid", "c@localhost", "d@example.com", "e@mail.example.org", "F@Example.NET."]
+    with caplog.at_level(logging.INFO):
+        for address in fake:
+            mail.send(address, "s", "b")
+    assert sent == []
+    assert caplog.text.count("email_skipped reason=test_domain") == len(fake)
+    assert "seekermail" not in caplog.text
+    for address in ["aina@gmail.com", "student@student.utem.edu.my", "hr@examples.com", "x@myexample.com"]:
+        mail.send(address, "s", "b")
+    assert sent == ["aina@gmail.com", "student@student.utem.edu.my", "hr@examples.com", "x@myexample.com"]

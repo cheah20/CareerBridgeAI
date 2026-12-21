@@ -14,6 +14,9 @@ STATUS_LINES = {
     "hired": "is marked as hired. Congratulations",
 }
 MODES = {"on_site": "in person", "phone": "by phone", "video": "by video call"}
+# Reserved test domains can never receive mail, so sending only causes bounces.
+TEST_ENDINGS = (".example", ".test", ".invalid", ".localhost")
+TEST_DOMAINS = ("example.com", "example.net", "example.org")
 
 
 class MailUnavailable(Exception):
@@ -22,6 +25,11 @@ class MailUnavailable(Exception):
 
 def configured() -> bool:
     return get_settings().mail_provider != ""
+
+
+def reserved_address(address: str) -> bool:
+    domain = "." + address.rsplit("@", 1)[-1].strip().lower().rstrip(".")
+    return domain.endswith(TEST_ENDINGS) or domain.endswith(tuple("." + d for d in TEST_DOMAINS))
 
 
 def render(kind: str, *, name: str, job: str, company: str, status: str | None = None,
@@ -69,6 +77,9 @@ def send(address: str, subject: str, body: str) -> None:
         return
     if s.mail_provider != "smtp" or not s.mail_smtp_host or not s.mail_from:
         raise MailUnavailable()
+    if reserved_address(address):
+        logger.info("email_skipped reason=test_domain")
+        return
     message = EmailMessage()
     message["From"] = s.mail_from
     message["To"] = address
