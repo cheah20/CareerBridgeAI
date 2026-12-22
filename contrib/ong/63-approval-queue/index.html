@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareerBridge – Agent Approval Queue</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="layout">
+    <!-- Left navigation menu for Admin role -->
+    <nav class="menu">
+      <div class="brand">CareerBridge</div>
+      <a href="../31-admin-dashboard/index.html">Dashboard</a>
+      <a href="../32-users-and-roles/index.html">Users &amp; Roles</a>
+      <a href="../54-company-verification/index.html">Company Verification</a>
+      <a href="../55-job-review/index.html">Job Review</a>
+      <a href="../56-ai-models-and-datasets/index.html">AI Models &amp; Datasets</a>
+      <a href="../57-alerts-and-errors/index.html">Alerts &amp; Errors</a>
+      <a href="../58-bug-reports/index.html">Bug Reports</a>
+      <a href="../59-rejection-reasons-trends/index.html">Rejection Trends</a>
+      <a href="../63-approval-queue/index.html" class="active">Approval Queue</a>
+      <a href="../64-agent-trace/index.html">Agent Trace</a>
+    </nav>
+
+    <!-- Main Content for Task #63: Agent Approval Queue -->
+    <main>
+      <h1 class="page-title">Agent approval queue</h1>
+      <p class="page-sub">Review AI agent actions waiting for a person to approve. Check every field from <code>approval-queue.json</code> before approving or rejecting.</p>
+
+      <!-- Interactive KPI Filter Cards -->
+      <div class="grid-4" role="tablist" aria-label="Filter agent approval requests by status">
+        <button type="button" class="card kpi-card active" data-filter="all">
+          <div class="kpi-top">
+            <span class="muted">Total Requests</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-total">0</div>
+          <div class="kpi-hint">All approval queue items</div>
+        </button>
+
+        <button type="button" class="card kpi-card" data-filter="pending">
+          <div class="kpi-top">
+            <span class="muted">Pending Review</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-pending" style="color: var(--warn);">0</div>
+          <div class="kpi-hint">Awaiting human decision</div>
+        </button>
+
+        <button type="button" class="card kpi-card" data-filter="approved">
+          <div class="kpi-top">
+            <span class="muted">Approved</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-approved" style="color: var(--ok);">0</div>
+          <div class="kpi-hint">Approved in this session</div>
+        </button>
+
+        <button type="button" class="card kpi-card" data-filter="rejected">
+          <div class="kpi-top">
+            <span class="muted">Rejected</span>
+            <span class="kpi-active-pill">Viewing</span>
+          </div>
+          <div class="number" id="stat-rejected" style="color: var(--bad);">0</div>
+          <div class="kpi-hint">Rejected in this session</div>
+        </button>
+      </div>
+
+      <!-- Approval Queue Table Card -->
+      <section class="card" style="margin-top: 24px;">
+        <div class="toolbar">
+          <div class="current-view-wrap">
+            <h2 style="margin: 0;">Proposed Agent Actions</h2>
+            <span class="status info" id="current-view-badge">Displaying: All Requests</span>
+          </div>
+
+          <div class="toolbar-controls">
+            <select id="level-select" title="Filter by Level">
+              <option value="all">All Levels</option>
+            </select>
+
+            <select id="agent-select" title="Filter by AI Agent">
+              <option value="all">All Agents</option>
+            </select>
+
+            <div class="search-box">
+              <input type="search" id="search-input" placeholder="Search id, run_id, agent, action, affects..." />
+              <button type="button" id="clear-search-btn" class="clear-search" hidden title="Clear search">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID, Run ID &amp; Action</th>
+                <th>Agent &amp; Affects</th>
+                <th>Level</th>
+                <th>Proposed At</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="approvals-tbody">
+              <!-- Populated dynamically by script.js -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Numbered Pagination Bar -->
+        <div class="pagination-bar">
+          <div class="pagination-info">
+            <span id="pagination-summary" class="muted">Showing 0–0 of 0</span>
+            <label for="page-size-select" class="page-size-label">
+              Rows per page:
+              <select id="page-size-select">
+                <option value="5" selected>5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+              </select>
+            </label>
+          </div>
+          <div class="pagination-pages" id="pagination-controls"></div>
+        </div>
+
+        <p id="message" class="muted" style="margin-top: 16px;"></p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal 1: Full Approval Request Inspector (All 9 official JSON fields) -->
+  <div id="inspector-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="ins-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="ins-title">Approval Request Details</h3>
+          <p class="muted" id="ins-sub" style="margin: 0;"></p>
+        </div>
+        <button type="button" class="btn sm" id="close-inspector-btn">✕ Close</button>
+      </div>
+
+      <!-- 4 Metadata Summary Tiles -->
+      <div class="detail-meta-grid">
+        <div class="meta-box">
+          <span class="meta-label">id</span>
+          <strong id="ins-id">—</strong>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">run_id</span>
+          <strong id="ins-run-id">—</strong>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">level</span>
+          <span id="ins-level">—</span>
+        </div>
+        <div class="meta-box">
+          <span class="meta-label">status</span>
+          <span id="ins-status">—</span>
+        </div>
+      </div>
+
+      <div class="info-strip-grid">
+        <div class="info-box">
+          <span class="meta-label">agent</span>
+          <div id="ins-agent" class="info-value">—</div>
+        </div>
+        <div class="info-box">
+          <span class="meta-label">proposed_at</span>
+          <div id="ins-proposed-at" class="info-value">—</div>
+        </div>
+      </div>
+
+      <div class="inspector-section">
+        <label>action</label>
+        <div class="summary-box" id="ins-action">—</div>
+      </div>
+
+      <div class="inspector-section">
+        <label>affects</label>
+        <div class="summary-box" id="ins-affects">—</div>
+      </div>
+
+      <div class="inspector-section">
+        <label>reason</label>
+        <div class="summary-box" id="ins-reason">—</div>
+      </div>
+
+      <!-- Session Decision Audit Note (Visible after Approve/Reject in UI) -->
+      <div class="inspector-section" id="ins-audit-wrap" hidden>
+        <label>Decision recorded (UI preview only)</label>
+        <div id="ins-audit-box" class="audit-callout">
+          <div id="ins-audit-meta" class="audit-meta"></div>
+          <div id="ins-audit-note"></div>
+        </div>
+      </div>
+
+      <div class="modal-actions" style="justify-content: space-between;">
+        <span class="muted" id="ins-footer-meta" style="font-size: 13px;"></span>
+        <div class="action-btns">
+          <button type="button" class="btn sm danger-btn" id="ins-reject-btn">Reject</button>
+          <button type="button" class="btn sm ok-btn" id="ins-approve-btn">Approve</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Human-in-the-Loop Confirmation Modal -->
+  <div id="decision-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="dec-title">
+    <div class="modal">
+      <h3 id="dec-title">Confirm Decision</h3>
+      <p class="muted" id="dec-sub" style="margin-top: 0;"></p>
+
+      <div id="dec-outcome-box" class="decision-outcome-box">
+        <span class="meta-label" id="dec-outcome-label">Summary</span>
+        <p id="dec-outcome-text" style="margin: 4px 0 0; font-size: 14px;"></p>
+      </div>
+
+      <div id="dec-warning-box" class="high-risk-alert" hidden>
+        <strong id="dec-warning-title">⚠️ Safeguard Notice</strong>
+        <p id="dec-warning-desc" style="margin: 4px 0 0; font-size: 13px;"></p>
+      </div>
+
+      <label for="dec-note-input" id="dec-note-label">
+        Decision note <span id="dec-note-required" style="color: var(--bad);" hidden>*</span>
+      </label>
+      <textarea id="dec-note-input" rows="3" placeholder="Add a short reason for this decision..."></textarea>
+
+      <label class="checkbox-label" for="dec-confirm-check">
+        <input type="checkbox" id="dec-confirm-check" />
+        <span id="dec-check-text">I have checked who this affects and why it was proposed.</span>
+      </label>
+      <p id="dec-error" class="error-text" hidden></p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" id="dec-cancel-btn">Cancel</button>
+        <button type="button" class="btn ok-btn" id="dec-submit-btn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
