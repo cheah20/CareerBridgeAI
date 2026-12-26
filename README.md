@@ -105,14 +105,7 @@ On screen, "AI-assisted preparation" means a model answered. "Prepared automatic
 
 ## How the parts fit together
 
-```mermaid
-flowchart LR
-    Web[Flutter website] -->|login| Auth[Supabase Auth]
-    Web -->|access token| API[FastAPI backend]
-    API --> DB[(PostgreSQL)]
-    API --> Files[(Private files)]
-    API -->|redacted text| LLM[DeepSeek]
-```
+![Block diagram](Methodology/diagrams/Block%20Diagram.png)
 
 The website logs in with Supabase and sends its token to the backend. The backend checks the token, looks up the role and makes sure the account is still active. Secret keys stay on the backend, so they must never go into the frontend settings.
 
@@ -233,7 +226,7 @@ CareerBridgeAI/
 │   ├── migrations/      database changes, in order
 │   └── checks/          SQL checks
 ├── contrib/             pages and research handed in by team members
-├── Methodology/         diagrams for the report
+├── Methodology/         diagrams for the report (.drawio sources and .png)
 └── docs/
 ```
 
