@@ -120,7 +120,7 @@ extension _RecruiterApplication on _RecruiterState {
   Future<void> interview({String? applicationId}) async {
     final id = applicationId ?? widget.id;
     final fields = <String, dynamic>{
-      'interview_at': '',
+      'interview_at': null,
       'interview_mode': 'video',
       'interview_place': null,
       'interview_link': null,
@@ -131,7 +131,12 @@ extension _RecruiterApplication on _RecruiterState {
       'Schedule interview',
       fields,
       requiredFields: {'interview_at'},
+      dateTimes: {'interview_at'},
       labels: {
+        'interview_at': 'Interview date',
+        'interview_mode': 'Interview type',
+        'interview_place': 'Place (for on-site interviews)',
+        'interview_link': 'Meeting link (Google Meet, Zoom or Teams)',
         'interview_note': 'Notes for candidate (optional, included in the email)',
       },
       choices: {

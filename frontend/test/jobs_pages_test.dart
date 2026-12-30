@@ -15,6 +15,7 @@ import 'package:careerbridge_ai/features/jobs/talent_pool_page.dart';
 import 'package:careerbridge_ai/features/shell/nav_items.dart';
 import 'package:careerbridge_ai/features/jobs/jobs_api.dart';
 import 'package:careerbridge_ai/features/jobs/job_widgets.dart';
+import 'package:careerbridge_ai/features/jobs/record_form.dart';
 import 'package:careerbridge_ai/features/jobs/recruiter_workspace.dart';
 import 'package:careerbridge_ai/features/recruiter/job_form_page.dart';
 import 'package:careerbridge_ai/features/seeker/seeker_api.dart';
@@ -362,9 +363,13 @@ class ContractServer {
     } else if (path == '/recruiter/applications/$applicationId/interview') {
       final body = jsonDecode(request.body);
       expectSync(body['interview_mode'], 'video');
+      // Picked as 9:00 on the local clock and sent with the local offset.
+      final at = DateTime.parse(body['interview_at']).toLocal();
+      expectSync([at.hour, at.minute], [9, 0]);
       expectSync(
-        DateTime.parse(body['interview_at']),
-        DateTime.utc(2026, 12, 1, 9),
+        RegExp(r'^\d{4}-\d{2}-\d{2}T09:00:00[+-]\d{2}:\d{2}$')
+            .hasMatch(body['interview_at']),
+        isTrue,
       );
       status = 'interview';
       value = application(status: status);
@@ -2023,10 +2028,20 @@ void main() {
     await press(tester, 'Schedule interview');
     await press(tester, 'Save changes');
     expect(server.writes, isEmpty);
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'interview at'),
-      '2026-12-01T09:00:00Z',
-    );
+    expect(find.text('Choose a date.'), findsOneWidget);
+    expect(find.text('Enter a time.'), findsOneWidget);
+    final day = DateTime.now().add(const Duration(days: 10));
+    await tester.tap(find.byKey(const Key('interview_at-day')));
+    await tester.pumpAndSettle();
+    // The calendar opens on today's month; the day may sit in the next one.
+    final dayKey = Key('day-${day.year}-${day.month}-${day.day}');
+    if (find.byKey(dayKey).evaluate().isEmpty) {
+      await tester.tap(find.byTooltip('Next month'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(dayKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('interview_at-time')), '9 am');
     final notes = find.widgetWithText(
       TextFormField,
       'Notes for candidate (optional, included in the email)',
@@ -2278,4 +2293,26 @@ void main() {
       );
     },
   );
+
+  test('interview times read the way people type them', () {
+    expect(parseTime('14:30'), const TimeOfDay(hour: 14, minute: 30));
+    expect(parseTime('9'), const TimeOfDay(hour: 9, minute: 0));
+    expect(parseTime('2:30 pm'), const TimeOfDay(hour: 14, minute: 30));
+    expect(parseTime('11AM'), const TimeOfDay(hour: 11, minute: 0));
+    expect(parseTime('12 am'), const TimeOfDay(hour: 0, minute: 0));
+    expect(parseTime('12pm'), const TimeOfDay(hour: 12, minute: 0));
+    expect(parseTime('9.15'), const TimeOfDay(hour: 9, minute: 15));
+    for (final bad in ['25:00', '13 pm', '10:75', 'noon', '']) {
+      expect(parseTime(bad), isNull, reason: bad);
+    }
+    final stamp = localStamp(
+      DateTime(2027, 1, 5),
+      const TimeOfDay(hour: 9, minute: 5),
+    );
+    expect(stamp, startsWith('2027-01-05T09:05:00'));
+    expect(
+      DateTime.parse(stamp).isAtSameMomentAs(DateTime(2027, 1, 5, 9, 5)),
+      isTrue,
+    );
+  });
 }
