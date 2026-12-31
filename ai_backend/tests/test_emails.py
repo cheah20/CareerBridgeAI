@@ -146,3 +146,48 @@ def test_smtp_skips_reserved_test_domains_but_sends_real_ones(monkeypatch, caplo
     for address in ["aina@gmail.com", "student@student.utem.edu.my", "hr@examples.com", "x@myexample.com"]:
         mail.send(address, "s", "b")
     assert sent == ["aina@gmail.com", "student@student.utem.edu.my", "hr@examples.com", "x@myexample.com"]
+
+
+def test_bug_alert_mails_each_active_admin_once(monkeypatch, configured):
+    seen, sent = [], []
+    admins = [{"email": "a1@example.test", "notification_email": "Team@Example.test"},
+              {"email": "team@example.test", "notification_email": None},
+              {"email": "a2@example.test", "notification_email": ""}]
+    monkeypatch.setattr(db, "select", lambda table, **params: seen.append((table, params)) or admins)
+    monkeypatch.setattr(mail, "send", lambda address, subject, body: sent.append((address, subject, body)))
+    monkeypatch.setattr(get_settings(), "app_url", "https://app.example.test/")
+    report = {"severity": "high", "subject": "Upload stuck", "description": "The resume upload spins forever."}
+    assert emails.bug_alert(report) == 2
+    assert seen[0][0] == "profiles"
+    assert {k: seen[0][1][k] for k in ("role", "account_status", "admin_state")} == {
+        "role": "eq.admin", "account_status": "eq.active", "admin_state": "eq.active"}
+    assert [a for a, _, _ in sent] == ["a2@example.test", "team@example.test"]
+    _, subject, body = sent[0]
+    assert subject == "[CareerBridge] High bug report: Upload stuck"
+    assert "spins forever" in body and "https://app.example.test/admin/bug-reports" in body
+
+
+def test_bug_alert_keeps_going_when_one_address_fails(monkeypatch, configured, caplog):
+    monkeypatch.setattr(db, "select", lambda table, **params: [{"email": "a@example.test"}, {"email": "b@example.test"}])
+
+    def send(address, subject, body):
+        if address.startswith("a"):
+            raise smtplib.SMTPException("down")
+
+    monkeypatch.setattr(mail, "send", send)
+    with caplog.at_level(logging.WARNING):
+        assert emails.bug_alert({"severity": "low", "description": "x"}) == 1
+    assert "bug_alert_failed count=1" in caplog.text
+
+
+def test_bug_alert_is_quiet_without_mail_or_admin_list(monkeypatch):
+    monkeypatch.setattr(mail, "configured", lambda: False)
+    monkeypatch.setattr(db, "select", lambda *a, **k: pytest.fail("should not look up admins"))
+    assert emails.bug_alert({"severity": "low", "description": "x"}) == 0
+    monkeypatch.setattr(mail, "configured", lambda: True)
+
+    def broken(*a, **k):
+        raise db.StoreUnavailable("profiles")
+
+    monkeypatch.setattr(db, "select", broken)
+    assert emails.bug_alert({"severity": "low", "description": "x"}) == 0

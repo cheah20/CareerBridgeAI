@@ -1,6 +1,7 @@
 import logging
 import smtplib
 
+from app.core.config import get_settings
 from app.db import supabase as db
 from app.services import mail
 
@@ -27,3 +28,32 @@ def deliver() -> dict:
         db.rpc("finish_application_email", email=row["id"], outcome=outcome)
         counts[outcome] += 1
     return counts
+
+
+def admin_addresses() -> list[str]:
+    rows = db.select("profiles", role="eq.admin", account_status="eq.active", admin_state="eq.active",
+                     select="email,notification_email")
+    return sorted({(r.get("notification_email") or r.get("email") or "").strip().lower() for r in rows} - {""})
+
+
+def bug_alert(report: dict) -> int:
+    if not mail.configured():
+        return 0
+    severity = report.get("severity", "low")
+    title = report.get("subject") or "New bug report"
+    lines = [f"Severity: {severity}", f"Subject: {title}", "", (report.get("description") or "")[:1000]]
+    if get_settings().app_url:
+        lines += ["", "Open it here: " + get_settings().app_url.rstrip("/") + "/admin/bug-reports"]
+    try:
+        addresses = admin_addresses()
+    except (db.StoreUnavailable, db.Refused):
+        logger.warning("bug_alert_failed reason=admins")
+        return 0
+    sent = 0
+    for address in addresses:
+        try:
+            mail.send(address, f"[CareerBridge] {severity.capitalize()} bug report: {title}"[:160], "\n".join(lines))
+            sent += 1
+        except (mail.MailUnavailable, smtplib.SMTPException, OSError):
+            logger.warning("bug_alert_failed count=1")
+    return sent

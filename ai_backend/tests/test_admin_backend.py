@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
-from app.agents import admin_patrol, worker
+from app.agents import admin_patrol, emails, worker
 from app.api import admin
 from app.core.errors import register_error_handlers
 from app.core.security import get_current_user
@@ -827,3 +827,13 @@ def test_dataset_summary_uses_recorded_split_and_update_without_guessing():
     assert second["dataset_split"] is None
     assert second["dataset_updated_at"] is None
     assert second["metrics"] == {}
+
+
+def test_new_bug_report_emails_admins_after_saving(api, monkeypatch):
+    alerts = []
+    monkeypatch.setattr(emails, "bug_alert", alerts.append)
+    report = api.request("POST", "/bug-reports", "job_seeker", json={"severity": "critical", "description": "Login page is blank"})
+    assert report.status_code == 200
+    assert alerts == [report.json()]
+    assert api.request("POST", "/bug-reports", "job_seeker", json={"severity": "unknown", "description": "x"}).status_code == 422
+    assert len(alerts) == 1

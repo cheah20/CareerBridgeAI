@@ -5,10 +5,10 @@ from threading import Lock
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
-from app.agents import admin_patrol, recruit_tools
+from app.agents import admin_patrol, emails, recruit_tools
 from app.api.seeker import signed_in_admin, signed_in_seeker
 from app.core.security import get_current_user, require_pending_admin, require_role, require_super_admin
 from app.db import admin_alerts, admin_store
@@ -300,13 +300,17 @@ def admin_onboarding(body: AdminOnboarding, user: PendingAdmin):
 
 
 @router.post("/bug-reports")
-def report_bug(body: BugReport, user: User):
+def report_bug(body: BugReport, user: User, tasks: BackgroundTasks):
     fields = {"actor": str(user.id), "severity": body.severity, "description": body.description}
     if body.subject is not None:
         if not body.subject.strip() or not body.description.strip():
             raise HTTPException(422, "Enter a subject and message.")
-        return db.rpc("file_bug_report_with_subject", **fields, subject=body.subject.strip())
-    return db.rpc("file_bug_report", **fields)
+        report = db.rpc("file_bug_report_with_subject", **fields, subject=body.subject.strip())
+    else:
+        report = db.rpc("file_bug_report", **fields)
+    # Mail goes out after the reply, so a mail problem never loses the report.
+    tasks.add_task(emails.bug_alert, report)
+    return report
 
 
 @router.get("/bug-reports")
