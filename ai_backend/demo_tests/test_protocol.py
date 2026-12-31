@@ -148,6 +148,7 @@ def test_rpc_allowlist_matches_reviewed_names():
     seeker_reminder_settings seeker_skill_coverage set_company_auto_reports set_company_proof
     set_job_helper_settings share_application_request start_application_preparation submit_company_job
     talent_pool triage_bug_report undo_helper_preference withdraw_application
+    report_job take_down_job restore_job dismiss_job_reports record_export record_assistant_run
     """.split())
 
 
