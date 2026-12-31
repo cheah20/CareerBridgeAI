@@ -63,7 +63,7 @@ _COMPANY_CONTACT = re.compile(
 )
 
 
-def _suspicious_patterns(draft: JobDraft):
+def suspicious_signals(draft: JobDraft):
     description = draft.description
     terms = f"{draft.title} {description}"
     pay_promise = _PAY_PROMISE.search(terms) or (
@@ -80,6 +80,10 @@ def _suspicious_patterns(draft: JobDraft):
         yield "The posting directs applicants to a phone, messaging app or outside link without giving a company email or address."
     if pay_promise and _REMOTE.search(f"{draft.work_mode} {terms}"):
         yield "The posting combines working from home with an earnings promise."
+
+
+def unfair(text: str) -> bool:
+    return bool(_FAIR.search(text))
 
 
 def _is_contact(value, known):
@@ -112,7 +116,7 @@ def check(draft: JobDraft) -> dict:
         if any(_is_contact(m.group(), known) for m in _CONTACT.finditer(text)):
             add("fix", field, "Please remove contact details and links.", "Applicants should apply through CareerBridge.")
     # 3. Look for scam patterns
-    for reason in _suspicious_patterns(draft):
+    for reason in suspicious_signals(draft):
         add("look", "description", reason, "Review the job details before making a decision.")
     # 4. Check the title and description
     title = draft.title.strip()

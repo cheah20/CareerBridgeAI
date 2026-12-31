@@ -106,8 +106,18 @@ extension _RecruiterJobs on _RecruiterState {
               children: [
                 CardHeader(
                   title: '${row['title']}',
-                  status: statusChip(row['status']),
+                  status: statusChip(
+                    row['taken_down_at'] != null ? 'taken_down' : row['status'],
+                  ),
                 ),
+                if (row['taken_down_at'] != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'An admin took this job down: ${row['take_down_note'] ?? 'no reason given'}. '
+                    'Edit it and submit it for review again.',
+                    key: Key('taken-down-${row['id']}'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 KeyFactsGrid(
                   facts: {

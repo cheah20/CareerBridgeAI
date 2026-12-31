@@ -10,6 +10,8 @@ import 'package:go_router/go_router.dart';
 import '../core/widgets/page_parts.dart';
 import '../features/admin/admin_accounts_page.dart';
 import '../features/admin/admin_overview_page.dart';
+import '../features/admin/exports_page.dart';
+import '../features/admin/reported_jobs_page.dart';
 import '../features/admin/system_check_page.dart';
 import '../features/admin/brain_page.dart';
 import '../features/jobs/recruiter_workspace.dart';
@@ -336,6 +338,8 @@ Widget _pageFor(UserRole role, NavItem item, GoRouterState state) {
       page: 'jobs',
       recordId: state.uri.queryParameters['record'],
     ),
+    '/admin/reported-jobs' => const ReportedJobsPage(),
+    '/admin/exports' => const ExportsPage(),
     '/admin/rejection-trends' => const AdminWorkspace(page: 'rejection-trends'),
     '/admin/monitoring' => const AdminWorkspace(page: 'monitoring'),
     '/admin/bug-reports' => const AdminWorkspace(page: 'bug-reports'),

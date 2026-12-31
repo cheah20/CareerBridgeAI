@@ -392,57 +392,11 @@ extension _RecruiterApplication on _RecruiterState {
         TwoPane(
           mainFlex: 5,
           sideFlex: 4,
-          main: resumePanel(),
-          side: GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                MatchBreakdown(
-                  match: detail!['match'] as int?,
-                  skills: detail!['skills'] as List,
-                ),
-                const Divider(height: 32),
-                const CardHeader(title: 'Skill evidence'),
-                ReviewDataTable(
-                  headings: const [
-                    'Required skill',
-                    'Evidence',
-                    'Where it was found',
-                  ],
-                  total: (detail!['skills'] as List).length,
-                  rows: [
-                    for (final skill in detail!['skills'] as List)
-                      [
-                        Text('${skill['skill']}'),
-                        StatusChip(
-                          label: fieldLabel('${skill['evidence_level']}'),
-                        ),
-                        SizedBox(
-                          width: 200,
-                          child: evidenceSource(skill) == null &&
-                                  skill['related'] is Map
-                              ? CloseMatchNote(related: skill['related'])
-                              : Text(
-                                  evidenceSource(skill) == null
-                                      ? 'Not in the resume or profile'
-                                      : '${evidenceSource(skill)}: ${skill['proof']}',
-                                ),
-                        ),
-                      ],
-                  ],
-                ),
-                const Text(
-                  'Prepared automatically from the submitted evidence. It never ranks or hides applicants.',
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: Gaps.card),
-        TwoPane(
           main: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              resumePanel(),
+              const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,12 +441,60 @@ extension _RecruiterApplication on _RecruiterState {
                 'interview_link',
                 'interview_note',
               ]),
+              const SizedBox(height: Gaps.card),
+              ApplicantAsk(applicationId: '${a['id']}'),
             ],
           ),
           side: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (next != null && !ended)
+              GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    MatchBreakdown(
+                      match: detail!['match'] as int?,
+                      skills: detail!['skills'] as List,
+                    ),
+                    const Divider(height: 32),
+                    const CardHeader(title: 'Skill evidence'),
+                    ReviewDataTable(
+                      headings: const [
+                        'Required skill',
+                        'Evidence',
+                        'Where it was found',
+                      ],
+                      total: (detail!['skills'] as List).length,
+                      rows: [
+                        for (final skill in detail!['skills'] as List)
+                          [
+                            Text('${skill['skill']}'),
+                            StatusChip(
+                              label: fieldLabel('${skill['evidence_level']}'),
+                            ),
+                            SizedBox(
+                              width: 200,
+                              child:
+                                  evidenceSource(skill) == null &&
+                                      skill['related'] is Map
+                                  ? CloseMatchNote(related: skill['related'])
+                                  : Text(
+                                      evidenceSource(skill) == null
+                                          ? 'Not in the resume or profile'
+                                          : '${evidenceSource(skill)}: ${skill['proof']}',
+                                    ),
+                            ),
+                          ],
+                      ],
+                    ),
+                    const Text(
+                      'Prepared automatically from the submitted evidence. It never ranks or hides applicants.',
+                    ),
+                  ],
+                ),
+              ),
+              if (next != null && !ended) ...[
+                const SizedBox(height: Gaps.card),
                 NextStepCard(
                   sentence: next == 'interview'
                       ? 'Arrange an interview with this applicant.'
@@ -506,10 +508,12 @@ extension _RecruiterApplication on _RecruiterState {
                             ? interview()
                             : changeStatus(next),
                 ),
+              ],
               const SizedBox(height: Gaps.card),
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
                   children: [
                     const CardHeader(title: 'Help from the assistant'),
                     const Text(

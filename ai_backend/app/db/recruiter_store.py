@@ -72,8 +72,8 @@ def job_company_name(row):
     return dict(row, company_name=company["name"]) if company else row
 
 
-def job(job_id, company=None, public=False):
-    filters = {"id": eq(job_id), "select": JOB_COLUMNS}
+def job(job_id, company=None, public=False, columns=""):
+    filters = {"id": eq(job_id), "select": JOB_COLUMNS + columns}
     if company is not None:
         filters["company_id"] = eq(membership(company))
     if public:

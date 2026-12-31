@@ -66,7 +66,8 @@ def revoke(rule_id):
         return row
 
 
-AGENTS = {"career_coach": "Career Coach", "recruitment": "Recruitment helper", "assessment": "Assessment helper"}
+AGENTS = {"career_coach": "Career Coach", "recruitment": "Recruitment helper", "assessment": "Assessment helper",
+          "applicant_assistant": "Applicant assistant"}
 # Keep fixed error texts and match their start, so no user text is stored.
 FAILURES = {"You have used today's AI requests": "daily_limit", "The monthly AI budget": "monthly_limit",
             "AI explanations are not configured": "not_set_up", "The AI service": "ai_down"}

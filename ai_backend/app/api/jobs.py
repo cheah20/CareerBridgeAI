@@ -3,7 +3,7 @@ import re
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, File, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, File, UploadFile
 from pydantic import BaseModel, Field
 
 from app.agents.recruit_tools import match_percent
@@ -107,10 +107,10 @@ def extract_skills(company_id: CompanyId, body: s.ExtractSkills):
     return skills.extract(body.text)
 
 
-@recruiter.get("/jobs", response_model=list[s.Job])
+@recruiter.get("/jobs", response_model=list[s.RecruiterJob])
 def company_jobs(company_id: CompanyId, limit: Limit = 20, offset: Offset = 0, status: s.JobStatus | None = None):
     store.membership(company_id)
-    filters = {"company_id": eq(company_id), "select": store.JOB_COLUMNS, "order": "created_at.desc,id.asc",
+    filters = {"company_id": eq(company_id), "select": store.JOB_COLUMNS + ",review_note,taken_down_at", "order": "created_at.desc,id.asc",
                "limit": str(limit), "offset": str(offset)}
     if status:
         filters["status"] = eq(status)
@@ -123,9 +123,9 @@ def create_job(company_id: CompanyId, body: s.JobFields):
     return db.rpc("save_company_job", actor=store.uid(), company=str(company_id), job=None, fields=body.model_dump(mode="json"))
 
 
-@recruiter.get("/jobs/{job_id}", response_model=s.Job)
+@recruiter.get("/jobs/{job_id}", response_model=s.RecruiterJob)
 def company_job(job_id: UUID, company_id: CompanyId):
-    return store.job(job_id, company_id)
+    return store.job(job_id, company_id, columns=",review_note,taken_down_at")
 
 
 @recruiter.put("/jobs/{job_id}", response_model=s.Job)
@@ -501,3 +501,135 @@ def view_proof(company_id: UUID):
     db.rpc("record_company_proof_view", actor=store.uid(), company=str(company_id))
     return Response(content, media_type=PROOF_TYPES[extension], headers={
         "Cache-Control": "no-store", "Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff"})
+
+
+REPORT_REASONS = Literal["asks_for_money", "suspicious_contact", "not_a_real_job", "unfair_requirements",
+                         "wrong_details", "other"]
+RISK_ORDER = {"high": 0, "medium": 1, "low": 2}
+
+
+class JobReport(BaseModel):
+    reason: REPORT_REASONS
+    note: str = Field(default="", max_length=500)
+
+
+class AdminNote(BaseModel):
+    note: str = Field(min_length=10, max_length=1000)
+
+
+@seeker.post("/jobs/{job_id}/report")
+def report_job(job_id: UUID, body: JobReport):
+    try:
+        row = db.rpc("report_job", actor=store.uid(), job=str(job_id), reason=body.reason, note=body.note.strip())
+    except db.Refused as exc:
+        if exc.code == "already_reported":
+            raise HTTPException(409, "You already reported this job. An admin will look at it.") from None
+        if exc.code == "job_missing":
+            raise HTTPException(404, "This job is no longer open.") from None
+        raise
+    return {"id": row["id"], "reason": row["reason"], "status": row["status"]}
+
+
+def job_risk(row) -> tuple[str, list[str]]:
+    from app.agents import job_check
+
+    draft = job_check.JobDraft(title=row["title"], description=row["description"], work_mode=row["work_mode"],
+                               location=row.get("location") or "")
+    signals = list(job_check.suspicious_signals(draft))
+    if job_check.unfair(f"{row['title']} {row['description']}"):
+        signals.append("The posting asks for personal traits such as age, gender or race.")
+    # Asking for money is the clearest scam sign, so it alone makes the risk high.
+    if len(signals) >= 2 or any("pay a fee" in s for s in signals):
+        return "high", signals
+    return ("medium" if signals else "low"), signals
+
+
+@admin.get("/job-reports")
+def job_reports(view: Literal["open", "taken_down"] = "open"):
+    columns = store.JOB_COLUMNS + ",review_note,taken_down_at,companies(name)"
+    if view == "taken_down":
+        rows = db.select("jobs", status="eq.rejected", taken_down_at="not.is.null", select=columns,
+                         order="taken_down_at.desc,id", limit="100")
+        return [store.job_company_name(r) | {"review_note": r.get("review_note"), "taken_down_at": r["taken_down_at"]}
+                for r in rows]
+    reports = db.select("job_reports", status="eq.open", select="id,job_id,reason,note,created_at",
+                        order="created_at.desc,id", limit="500")
+    by_job: dict[str, list] = {}
+    for r in reports:
+        by_job.setdefault(r["job_id"], []).append(r)
+    if not by_job:
+        return []
+    jobs = db.select("jobs", id=f"in.({','.join(by_job)})", status="eq.published", select=columns)
+    result = []
+    for row in jobs:
+        found = by_job[row["id"]]
+        risk, signals = job_risk(row)
+        reasons: dict[str, int] = {}
+        for r in found:
+            reasons[r["reason"]] = reasons.get(r["reason"], 0) + 1
+        result.append(store.job_company_name(row) | {
+            "risk": risk, "signals": signals, "report_count": len(found), "reasons": reasons,
+            "notes": [r["note"] for r in found if r["note"]][:5], "latest_report_at": found[0]["created_at"]})
+    # Newest first, then the stable sort puts higher risk and more reports on top.
+    result.sort(key=lambda j: j["latest_report_at"], reverse=True)
+    result.sort(key=lambda j: (RISK_ORDER[j["risk"]], -j["report_count"]))
+    return result
+
+
+def _admin_job_action(rpc: str, job_id: UUID, note: str):
+    try:
+        return db.rpc(rpc, actor=store.uid(), job=str(job_id), note=note.strip())
+    except db.Refused as exc:
+        if exc.code == "review_note_required":
+            raise HTTPException(422, "Enter a note of at least 10 characters.") from None
+        if exc.code == "invalid_job_state":
+            raise HTTPException(409, "This job changed. Refresh and try again.") from None
+        raise
+
+
+@admin.post("/jobs/{job_id}/take-down", response_model=s.Job)
+def take_down(job_id: UUID, body: AdminNote, tasks: BackgroundTasks):
+    from app.agents import emails
+
+    row = _admin_job_action("take_down_job", job_id, body.note)
+    tasks.add_task(emails.job_taken_down_alert, row)
+    return row
+
+
+@admin.post("/jobs/{job_id}/restore", response_model=s.Job)
+def restore(job_id: UUID, body: AdminNote):
+    return _admin_job_action("restore_job", job_id, body.note)
+
+
+@admin.post("/jobs/{job_id}/dismiss-reports")
+def dismiss_reports(job_id: UUID, body: AdminNote):
+    return {"dismissed": _admin_job_action("dismiss_job_reports", job_id, body.note)}
+
+
+@admin.get("/exports/{kind}")
+def admin_export(kind: Literal["users", "companies", "jobs", "applications", "ai_usage", "job_reports"]):
+    from app.services import exports
+
+    return exports.admin_export(kind, store.uid())
+
+
+@recruiter.get("/exports/applicants")
+def applicants_export(company_id: CompanyId):
+    from app.services import exports
+
+    store.membership(company_id)
+    return exports.company_applicants(company_id, store.uid())
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+
+
+@recruiter.post("/applications/{application_id}/ask")
+def ask_assistant(application_id: UUID, company_id: CompanyId, body: Question):
+    from app.agents import applicant_assistant as assistant
+
+    try:
+        return assistant.ask(application_id, company_id, body.question.strip(), store.uid())
+    except assistant.AssistantUnavailable as exc:
+        raise HTTPException(503, str(exc)) from None

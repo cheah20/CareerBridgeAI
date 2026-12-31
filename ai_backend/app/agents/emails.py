@@ -57,3 +57,26 @@ def bug_alert(report: dict) -> int:
         except (mail.MailUnavailable, smtplib.SMTPException, OSError):
             logger.warning("bug_alert_failed count=1")
     return sent
+
+
+def job_taken_down_alert(job: dict) -> int:
+    if not mail.configured():
+        return 0
+    try:
+        members = db.select("company_members", company_id=f"eq.{job['company_id']}", select="profiles(email)")
+    except (db.StoreUnavailable, db.Refused):
+        logger.warning("take_down_alert_failed reason=members")
+        return 0
+    lines = [f"An admin took down your job post \"{job['title']}\" on CareerBridge.", "",
+             "Reason: " + (job.get("review_note") or "Not given"), "",
+             "You can edit the post and send it for review again."]
+    if get_settings().app_url:
+        lines += ["", "Open your job posts: " + get_settings().app_url.rstrip("/") + "/recruiter/jobs"]
+    sent = 0
+    for address in sorted({(m.get("profiles") or {}).get("email") or "" for m in members} - {""}):
+        try:
+            mail.send(address, f"[CareerBridge] Your job post was taken down: {job['title']}"[:160], "\n".join(lines))
+            sent += 1
+        except (mail.MailUnavailable, smtplib.SMTPException, OSError):
+            logger.warning("take_down_alert_failed count=1")
+    return sent

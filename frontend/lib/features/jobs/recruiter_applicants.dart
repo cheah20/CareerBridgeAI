@@ -255,6 +255,7 @@ extension _RecruiterApplicants on _RecruiterState {
                 value: boardView,
                 onChanged: setBoardView,
               ),
+              button('Export CSV', exportApplicants),
             ],
           )
         else

@@ -24,10 +24,12 @@ import '../recruiter/job_form_page.dart';
 import '../recruiter/recruiter_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'applicant_ask.dart';
 import 'applicant_board.dart';
 import 'evidence_report.dart';
 import 'match_breakdown.dart';
 import 'record_form.dart';
+import '../admin/exports_page.dart';
 import 'resume_viewer.dart';
 part 'recruiter_company.dart';
 part 'recruiter_jobs.dart';
@@ -326,6 +328,21 @@ class _RecruiterState extends ConsumerState<RecruiterWorkspace> {
       );
       if (mounted) setState(() => autoReports = result as Map);
     });
+  }
+
+  Future<void> exportApplicants() async {
+    try {
+      final rows = await downloadExport(
+        ref,
+        '/recruiter/exports/applicants',
+        company: ref.read(companySelectionProvider),
+      );
+      _showNotice(
+        'Downloaded $rows ${rows == 1 ? 'application' : 'applications'}.',
+      );
+    } catch (err) {
+      _showNotice(errorText(err));
+    }
   }
 
   Widget button(

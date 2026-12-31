@@ -2,7 +2,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-Future<void> downloadTrends(String csv) async {
+Future<void> downloadCsv(String csv, String name) async {
   final blob = web.Blob(
     [csv.toJS].toJS,
     web.BlobPropertyBag(type: 'text/csv;charset=utf-8'),
@@ -10,7 +10,10 @@ Future<void> downloadTrends(String csv) async {
   final url = web.URL.createObjectURL(blob);
   final link = web.HTMLAnchorElement()
     ..href = url
-    ..download = 'rejection-trends.csv';
+    ..download = name;
   link.click();
   web.URL.revokeObjectURL(url);
 }
+
+Future<void> downloadTrends(String csv) =>
+    downloadCsv(csv, 'rejection-trends.csv');

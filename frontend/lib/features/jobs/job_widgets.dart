@@ -293,6 +293,7 @@ Widget statusChip(dynamic status) {
     'draft': 'Draft',
     'published': 'Published',
     'closed': 'Closed',
+    'taken_down': 'Taken down',
   };
   return StatusChip(label: labels[status] ?? 'Status unavailable');
 }

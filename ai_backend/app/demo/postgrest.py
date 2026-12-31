@@ -8,7 +8,7 @@ TABLES = frozenset("""
 admin_alert_states admin_audit_events admin_standing_rules agent_runs agent_tasks application_requests
 application_status_history applications bug_reports companies domain_events helper_digest_mail
 jobs mission_steps missions resume_analyses resumes agent_checkpoints application_emails
-company_members profiles seeker_profiles user_agent_settings
+company_members profiles seeker_profiles user_agent_settings job_reports
 """.split())
 INSERT_TABLES = frozenset("admin_audit_events agent_checkpoints agent_runs companies company_members jobs resume_analyses".split())
 UPDATE_TABLES = frozenset("agent_runs profiles resume_analyses resumes seeker_profiles".split())
@@ -29,6 +29,7 @@ publish_helper_notice pending_auto_reports auto_report_allowed claim_application
 finish_application_email claim_agent_task complete_agent_task retry_agent_task admin_maintenance
 enqueue_helper_drafts deliver_recruiter_notifications prepare_helper_digests prepare_helper_nudges
 claim_helper_digest_mail finish_helper_digest_mail apply_admin_rule notify_patrol_rule_required
+report_job take_down_job restore_job dismiss_job_reports record_export record_assistant_run
 """.split())
 
 

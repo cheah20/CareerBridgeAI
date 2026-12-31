@@ -78,6 +78,19 @@ class Job(JobFields):
     company_name: str | None = None
 
 
+class RecruiterJob(Job):
+    taken_down_at: datetime | None = None
+    take_down_note: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def admin_note(cls, data):
+        # Only a take down shares the admin's note; normal review notes stay internal.
+        if isinstance(data, dict) and data.get("taken_down_at"):
+            return data | {"take_down_note": data.get("review_note")}
+        return data
+
+
 class SeekerJob(Job):
     source: Literal["careerbridge"] = "careerbridge"
     matched_skills: list[str] = Field(default_factory=list)

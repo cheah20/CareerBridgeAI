@@ -282,11 +282,27 @@ const Map<UserRole, List<NavItem>> navItemsByRole = {
       phase: 'Phase 4',
     ),
     NavItem(
+      path: '/admin/reported-jobs',
+      label: 'Reported jobs',
+      icon: Icons.flag_outlined,
+      group: 'Reviews',
+      description: 'Check jobs that job seekers reported, then take them down or dismiss the reports.',
+      phase: 'Phase 6',
+    ),
+    NavItem(
       path: '/admin/rejection-trends',
       label: 'Rejection reasons trends',
       icon: Icons.bar_chart_outlined,
       group: 'Reviews',
       description: 'View monthly counts for recorded rejection reasons.',
+      phase: 'Phase 6',
+    ),
+    NavItem(
+      path: '/admin/exports',
+      label: 'Reports & exports',
+      icon: Icons.download_outlined,
+      group: 'Reviews',
+      description: 'Download users, companies, jobs, applications and AI usage as CSV files.',
       phase: 'Phase 6',
     ),
     NavItem(

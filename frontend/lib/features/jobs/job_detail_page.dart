@@ -8,6 +8,7 @@ import '../../app/theme/glass_tokens.dart';
 import 'fiqz_parts.dart';
 import 'jobs_api.dart';
 import 'job_widgets.dart';
+import 'job_report.dart';
 import 'job_sections.dart';
 import 'outside_jobs.dart';
 
@@ -26,6 +27,7 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
   bool applying = false;
   String? error;
   String? applyError;
+  String? reportNote;
 
   String get listPath => widget.public ? '/jobs' : '/seeker/jobs';
 
@@ -95,6 +97,47 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
       if (mounted) setState(() => applying = false);
     }
   }
+
+  Future<void> report() async {
+    final body = await askJobReport(context, job!);
+    if (!mounted || body == null) return;
+    try {
+      await ref
+          .read(jobsApiProvider)
+          .call(
+            '/seeker/jobs/${widget.jobId}/report',
+            method: 'POST',
+            body: body,
+          );
+      if (mounted) {
+        setState(() => reportNote = 'Thanks. An admin will check this job.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => reportNote = '$error'.contains('already reported')
+              ? 'You already reported this job. An admin will check it.'
+              : 'The report could not be sent. Please try again.',
+        );
+      }
+    }
+  }
+
+  Widget reportLink() => Align(
+    alignment: Alignment.centerLeft,
+    child: reportNote != null
+        ? Text(reportNote!, style: fiqzText(13, color: t.textSub))
+        : TextButton.icon(
+            key: const Key('report-job'),
+            onPressed: report,
+            icon: const Icon(Icons.flag_outlined, size: 16),
+            label: const Text('Report this job'),
+            style: TextButton.styleFrom(
+              foregroundColor: t.textSub,
+              textStyle: fiqzText(13, weight: FontWeight.w600),
+            ),
+          ),
+  );
 
   GlassTokens get t => GlassTokens.of(context);
 
@@ -246,6 +289,10 @@ class _JobDetailState extends ConsumerState<JobDetailPage> {
                       );
                     },
                   ),
+                if (!widget.public && row['status'] == 'published') ...[
+                  const SizedBox(height: 12),
+                  reportLink(),
+                ],
               ],
             ),
     );

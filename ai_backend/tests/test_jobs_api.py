@@ -419,6 +419,8 @@ def body_for(path, j):
         return {"status": "shortlisted"}
     if path.endswith("/talent-pool"):
         return {"skills": ["SQL"]}
+    if path.endswith("/ask"):
+        return {"question": "Has this applicant used SQL?"}
     if path.endswith("/extract-skills"):
         return {"text": "SQL"}
     if path.endswith("/auto-reports"):

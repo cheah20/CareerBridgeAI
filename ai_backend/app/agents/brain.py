@@ -15,15 +15,18 @@ STATS_TTL = 15
 ROLES = [{"id": "job_seeker", "title": "Job seeker"}, {"id": "recruiter", "title": "Recruiter"},
          {"id": "admin", "title": "Admin"}, {"id": "shared", "title": "Shared"}]
 LANES = {"career_coach": ("job_seeker", "coach"), "recruitment": ("recruiter", "recruitment"),
-         "assessment": ("recruiter", "recruitment")}
+         "assessment": ("recruiter", "recruitment"), "applicant_assistant": ("recruiter", "recruitment")}
 TOOLS = {t.name for t in COACH_TOOLS + RECRUIT_TOOLS} | {
-    "approval", "event", "language_model", "read_mission", "role_guard", "save_mission", "unavailable_tool"}
+    "approval", "event", "language_model", "read_mission", "role_guard", "save_mission", "unavailable_tool",
+    "read_application", "check_answer"}
 STEP_STATES = {"ok", "retry", "failed", "waiting", "running", "blocked"}
 WAITS = {"user", "reply", "candidate", "approval", "plan"}
 SAYS = {"ok": "Step completed", "waiting": "Waiting for a person", "retry": "Another attempt is needed",
         "running": "Working", "blocked": "Needs an admin check"}
 TASK_STATES = {"completed": "ok", "failed": "failed", "pending": "waiting", "running": "running"}
 PAUSED = ("paused_for_user", "paused_for_approval")
+EVENT_ROLES = {"job_reported": "job_seeker", "job_taken_down": "admin", "job_restored": "admin",
+               "job_reports_dismissed": "admin", "report_exported": "admin"}
 RUN_COLUMNS = ("id,agent,status,started_at,updated_at,finished_at,model_calls,"
                "steps:context->steps,tokens:context->tokens_used")
 
@@ -194,7 +197,8 @@ def graph(since: datetime | None = None) -> dict:
             runs.append(extra)
 
     # 3. Collect recent events
-    events = [_event(r, "event", "shared", "done" if r.get("processed_at") else "waiting", r["occurred_at"])
+    events = [_event(r, "event", EVENT_ROLES.get(r.get("type"), "shared"), "done" if r.get("processed_at") else "waiting",
+                     r["occurred_at"])
               | {"type": str(r.get("type"))[:40]}
               for r in db.select("domain_events", select="id,type,occurred_at,processed_at",
                                  order="occurred_at.desc,id", limit="100",
